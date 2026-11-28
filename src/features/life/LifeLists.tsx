@@ -1,5 +1,6 @@
 "use client";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
+import { AddReplenishment, PurchaseItem } from "./ListPurchases";
 import { LifeInventory, StockPositions } from "./LifeInventory";
 import { listCsv, listJson, previewListCsv } from "./listTransfer";
 import { emptyStock, stockHeads, stockPath } from "./inventory";
@@ -374,8 +375,10 @@ export default function LifeLists({ storage, startCreating = false, initialListI
             </select></label>
             <button className={button} onClick={()=>setPositionsOpen(true)}>存放位置</button>
           </div>}
+          {items.filter(item=>item.replenishment).map(item=><PurchaseItem key={item.id} item={item} source={visibleItems.get(item.replenishment!.source)} positions={stock.life_stock_positions} repo={repo} refresh={async()=>{await Promise.all([refresh(),refreshStock()]);}}/>)}
           <div className={selected&&list.configuration?.inventory?"grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]":"min-w-0"}>
           {selected&&list.configuration?.inventory&&<div className="min-w-0 xl:order-2">
+            <AddReplenishment source={selected} lists={visibleLists} repo={repo} refresh={refresh}/>
             <LifeInventory key={selected.id} item={selected} stock={stock} repo={repo} onChange={refreshStock} onPreferences={async stock_preferences=>{await repo.save("life_items",{...selected,stock_preferences,updated_at:Date.now()});await refresh();}} onClose={()=>setStockItem(undefined)} onEdit={()=>setEditor({type:"life_items",row:{...selected,schema_version:list.schema_version}})}/>
           </div>}
           <div className="min-w-0"><Suspense fallback={<p role="status">{label("載入檢視…", "Loading views…")}</p>}>

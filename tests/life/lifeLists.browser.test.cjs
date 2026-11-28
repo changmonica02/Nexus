@@ -290,6 +290,24 @@ test(
       await detail.getByRole("button",{name:"復原末筆異動",exact:true}).click();
       await detail.getByText("600 mL",{exact:true}).waitFor();
       await page.getByRole("button",{name:"返回我的清單",exact:true}).click();
+      await page.getByRole("button",{name:"消耗品管理",exact:true}).click();
+      await page.getByRole("button",{name:"庫存詳情",exact:true}).click();
+      await page.getByRole("button",{name:"加入購物清單",exact:true}).click();
+      await page.getByLabel("購物清單",{exact:true}).selectOption({label:"保養品"});
+      await page.getByLabel("預計購入數量").fill("3");
+      await screenshot("21-request-restock");
+      await page.getByRole("button",{name:"建立補貨需求"}).click();
+      await page.getByRole("button",{name:"建立補貨需求"}).waitFor({state:"hidden"});
+      await page.getByRole("button",{name:"返回我的清單"}).click();
+      await page.getByRole("button",{name:"保養品",exact:true}).click();
+      for (const [count,status,shot] of [["1","部分購入","22-partial-purchase"],["2","已購齊","23-purchased"]]){
+        await page.getByRole("button",{name:"確認購入",exact:true}).click();
+        await page.getByLabel("本次購入數量").fill(count);
+        await page.getByRole("button",{name:"儲存購入",exact:true}).click();
+        await page.getByRole("heading",{name:"保濕乳液 · "+status}).waitFor();
+        await screenshot(shot);
+      }
+      await page.getByRole("button",{name:"返回我的清單"}).click();
       await page.getByRole("button",{name:/保濕乳液.*到期/}).first().waitFor();
       await screenshot("11-attention");
       await page.getByRole("button",{name:"存放位置",exact:true}).click();

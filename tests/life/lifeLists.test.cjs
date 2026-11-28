@@ -42,6 +42,7 @@ create policy pages_read on pages for select using(owner_id=auth.uid());create p
   await pg.exec(fs.readFileSync("supabase/migrations/20261128040000_life_task_action_slots.sql", "utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128050000_life_list_inventory.sql", "utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128060000_life_list_stock_preferences.sql", "utf8"));
+  await pg.exec(fs.readFileSync("supabase/migrations/20261128070000_life_list_replenishment.sql","utf8"));
   await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
   return pg;
 }
@@ -1032,5 +1033,40 @@ test("stock shortcuts persist and stale or insufficient consumption leaves the j
     await flushWorkspace(remote,b.getWorkspacePersistence(),owner);
     await pullWorkspace(remote,a.getWorkspacePersistence(),owner);
     assert.equal((await repo.read()).life_items[0].stock_preferences.shortcuts[0],null);
+  }finally{a.db.close();b.db.close();await pg.close();}
+});
+
+test("partial purchases link independent stock lots, cancel untouched receipts and preserve used containers",async()=>{
+  const pg=await setup(),a=await device(),b=await device(),remote=client(pg);
+  try{
+    const repo=a.getLifeRepository(),stockList={...list(),configuration:{inventory:true}},shoppingList=list("購物");
+    await repo.save("life_lists",stockList);await repo.save("life_lists",shoppingList);await repo.save("life_items",item(stockList));
+    const data=await repo.read(),source=data.life_items[0],target=data.life_lists.find(row=>row.id===shoppingList.id);
+    const terms={planned:3,unit:"瓶",price:"40",currency:"TWD",note:"保濕乳液"};
+    await repo.requestRestock(source,target,terms);
+    await assert.rejects(repo.requestRestock(source,target,terms),/已有/);
+    const shopping=async()=>(await repo.read()).life_items.find(row=>row.replenishment);
+    const date=new Date().toLocaleDateString("sv-SE"),stock={capacity:200,unit:"mL",position_id:null,expiry:null};
+    const first={id:crypto.randomUUID(),quantity:1,date,price:"40",currency:"TWD",stocked:true};
+    const second={...first,id:crypto.randomUUID(),quantity:2};
+    assert.equal((await repo.readStock()).life_stock_events.length,0);
+    await repo.confirmPurchase(await shopping(),source,first,stock);
+    const partial=await shopping();
+    assert.equal(partial.replenishment.receipts.length,1);
+    await repo.confirmPurchase(partial,source,second,stock);
+    await assert.rejects(repo.confirmPurchase(partial,source,{...second,id:crypto.randomUUID()},stock));
+    assert.equal((await repo.readStock()).life_stock_events.length,3);
+    await flushWorkspace(remote,a.getWorkspacePersistence(),owner);
+    await pullWorkspace(remote,b.getWorkspacePersistence(),owner);
+    assert.equal((await b.getLifeRepository().readStock()).life_stock_events.length,3);
+    const [container]=(await repo.readStock()).life_stock_events.filter(row=>row.lot_id===first.id);
+    await repo.changeStock(container,"open",{state:"open",opened_on:date});
+    await assert.rejects(repo.reversePurchase(await shopping(),first),/後續異動/);
+    await repo.reversePurchase(await shopping(),second);
+    await flushWorkspace(remote,a.getWorkspacePersistence(),owner);
+    await pullWorkspace(remote,b.getWorkspacePersistence(),owner);
+    const received=(await b.getLifeRepository().read()).life_items.find(row=>row.replenishment);
+    assert.deepEqual(received.replenishment.reversals,[second.id]);
+    assert.equal((await pg.query("select count(*)::int n from life_stock_events where shopping_id=$1 and action='discard'",[received.id])).rows[0].n,2);
   }finally{a.db.close();b.db.close();await pg.close();}
 });

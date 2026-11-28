@@ -1,3 +1,4 @@
+import { purchasedCount, validateReplenishment, type Replenishment, type PurchaseReceipt } from "./replenishment";
 import { emptyStock, stockId, type StockData, type StockEvent, type StockPosition } from "./inventory";
 import type { TaskLink } from "./taskLink";
 import { civilAdvance } from "./civilPeriods";
@@ -494,18 +495,64 @@ export class LifeRepository {
     if(owner!==this.owner())throw Error("帳號已切換");
     return stock;
   }
-  async receiveStock(item:LifeItem, lot:string, count:number, input:Pick<StockEvent,"capacity"|"unit"|"position_id"|"purchased_on"|"expiry"|"price"|"currency"|"note">) {
+  private receiptChanges(item:LifeItem, lot:string, count:number, input:Pick<StockEvent,"capacity"|"unit"|"position_id"|"purchased_on"|"expiry"|"price"|"currency"|"note">,shoppingId?:string) {
     const owner=this.owner();
     if(item.workspace_owner_id!==owner)throw Error("帳號已切換");
     if(!Number.isSafeInteger(count)||count<1||count>100)throw Error("每次入庫請輸入 1 至 100 件");
     const base=lifeBase(owner,"");
     const operations=Array.from({length:count},(_,index):WorkspaceChange=>{
       const container=lot+"-"+(index+1);
-      const value:StockEvent={...base,...input,id:stockId(container,1),item_id:item.id,lot_id:lot,container_id:container,
+      const value:StockEvent={...base,...input,shopping_id:shoppingId??null,id:stockId(container,1),item_id:item.id,lot_id:lot,container_id:container,
         sequence:1,action:"purchase",remaining:input.capacity,opened_on:null,state:"sealed"};
       return {type:"life_stock_events",kind:"save",value,createOnce:true};
     });
-    await new WorkspacePersistence(this.db).mutate(owner,operations);
+    return operations;
+  }
+  async receiveStock(item:LifeItem,lot:string,count:number,input:Pick<StockEvent,"capacity"|"unit"|"position_id"|"purchased_on"|"expiry"|"price"|"currency"|"note">){
+    await new WorkspacePersistence(this.db).mutate(this.owner(),this.receiptChanges(item,lot,count,input));
+  }
+  async requestRestock(source:LifeItem,target:LifeList,terms:Pick<Replenishment,"planned"|"unit"|"price"|"currency"|"note">){
+    const owner=this.owner();
+    if(source.workspace_owner_id!==owner||target.workspace_owner_id!==owner||target.id===source.list_id)throw Error("請選擇同帳號的其他清單");
+    const data=await this.read();
+    if(this.owner()!==owner)throw Error("帳號已切換");
+    const existing=data.life_items.find(item=>item.list_id===target.id&&item.deleted_at===null&&item.replenishment?.source===source.id
+      &&!item.replenishment.cancelled&&purchasedCount(item.replenishment)<item.replenishment.planned);
+    if(existing)throw Error("此清單已有待購入需求，請由購物項目調整");
+    const replenishment={...terms,source:source.id,cancelled:false,receipts:[]};
+    validateReplenishment(replenishment);
+    const values=Object.fromEntries(target.fields.filter(field=>!field.archived&&field.defaultValue!==undefined).map(field=>[field.id,field.defaultValue]));
+    const item:LifeItem={...lifeBase(owner,source.title),list_id:target.id,values,schema_version:target.schema_version,category_id:null,attachment_ids:[],replenishment};
+    await new WorkspacePersistence(this.db).mutate(owner,[{type:"life_items",kind:"save",value:item}],
+      [{type:"life_items",id:source.id,revision:source.revision},{type:"life_lists",id:target.id,revision:target.revision}]);
+  }
+  async confirmPurchase(shopping:LifeItem,source:LifeItem,receipt:PurchaseReceipt,input:Pick<StockEvent,"capacity"|"unit"|"position_id"|"expiry">){
+    const request=shopping.replenishment,owner=this.owner();
+    if(!request||shopping.workspace_owner_id!==owner||source.workspace_owner_id!==owner||request.source!==source.id||request.cancelled)throw Error("補貨需求無效");
+    const replenishment={...request,receipts:[...request.receipts,receipt]};
+    validateReplenishment(replenishment);
+    const changes:WorkspaceChange[]=[{type:"life_items",kind:"save",value:{...shopping,replenishment,updated_at:Date.now()}}];
+    if(receipt.stocked)changes.push(...this.receiptChanges(source,receipt.id,receipt.quantity,{
+      ...input,purchased_on:receipt.date,price:receipt.price,currency:receipt.currency,note:"補貨購入",
+    },shopping.id));
+    await new WorkspacePersistence(this.db).mutate(owner,changes,[{type:"life_items",id:source.id,revision:source.revision}]);
+  }
+  async reversePurchase(shopping:LifeItem,receipt:PurchaseReceipt){
+    const request=shopping.replenishment,owner=this.owner();
+    if(shopping.workspace_owner_id!==owner||!request||!request.receipts.some(row=>row.id===receipt.id)||request.reversals?.includes(receipt.id))throw Error("購入紀錄無效");
+    const replenishment={...request,reversals:[...(request.reversals??[]),receipt.id]};
+    const changes:WorkspaceChange[]=[{type:"life_items",kind:"save",value:{...shopping,replenishment,updated_at:Date.now()}}];
+    if(receipt.stocked){
+      const stock=await this.readStock();
+      if(owner!==this.owner())throw Error("帳號已切換");
+      const rows=stock.life_stock_events.filter(row=>row.shopping_id===shopping.id&&row.lot_id===receipt.id);
+      if(rows.length!==receipt.quantity||rows.some(row=>row.sequence!==1))throw Error("此批次已有後續異動，請使用容器盤點修正");
+      for(const row of rows){
+        const value:StockEvent={...row,...lifeBase(owner,""),id:stockId(row.container_id,2),sequence:2,action:"discard",remaining:0,state:"discarded",note:"撤銷購入"};
+        changes.push({type:"life_stock_events",kind:"save",value});
+      }
+    }
+    await new WorkspacePersistence(this.db).mutate(owner,changes);
   }
   async changeStock(current:StockEvent, action:Exclude<StockEvent["action"],"purchase">, patch:Partial<Pick<StockEvent,"remaining"|"state"|"opened_on"|"position_id"|"note">>={},at=Date.now()) {
     const owner=this.owner();

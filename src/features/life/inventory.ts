@@ -5,7 +5,7 @@ export const stockActions=["purchase","open","use","estimate","adjust","move","d
 export type StockAction=typeof stockActions[number];
 export const stockLabel:Record<StockAction,string>={purchase:"入庫",open:"開封",use:"使用",estimate:"估算",adjust:"盤點調整",move:"移動",discard:"丟棄",undo:"復原"};
 export type StockEvent=LifeSyncBase & {
- used_at?:number|null;item_id:string;container_id:string;lot_id:string;sequence:number;action:StockAction;
+ shopping_id?:string|null;used_at?:number|null;item_id:string;container_id:string;lot_id:string;sequence:number;action:StockAction;
  capacity:number;remaining:number;unit:string;position_id:string|null;
  purchased_on:string;expiry:string|null;opened_on:string|null;state:"sealed"|"open"|"used"|"discarded";
  note:string;price:string|null;currency:string|null;
@@ -42,12 +42,13 @@ const movementFields=["remaining","state","opened_on","position_id"] as const;
 export function validateStockTransition(next:StockEvent,previous:StockEvent|undefined,prior:StockEvent|undefined){
  validateStockEvent(next);
  if(!previous){if(next.sequence!==1)throw Error("庫存異動缺少前一筆紀錄");return;}
- for(const field of ["item_id","container_id","lot_id","capacity","unit","purchased_on","expiry","price","currency"] as const){
+ for(const field of ["shopping_id","item_id","container_id","lot_id","capacity","unit","purchased_on","expiry","price","currency"] as const){
   if(next[field]!==previous[field])throw Error("已入庫的批次資料不可透過異動覆寫");
  }
  if(next.sequence!==previous.sequence+1)throw Error("庫存已更新，請重新載入");
  const changed=movementFields.filter(field=>next[field]!==previous[field]);
  const only=(...fields:typeof movementFields[number][])=>changed.every(field=>fields.includes(field));
+ if(previous.action==="discard"&&previous.shopping_id&&previous.note==="撤銷購入")throw Error("購入已撤銷");
  const action=next.action;
  const active=previous.state==="open"||previous.state==="sealed";
  const valid=action==="open"&&previous.state==="sealed"&&next.state==="open"&&only("state","opened_on")

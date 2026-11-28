@@ -1,3 +1,4 @@
+import { purchasedCount, validateReplenishment, type Replenishment } from "./replenishment";
 import { validStockPreferences, type StockPreferences } from "./stockPreferences";
 import { isListConfiguration, type Formula, type ListConfiguration } from "./listConfiguration";
 /** Canonical records; views never own copies of items. */
@@ -50,6 +51,7 @@ export interface LifeCategory extends Base {
   parent_id: string | null;
 }
 export interface LifeItem extends Base {
+  replenishment?: Replenishment | null;
   stock_preferences?: StockPreferences | null;
   list_id: string;
   category_id: string | null;
@@ -166,7 +168,20 @@ export function validateLife(
       id = parent.parent_id;
     }
   }
+  const itemIndex=new Map(data.life_items.map(item=>[item.id,item]));
+  const openRequests=new Set<string>();
   for (const item of data.life_items) {
+    if (item.replenishment){
+      const request=item.replenishment;
+      validateReplenishment(request);
+      const source=itemIndex.get(request.source);
+      if(!source||source.workspace_owner_id!==owner||source.list_id===item.list_id)throw Error("補貨來源無效");
+      if(!request.cancelled&&item.deleted_at===null&&purchasedCount(request)<request.planned){
+        const key=JSON.stringify([item.list_id,request.source]);
+        if(openRequests.has(key))throw Error("此清單已有待購入需求");
+        openRequests.add(key);
+      }
+    }
     if (item.stock_preferences != null && !validStockPreferences(item.stock_preferences)) throw Error("庫存偏好設定無效");
     const list = lists.get(item.list_id),
       category = item.category_id ? categories.get(item.category_id) : null;
