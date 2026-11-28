@@ -225,6 +225,16 @@ test(
       await page.getByRole("button", {name:"新增項目",exact:true}).click();
       await name().fill("保濕乳液");
       await save();
+      await page.getByRole("button",{name:"多選編輯"}).click();
+      await page.getByRole("button",{name:"選取全部篩選結果"}).click();
+      const batch=page.getByRole("form",{name:"批次編輯"});
+      await batch.getByLabel("批次欄位").selectOption({label:"品牌"});
+      await batch.getByLabel("批次操作").selectOption("set");
+      await batch.getByLabel("批次新值").fill("測試品牌");
+      await screenshot("16-batch-edit");
+      await batch.getByRole("button",{name:"套用至 1 項"}).click();
+      await batch.waitFor({state:"hidden"});
+      await page.getByText("測試品牌",{exact:true}).first().waitFor();
       await screenshot("04-list");
       await page.getByRole("button",{name:"表格",exact:true}).click();
       await screenshot("05-table");

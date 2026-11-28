@@ -970,3 +970,29 @@ test("list CSV import previews typed rows and export escapes spreadsheet formula
   const csv=listCsv(l,[{...preview.items[0],title:"=1+1",values:{notes:" +1",count:-2}}]);
   assert.match(csv,/"'=1\+1","' \+1","-2"/);
 });
+
+test("100 selected edits commit atomically, stale writes cannot overwrite other devices", async()=>{
+  const pg=await setup(), a=await device(), b=await device(), remote=client(pg);
+  try{
+    const repo=a.getLifeRepository();
+    await repo.save("life_lists",list());
+    const [l]=(await repo.read()).life_lists;
+    await repo.importListItems(l,Array.from({length:101},(_,index)=>({...item(l),title:"物品"+index})));
+    await flushWorkspace(remote,a.getWorkspacePersistence(),owner);
+    await pullWorkspace(remote,b.getWorkspacePersistence(),owner);
+    const snapshot=(await repo.read()).life_items;
+    const selected=snapshot.slice(0,100).map(row=>({...row,values:{...row.values,text:"批次品牌"}}));
+    await assert.rejects(repo.importListItems(l,[...selected.slice(0,99),{...selected[99],revision:9999}]));
+    assert.equal((await repo.read()).life_items.filter(row=>row.values.text==="批次品牌").length,0);
+    await repo.importListItems(l,selected);
+    await flushWorkspace(remote,a.getWorkspacePersistence(),owner);
+    await pullWorkspace(remote,b.getWorkspacePersistence(),owner);
+    const second=b.getLifeRepository();
+    assert.equal((await second.read()).life_items.filter(row=>row.values.text==="批次品牌").length,100);
+    assert.equal((await second.read()).life_items.find(row=>row.id===snapshot[100].id).values.text,"kept");
+    await assert.rejects(second.importListItems(l,[snapshot[0]]));
+    await pg.exec("set role authenticated");
+    await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);
+    assert.equal((await pg.query("select count(*)::int n from life_items")).rows[0].n,0);
+  }finally{a.db.close();b.db.close();await pg.close();}
+});
