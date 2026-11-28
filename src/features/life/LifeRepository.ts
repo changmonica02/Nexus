@@ -507,7 +507,7 @@ export class LifeRepository {
     });
     await new WorkspacePersistence(this.db).mutate(owner,operations);
   }
-  async changeStock(current:StockEvent, action:Exclude<StockEvent["action"],"purchase">, patch:Partial<Pick<StockEvent,"remaining"|"state"|"opened_on"|"position_id"|"note">>={}) {
+  async changeStock(current:StockEvent, action:Exclude<StockEvent["action"],"purchase">, patch:Partial<Pick<StockEvent,"remaining"|"state"|"opened_on"|"position_id"|"note">>={},at=Date.now()) {
     const owner=this.owner();
     if(current.workspace_owner_id!==owner)throw Error("帳號已切換");
     if(action==="undo"){
@@ -517,8 +517,16 @@ export class LifeRepository {
     }
     const base=lifeBase(owner,"");
     const sequence=current.sequence+1;
-    const value:StockEvent={...current,...base,...patch,note:patch.note??"",id:stockId(current.container_id,sequence),sequence,action};
+    const value:StockEvent={...current,...base,...patch,used_at:action==="use"?at:null,note:patch.note??"",id:stockId(current.container_id,sequence),sequence,action};
     await new WorkspacePersistence(this.db).mutate(owner,[{type:"life_stock_events",kind:"save",value}]);
+  }
+  async consumeStock(current:StockEvent,amount:number,unit:string,at=Date.now()) {
+    if(current.state!=="open"||current.unit!==unit)throw Error("請選擇使用中且單位相符的容器");
+    if(!Number.isFinite(amount)||amount<=0||Number(amount.toFixed(6))!==amount)throw Error("用量須大於零，最多六位小數");
+    if(amount>current.remaining)throw Error("容器剩餘量不足，請重新選擇容器");
+    if(!Number.isSafeInteger(at)||at<=0||at>Date.now()+60000||new Date(at).toLocaleDateString("sv-SE")<(current.opened_on??current.purchased_on))throw Error("使用時間須介於開封日至現在");
+    const remaining=Number((current.remaining-amount).toFixed(6));
+    await this.changeStock(current,"use",{remaining,state:remaining===0?"used":"open"},at);
   }
   async saveStockPosition(position:StockPosition, remove=false){
     if(position.workspace_owner_id!==this.owner())throw Error("帳號已切換");

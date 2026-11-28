@@ -1,5 +1,6 @@
 "use client";
 
+import { StockQuickActions } from "./StockQuickActions";
 import { useRef, useState, type FormEvent } from "react";
 import ModalDialog from "../../components/ModalDialog";
 import type { LifeRepository } from "./LifeRepository";
@@ -12,9 +13,10 @@ const format=(value:number)=>value.toLocaleString("zh-TW",{maximumFractionDigits
 const sum=(values:Map<string,number>)=>[...values].map(([unit,value])=>format(value)+" "+unit).join("、")||"無庫存";
 const stateLabel={sealed:"未開封",open:"使用中",used:"已用完",discarded:"已丟棄"};
 
-export function LifeInventory({item,stock,repo,onChange,onClose,onEdit}:{
- item:LifeItem;stock:StockData;repo:LifeRepository;onChange:()=>Promise<void>;onClose:()=>void;onEdit:()=>void;
+export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPreferences}:{
+ item:LifeItem;stock:StockData;repo:LifeRepository;onChange:()=>Promise<void>;onClose:()=>void;onEdit:()=>void;onPreferences:(prefs:import("./stockPreferences").StockPreferences)=>Promise<void>;
 }){
+ const history=useRef<HTMLDetailsElement>(null);
  const [receiving,setReceiving]=useState(false);
  const [selected,setSelected]=useState("");
  const [mode,setMode]=useState<"use"|"estimate"|"adjust"|"move">("use");
@@ -70,6 +72,7 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit}:{
    <div><dt>使用中用量</dt><dd>{sum(totals.opened)}</dd></div>
    <div><dt>剩餘總量</dt><dd>{sum(totals.volume)}</dd></div>
   </dl>
+  <StockQuickActions item={item} containers={containers} repo={repo} refresh={onChange} savePreferences={onPreferences} openHistory={()=>{if(history.current){history.current.open=true;history.current.scrollIntoView({block:"nearest"});}if(containers.some(row=>row.state==="open")){setSelected(containers.find(row=>row.state==="open")!.container_id);setMode("adjust");}}}/>
   {error&&<p role="alert" className="text-red-500">{error}</p>}
   <button className={control} onClick={()=>{receipt.current=crypto.randomUUID();setReceiving(true);}}>新增庫存</button>
   {receiving&&<form onSubmit={receive} className="grid gap-2 sm:grid-cols-2">
@@ -110,7 +113,7 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit}:{
     </form>}
    </div>)}
   </section>
-  <details>
+  <details ref={history}>
    <summary className="cursor-pointer">消耗與異動紀錄</summary>
    {[...stockUsage(events)].map(([unit,row])=>{
     const first=new Date(row.first).toLocaleDateString("sv-SE");

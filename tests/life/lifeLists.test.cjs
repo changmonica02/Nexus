@@ -41,6 +41,7 @@ create policy pages_read on pages for select using(owner_id=auth.uid());create p
   await pg.exec(fs.readFileSync("supabase/migrations/20261128030000_life_health_dose_slots.sql", "utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128040000_life_task_action_slots.sql", "utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128050000_life_list_inventory.sql", "utf8"));
+  await pg.exec(fs.readFileSync("supabase/migrations/20261128060000_life_list_stock_preferences.sql", "utf8"));
   await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
   return pg;
 }
@@ -994,5 +995,42 @@ test("100 selected edits commit atomically, stale writes cannot overwrite other 
     await pg.exec("set role authenticated");
     await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);
     assert.equal((await pg.query("select count(*)::int n from life_items")).rows[0].n,0);
+  }finally{a.db.close();b.db.close();await pg.close();}
+});
+
+test("stock shortcuts persist and stale or insufficient consumption leaves the journal intact", async()=>{
+  const {stockHeads}=require("../../src/features/life/inventory.ts");
+  const pg=await setup(),a=await device(),b=await device(),remote=client(pg);
+  try{
+    const repo=a.getLifeRepository(),l={...list(),configuration:{inventory:true}},i=item(l);
+    await repo.save("life_lists",l);await repo.save("life_items",i);
+    const [original]=(await repo.read()).life_items;
+    assert.equal(original.stock_preferences??null,null);
+    const prefs={shortcuts:[{amount:3,unit:"mL"},{amount:5,unit:"mL"}],container:null};
+    await repo.save("life_items",{...original,stock_preferences:prefs});
+    const date=new Date().toLocaleDateString("sv-SE");
+    await repo.receiveStock(i,"shortcut-lot",2,{capacity:20,unit:"mL",purchased_on:date,position_id:null,expiry:null,price:null,currency:null,note:""});
+    const [sealed]=stockHeads((await repo.readStock()).life_stock_events);
+    await assert.rejects(repo.consumeStock(sealed,3,"mL"),/使用中/);
+    await repo.changeStock(sealed,"open",{state:"open",opened_on:date});
+    const opened=stockHeads((await repo.readStock()).life_stock_events).find(row=>row.state==="open");
+    await assert.rejects(repo.consumeStock(opened,21,"mL"),/不足/);
+    await assert.rejects(repo.consumeStock(opened,3,"g"),/單位/);
+    const at=Date.now();
+    const result=await Promise.allSettled([repo.consumeStock(opened,3,"mL",at),repo.consumeStock(opened,3,"mL",at)]);
+    assert.equal(result.filter(row=>row.status==="fulfilled").length,1);
+    await flushWorkspace(remote,a.getWorkspacePersistence(),owner);
+    await pullWorkspace(remote,b.getWorkspacePersistence(),owner);
+    const second=b.getLifeRepository();
+    assert.deepEqual((await second.read()).life_items[0].stock_preferences,prefs);
+    const heads=stockHeads((await second.readStock()).life_stock_events);
+    assert.equal(heads.find(row=>row.state==="open").remaining,17);
+    assert.equal(heads.find(row=>row.state==="open").used_at,at);
+    assert.equal(heads.find(row=>row.state==="sealed").remaining,20);
+    const latest=(await second.read()).life_items[0];
+    await second.save("life_items",{...latest,stock_preferences:{...prefs,shortcuts:[null,prefs.shortcuts[1]]}});
+    await flushWorkspace(remote,b.getWorkspacePersistence(),owner);
+    await pullWorkspace(remote,a.getWorkspacePersistence(),owner);
+    assert.equal((await repo.read()).life_items[0].stock_preferences.shortcuts[0],null);
   }finally{a.db.close();b.db.close();await pg.close();}
 });

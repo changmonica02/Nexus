@@ -1,3 +1,4 @@
+import { validStockPreferences, type StockPreferences } from "./stockPreferences";
 import { isListConfiguration, type Formula, type ListConfiguration } from "./listConfiguration";
 /** Canonical records; views never own copies of items. */
 export const LIFE_STORES = ["life_lists", "life_categories", "life_items"] as const;
@@ -49,6 +50,7 @@ export interface LifeCategory extends Base {
   parent_id: string | null;
 }
 export interface LifeItem extends Base {
+  stock_preferences?: StockPreferences | null;
   list_id: string;
   category_id: string | null;
   schema_version: number;
@@ -165,6 +167,7 @@ export function validateLife(
     }
   }
   for (const item of data.life_items) {
+    if (item.stock_preferences != null && !validStockPreferences(item.stock_preferences)) throw Error("庫存偏好設定無效");
     const list = lists.get(item.list_id),
       category = item.category_id ? categories.get(item.category_id) : null;
     if (

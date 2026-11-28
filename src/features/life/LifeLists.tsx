@@ -205,14 +205,19 @@ export default function LifeLists({ storage, startCreating = false, initialListI
   const expiryAlerts=activeStock.flatMap(row=>{
     const item=visibleItems.get(row.item_id);
     const config=item&&listById.get(item.list_id)?.configuration;
-    if(!row.expiry||!item||!config?.inventory)return [];
+    if(!item||!config?.inventory)return [];
+    const days=item.stock_preferences?.afterOpeningDays;
+    const openedDeadline=row.opened_on&&days!==undefined?new Date(Date.parse(row.opened_on)+days*86400000).toISOString().slice(0,10):null;
+    const expiry=[row.expiry,openedDeadline].filter((date):date is string=>!!date).sort()[0];
+    if(!expiry)return [];
     const limit=new Date();limit.setDate(limit.getDate()+(config.expiryDays??7));
-    return row.expiry<=limit.toLocaleDateString("sv-SE")?[{id:row.id,item,detail:row.expiry+" 到期"}]:[];
+    return expiry<=limit.toLocaleDateString("sv-SE")?[{id:row.id,item,detail:expiry+" 到期"}]:[];
   }).sort((a,b)=>a.detail.localeCompare(b.detail));
   const lowStockAlerts=[...visibleItems.values()].flatMap(item=>{
     const config=listById.get(item.list_id)?.configuration;
     const held=heldByItem.get(item.id)??0;
-    return config?.inventory&&config.lowStock!==undefined&&held<=config.lowStock?[{id:item.id,item,detail:`庫存不足 · 剩餘 ${held} 個容器`}]:[];
+    const threshold=item.stock_preferences?.minimumContainers??config?.lowStock;
+    return config?.inventory&&threshold!==undefined&&held<=threshold?[{id:item.id,item,detail:`庫存不足 · 剩餘 ${held} 個容器`}]:[];
   });
   const attention=[...expiryAlerts,...lowStockAlerts];
   return (
@@ -371,7 +376,7 @@ export default function LifeLists({ storage, startCreating = false, initialListI
           </div>}
           <div className={selected&&list.configuration?.inventory?"grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]":"min-w-0"}>
           {selected&&list.configuration?.inventory&&<div className="min-w-0 xl:order-2">
-            <LifeInventory key={selected.id} item={selected} stock={stock} repo={repo} onChange={refreshStock} onClose={()=>setStockItem(undefined)} onEdit={()=>setEditor({type:"life_items",row:{...selected,schema_version:list.schema_version}})}/>
+            <LifeInventory key={selected.id} item={selected} stock={stock} repo={repo} onChange={refreshStock} onPreferences={async stock_preferences=>{await repo.save("life_items",{...selected,stock_preferences,updated_at:Date.now()});await refresh();}} onClose={()=>setStockItem(undefined)} onEdit={()=>setEditor({type:"life_items",row:{...selected,schema_version:list.schema_version}})}/>
           </div>}
           <div className="min-w-0"><Suspense fallback={<p role="status">{label("載入檢視…", "Loading views…")}</p>}>
             <LifeItemViews

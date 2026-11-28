@@ -5,7 +5,7 @@ export const stockActions=["purchase","open","use","estimate","adjust","move","d
 export type StockAction=typeof stockActions[number];
 export const stockLabel:Record<StockAction,string>={purchase:"入庫",open:"開封",use:"使用",estimate:"估算",adjust:"盤點調整",move:"移動",discard:"丟棄",undo:"復原"};
 export type StockEvent=LifeSyncBase & {
- item_id:string;container_id:string;lot_id:string;sequence:number;action:StockAction;
+ used_at?:number|null;item_id:string;container_id:string;lot_id:string;sequence:number;action:StockAction;
  capacity:number;remaining:number;unit:string;position_id:string|null;
  purchased_on:string;expiry:string|null;opened_on:string|null;state:"sealed"|"open"|"used"|"discarded";
  note:string;price:string|null;currency:string|null;
@@ -95,8 +95,9 @@ export function stockUsage(rows:StockEvent[]){
   if(!previous)continue;
   const unit=row.unit==="L"?"mL":row.unit==="kg"?"g":row.unit;
   const amount=(previous.remaining-row.remaining)*(unit===row.unit?1:1000);
-  const entry=totals.get(unit)??{used:0,count:0,first:row.created_at,last:row.created_at};
-  entry.used+=amount;entry.count++;entry.first=Math.min(entry.first,row.created_at);entry.last=Math.max(entry.last,row.created_at);
+  const time=row.used_at??row.created_at;
+  const entry=totals.get(unit)??{used:0,count:0,first:time,last:time};
+  entry.used+=amount;entry.count++;entry.first=Math.min(entry.first,time);entry.last=Math.max(entry.last,time);
   totals.set(unit,entry);
  }
  return totals;
