@@ -1,4 +1,5 @@
 "use client";
+import ListBatchEditor from "./ListBatchEditor";
 import type { ViewPreferences } from "./listViewModel";
 import { evaluateFormula, type SavedListView, type StatisticPreset } from "./listConfiguration";
 import LifeRecordSummary from "./LifeRecordSummary";
@@ -68,6 +69,7 @@ export default function LifeItemViews({
   saveStatistics,
   saveView,
   saveNamedViews,
+  saveBatch,
 }: {
   list: LifeList;
   items: LifeItem[];
@@ -80,6 +82,7 @@ export default function LifeItemViews({
   onBoardMove:(item:LifeItem,field:LifeField|undefined,value:string)=>void;
   onRemove: (item: LifeItem) => void;
   busy: boolean;
+  saveBatch:(items:LifeItem[])=>Promise<void>;
   saveNamedViews:(views:SavedListView[])=>Promise<void>;
   saveView:(view:ViewPreferences)=>Promise<void>;
   saveStatistics: (presets:StatisticPreset[])=>Promise<void>;
@@ -88,6 +91,12 @@ export default function LifeItemViews({
   const { language } = useLanguage(),
     label = (zh: string, en: string) => (language === "en" ? en : zh);
   const [prefs, update] = useListViewPreferences(viewPreferenceKey(owner, list.id));
+  const [selection,setSelection]=useState<Map<string,LifeItem>|null>(null);
+  const toggleSelection=(item:LifeItem)=>setSelection(previous=>{
+    const next=new Map(previous);
+    if(next.has(item.id))next.delete(item.id);else next.set(item.id,item);
+    return next;
+  });
   const [viewMessage,setViewMessage]=useState("");
   const [viewName,setViewName]=useState("");
   const [savingView,setSavingView]=useState(false);
@@ -208,6 +217,7 @@ export default function LifeItemViews({
     :renderValue(field,item);
   const actions = (item: LifeItem) => (
     <div className="flex flex-wrap gap-2">
+      {selection&&<label className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" aria-label={"選取 "+item.title} checked={selection.has(item.id)} onChange={()=>toggleSelection(item)}/>選取</label>}
       {onDetails&&<button className={button} onClick={()=>onDetails(item)}>庫存詳情</button>}
       <button className={button} onClick={() => onEdit(item)}>
         {label("編輯項目", "Edit item")}
@@ -236,6 +246,9 @@ export default function LifeItemViews({
   );
   return (
     <div className="min-w-0 space-y-3" data-life-item-views>
+      {selection?<><ListBatchEditor list={list} categories={categories} selected={[...selection.values()]} onSave={saveBatch} onCancel={()=>setSelection(null)}/>
+        <button className={button} onClick={()=>setSelection(new Map(table.getFilteredRowModel().flatRows.map(row=>[row.original.id,row.original] as const)))}>選取全部篩選結果</button>
+      </>:<button className={button} onClick={()=>setSelection(new Map())}>多選編輯</button>}
       <div className="flex flex-wrap gap-2" role="group" aria-label={label("清單檢視", "List views")}>
         {(["list", "cards", "table", "tree", "board"] as const).map((v, i) => (
           <button

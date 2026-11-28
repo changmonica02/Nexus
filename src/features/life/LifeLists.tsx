@@ -379,6 +379,10 @@ export default function LifeLists({ storage, startCreating = false, initialListI
               onCategoryChange={setCategoryId}
               list={list}
               items={items}
+              saveBatch={async rows=>{
+                await repo.importListItems(list,rows);
+                await refresh();
+              }}
               saveNamedViews={async(savedViews)=>{
                 await repo.save("life_lists",{...list,configuration:{...list.configuration,savedViews},updated_at:Date.now()});
                 await refresh();
