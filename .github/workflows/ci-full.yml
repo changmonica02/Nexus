@@ -46,10 +46,10 @@ jobs:
       - name: Install Playwright Chromium dependencies and browser (8 minute limit)
         timeout-minutes: 8
         run: |
-          # Keep signing keys and security sources; normalize the EC2 mirror in all runner formats.
+          # Keep signing keys and security sources; use official HTTPS mirrors after HTTP archive stalls.
           for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
             if test -f "$apt_source"; then
-              sudo sed -i -E 's#http://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' "$apt_source"
+              sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#g; s#http://(archive|security)\.ubuntu\.com/ubuntu/?#https://\1.ubuntu.com/ubuntu/#g' "$apt_source"
             fi
           done
           npx playwright install-deps chromium
@@ -103,10 +103,10 @@ jobs:
       - name: Install Playwright browser dependencies and browsers (8 minute limit)
         timeout-minutes: 8
         run: |
-          # Keep signing keys and security sources; normalize the EC2 mirror in all runner formats.
+          # Keep signing keys and security sources; use official HTTPS mirrors after HTTP archive stalls.
           for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
             if test -f "$apt_source"; then
-              sudo sed -i -E 's#http://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' "$apt_source"
+              sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#g; s#http://(archive|security)\.ubuntu\.com/ubuntu/?#https://\1.ubuntu.com/ubuntu/#g' "$apt_source"
             fi
           done
           npx playwright install-deps chromium webkit
@@ -172,10 +172,10 @@ jobs:
       - name: Install Playwright browser dependencies and browsers (8 minute limit)
         timeout-minutes: 8
         run: |
-          # Keep signing keys and security sources; normalize the EC2 mirror in all runner formats.
+          # Keep signing keys and security sources; use official HTTPS mirrors after HTTP archive stalls.
           for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
             if test -f "$apt_source"; then
-              sudo sed -i -E 's#http://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' "$apt_source"
+              sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#g; s#http://(archive|security)\.ubuntu\.com/ubuntu/?#https://\1.ubuntu.com/ubuntu/#g' "$apt_source"
             fi
           done
           npx playwright install-deps chromium webkit
@@ -284,10 +284,10 @@ jobs:
       - name: Install Playwright browser dependencies and browsers (8 minute limit)
         timeout-minutes: 8
         run: |
-          # Keep signing keys and security sources; normalize the EC2 mirror in all runner formats.
+          # Keep signing keys and security sources; use official HTTPS mirrors after HTTP archive stalls.
           for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
             if test -f "$apt_source"; then
-              sudo sed -i -E 's#http://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' "$apt_source"
+              sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#g; s#http://(archive|security)\.ubuntu\.com/ubuntu/?#https://\1.ubuntu.com/ubuntu/#g' "$apt_source"
             fi
           done
           npx playwright install-deps chromium webkit
@@ -328,10 +328,10 @@ jobs:
       - name: Install Playwright browser dependencies and browsers (8 minute limit)
         timeout-minutes: 8
         run: |
-          # Keep signing keys and security sources; normalize the EC2 mirror in all runner formats.
+          # Keep signing keys and security sources; use official HTTPS mirrors after HTTP archive stalls.
           for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
             if test -f "$apt_source"; then
-              sudo sed -i -E 's#http://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' "$apt_source"
+              sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#g; s#http://(archive|security)\.ubuntu\.com/ubuntu/?#https://\1.ubuntu.com/ubuntu/#g' "$apt_source"
             fi
           done
           npx playwright install-deps chromium webkit
@@ -398,10 +398,10 @@ jobs:
         timeout-minutes: 8
         run: |
           if node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode browser --has-tests; then
-            # Keep signing keys and security sources; normalize the EC2 mirror in all runner formats.
+            # Keep signing keys and security sources; use official HTTPS mirrors after HTTP archive stalls.
             for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
               if test -f "$apt_source"; then
-                sudo sed -i -E 's#http://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#http://archive.ubuntu.com/ubuntu/#g' "$apt_source"
+                sudo sed -i -E 's#https?://[a-z0-9.-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?#https://archive.ubuntu.com/ubuntu/#g; s#http://(archive|security)\.ubuntu\.com/ubuntu/?#https://\1.ubuntu.com/ubuntu/#g' "$apt_source"
               fi
             done
             npx playwright install-deps chromium
