@@ -70,6 +70,7 @@ export default function LifeItemViews({
   saveView,
   saveNamedViews,
   saveBatch,
+  movePanel,
 }: {
   list: LifeList;
   items: LifeItem[];
@@ -82,6 +83,7 @@ export default function LifeItemViews({
   onBoardMove:(item:LifeItem,field:LifeField|undefined,value:string)=>void;
   onRemove: (item: LifeItem) => void;
   busy: boolean;
+  movePanel:(items:LifeItem[],clear:()=>void)=>ReactNode;
   saveBatch:(items:LifeItem[])=>Promise<void>;
   saveNamedViews:(views:SavedListView[])=>Promise<void>;
   saveView:(view:ViewPreferences)=>Promise<void>;
@@ -247,6 +249,7 @@ export default function LifeItemViews({
   return (
     <div className="min-w-0 space-y-3" data-life-item-views>
       {selection?<><ListBatchEditor list={list} categories={categories} selected={[...selection.values()]} onSave={saveBatch} onCancel={()=>setSelection(null)}/>
+        {movePanel([...selection.values()],()=>setSelection(null))}
         <button className={button} onClick={()=>setSelection(new Map(table.getFilteredRowModel().flatRows.map(row=>[row.original.id,row.original] as const)))}>選取全部篩選結果</button>
       </>:<button className={button} onClick={()=>setSelection(new Map())}>多選編輯</button>}
       <div className="flex flex-wrap gap-2" role="group" aria-label={label("清單檢視", "List views")}>

@@ -24,13 +24,14 @@ export type EntityType = "pages" | "attachments" | LifeStore | LifeSyncStore;
 export type WorkspaceRecord = Page | Attachment | LifeRecord | DashboardRecord | ScheduleEvent | Habit | FinanceRecord | TimerResult | HealthRecord | AutomationRunRecord | TaskExecution | StockEvent | StockPosition;
 export type OperationKind = "save" | "soft_delete" | "restore" | "hard_delete" | "binary";
 export type WorkspaceChange = { type: EntityType; kind: OperationKind; value: WorkspaceRecord; data?: string; blob?: Blob;
-  createOnce?: boolean; automationField?:"title"|"priority"|"completed" };
+  moveFromList?:string; createOnce?: boolean; automationField?:"title"|"priority"|"completed" };
 export interface WorkspaceOperation {
   id: string;
   entity_type: EntityType;
   entity_id: string;
   kind: OperationKind;
   expected_revision: number;
+  move_from_list?:string;
   value?: WorkspaceRecord;
   automation_field?:"title"|"priority"|"completed";
   data?: string;
@@ -194,7 +195,16 @@ export class WorkspacePersistence {
         if (LIFE_STORES.includes(type as LifeStore)) {
           if(!["save","soft_delete","restore"].includes(kind))throw Error("不支援的清單操作");
           if (old && (value as LifeRecord).revision !== (old as LifeRecord).revision) throw Error('清單版本已變更，請重新載入後重試');
-          if (old && 'list_id' in old && 'list_id' in value && old.list_id !== value.list_id) throw Error('不可跨清單移動');
+          if (old && 'list_id' in old && 'list_id' in value && old.list_id !== value.list_id) {
+            if(type!=="life_items"||kind!=="save"||change.moveFromList!==old.list_id)throw Error("不可跨清單移動");
+            const target=await tx.objectStore("life_lists").get(value.list_id);
+            if(!target||target.workspace_owner_id!==owner)throw Error("目的清單無效");
+            if(!target.configuration?.inventory){
+              const journal=tx.objectStore("life_stock_events");
+              const hasStock=journal.indexNames.contains("by_item")?await journal.index("by_item").count(value.id)>0:(await journal.getAll()).some(row=>row.item_id===value.id);
+              if(hasStock)throw Error("目的清單須先啟用庫存，才能保留容器與歷史");
+            }
+          }
           if (type === 'life_lists' && old) validateFieldChange(old as LifeList,value as LifeList,await tx.objectStore('life_items').getAll() as LifeItem[]);
           if (type === 'life_items' && kind === 'save') {
             const list=await tx.objectStore('life_lists').get((value as LifeItem).list_id);
@@ -219,6 +229,7 @@ export class WorkspacePersistence {
         const revision = previous ? previous.expected_revision + 1 : meta?.revision ?? (old ? ("revision" in old ? old.revision ?? 1 : 1) : 0);
         const op: WorkspaceOperation = { id: crypto.randomUUID(), entity_type: type, entity_id: value.id, kind, expected_revision: revision };
         if (kind === "save") op.value = value;
+        if(change.moveFromList)op.move_from_list=change.moveFromList;
         if(change.automationField)op.automation_field=change.automationField;
         if (kind === "binary") op.data = change.data;
         operations.push(op);

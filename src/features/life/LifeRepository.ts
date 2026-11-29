@@ -1,3 +1,4 @@
+import {prepareListMove} from "./listMove";
 import { purchasedCount, validateReplenishment, type Replenishment, type PurchaseReceipt } from "./replenishment";
 import { emptyStock, stockId, type StockData, type StockEvent, type StockPosition } from "./inventory";
 import type { TaskLink } from "./taskLink";
@@ -588,6 +589,17 @@ export class LifeRepository {
     if(owner!==list.workspace_owner_id||items.some(item=>item.workspace_owner_id!==owner||item.list_id!==list.id))throw Error("帳號或清單已切換");
     const local=new WorkspacePersistence(this.db);
     await local.mutate(owner,items.map(value=>({type:"life_items",kind:"save",value})),[{type:"life_lists",id:list.id,revision:list.revision}]);
+  }
+  async transferItems(source:LifeList,target:LifeList,items:LifeItem[],mapping:Record<string,string>,category:string|null,copy:boolean){
+    const owner=this.owner();
+    if(owner!==source.workspace_owner_id)throw Error("帳號已切換");
+    const plan=prepareListMove(source,target,items,mapping,category,copy);
+    const changes:WorkspaceChange[]=plan.list!==target?[{type:"life_lists",kind:"save",value:plan.list}]:[];
+    for(const row of plan.rows)changes.push({type:"life_items",kind:"save",value:row,moveFromList:copy?undefined:source.id});
+    await new WorkspacePersistence(this.db).mutate(owner,changes,[
+      {type:"life_lists",id:source.id,revision:source.revision},{type:"life_lists",id:target.id,revision:target.revision},
+      ...items.map(item=>({type:"life_items" as const,id:item.id,revision:item.revision})),
+    ]);
   }
   async convertField(list:LifeList,fieldId:string,target:"text"|"number",items:LifeItem[]) {
     const owner=this.owner();

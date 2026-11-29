@@ -43,6 +43,7 @@ create policy pages_read on pages for select using(owner_id=auth.uid());create p
   await pg.exec(fs.readFileSync("supabase/migrations/20261128050000_life_list_inventory.sql", "utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128060000_life_list_stock_preferences.sql", "utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128070000_life_list_replenishment.sql","utf8"));
+  await pg.exec(fs.readFileSync("supabase/migrations/20261128080000_life_list_transfers.sql","utf8"));
   await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
   return pg;
 }
@@ -1069,4 +1070,28 @@ test("partial purchases link independent stock lots, cancel untouched receipts a
     assert.deepEqual(received.replenishment.reversals,[second.id]);
     assert.equal((await pg.query("select count(*)::int n from life_stock_events where shopping_id=$1 and action='discard'",[received.id])).rows[0].n,2);
   }finally{a.db.close();b.db.close();await pg.close();}
+});
+
+test("moving an item keeps its container; copying the item does not duplicate stock",async()=>{
+ const {defaultMapping}=require("../../src/features/life/listMove.ts");
+ const pg=await setup(),a=await device(),b=await device(),remote=client(pg);
+ try{
+  const repo=a.getLifeRepository(),s={...list("A"),configuration:{inventory:true}},t={...list("B"),fields:[],configuration:{inventory:true}};
+  await repo.save("life_lists",s);await repo.save("life_lists",t);await repo.save("life_items",item(s));
+  let data=await repo.read();
+  const source=data.life_lists.find(row=>row.id===s.id),target=data.life_lists.find(row=>row.id===t.id),original=data.life_items[0];
+  await repo.receiveStock(original,"move-lot",1,{capacity:5,unit:"件",position_id:null,purchased_on:"2026-11-28",expiry:null,price:null,currency:null,note:""});
+  await repo.transferItems(source,target,[original],defaultMapping(source,target),null,false);
+  await flushWorkspace(remote,a.getWorkspacePersistence(),owner);
+  await pullWorkspace(remote,b.getWorkspacePersistence(),owner);
+  data=await b.getLifeRepository().read();
+  const moved=data.life_items.find(row=>row.id===original.id);
+  assert.equal(moved.list_id,t.id);assert.equal(moved.values.text,"kept");
+  assert.equal((await b.getLifeRepository().readStock()).life_stock_events[0].item_id,moved.id);
+  const from=data.life_lists.find(row=>row.id===t.id);
+  await b.getLifeRepository().transferItems(from,source,[moved],defaultMapping(from,source),null,true);
+  await flushWorkspace(remote,b.getWorkspacePersistence(),owner);
+  assert.equal((await pg.query("select count(*)::int n from life_items")).rows[0].n,2);
+  assert.equal((await pg.query("select count(*)::int n from life_stock_events")).rows[0].n,1);
+ }finally{a.db.close();b.db.close();await pg.close();}
 });

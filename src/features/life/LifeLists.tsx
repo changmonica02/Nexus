@@ -1,5 +1,6 @@
 "use client";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
+import { ListMovePanel } from "./ListMovePanel";
 import { AddReplenishment, PurchaseItem } from "./ListPurchases";
 import { LifeInventory, StockPositions } from "./LifeInventory";
 import { listCsv, listJson, previewListCsv } from "./listTransfer";
@@ -387,6 +388,7 @@ export default function LifeLists({ storage, startCreating = false, initialListI
               onCategoryChange={setCategoryId}
               list={list}
               items={items}
+              movePanel={(rows,clear)=><ListMovePanel source={list} targets={visibleLists} categories={data.life_categories} items={rows} repo={repo} done={async()=>{await refresh();clear();}}/>}
               saveBatch={async rows=>{
                 await repo.importListItems(list,rows);
                 await refresh();
