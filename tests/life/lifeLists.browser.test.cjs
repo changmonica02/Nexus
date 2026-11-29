@@ -377,6 +377,7 @@ test(
       const original=beforeTransfer.data.life_items.find(row=>row.title==="保濕乳液"&&!row.replenishment);
       const sourceList=original.list_id;
       const destination=beforeTransfer.data.life_lists.find(row=>row.title==="旅行保養品");
+      let destinationItemIds=[];
       for(const [mode,label] of [["copy","複製"],["move","搬移"]]){
         await page.getByRole("button",{name:"多選編輯"}).click();
         await page.getByRole("button",{name:"選取全部篩選結果"}).click();
@@ -392,12 +393,18 @@ test(
         assert.equal(after.data.life_items.find(row=>row.id===original.id).list_id,mode==="copy"?sourceList:destination.id);
         const copies=after.data.life_items.filter(row=>row.list_id===destination.id&&row.title===original.title);
         assert.equal(copies.length,mode==="copy"?1:2);
+        destinationItemIds=copies.map(row=>row.id).sort();
         assert.ok(Object.values(copies.find(row=>row.id!==original.id).values).includes("測試品牌"));
       }
       await page.reload();
       await open();
       await page.getByRole("button",{name:"旅行保養品",exact:true}).click();
-      assert.equal(await page.getByRole("heading",{name:"保濕乳液",exact:true}).count(),2);
+      const restoredItems=page.locator('[data-life-item]');
+      await restoredItems.nth(1).waitFor();
+      assert.equal(await restoredItems.count(),2);
+      assert.deepEqual((await restoredItems.evaluateAll(rows=>rows.map(row=>row.dataset.lifeItem))).sort(),destinationItemIds);
+      const restoredStock=await page.evaluate(()=>window.lifeStorage.getLifeRepository().readStock());
+      assert.deepEqual(restoredStock,beforeTransfer.stock);
       assert.deepEqual(errors, []);
       await context.close();
     } finally {
