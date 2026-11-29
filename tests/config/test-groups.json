@@ -159,6 +159,7 @@
       "tests/creation/score.test.cjs"
     ],
     "life": [
+      "tests/life/calendarRefinement.test.cjs",
       "tests/life/lifeAutomation.browser.test.cjs",
       "tests/life/lifeDashboard.browser.test.cjs",
       "tests/life/lifeDashboard.test.cjs",
@@ -171,9 +172,12 @@
       "tests/life/lifeSensitive.browser.test.cjs",
       "tests/life/lifeStorage.test.cjs",
       "tests/life/lifeTime.test.cjs",
+      "tests/life/lifeUpgrade.test.cjs",
       "tests/life/lifeUx.browser.test.cjs",
       "tests/life/lifeViews.browser.test.cjs",
       "tests/life/lifeViews.test.cjs",
+      "tests/life/listBatchFields.test.cjs",
+      "tests/life/taskPlan.test.cjs",
       "tests/life/todoCalendar.test.cjs"
     ],
     "workspace": [
