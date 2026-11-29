@@ -37,3 +37,18 @@ test('empty changed-file input is an error',()=>{
  assert.throws(()=>selectFastTests([]),/No changed/);
  assert.throws(()=>selectFastTests(['']),/Invalid path/);
 });
+
+test('Life calendar, migration, batch and task tests stay in Life and execute when changed',()=>{
+ const files=[
+  'tests/life/calendarRefinement.test.cjs',
+  'tests/life/lifeUpgrade.test.cjs',
+  'tests/life/listBatchFields.test.cjs',
+  'tests/life/taskPlan.test.cjs'
+ ];
+ for(const file of files){
+  const plan=selectFastTests([file,file]);
+  assert.deepEqual(plan.groups,['life'],file);
+  assert.equal(plan.expanded,false,file);
+  assert.equal(plan.node.filter(p=>p===file).length,1,file);
+ }
+});
