@@ -342,6 +342,37 @@ test(
       await save();
       await page.getByRole("button",{name:"旅行保養品",exact:true}).click();
       await page.getByText("沒有符合的項目。",{exact:true}).waitFor();
+      // Exercise transfers through the actual UI and persisted repository state.
+      await page.getByRole("button",{name:"返回我的清單",exact:true}).click();
+      await page.getByRole("button",{name:"消耗品管理",exact:true}).click();
+      const beforeTransfer=await page.evaluate(async()=>{
+        const r=window.lifeStorage.getLifeRepository();
+        return {data:await r.read(),stock:await r.readStock()};
+      });
+      const original=beforeTransfer.data.life_items.find(row=>row.title==="保濕乳液"&&!row.replenishment);
+      const sourceList=original.list_id;
+      const destination=beforeTransfer.data.life_lists.find(row=>row.title==="旅行保養品");
+      for(const [mode,label] of [["copy","複製"],["move","搬移"]]){
+        await page.getByRole("button",{name:"多選編輯"}).click();
+        await page.getByRole("button",{name:"選取全部篩選結果"}).click();
+        await page.getByText("跨清單搬移或複製",{exact:true}).click();
+        await page.getByLabel("搬移或複製",{exact:true}).selectOption(mode);
+        await page.getByLabel("目的清單",{exact:true}).selectOption(destination.id);
+        await page.getByRole("button",{name:`確認${label} 1 項`,exact:true}).click();
+        await page.getByRole("form",{name:"批次編輯"}).waitFor({state:"hidden"});
+        const after=await page.evaluate(async()=>{
+          const r=window.lifeStorage.getLifeRepository();return {data:await r.read(),stock:await r.readStock()};
+        });
+        assert.deepEqual(after.stock,beforeTransfer.stock);
+        assert.equal(after.data.life_items.find(row=>row.id===original.id).list_id,mode==="copy"?sourceList:destination.id);
+        const copies=after.data.life_items.filter(row=>row.list_id===destination.id&&row.title===original.title);
+        assert.equal(copies.length,mode==="copy"?1:2);
+        assert.ok(Object.values(copies.find(row=>row.id!==original.id).values).includes("測試品牌"));
+      }
+      await page.reload();
+      await open();
+      await page.getByRole("button",{name:"旅行保養品",exact:true}).click();
+      assert.equal(await page.getByRole("heading",{name:"保濕乳液",exact:true}).count(),2);
       assert.deepEqual(errors, []);
       await context.close();
     } finally {
