@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "../../lib/confirmDialog";
 import { useRef, useState, type FormEvent } from "react";
 import type { LifeItem, LifeList } from "./lists";
 import type { LifeRepository } from "./LifeRepository";
@@ -53,7 +54,7 @@ export function PurchaseItem({item,source,positions,repo,refresh}:{item:LifeItem
   {request.note&&<p>{request.note}</p>}
   {!request.cancelled&&remaining>0&&<div className="flex flex-wrap gap-2">
    <button className={control} disabled={busy||!source} onClick={()=>setOpen(!open)}>確認購入</button>
-   <button className={control} disabled={busy} onClick={()=>{if(window.confirm("取消尚待購入的數量？"))void run(()=>repo.save("life_items",{...item,replenishment:{...request,cancelled:true}}));}}>取消剩餘需求</button>
+   <button className={control} disabled={busy} onClick={async()=>{if(await confirmDialog({title:"取消剩餘需求",message:"取消尚待購入的數量？",confirmLabel:"取消需求",danger:true}))void run(()=>repo.save("life_items",{...item,replenishment:{...request,cancelled:true}}));}}>取消剩餘需求</button>
   </div>}
   {!request.cancelled&&<details><summary>調整待購入數量</summary><form className="flex gap-2" onSubmit={event=>{
    event.preventDefault();const quantity=Number(new FormData(event.currentTarget).get("remaining"));
@@ -73,7 +74,7 @@ export function PurchaseItem({item,source,positions,repo,refresh}:{item:LifeItem
   </form>}
   {request.receipts.map(row=><div key={row.id} className="flex flex-wrap items-center gap-2 text-sm">
    <span>{row.date} · {row.quantity} {request.unit}{row.price!==null&&" · "+row.price+" "+row.currency}{request.reversals?.includes(row.id)?" · 已撤銷":row.stocked?" · 已入庫":" · 已購入"}</span>
-   {!request.reversals?.includes(row.id)&&<button className={control} disabled={busy} onClick={()=>{if(window.confirm("撤銷這筆購入？已開封、使用或移動的批次須由容器盤點修正。"))void run(()=>repo.reversePurchase(item,row));}}>撤銷購入</button>}
+   {!request.reversals?.includes(row.id)&&<button className={control} disabled={busy} onClick={async()=>{if(await confirmDialog({title:"撤銷購入",message:"撤銷這筆購入？已開封、使用或移動的批次須由容器盤點修正。",confirmLabel:"撤銷購入",danger:true}))void run(()=>repo.reversePurchase(item,row));}}>撤銷購入</button>}
   </div>)}
   {error&&<p role="alert">{error}</p>}
  </section>;

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "../../lib/confirmDialog";
 
 import { StockQuickActions } from "./StockQuickActions";
 import { useRef, useState, type FormEvent } from "react";
@@ -98,7 +99,7 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
      {row.state==="open"&&<button className={control} onClick={()=>{setMode("use");setSelected(row.container_id);}}>紀錄用量</button>}
      {["sealed","open"].includes(row.state)&&<>
       <button className={control} onClick={()=>{setMode("move");setSelected(row.container_id);}}>移動</button>
-      <button className={control} disabled={busy} onClick={()=>{if(window.confirm("確定丟棄這個容器？"))void run(()=>repo.changeStock(row,"discard",{remaining:0,state:"discarded"}));}}>丟棄</button>
+      <button className={control} disabled={busy} onClick={async()=>{if(await confirmDialog({title:"丟棄容器",message:"確定丟棄這個容器？",confirmLabel:"丟棄",danger:true}))void run(()=>repo.changeStock(row,"discard",{remaining:0,state:"discarded"}));}}>丟棄</button>
      </>}
      {row.sequence>1&&row.action!=="undo"&&<button className={control} disabled={busy} onClick={()=>void run(()=>repo.changeStock(row,"undo"))}>復原末筆異動</button>}
     </div>
@@ -171,7 +172,7 @@ export function StockPositions({stock,owner,repo,onChange,onClose}:{
     <div key={row.id} className="flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] pt-2">
      <span className="min-w-0 flex-1 break-words">{path} · {stocked.filter(event=>event.position_id===row.id).length} 個容器</span>
      <button className={control} onClick={()=>setDraft(row)}>編輯</button>
-     <button className={control} onClick={()=>{if(window.confirm("確定刪除這個位置？"))void save(row,true);}}>刪除</button>
+     <button className={control} onClick={async()=>{if(await confirmDialog({title:"刪除位置",message:"確定刪除這個位置？",confirmLabel:"刪除",danger:true}))void save(row,true);}}>刪除</button>
     </div>)}
   </div>
  </ModalDialog>;

@@ -253,6 +253,12 @@ test(
       await detail.getByRole("button",{name:"確認入庫"}).click();
       await detail.getByText("600 mL",{exact:true}).waitFor();
       await screenshot("08-stock-containers");
+      await detail.getByRole("button",{name:"丟棄",exact:true}).first().click();
+      const discardConfirm=page.getByRole("dialog",{name:"丟棄容器",exact:true});
+      await discardConfirm.getByRole("button",{name:"取消",exact:true}).click();
+      await discardConfirm.waitFor({state:"hidden"});
+      await detail.getByText("600 mL",{exact:true}).waitFor();
+
       await detail.getByRole("button",{name:"開封",exact:true}).first().click();
       await detail.getByRole("button",{name:"手動消耗"}).waitFor();
       assert.equal(await detail.getByText("－自訂",{exact:true}).count(),2);
@@ -300,12 +306,25 @@ test(
       await page.getByRole("button",{name:"建立補貨需求"}).waitFor({state:"hidden"});
       await page.getByRole("button",{name:"返回我的清單"}).click();
       await page.getByRole("button",{name:"保養品",exact:true}).click();
+      await page.getByRole("button",{name:"取消剩餘需求",exact:true}).click();
+      const cancelRestock=page.getByRole("dialog",{name:"取消剩餘需求",exact:true});
+      await cancelRestock.getByRole("button",{name:"取消",exact:true}).click();
+      await cancelRestock.waitFor({state:"hidden"});
+      await page.getByRole("heading",{name:"保濕乳液 · 待購入",exact:true}).waitFor();
       for (const [count,status,shot] of [["1","部分購入","22-partial-purchase"],["2","已購齊","23-purchased"]]){
         await page.getByRole("button",{name:"確認購入",exact:true}).click();
         await page.getByLabel("本次購入數量").fill(count);
         await page.getByRole("button",{name:"儲存購入",exact:true}).click();
         await page.getByRole("heading",{name:"保濕乳液 · "+status}).waitFor();
         await screenshot(shot);
+        if(count==="1"){
+          await page.getByRole("button",{name:"撤銷購入",exact:true}).click();
+          const reverseConfirm=page.getByRole("dialog",{name:"撤銷購入",exact:true});
+          await reverseConfirm.getByRole("button",{name:"取消",exact:true}).click();
+          await reverseConfirm.waitFor({state:"hidden"});
+          await page.getByRole("heading",{name:"保濕乳液 · 部分購入",exact:true}).waitFor();
+        }
+
       }
       await page.getByRole("button",{name:"返回我的清單"}).click();
       await page.getByRole("button",{name:/保濕乳液.*到期/}).first().waitFor();
@@ -317,6 +336,12 @@ test(
       await positions.getByRole("button",{name:"儲存",exact:true}).click();
       await positions.getByText(/浴室/).waitFor();
       await screenshot("12-positions");
+      await positions.getByRole("button",{name:"刪除",exact:true}).click();
+      const deletePosition=page.getByRole("dialog",{name:"刪除位置",exact:true});
+      await deletePosition.getByRole("button",{name:"取消",exact:true}).click();
+      await deletePosition.waitFor({state:"hidden"});
+      await positions.getByText(/浴室/).waitFor();
+
       await positions.getByRole("button",{name:"關閉",exact:true}).click();
       await page.getByRole("button",{name:/保濕乳液.*到期/}).first().click();
       await detail.getByRole("heading",{name:"保濕乳液"}).waitFor();
