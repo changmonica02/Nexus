@@ -312,7 +312,11 @@ test('IndexedDB v6 upgrade retains legacy cache without inventing upload operati
   const adapter = new IndexedDBAdapter();
   try {
     await adapter.init(); adapter.setWorkspaceOwner(owner);
-    assert.equal(adapter.db.version, 13);
+    assert.equal(adapter.db.version, 15);
+    for(const name of ['life_task_executions','life_stock_positions','life_stock_events']){
+      assert.ok(adapter.db.objectStoreNames.contains(name),name);
+      assert.equal(await adapter.db.count(name),0,name+' starts empty');
+    }
     assert.ok(adapter.db.objectStoreNames.contains("life_automation_runs"));
     assert.equal((await adapter.getPage('page-a')).title, 'page-a');
     assert.deepEqual(await adapter.getWorkspacePersistence().pending(owner), []);
