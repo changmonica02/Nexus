@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import ModalDialog from "../../../components/ModalDialog";
 import { control, surface } from "../dashboard/styles";
+import CategoryAppearanceFields from "../CategoryAppearanceFields";
 import type { LifeRepository } from "../LifeRepository";
 import { categoryColor, categoryIcons, categoryReferences } from "./categories";
 import { financeRow, preferencesId, type FinanceCategory, type FinancePayloads, type FinanceRecord } from "./model";
@@ -105,10 +106,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         <h4 className="font-semibold">編輯分類</h4>
         <label className="grid gap-1">名稱<input className={control} required maxLength={160} value={draft.name} disabled={busy}
           onChange={event => setDraft({ ...draft, name: event.target.value })}/></label>
-        <label className="grid gap-1">圖示<select className={control} value={draft.icon} disabled={busy}
-          onChange={event => setDraft({ ...draft, icon: event.target.value })}>{categoryIcons.map(icon => <option key={icon}>{icon}</option>)}</select></label>
-        <label className="grid gap-1">顏色<input type="color" value={draft.color} disabled={busy}
-          onChange={event => setDraft({ ...draft, color: event.target.value })}/></label>
+        <CategoryAppearanceFields icon={draft.icon} color={draft.color} disabled={busy} onChange={patch=>setDraft({ ...draft, ...patch })}/>
         {problem && <p role="alert">{problem}</p>}
         <div className="flex gap-2">
           <button className={control} disabled={busy}>儲存</button>

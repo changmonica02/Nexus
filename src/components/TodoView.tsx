@@ -408,7 +408,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
      {repository&&eventEditor&&(eventEditor.milestone
       ?<MilestoneForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>
       :<ScheduleForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>)}
-     {state.tab==='health'&&repository?<HealthWorkspace key={JSON.stringify([healthFocus,healthOccurrence,healthTask])} rows={health} owner={owner} day={healthOccurrence?.day??localDateInput(selected)} plannedTime={healthOccurrence?.time} taskFocus={healthTask} planExercise={tasksHidden?undefined:day=>{
+     {state.tab==='health'&&repository?<HealthWorkspace key={JSON.stringify([owner,healthFocus,healthOccurrence,healthTask])} rows={health} owner={owner} day={healthOccurrence?.day??(healthFocus||healthTask?localDateInput(selected):todayInput)} plannedTime={healthOccurrence?.time} taskFocus={healthTask} planExercise={tasksHidden?undefined:day=>{
       const date=new Date(day+'T00:00:00');setNewTask('tracked');
       change({tab:'calendar',calendarManager:undefined,date:date.getTime(),month:new Date(date.getFullYear(),date.getMonth(),1).getTime(),scroll:0});
      }} tasks={tasksHidden?[]:todos} habits={habitsHidden?[]:trackedReferences} repository={repository} taskOpen={open} focused={healthFocus}/>:state.tab==='finance'&&repository?<FinanceWorkspace key={(financeFocus??'finance')+':'+(financeDate??'')} requested={financeTab} focusId={financeFocus} focusDate={financeDate}

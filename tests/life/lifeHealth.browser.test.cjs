@@ -55,10 +55,12 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
         throw new Error(error.message+"\n"+await dialog.innerText());
       });
     };
+    await nav("身體");
     await enter("新增身體數據",async dialog=>{
       await dialog.getByLabel("身高（cm）").fill("170");
       await dialog.getByLabel("體重（kg）").fill("65");
     });
+    await nav("總覽");
     await enter("新增飲水",async dialog=>dialog.getByLabel("容量（ml）").fill("500"));
     await enter("新增睡眠",async()=>{});
     await nav("活動與休息");
@@ -131,12 +133,12 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await nav("分析");
     await page.getByRole("combobox",{name:"統計期間"}).selectOption("90");
     await page.getByLabel("趨勢指標").selectOption("sleep");
-    await page.getByText("檢視每日數值",{exact:true}).click();
+    await page.getByText("檢視每週數值",{exact:true}).click();
     assert.equal(await page.getByText(/ · 8$/).count(),1);
     await page.getByRole("combobox",{name:"統計期間"}).selectOption("0");
     await page.getByLabel("開始日期",{exact:true}).fill(original);
     await page.getByLabel("結束日期",{exact:true}).fill(original);
-    await page.getByText("8 小時",{exact:true}).first().waitFor();
+    await page.getByText("平均睡眠 8 小時",{exact:true}).waitFor();
     await nav("飲食");
     await enter("新增常用食品",async dialog=>{
       await dialog.getByLabel("名稱",{exact:true}).fill("燕麥豆漿");
@@ -207,6 +209,7 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     assert.equal(await page.getByText(/傍晚散步/).count(),0);
     await navigateLife(page, "健康管理");
     await page.getByRole("button",{name:"隱私與資料",exact:true}).click();
+    await page.getByRole("button",{name:"管理日曆與任務整合",exact:true}).click();
     await page.getByRole("checkbox",{name:"在行事曆顯示運動"}).click();
     await page.getByRole("checkbox",{name:"在行事曆顯示運動",checked:true}).waitFor();
     await navigateLife(page, "日曆");
@@ -266,7 +269,32 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await occurrence.getByText(/1 \/ 1/).waitFor();
     assert.equal(await page.evaluate(async()=> (await window.lifeStorage.getLifeRepository().readFinance())
       .filter(row=>row.kind==="transaction"&&row.payload.taskOccurrence).length),1);
+    await occurrence.getByRole("button",{name:"關閉",exact:true}).click();
 
+    await navigateLife(page,"健康管理");
+    await nav("活動與休息");
+    await page.getByRole("button",{name:"記錄活動摘要",exact:true}).click();
+    const activity=page.getByRole("dialog",{name:"新增活動摘要",exact:true});
+    await activity.getByLabel("步數",{exact:true}).fill("0");
+    await activity.getByLabel("活動距離（km）",{exact:true}).fill("4");
+    await activity.getByRole("button",{name:"儲存",exact:true}).click();
+    await activity.waitFor({state:"hidden"});
+    await page.getByText("0 步",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"運動",exact:true}).click();
+    await page.getByRole("button",{name:"新增",exact:true}).click();
+    await page.getByRole("button",{name:"新增運動紀錄",exact:true}).click();
+    const dynamic=page.getByRole("dialog",{name:"新增運動紀錄",exact:true});
+    assert.equal(await dynamic.getByLabel("實際分鐘").inputValue(),"");
+    await dynamic.getByLabel("運動類型").selectOption("跑步");
+    await dynamic.getByLabel("配速（分鐘／公里）").waitFor();
+    assert.equal(await dynamic.getByLabel("泳姿").count(),0);
+    await dynamic.getByRole("button",{name:"取消",exact:true}).click();
+    await page.getByRole("button",{name:"繼續編輯",exact:true}).click();
+    await dynamic.getByLabel("名稱",{exact:true}).fill("晚間跑步");
+    await dynamic.getByLabel("實際分鐘").fill("18");
+    await dynamic.getByRole("button",{name:"儲存",exact:true}).click();
+    await dynamic.waitFor({state:"hidden"});
+    await page.getByRole("button",{name:"晚間跑步",exact:true}).waitFor();
     assert.deepEqual(errors,[]);
   } finally {
     await browser?.close();

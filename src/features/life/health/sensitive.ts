@@ -6,7 +6,7 @@ const dayMs = 86400000;
 export const dayDistance = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / dayMs;
 
 export function cycleSummary(rows: HealthRecord[]) {
-  const records = rows.filter(row => row.kind === "cycle").sort((a,b)=>str(a,"date").localeCompare(str(b,"date")));
+  const records = rows.filter(row => row.kind === "cycle" && (!row.data.physiologyId || row.data.physiologyId==="period")).sort((a,b)=>str(a,"date").localeCompare(str(b,"date")));
   const starts = [...new Set(records.map(row=>str(row,"date")))];
   const intervals = starts.slice(1).map((start,index)=>dayDistance(starts[index],start));
   const durations = records.filter(row=>row.data.until).map(row=>dayDistance(str(row,"date"),str(row,"until"))+1);
