@@ -63,11 +63,35 @@ test("sensitive health and list templates use the existing workspace", { timeout
       }
     };
     await nav("身體");
-    await enter("新增經期紀錄",async dialog=>{
-      await dialog.getByLabel("經期開始").fill("2026-11-23");
-      await dialog.getByLabel("經期結束").fill("2026-11-26");
+    await page.getByRole("button",{name:"生理紀錄",exact:true}).click();
+    await page.getByRole("button",{name:"管理分類",exact:true}).click();
+    for(const name of ["經期","躁期"]){
+      await page.getByRole("button",{name:"選用"+name+"範本",exact:true}).click();
+      const editor=page.getByRole("dialog",{name:"編輯生理紀錄分類",exact:true});
+      await editor.getByRole("button",{name:"儲存",exact:true}).click();
+      await editor.waitFor({state:"hidden"});
+    }
+    await nav("身體");
+    const today=await page.evaluate(()=>new Intl.DateTimeFormat("sv-SE",{dateStyle:"short"}).format(new Date()));
+    await enter("新增生理紀錄",async dialog=>{
+      await dialog.getByLabel("分類",{exact:true}).selectOption("period");
+      await dialog.getByLabel("紀錄方式").selectOption("range");
+      await dialog.getByLabel("日期／開始日期").fill(today.slice(0,8)+"01");
+      await dialog.getByLabel("結束日期").fill(today.slice(0,8)+"04");
     });
-    await page.getByText(/平均經期 4 天/).waitFor();
+    await page.getByText(/平均持續 4 天/).waitFor();
+    await enter("新增生理紀錄",async dialog=>{
+      await dialog.getByLabel("分類",{exact:true}).selectOption("mania");
+      await dialog.getByLabel("紀錄方式").selectOption("ongoing");
+      await dialog.getByLabel("日期／開始日期").fill(today.slice(0,8)+"02");
+    });
+    await page.getByRole("button",{name:/躁期 · .*持續中/}).first().waitFor();
+    await page.getByRole("button",{name:/^\d{4}-\d{2}-02 .*經期.*躁期|^\d{4}-\d{2}-02 .*躁期.*經期/}).click();
+    await page.getByRole("button",{name:"結束紀錄",exact:true}).click();
+    const finish=page.getByRole("dialog",{name:"編輯生理紀錄",exact:true});
+    await finish.getByRole("button",{name:"儲存",exact:true}).click();
+    await finish.waitFor({state:"hidden"});
+    await page.getByText("目前無持續中的紀錄。",{exact:true}).waitFor();
     await shot("Nexus-Life5-cycle-desktop",1280,900);
     await nav("照護");
     await enter("新增用藥項目",async dialog=>{

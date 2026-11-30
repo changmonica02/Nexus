@@ -223,3 +223,52 @@ test("linked records project cumulative progress, reversal and separate occurren
  assert.equal(project([drink(350),drink(300)]).status,"complete");
  assert.equal(project([]).status,"pending");
 });
+
+test("same-day measurements sort by measured time and keep custom units on each record", () => {
+ const {latestMeasurement,progress}=require("../../src/features/life/health/summary.ts");
+ const metric="metric_"+crypto.randomUUID();
+ const earlier=record("body",{time:"08:00",[metric]:-2,["unit_"+metric]:"cm"});
+ const later=record("body",{time:"20:00",[metric]:50,["unit_"+metric]:"mm"});
+ validateHealth(earlier);
+ validateHealth(later);
+ assert.equal(latestMeasurement([later,earlier],metric,day).id,later.id);
+ assert.throws(()=>validateHealth({...later,data:{...later.data,["unit_"+metric]:""}}),/身體數據/);
+ const goal=record("goal",{title:"自訂指標",metric,metricUnit:"cm",mode:"maximum",target:0,baseline:0,until:day});
+ validateHealth(goal);
+ assert.deepEqual(progress([later,earlier],goal,day),{current:-2,ratio:100});
+});
+
+test("physiology ranges can overlap and only period records contribute to cycle estimates", () => {
+ const {cycleSummary}=require("../../src/features/life/health/sensitive.ts");
+ const {physiologyEnd}=require("../../src/features/life/health/catalog.ts");
+ const legacy=record("cycle",{until:day});
+ const ongoing=record("cycle",{physiologyId:"mania",recordMode:"ongoing"});
+ const custom=record("cycle",{physiologyId:"custom",recordMode:"range",until:"2026-11-28"});
+ for(const row of [legacy,ongoing,custom])validateHealth(row);
+ assert.equal(physiologyEnd(ongoing,"2026-11-27"),"2026-11-27");
+ assert.deepEqual(cycleSummary([legacy,ongoing,custom]).records,[legacy]);
+ assert.deepEqual(shared([legacy,ongoing,custom],{share_cycle:true}),[legacy]);
+ assert.deepEqual(healthEvents([ongoing,custom],[new Date(2026,10,26)],{calendarCycle:true}),[]);
+ assert.throws(()=>validateHealth({...custom,data:{...custom.data,until:"2026-11-01"}}),/生理/);
+});
+
+test("manual activity, workout sets and overnight sleep aggregate independently", () => {
+ const activity=record("activity",{steps:0,distance:4,kcal:250});
+ const exercise=record("exercise",{title:"重量訓練",minutes:20,distance:2,training:[{movement:"深蹲",weight:20,reps:5}]});
+ const sleep=record("sleep",{start:"2026-11-25T23:00",end:"2026-11-26T07:00",startAt:Date.parse("2026-11-25T23:00+08:00"),endAt:Date.parse("2026-11-26T07:00+09:00"),awakeMinutes:30});
+ for(const row of [activity,exercise,sleep])validateHealth(row);
+ const result=totals([activity,exercise,sleep],day,"2026-11-27");
+ assert.deepEqual([result.steps,result.activityDistance,result.distance,result.minutes,result.trainingVolume,result.sleep,result.sleepQuality],[0,4,2,20,100,6.5,null]);
+ assert.throws(()=>validateHealth({...exercise,data:{...exercise.data,minutes:undefined}}),/時長/);
+});
+
+test("food basis and meal snapshot identity survive later food edits", () => {
+ const food=record("food",{title:"優格",brand:"品牌",basis:150,unit:"g",kcal:120});
+ validateHealth(food);
+ const item=toItem(food,75,"g");
+ assert.equal(item.foodId,food.id);
+ assert.equal(item.brand,"品牌");
+ assert.equal(item.values.kcal,60);
+ food.data.kcal=90;
+ assert.equal(item.values.kcal,60);
+});

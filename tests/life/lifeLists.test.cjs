@@ -540,6 +540,33 @@ test("health records sync between devices, isolate owners and delete without ret
   }
 });
 
+test("the activity migration keeps prior health rows and syncs manual summaries with owner isolation", async () => {
+  const {makeHealth}=require("../../src/features/life/health/model.ts");
+  const pg=await setup(), a=await device(), b=await device();
+  const legacyCycle=makeHealth(owner,"cycle",{date:"2026-11-20",until:"2026-11-24",symptoms:"既有備註"});
+  const source=a.getLifeRepository(), target=b.getLifeRepository(), remote=client(pg);
+  const sync=async storage=>{
+    const local=storage.getWorkspacePersistence();
+    await pullWorkspace(remote,local,owner);
+    await flushWorkspace(remote,local,owner);
+  };
+  try{
+    await source.saveHealth(legacyCycle);
+    await sync(a);
+    await pg.exec(fs.readFileSync("supabase/migrations/20261130120000_life_health_activity_summary.sql","utf8"));
+    const activity=makeHealth(owner,"activity",{date:"2026-11-26",steps:0,distance:3});
+    await source.saveHealth(activity);
+    await sync(a);
+    await sync(b);
+    assert.deepEqual((await target.readHealth()).map(row=>[row.id,row.kind,row.data]).sort(),[
+      [legacyCycle.id,"cycle",legacyCycle.data],[activity.id,"activity",activity.data],
+    ].sort());
+    await pg.exec("set role authenticated");
+    await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);
+    assert.equal((await pg.query("select id from life_health_records")).rows.length,0);
+  }finally{await a.close();await b.close();await pg.close();}
+});
+
 test("extended custom fields synchronize through the SQL validator", async () => {
   const pg=await setup(), a=await device(), b=await device(), remote=client(pg);
   try {
