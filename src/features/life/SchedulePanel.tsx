@@ -96,7 +96,7 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
     frequency:"week",interval:1,weekdays:[],until:"",count:null,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
     exceptions:[],overrides:{},...repeat,...patch,
   }});
-  const dirty = initial !== draft || start !== format(initial.starts_at) || end !== format(initial.ends_at) || exceptions !== (initial.repeat_rule?.exceptions.join(", ")??"");
+  const dirty = JSON.stringify(initial) !== JSON.stringify(draft) || start !== format(initial.starts_at) || end !== format(initial.ends_at) || exceptions !== (initial.repeat_rule?.exceptions.join(", ")??"");
   useUnsavedDraft(dirty, busy);
   const dismiss = async () => {
     if (busy) return;
@@ -116,7 +116,7 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
       setError(error instanceof Error ? error.message : "行程儲存失敗");
     } finally { setBusy(false); }
   };
-  return <ModalDialog aria-label={initial.revision ? "編輯行程" : "新增行程"} onDismiss={() => void dismiss()} busy={busy} className="m-auto max-h-[90dvh] w-[min(94vw,36rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
+  return <ModalDialog dismissOnBackdrop aria-label={initial.revision ? "編輯行程" : "新增行程"} onDismiss={() => void dismiss()} busy={busy} className="m-auto max-h-[90dvh] w-[min(94vw,36rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="mb-4 text-xl font-semibold">{initial.revision ? "編輯行程" : "新增行程"}</h2>
     <form className="space-y-4" onSubmit={event => { event.preventDefault(); void run(); }}>
       {scopeOptions}

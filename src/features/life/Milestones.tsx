@@ -55,7 +55,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
   const [date, setDate] = useState(initialDate);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const dirty = name !== initial.title || date !== initialDate || details !== initial.milestone || repeat !== initial.repeat_rule;
+  const dirty = name !== initial.title || date !== initialDate || JSON.stringify(details) !== JSON.stringify(initial.milestone) || JSON.stringify(repeat) !== JSON.stringify(initial.repeat_rule);
   useUnsavedDraft(dirty, busy);
   const dismiss = async () => {
     if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要離開重要日期編輯嗎？" }))) close();
@@ -76,7 +76,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
       setError(error instanceof Error ? error.message : "重要日期儲存失敗");
     } finally { setBusy(false); }
   };
-  return <ModalDialog aria-label="重要日期編輯" onDismiss={() => void dismiss()} busy={busy}
+  return <ModalDialog dismissOnBackdrop aria-label="重要日期編輯" onDismiss={() => void dismiss()} busy={busy}
     className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] overflow-auto rounded-2xl border bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="mb-4 text-xl font-semibold">{initial.revision ? "編輯重要日期" : "新增重要日期"}</h2>
     <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (!busy) void submit(); }}>

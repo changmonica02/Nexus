@@ -45,7 +45,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await navigateLife(page, "財務");
     const tab = async name => {
       const parent = { 記帳: "收支", 訂閱: "收支", 帳戶: "資產", 資產負債: "資產", 投資: "資產", 預算: "規劃", 財務目標: "規劃" };
-      const child = { 記帳: "交易紀錄", 訂閱: "週期交易", 帳戶: "資金帳戶", 資產負債: "其他資產與負債", 投資: "投資資產" };
+      const child = { 記帳: "交易紀錄", 訂閱: "週期交易", 帳戶: "資金帳戶", 資產負債: "其他資產", 投資: "投資資產" };
       const nav = page.getByRole("navigation", { name: "財務功能" });
       const button = nav.getByRole("button", { name: parent[name] ?? name, exact: true });
       if (await button.getAttribute("aria-pressed") !== "true") await button.click();
@@ -53,9 +53,9 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
         .getByRole("button", { name: child[name] ?? name, exact: true }).click();
     };
     const enter = async (entry, fill) => {
-      const direct = entry === "新增交易" || entry === "新增週期交易";
-      await page.getByRole("button",{name:direct ? "＋ 新增" : "新增",exact:true}).first().click();
-      if (!direct) await page.locator("[data-life-add-options]").getByRole("button",{name:entry,exact:true}).click();
+      const direct = { 新增週期交易: "＋ 新增", 新增預算: "新增預算", 新增財務目標: "新增財務目標" }[entry];
+      await page.getByRole("button",{name:direct ?? "新增",exact:true}).first().click();
+      if (!direct) await page.locator("[data-life-add-options]").getByRole("button",{name:entry === "新增交易" ? "記錄支出" : entry,exact:true}).click();
       const dialog=page.getByRole("dialog",{name:entry,exact:true});
       await fill(dialog);
       await dialog.getByRole("button",{name:"儲存",exact:true}).click();
@@ -89,6 +89,23 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await dialog.getByLabel("帳戶",{exact:true}).selectOption({label:"日常帳戶 (TWD)"});
       await fill(dialog,"金額（TWD）","12000");
     });
+    await page.getByRole("button", { name: "財務設定" }).click();
+    const categories = page.getByRole("region", { name: "分類管理" });
+    const studyCategory = categories.getByRole("listitem").filter({ hasText: "學習" });
+    await studyCategory.getByRole("button", { name: "編輯", exact: true }).click();
+    const categoryDialog = page.getByRole("dialog", { name: "編輯分類" });
+    await page.mouse.click(2, 2);
+    await categoryDialog.waitFor({ state: "hidden" });
+    await studyCategory.getByRole("button", { name: "編輯", exact: true }).click();
+    await categoryDialog.getByLabel("名稱").fill("進修");
+    await page.mouse.click(2, 2);
+    const discard = page.getByRole("dialog", { name: "捨棄修改" });
+    await discard.getByRole("button", { name: "取消", exact: true }).click();
+    assert.equal(await categoryDialog.getByLabel("名稱").inputValue(), "進修");
+    await categoryDialog.getByRole("button", { name: "儲存", exact: true }).click();
+    await categoryDialog.waitFor({ state: "hidden" });
+    await tab("記帳");
+    await page.getByRole("button", { name: /進修/ }).waitFor();
     await tab("預算");
     await enter("新增預算",async dialog=>{
       await fill(dialog,"名稱","月度生活預算");
@@ -169,7 +186,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByRole("button",{name:"確認入帳"}).click();
     await page.getByRole("dialog",{name:"確認入帳"}).getByRole("button",{name:"確認",exact:true}).click();
     await tab("記帳");
-    await page.getByRole("button",{name:/閱讀服務/}).waitFor();
+    await page.getByRole("button",{name:/^閱讀服務/}).waitFor();
     await page.reload();
     await navigateLife(page, "財務");
     await tab("帳戶");

@@ -7,6 +7,14 @@ export const transactionKinds = { income: "收入", expense: "支出", transfer:
 export const optionalFinanceSections = { budget:"預算", subscription:"訂閱", asset:"資產負債", goal:"財務目標", instrument:"投資" } as const;
 export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
 export const defaultCategories = ["餐飲", "交通", "居住", "日用品", "娛樂", "訂閱", "醫療", "學習", "薪資", "其他"];
+export type FinanceCategory = {
+  id: string; name: string; type: "income" | "expense"; icon: string; color: string; archived: boolean;
+};
+export const overviewSections = {
+  net: "目前資產", cashFlow: "月份收支", recent: "近期交易", budget: "預算進度",
+  categories: "支出分類", pending: "待處理財務事項", goals: "財務目標",
+} as const;
+export type OverviewSection = keyof typeof overviewSections;
 type Common = { title: string; notes: string };
 export type RecurringTerms = Common & {
   amount: string; currency: string; account: string; category: string;
@@ -18,7 +26,7 @@ export type FinancePayloads = {
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
     targetAmount: string; interest?: string; category: string; attachment: string; source: string } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
-  preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
+  preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & { month: string; category: string; amount: string; currency: string };
   subscription: RecurringTerms & { cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
     anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
@@ -75,6 +83,15 @@ export function validateFinance(row: FinanceRecord) {
     case "estimate": valid=financeDate(row.payload.date)&&units(row.payload.amount)&&BigInt(row.payload.amount)>BigInt(0); break;
     case "preferences":
       valid = row.id === preferencesId(row.workspace_owner_id) && Array.isArray(row.payload.categories)
+        && (row.payload.categorySettings === undefined || Array.isArray(row.payload.categorySettings)
+          && new Set(row.payload.categorySettings.map(category => category?.id)).size === row.payload.categorySettings.length
+          && row.payload.categorySettings.every(category => category && typeof category.id === "string" && !!category.id
+            && typeof category.name === "string" && !!category.name.trim() && category.name.length <= 160
+            && (category.type === "income" || category.type === "expense") && typeof category.archived === "boolean"
+            && typeof category.icon === "string" && category.icon.length <= 24 && /^#[0-9a-f]{6}$/i.test(category.color)))
+        && (row.payload.overview === undefined || Array.isArray(row.payload.overview)
+          && new Set(row.payload.overview.map(section => section?.id)).size === row.payload.overview.length
+          && row.payload.overview.every(section => section && Object.hasOwn(overviewSections, section.id) && typeof section.hidden === "boolean"))
         && (row.payload.hiddenSections===undefined||Array.isArray(row.payload.hiddenSections)&&row.payload.hiddenSections.every(key=>Object.hasOwn(optionalFinanceSections,key)))
         && (row.payload.rateHistory===undefined||Array.isArray(row.payload.rateHistory)&&row.payload.rateHistory.length<=1000
           &&new Set(row.payload.rateHistory.map(rate=>rate&&JSON.stringify([rate.base,rate.currency,rate.date]))).size===row.payload.rateHistory.length

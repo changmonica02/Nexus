@@ -440,7 +440,7 @@ export default function LifeLists({ storage, startCreating = false, initialListI
           </div>
         </>
       )}
-      {importPreview&&<ModalDialog onDismiss={()=>setImportPreview(undefined)} aria-label="匯入清單預覽" className="m-auto max-h-[85dvh] w-[min(95vw,36rem)] overflow-auto rounded-xl bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
+      {importPreview&&<ModalDialog dismissOnBackdrop onDismiss={()=>setImportPreview(undefined)} aria-label="匯入清單預覽" className="m-auto max-h-[85dvh] w-[min(95vw,36rem)] overflow-auto rounded-xl bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
         <h2 className="font-semibold">匯入清單預覽</h2>
         <p className="my-2">{importPreview.list.title} · 新增 {importPreview.items.length} 項 · 略過 {importPreview.skipped} 筆同名項目</p>
         {error&&<p role="alert" className="text-red-500">{error}</p>}
@@ -649,7 +649,7 @@ function LifeEditor({
     }
   };
   return (
-    <ModalDialog
+    <ModalDialog dismissOnBackdrop
       aria-label={label("清單編輯", "List editor")}
       onDismiss={close}
       busy={busy}

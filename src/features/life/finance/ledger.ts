@@ -24,7 +24,7 @@ export function accountBalances(records: FinanceRecord[], through = "9999-12-31"
   return balances;
 }
 
-function financeConverter(prefs: FinancePayloads["preferences"]) {
+export function financeConverter(prefs: FinancePayloads["preferences"]) {
   const history=new Map<string,NonNullable<FinancePayloads["preferences"]["rateHistory"]>>();
   for(const rate of prefs.rateHistory??[]){
     if(rate.base!==prefs.currency)continue;

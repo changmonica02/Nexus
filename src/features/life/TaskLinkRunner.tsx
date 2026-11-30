@@ -1,3 +1,4 @@
+import { financeCategories } from "./finance/categories";
 import { useRef,useState } from "react";
 import ModalDialog from "../../components/ModalDialog";
 import { confirmDialog } from "../../lib/confirmDialog";
@@ -106,9 +107,9 @@ export default function TaskLinkRunner({slot,task,owner,sources,hideAmounts,repo
  if(canExecute&&financial&&action.mode==="form"&&action.kind!=="subscription")return <FinanceEditor
   editor={{kind:"transaction",preset:{title:task.title,date:day,type:action.kind,account:action.account??"",target:action.target??"",
    amount:action.amount??"",targetAmount:action.targetAmount??"",category:action.category??"",notes:action.notes??""}}}
-  records={finance} base={financePrefs.currency} categories={financePrefs.categories} date={new Date(day+"T00:00:00")} repository={repository}
+  records={finance} base={financePrefs.currency} categories={financePrefs.categories} categorySettings={financeCategories(financePrefs, finance)} date={new Date(day+"T00:00:00")} repository={repository}
   owner={owner} close={close} hideAmounts={hideAmounts} saveLinked={saveFinance}/>;
- return <ModalDialog aria-label={label} busy={busy} onDismiss={close} className={surface+" m-auto w-[min(94vw,28rem)] bg-[var(--color-bg)] text-[var(--color-text)]"}>
+ return <ModalDialog dismissOnBackdrop aria-label={label} busy={busy} onDismiss={close} className={surface+" m-auto w-[min(94vw,28rem)] bg-[var(--color-bg)] text-[var(--color-text)]"}>
   <div className="grid gap-3"><h2 className="font-semibold">{label}</h2><p>{task.title} · {day}</p>
    {due.length>0&&<label>預定時段<select className={control} value={time} onChange={event=>setTime(event.target.value)}>
     {due.map(value=><option key={value}>{value}</option>)}</select></label>}

@@ -15,7 +15,7 @@ export default function CalendarTaskEditor({ page, update, remove, open, close }
   remove:(id:string)=>void | Promise<unknown>; open:()=>void; close:()=>void;
 }) {
   const [draft,setDraft]=useState(page), [busy,setBusy]=useState(false), [error,setError]=useState("");
-  const dirty=draft!==page;
+  const dirty=JSON.stringify(draft)!==JSON.stringify(page);
   useUnsavedDraft(dirty,busy);
   const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄任務的修改嗎？"})))close();};
   const save=async()=>{
@@ -27,7 +27,7 @@ export default function CalendarTaskEditor({ page, update, remove, open, close }
     catch(error){setError(error instanceof Error?error.message:"儲存失敗，請重試");}
     finally{setBusy(false);}
   };
-  return <ModalDialog aria-label="編輯任務" busy={busy} onDismiss={()=>void dismiss()} className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
+  return <ModalDialog dismissOnBackdrop aria-label="編輯任務" busy={busy} onDismiss={()=>void dismiss()} className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="mb-4 text-xl font-semibold">編輯任務</h2>
     <fieldset disabled={busy} className="grid min-w-0 gap-3">
       <label className="grid gap-1">名稱<input required maxLength={500} className={control} value={draft.title} onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
@@ -74,7 +74,7 @@ export function NewCalendarTask({ date, create, close, startTracking = false, so
   const dismiss = async () => {
     if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要捨棄目前的任務嗎？" }))) close();
   };
-  return <ModalDialog aria-label="新增任務" busy={busy} onDismiss={() => void dismiss()}
+  return <ModalDialog dismissOnBackdrop aria-label="新增任務" busy={busy} onDismiss={() => void dismiss()}
     className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="mb-3 text-lg font-semibold">新增任務</h2>
     <form className="grid gap-3" onSubmit={async event => {
