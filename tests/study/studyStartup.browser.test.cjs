@@ -42,6 +42,27 @@ test('actual start button: local/cloud phases, bounded first-card data, resume, 
   assert.equal(m.calls.filter(c=>c.name==='get_study_clear_times').length,passes);
   assert.equal(m.calls.filter(c=>c.name==='pull_study_changes').length,passes);
   if(!process.env.BASELINE){if(scenario!=='remote'){assert.equal(m.reads,2);assert.equal(m.records,count*2);}assert.equal(m.methods.snapshotIn.calls,1);assert.equal(m.methods.openScheduledSession.calls,1);}
+  if(scenario==='new'&&count===20&&!process.env.BASELINE){
+   await p.evaluate(()=>{
+    const repo=window.startupRepo,rate=repo.rateSession.bind(repo);
+    window.ratingAttempts=[];
+    repo.rateSession=async(input,...options)=>{
+     window.ratingAttempts.push(input.actionId);
+     const result=await rate(input,...options);
+     if(window.ratingAttempts.length===1)throw new DOMException('Simulated lost result','AbortError');
+     return result;
+    };
+   });
+   await p.getByRole('button',{name:'翻至答案',exact:true}).click();
+   await p.getByRole('button',{name:/^記得/}).click();
+   await p.getByRole('button',{name:'翻至答案',exact:true}).waitFor();
+   const attempts=await p.evaluate(()=>window.ratingAttempts);
+   assert.equal(attempts.length,2);
+   assert.equal(attempts[0],attempts[1]);
+   const saved=await p.evaluate(()=>window.startupRepo.exportData());
+   assert.equal(saved.events.filter(e=>e.kind==='review').length,1);
+   assert.equal(saved.sessions[0].answers,1);
+  }
   if(scenario==='preferences'){await p.evaluate(async()=>{const deck=(await window.startupRepo.exportData()).cards[0].deck_id;await window.startupRepo.saveDeckStyle(deck,{speech_rate:1.2});});let updated=false;for(let retry=0;retry<20;retry++){await p.getByRole('button',{name:'重新播放發音',exact:true}).click();updated=await p.evaluate(()=>window.speechCalls.at(-1)?.rate===1.2);if(updated)break;await p.waitForTimeout(50);}assert.equal(updated,true,'live reading preferences must refresh without changing the frozen Session');const changed=await p.evaluate(()=>window.startupRepo.exportData());for(const key of ['cards','states','events','sessions'])assert.deepEqual(changed[key],state[key],key);}
   await context.close();
  }

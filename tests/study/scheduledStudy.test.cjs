@@ -2,7 +2,7 @@ require('../loadStudy.cjs');
 const {recordLegacyEvent}=require('../fixtures/legacyStudyEvents.cjs');require('fake-indexeddb/auto');
 const {openDB,deleteDB}=require('idb');
 const test=require('node:test'),assert=require('node:assert/strict');
-const {StudyRepository,STUDY_STORES}=require('../../src/features/study/StudyRepository.ts');
+const {StudyQuestionChanged,StudyRepository,STUDY_STORES}=require('../../src/features/study/StudyRepository.ts');
 const {State,createStudyEvent,emptyStudyState,localStudyDay,serializeFSRS,previewStudy,forgottenStudyState}=require('../../src/features/study/studyFSRS.ts');
 const {planScheduled,scheduledStatus,dailyNewUsed,isShortStep}=require('../../src/features/study/scheduledStudy.ts');
 const {isLearned}=require('../../src/features/study/studySessions.ts');
@@ -111,5 +111,29 @@ test('resuming an unfinished batch never samples again or mutates unpresented du
    const original=Math.random;Math.random=()=>{throw Error('existing session must not sample');};
    try{const resumed=await f.repo.startSession('deck','scheduled',now);assert.equal(resumed.id,session.id);assert.deepEqual(resumed.targets,session.targets);assert.deepEqual(resumed.queue,session.queue);}finally{Math.random=original;}
    const after=await f.repo.exportData();assert.deepEqual(after.states,before.states);assert.deepEqual(after.events,before.events);assert.deepEqual(await f.repo.pending(),pending);
+ }finally{await f.close();}
+});
+
+test('a change to another target keeps the shown answer valid and retry records it once',async()=>{
+ const f=await fixture(3);
+ try{
+  const {session,snapshot}=await f.repo.openScheduledSession('deck',now);
+  const card=snapshot.cards.find(c=>c.id===session.queue[0]);
+  const state=snapshot.states.find(s=>s.id===card.id);
+  const input={sessionId:session.id,cardId:card.id,revision:session.revision,contentRevision:card.content_revision,expectedHead:state.head,rating:3,actionId:crypto.randomUUID(),now};
+  await f.repo.setCardHidden('deck',session.queue[1],true);
+  const refreshed=await f.repo.readSession(session.id,now);
+  assert.ok(refreshed.session.revision>session.revision);
+  const next=await f.repo.rateSession(input,true);
+  assert.equal(next.session.answers,1);
+  assert.equal(next.session.presented_card_id,next.session.queue[0]);
+  await f.repo.rateSession(input,true);
+  assert.equal((await f.repo.readDeck('deck',true)).events.filter(e=>e.kind==='review').length,1);
+  const nextCard=next.snapshot.cards.find(c=>c.id===next.session.queue[0]);
+  const nextState=next.snapshot.states.find(s=>s.id===nextCard.id);
+  await f.repo.updateCard(nextCard.id,{front:'edited elsewhere'});
+  const before=await f.repo.exportData();
+  await assert.rejects(f.repo.rateSession({...input,cardId:nextCard.id,contentRevision:nextCard.content_revision,expectedHead:nextState.head,revision:next.session.revision,actionId:crypto.randomUUID()},true),StudyQuestionChanged);
+  assert.deepEqual(await f.repo.exportData(),before);
  }finally{await f.close();}
 });

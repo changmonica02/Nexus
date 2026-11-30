@@ -4,7 +4,7 @@ import ModalDialog from "../../../components/ModalDialog";
 import {useStudyDictionary} from "../useStudyDictionary";
 import {useOfficialContent} from "../useOfficialContent";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { StudyRepository } from '../StudyRepository';
+import { StudyQuestionChanged, type StudyRepository } from '../StudyRepository';
 import { previewStudy, type Grade, type StudySnapshot } from '../studyFSRS';
 import type { StudySession } from '../studySessions';
 import { scheduledStatus } from '../scheduledStudy';
@@ -93,7 +93,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
     alive.current=true;
     opening.current??=start();
     void opening.current.then(next=>{if(!alive.current)return;current.current=next.session.id;formal.current=next.session.id;accept(next);}).catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});
-    const changed=()=>{if(!busy.current&&!dictionaryOpen.current)void load(true).catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});};
+    const changed=()=>{if(!busy.current&&!attempt.current&&!dictionaryOpen.current)void load(true).catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});};
     window.addEventListener('nexus-study-changed',changed);
     const timer=window.setInterval(()=>{const schedule=availability.current;if(!presentedCard.current&&schedule&&(schedule.nextDue!=null&&schedule.nextDue<=Date.now()||schedule.day!==new Date().toDateString())&&!busy.current&&!dictionaryOpen.current&&!document.hidden)void load().catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});},1000);
     return()=>{alive.current=false;window.removeEventListener('nexus-study-changed',changed);window.clearInterval(timer);};
@@ -101,7 +101,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   useEffect(()=>{
     registerExit?.(async()=>{
       if(dictionaryOpen.current)throw Error(t('study.exitPending'));
-      if(opening.current)await opening.current;
+      if(opening.current)await opening.current.catch(()=>undefined);
       if(mutation.current)await mutation.current;
       if(loading.current)await loading.current;
       if(busy.current||attempt.current)throw Error(t('study.exitPending'));
@@ -138,18 +138,36 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
         await repository.ratePractice(input);
         await load();
       }else{
-        const next=await repository.rateSession(input,true);
+        const next=await repository.rateSession(input,true).catch(error=>{
+          if(!(error instanceof DOMException)||error.name!=='AbortError')throw error;
+          return repository.rateSession(input,true);
+        });
         if(alive.current)accept(next);
       }
       attempt.current=null;if(alive.current)setHasAttempt(false);
-    }catch(e){if(alive.current)setError(e instanceof Error?e.message:String(e));}
+    }catch(e){
+      if(e instanceof StudyQuestionChanged){
+        attempt.current=null;
+        if(alive.current)setHasAttempt(false);
+        if(e.message==='study.sessionCleared'){
+          current.current=null;
+          formal.current=null;
+          if(alive.current)setData(null);
+        }
+      }
+      if(alive.current)setError(e instanceof StudyQuestionChanged&&e.message!=='study.sessionCleared'?t('study.questionChanged'):studyErrorMessage(e,t));
+    }
     finally{busy.current=false;if(alive.current)setSaving(false);}
   }
   async function change(kind:'batch'|'reload'){
     if(busy.current)return;busy.current=true;setSaving(true);setError('');
     try{
       attempt.current=null;setHasAttempt(false);
-      if(kind==='batch'||(!current.current&&kind==='reload')){const next=await start();current.current=next.session.id;formal.current=next.session.id;accept(next);return;}
+      if(kind==='batch'||!current.current){
+        opening.current=start();
+        const next=await opening.current;
+        current.current=next.session.id;formal.current=next.session.id;accept(next);return;
+      }
       await load();
     }catch(e){if(alive.current)setError(studyErrorMessage(e,t));}
     finally{busy.current=false;if(alive.current)setSaving(false);}
