@@ -15,19 +15,24 @@ export function dueAt(state: StudyState, now: number) {
 }
 export function dailyNewUsed(snapshot: StudySnapshot, now: number) {
   const day = localStudyDay(now);
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  end.setHours(0, 0, 0, 0);
+  const from = start.getTime(), until = end.getTime();
   return new Set([
     ...snapshot.events.filter(e => e.kind === 'introduce' && e.local_day === day).map(e => e.card_id),
-    ...snapshot.states.filter(s => s.introduced_at != null && localStudyDay(s.introduced_at) === day).map(s => s.id),
+    ...snapshot.states.filter(s => s.introduced_at != null && s.introduced_at >= from && s.introduced_at < until).map(s => s.id),
   ]).size;
 }
 // Presentation consumes quota but is not yet a due review/forgotten backlog.
-function countsAsBacklog(state:StudyState,now:number){
+export function countsAsBacklog(state:StudyState,now:number){
   return (activeFixed(state)||state.fsrs!=null||state.legacy_due_at!=null||state.learned_at!=null)&&dueAt(state,now)<=now;
 }
-function eligible(snapshot: StudySnapshot) {
-  const states = new Map(snapshot.states.map(s => [s.id, s]));
-  return displayStudyCards(snapshot.cards, snapshot.settings.sort_mode ?? 'custom')
-    .filter(c => !c.deleted_at && !c.hidden && c.front.trim() && c.back.trim() && states.has(c.id) && !states.get(c.id)!.conflict);
+function eligible(snapshot: StudySnapshot, states: Map<string, StudyState>, ordered = false) {
+  const cards = ordered ? displayStudyCards(snapshot.cards, snapshot.settings.sort_mode ?? 'custom') : snapshot.cards;
+  return cards.filter(c => !c.deleted_at && !c.hidden && c.front.trim() && c.back.trim() && states.has(c.id) && !states.get(c.id)!.conflict);
 }
 /** Partial Fisher–Yates: every eligible new card has the same chance of a batch slot. */
 export function sampleNewCards<T>(candidates: readonly T[], count: number, random = Math.random): T[] {
@@ -40,7 +45,7 @@ export function sampleNewCards<T>(candidates: readonly T[], count: number, rando
 }
 export function planScheduled(snapshot: StudySnapshot, now: number, random = Math.random) {
   const states = new Map(snapshot.states.map(s => [s.id, s]));
-  const cards = eligible(snapshot);
+  const cards = eligible(snapshot, states, true);
   const limit = snapshot.settings.review_limit ?? 100;
   const short = cards.filter(c => isShortStep(states.get(c.id)!, now)&&dueAt(states.get(c.id)!,now)<=now).sort((a,b)=>dueAt(states.get(a.id)!,now)-dueAt(states.get(b.id)!,now)||a.sort_order-b.sort_order);
   const dueBacklog = cards.filter(c => countsAsBacklog(states.get(c.id)!,now)).length;
@@ -67,7 +72,7 @@ export function planScheduled(snapshot: StudySnapshot, now: number, random = Mat
       .sort((a,b) => dueAt(states.get(a.id)!,now) - dueAt(states.get(b.id)!,now));
     for (const c of future.slice(0,limit-planned.length)) { planned.push(c); earlyIds.add(c.id); }
   }
-  return { cards: planned, shortIds: new Set(short.filter(c=>planned.some(p=>p.id===c.id)).map(c => c.id)), earlyIds, dueCount: reviews.length, limit };
+  return { cards: planned, shortIds: new Set(short.slice(0,limit).map(c => c.id)), earlyIds, dueCount: reviews.length, limit };
 }
 /** Home counts use the same eligible batch and never introduce a card. */
 export function scheduledCounts(snapshot:StudySnapshot,now:number) {
@@ -87,21 +92,22 @@ export function makeScheduled(snapshot: StudySnapshot, now: number, id: string) 
   session.study_mode = snapshot.settings.study_mode ?? 'scheduled';
   session.quota_limit = plan.limit;
   for (const t of session.targets) { t.counts_toward_limit = true; t.early_review = plan.earlyIds.has(t.card_id); }
-  return refreshScheduled(session, snapshot, now);
+  return session.settings_snapshot?.interval_version===2 ? session : refreshScheduled(session, snapshot, now);
 }
 /** Derive availability from actual FSRS due, never a session-only mastery loop. */
 export function refreshScheduled(session: StudySession, snapshot: StudySnapshot, now: number): StudySession {
   if(session.ended_at!=null)return {...session,queue:[],presented_card_id:null};
   const states = new Map(snapshot.states.map(s => [s.id, s]));
-  const cards = new Map(eligible(snapshot).map(c => [c.id, c]));
+  const addLearningSteps = session.completed_at == null && !session.settings_snapshot?.interval_version;
+  const cards = eligible(snapshot, states, addLearningSteps);
   const activeCards = new Map(snapshot.cards.filter(c => !c.deleted_at && c.front.trim() && c.back.trim()).map(c => [c.id,c]));
   const targets = session.targets.filter(t => activeCards.has(t.card_id) && states.get(t.card_id)?.generation === t.generation).map(t => ({ ...t }));
   // Due learning steps may enter unused slots; repeat answers never add a second target.
-  if (session.completed_at == null&&!session.settings_snapshot?.interval_version) for (const c of cards.values()) {
+  if (addLearningSteps) for (const c of cards) {
     const s = states.get(c.id)!;
     if (isShortStep(s, now)&&dueAt(s,now)<=now&&targets.length<(session.quota_limit??100) && !targets.some(t => t.card_id === c.id)) targets.push({ card_id: c.id, generation: s.generation, easy_at: null, official_event_id: null, event_id: crypto.randomUUID(), attempts: 0, counts_toward_limit: true });
   }
-  const backlog=cards.size?Array.from(cards.values()).filter(c=>countsAsBacklog(states.get(c.id)!,now)).length:0;
+  const backlog=cards.filter(c=>countsAsBacklog(states.get(c.id)!,now)).length;
   let newRemaining = backlog>=(snapshot.settings.new_pause_threshold??200)?0:Math.max(0, snapshot.settings.new_limit - dailyNewUsed(snapshot, now));
   const ready: typeof targets = [], waiting: typeof targets = [];
   let blocked=0;
@@ -127,17 +133,15 @@ export function refreshScheduled(session: StudySession, snapshot: StudySnapshot,
 export function scheduledStatus(session: StudySession, snapshot: StudySnapshot, now: number) {
   const hidden=new Set(snapshot.cards.filter(c=>c.hidden).map(c=>c.id));
   const visibleTargets=session.targets.filter(t=>!hidden.has(t.card_id)||t.easy_at!=null);
-  const targets = new Set(session.targets.map(t => t.card_id));
   const states = new Map(snapshot.states.map(s => [s.id, s]));
-  const remainingDue = eligible(snapshot).filter(c => !targets.has(c.id) && countsAsBacklog(states.get(c.id)!,now)).length;
   const waits = visibleTargets.filter(t => !t.skipped && t.easy_at == null).flatMap(t => {
     const state = states.get(t.card_id); return state && isShortStep(state, now) && dueAt(state, now) > now ? [dueAt(state, now)] : [];
   });
-  return { remainingDue, blocked:visibleTargets.filter(t=>!t.skipped&&t.easy_at==null&&states.get(t.card_id)?.conflict).length, waiting: waits.length, nextDue: waits.length ? Math.min(...waits) : null,
+  return { blocked:visibleTargets.filter(t=>!t.skipped&&t.easy_at==null&&states.get(t.card_id)?.conflict).length, waiting: waits.length, nextDue: waits.length ? Math.min(...waits) : null,
     slots: visibleTargets.filter(t => t.counts_toward_limit !== false).length,
     completed: visibleTargets.filter(t => t.easy_at != null).length };
 }
 export function practiceCards(snapshot: StudySnapshot) {
   const states = new Map(snapshot.states.map(s => [s.id, s]));
-  return eligible(snapshot).filter(c => (states.get(c.id)!.fsrs?.state === State.Review || states.get(c.id)!.fsrs?.state === State.Relearning) || states.get(c.id)!.learned_at != null);
+  return eligible(snapshot, states, true).filter(c => (states.get(c.id)!.fsrs?.state === State.Review || states.get(c.id)!.fsrs?.state === State.Relearning) || states.get(c.id)!.learned_at != null);
 }

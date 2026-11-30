@@ -45,10 +45,11 @@ export function displayStudyCards(cards: StudyCard[], mode: "custom" | "az") {
   return [...cards].sort((a,b) => (mode === "az" ? a.front.localeCompare(b.front,"en",{sensitivity:"base"}) : 0) || a.sort_order-b.sort_order || a.id.localeCompare(b.id));
 }
 export function makeSession(snapshot: StudySnapshot, mode: "scheduled" | "practice", cards: StudyCard[], now: number, id: string): StudySession {
+  const states = new Map(snapshot.states.map(state=>[state.id,state]));
   return { id, owner_id: snapshot.settings.owner_id, deck_id: snapshot.settings.id, mode,
     day: localStudyDay(now), started_at: now, completed_at: cards.length ? null : now,
     revision: 0, updated_at: now, answers: 0,
-    targets: cards.map(c => ({card_id:c.id,generation:snapshot.states.find(s=>s.id===c.id)!.generation,easy_at:null,official_event_id:null,official_rating:null,event_id:crypto.randomUUID(),attempts:0})),
+    targets: cards.map(c => ({card_id:c.id,generation:states.get(c.id)!.generation,easy_at:null,official_event_id:null,official_rating:null,event_id:crypto.randomUUID(),attempts:0})),
     queue: cards.map(c=>c.id) };
 }
 export function reconcileSession(session: StudySession, snapshot: StudySnapshot, now: number): StudySession {

@@ -4,7 +4,7 @@ import ModalDialog from "../../../components/ModalDialog";
 import {useStudyDictionary} from "../useStudyDictionary";
 import {useOfficialContent} from "../useOfficialContent";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { StudyRepository } from '../StudyRepository';
+import { StudyQuestionChanged, type StudyRepository } from '../StudyRepository';
 import { previewStudy, type Grade, type StudySnapshot } from '../studyFSRS';
 import type { StudySession } from '../studySessions';
 import { scheduledStatus } from '../scheduledStudy';
@@ -18,6 +18,7 @@ import StudyPronunciation from "./StudyPronunciation";
 import StudyCompositionSummary from "./StudyCompositionSummary";
 import type { PublishedDetail } from '../../dictionary/reader';
 import StudyDictionaryBack from '../../dictionary/StudyDictionaryBack';
+import {studyDictionaryFrontExamples} from '../../dictionary/studyBackProjection';
 import type { StudyStyle } from "../studyStyles";
 
 type Data={session:StudySession;snapshot:StudySnapshot};
@@ -93,7 +94,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
     alive.current=true;
     opening.current??=start();
     void opening.current.then(next=>{if(!alive.current)return;current.current=next.session.id;formal.current=next.session.id;accept(next);}).catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});
-    const changed=()=>{if(!busy.current&&!dictionaryOpen.current)void load(true).catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});};
+    const changed=()=>{if(!busy.current&&!attempt.current&&!dictionaryOpen.current)void load(true).catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});};
     window.addEventListener('nexus-study-changed',changed);
     const timer=window.setInterval(()=>{const schedule=availability.current;if(!presentedCard.current&&schedule&&(schedule.nextDue!=null&&schedule.nextDue<=Date.now()||schedule.day!==new Date().toDateString())&&!busy.current&&!dictionaryOpen.current&&!document.hidden)void load().catch(e=>{if(alive.current)setError(studyErrorMessage(e,t));});},1000);
     return()=>{alive.current=false;window.removeEventListener('nexus-study-changed',changed);window.clearInterval(timer);};
@@ -101,7 +102,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   useEffect(()=>{
     registerExit?.(async()=>{
       if(dictionaryOpen.current)throw Error(t('study.exitPending'));
-      if(opening.current)await opening.current;
+      if(opening.current)await opening.current.catch(()=>undefined);
       if(mutation.current)await mutation.current;
       if(loading.current)await loading.current;
       if(busy.current||attempt.current)throw Error(t('study.exitPending'));
@@ -114,6 +115,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   const [card]=useOfficialContent(rawCard?[rawCard]:[]);
   const linkedIds=useMemo(()=>data?.session.queue.slice(0,3).map(id=>data.snapshot.cards.find(c=>c.id===id)?.dictionary_entry_id)??[],[data]);
   const dictionary=useStudyDictionary(linkedIds);
+  const frontExamples=useMemo(()=>studyDictionaryFrontExamples(dictionary,card?.front??''),[dictionary,card?.front]);
   const state=data?.snapshot.states.find(s=>s.id===card?.id);
   const cardId=card?.id,head=state?.head;
   const readingQuestion=JSON.stringify([session?.id,cardId,head,card?.content_revision]);
@@ -138,18 +140,36 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
         await repository.ratePractice(input);
         await load();
       }else{
-        const next=await repository.rateSession(input,true);
+        const next=await repository.rateSession(input,true).catch(error=>{
+          if(!(error instanceof DOMException)||error.name!=='AbortError')throw error;
+          return repository.rateSession(input,true);
+        });
         if(alive.current)accept(next);
       }
       attempt.current=null;if(alive.current)setHasAttempt(false);
-    }catch(e){if(alive.current)setError(e instanceof Error?e.message:String(e));}
+    }catch(e){
+      if(e instanceof StudyQuestionChanged){
+        attempt.current=null;
+        if(alive.current)setHasAttempt(false);
+        if(e.message==='study.sessionCleared'){
+          current.current=null;
+          formal.current=null;
+          if(alive.current)setData(null);
+        }
+      }
+      if(alive.current)setError(e instanceof StudyQuestionChanged&&e.message!=='study.sessionCleared'?t('study.questionChanged'):studyErrorMessage(e,t));
+    }
     finally{busy.current=false;if(alive.current)setSaving(false);}
   }
   async function change(kind:'batch'|'reload'){
     if(busy.current)return;busy.current=true;setSaving(true);setError('');
     try{
       attempt.current=null;setHasAttempt(false);
-      if(kind==='batch'||(!current.current&&kind==='reload')){const next=await start();current.current=next.session.id;formal.current=next.session.id;accept(next);return;}
+      if(kind==='batch'||!current.current){
+        opening.current=start();
+        const next=await opening.current;
+        current.current=next.session.id;formal.current=next.session.id;accept(next);return;
+      }
       await load();
     }catch(e){if(alive.current)setError(studyErrorMessage(e,t));}
     finally{busy.current=false;if(alive.current)setSaving(false);}
@@ -180,6 +200,9 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
                 <p className={'col-start-2 row-start-2 w-fit min-w-0 max-w-full justify-self-center whitespace-pre-wrap break-words text-center [overflow-wrap:anywhere] '+(revealed?'opacity-60':'font-medium')} lang={card.direction==='en-zh'?'en':undefined}>{revealed&&card.dictionary_entry_id?<StudyCompositionSummary inline detail={answerComposition?.front===card.front?answerComposition.detail:null} front={card.front}/>:card.front}</p>
                 <span className="contents" data-card-audio><StudyPronunciation inlineCard key={readingQuestion} question={readingQuestion} text={card.front} direction={card.direction} frontVisible={!revealed} automatic={reading?.auto_speech??true} rate={reading?.speech_rate??0.9} active={!saving&&!dictionaryEditing}/></span>
               </div>
+              {!revealed&&frontExamples.length>0&&<ul data-study-front-examples lang="en" className="absolute inset-x-0 top-full mx-auto w-full max-w-prose space-y-2 px-2 pb-3 pt-4 text-sm leading-snug opacity-75 sm:px-4 sm:text-base">
+                {frontExamples.map(example=><li key={example.id} className="whitespace-pre-wrap [overflow-wrap:anywhere]">{example.english}</li>)}
+              </ul>}
               <div hidden={!revealed}>
                 {revealed&&<p className="mb-7 mt-[1.167rem] whitespace-pre-wrap text-3xl font-semibold [overflow-wrap:anywhere] sm:text-5xl" lang={card.direction==='en-zh'?'zh':undefined}>{card.back}</p>}
               </div>

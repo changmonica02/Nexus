@@ -14,7 +14,7 @@ test('actual start button: local/cloud phases, bounded first-card data, resume, 
  // and both large-deck opening and resume. The other large-deck operations remain
  // checked by Chromium and repository/database regression tests.
  const profile=process.env.STUDY_STARTUP_PROFILE??'full';
- if(!['full','webkit-smoke'].includes(profile))throw Error('Unknown study startup profile: '+profile);
+ if(!['full','webkit-smoke','large-benchmark'].includes(profile))throw Error('Unknown study startup profile: '+profile);
  if(profile==='webkit-smoke'&&engine!==webkit)throw Error('WebKit startup smoke profile requires STUDY_BROWSER=webkit');
  const smallScenarios=profile==='webkit-smoke'
   ? ['new','resume','offline','reconnect','remote']
@@ -22,7 +22,7 @@ test('actual start button: local/cloud phases, bounded first-card data, resume, 
  const largeScenarios=profile==='webkit-smoke'
   ? ['new','resume']
   : ['new','resume','reconnect','remote'];
- const scenarioMatrix=[
+ const scenarioMatrix=profile==='large-benchmark'?Array.from({length:3},()=>['new','resume']).flat().map(scenario=>({count:6300,scenario})):[
   ...smallScenarios.map(scenario=>({count:20,scenario})),
   ...largeScenarios.map(scenario=>({count:6300,scenario}))
  ];
@@ -41,10 +41,56 @@ test('actual start button: local/cloud phases, bounded first-card data, resume, 
   const passes=scenario==='offline'?0:process.env.BASELINE?2:1;
   assert.equal(m.calls.filter(c=>c.name==='get_study_clear_times').length,passes);
   assert.equal(m.calls.filter(c=>c.name==='pull_study_changes').length,passes);
-  if(!process.env.BASELINE){if(scenario!=='remote'){assert.equal(m.reads,2);assert.equal(m.records,count*2);}assert.equal(m.methods.snapshotIn.calls,1);assert.equal(m.methods.openScheduledSession.calls,1);}
+  if(!process.env.BASELINE){
+   const resumed=['resume','offline','reconnect','pending'].includes(scenario);
+   const reads=resumed&&!process.env.PHASE2_BEFORE?1:2;
+   if(scenario!=='remote'){assert.equal(m.reads,reads);assert.equal(m.records,count*reads);}
+   assert.equal(m.methods.snapshotIn?.calls??0,reads===1?0:1);
+   assert.equal(m.methods.openScheduledSession.calls,1);
+  }
+  if(count===6300&&['new','resume'].includes(scenario)&&!process.env.BASELINE){
+   await p.getByRole('button',{name:'翻至答案',exact:true}).click();
+   await p.getByRole('button',{name:/^記得/}).evaluate(button=>{
+    const before=window.metrics.records,started=performance.now();
+    window.swapMeasurement=new Promise(resolve=>{
+     const observer=new MutationObserver(()=>{
+      if(document.querySelector('[data-study-card][data-side="front"]')){
+       observer.disconnect();
+       resolve({ms:performance.now()-started,records:window.metrics.records-before});
+      }
+     });
+     observer.observe(document.querySelector('[data-scheduled-study]'),{subtree:true,attributes:true,childList:true});
+    });
+    button.click();
+   });
+   const swap=await p.evaluate(()=>window.swapMeasurement);
+   assert.equal(swap.records,count*(process.env.PHASE2_BEFORE?2:1));
+   results.at(-1).swap=swap;
+  }
+  if(scenario==='new'&&count===20&&!process.env.BASELINE){
+   await p.evaluate(()=>{
+    const repo=window.startupRepo,rate=repo.rateSession.bind(repo);
+    window.ratingAttempts=[];
+    repo.rateSession=async(input,...options)=>{
+     window.ratingAttempts.push(input.actionId);
+     const result=await rate(input,...options);
+     if(window.ratingAttempts.length===1)throw new DOMException('Simulated lost result','AbortError');
+     return result;
+    };
+   });
+   await p.getByRole('button',{name:'翻至答案',exact:true}).click();
+   await p.getByRole('button',{name:/^記得/}).click();
+   await p.getByRole('button',{name:'翻至答案',exact:true}).waitFor();
+   const attempts=await p.evaluate(()=>window.ratingAttempts);
+   assert.equal(attempts.length,2);
+   assert.equal(attempts[0],attempts[1]);
+   const saved=await p.evaluate(()=>window.startupRepo.exportData());
+   assert.equal(saved.events.filter(e=>e.kind==='review').length,1);
+   assert.equal(saved.sessions[0].answers,1);
+  }
   if(scenario==='preferences'){await p.evaluate(async()=>{const deck=(await window.startupRepo.exportData()).cards[0].deck_id;await window.startupRepo.saveDeckStyle(deck,{speech_rate:1.2});});let updated=false;for(let retry=0;retry<20;retry++){await p.getByRole('button',{name:'重新播放發音',exact:true}).click();updated=await p.evaluate(()=>window.speechCalls.at(-1)?.rate===1.2);if(updated)break;await p.waitForTimeout(50);}assert.equal(updated,true,'live reading preferences must refresh without changing the frozen Session');const changed=await p.evaluate(()=>window.startupRepo.exportData());for(const key of ['cards','states','events','sessions'])assert.deepEqual(changed[key],state[key],key);}
   await context.close();
  }
- assert.deepEqual(errors,[]);console.log('BROWSER_STARTUP '+JSON.stringify(results));fs.writeFileSync(path.join('/tmp',process.env.BASELINE?'nexus-browser-before.json':'nexus-browser-after.json'),JSON.stringify(results,null,2));
+ assert.deepEqual(errors,[]);console.log('BROWSER_STARTUP '+JSON.stringify(results));fs.writeFileSync(path.join('/tmp',process.env.BASELINE||process.env.PHASE2_BEFORE?'nexus-browser-before.json':'nexus-browser-after.json'),JSON.stringify(results,null,2));
  }finally{await browser.close();await new Promise(r=>server.close(r));fs.rmSync(tmp,{recursive:true,force:true});}
 });
