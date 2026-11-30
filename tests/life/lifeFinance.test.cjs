@@ -130,3 +130,41 @@ test("a loan repayment reduces principal and counts only interest as spending", 
  assert.equal(totals.expense, 100n);
  assert.equal(totals.categories.get("貸款利息"), 100n);
 });
+
+test("category rename preserves legacy references and transfer updates recurring overrides atomically", async () => {
+ const { categoryReferences, financeCategories } = require("../../src/features/life/finance/categories.ts");
+ const categoryOwner = "finance-category-owner";
+ const db = new IndexedDBAdapter();
+ await db.init();
+ db.setWorkspaceOwner(categoryOwner);
+ try {
+  const repo = db.getLifeRepository();
+  await repo.saveFinance({ ...account("category-bank", "bank", "TWD", "50000"), workspace_owner_id: categoryOwner });
+  const prefs = financeRow(categoryOwner, "preferences", { currency: "TWD", rates: {}, categories: ["餐飲", "日用品"] }, preferencesId(categoryOwner));
+  await repo.saveFinance(prefs);
+  await repo.saveFinance({ ...transaction("category-meal", "expense", "category-bank", "50"), workspace_owner_id: categoryOwner });
+  const terms = { ...common, amount: "500", currency: "TWD", account: "category-bank", category: "餐飲" };
+  await repo.saveFinance(financeRow(categoryOwner, "subscription", { ...terms, category: "日用品", cycle: "month", interval: 1,
+   anchorDay: 15, next: "2026-02-15", state: "active", trial: "", url: "", icon: "", overrides: { "2026-02-15": terms },
+  }, "category-series"));
+
+  let records = await repo.readFinance();
+  let stored = financeRows(records, "preferences")[0];
+  const settings = financeCategories(stored.payload, records).map(item => item.id === "餐飲" ? { ...item, name: "外食" } : item);
+  await repo.saveFinanceCategories({ ...stored, payload: { ...stored.payload, categorySettings: settings } }, stored);
+  records = await repo.readFinance();
+  stored = financeRows(records, "preferences")[0];
+  const affected = records.filter(row => categoryReferences(row).includes("餐飲"));
+  assert.equal(financeRows(records, "transaction")[0].payload.category, "餐飲");
+  assert.equal(financeCategories(stored.payload, records).find(item => item.id === "餐飲").name, "外食");
+  await assert.rejects(repo.saveFinanceCategories(stored, stored, { source: "餐飲", affected }), /仍有/);
+
+  await repo.saveFinanceCategories(stored, stored, { source: "餐飲", target: "日用品", affected });
+  records = await repo.readFinance();
+  assert.equal(financeRows(records, "transaction")[0].payload.category, "日用品");
+  assert.equal(financeRows(records, "subscription")[0].payload.overrides["2026-02-15"].category, "日用品");
+  assert.equal(financeTotals(records, "2026-01-01", "2026-01-31").categories.get("日用品"), 50n);
+ } finally {
+  await db.close();
+ }
+});

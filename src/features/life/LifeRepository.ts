@@ -1,3 +1,4 @@
+import { categoryReferences, moveCategoryReference } from "./finance/categories";
 import {prepareListMove} from "./listMove";
 import { purchasedCount, validateReplenishment, type Replenishment, type PurchaseReceipt } from "./replenishment";
 import { emptyStock, stockId, type StockData, type StockEvent, type StockPosition } from "./inventory";
@@ -351,6 +352,42 @@ export class LifeRepository {
     return rows.filter(row => row.workspace_owner_id === owner && row.deleted_at == null);
   }
 
+  async saveFinanceCategories(preferences: FinanceRecord<"preferences">, previous: FinanceRecord<"preferences"> | undefined,
+    operation?: { source: string; target?: string; affected: FinanceRecord[] }) {
+    const owner = this.owner();
+    if (preferences.workspace_owner_id !== owner) throw Error("帳號已切換");
+    const records = await this.readFinance();
+    const stored = records.find(row => row.kind === "preferences");
+    if (stored?.revision !== previous?.revision) throw Error("分類已變更，請重新整理。");
+    const affected = operation ? records.filter(row => categoryReferences(row).includes(operation.source)) : [];
+    if (operation && (affected.length !== operation.affected.length || affected.some(row =>
+      !operation.affected.some(expected => expected.id === row.id && expected.revision === row.revision)))) {
+      throw Error("分類引用已變更，請重新確認。");
+    }
+    if (affected.length && !operation?.target) throw Error("仍有財務資料引用此分類。");
+    const now = Date.now();
+    await new WorkspacePersistence(this.db).mutate(owner, [
+      { type: "life_finance_records", kind: "save", value: { ...preferences, updated_at: now } },
+      ...affected.map(row => ({ type: "life_finance_records" as const, kind: "save" as const,
+        value: { ...moveCategoryReference(row, operation!.source, operation!.target!), updated_at: now } })),
+    ], [
+      { type: "life_finance_records", id: preferences.id, revision: stored?.revision ?? null },
+      ...affected.map(row => ({ type: "life_finance_records" as const, id: row.id, revision: row.revision })),
+    ], operation && { source: operation.source, expectedIds: affected.map(row => row.id) });
+  }
+
+  async setTransactionCategories(rows: FinanceRecord<"transaction">[], category: string) {
+    const owner = this.owner();
+    const type = rows[0]?.payload.type;
+    if (!rows.length || !["income", "expense"].includes(type) ||
+      rows.some(row => row.workspace_owner_id !== owner || row.payload.type !== type)) {
+      throw Error("請選擇同一類型的收入或支出。");
+    }
+    await new WorkspacePersistence(this.db).mutate(owner, rows.map(row => ({
+      type: "life_finance_records", kind: "save", value: { ...row, payload: { ...row.payload, category }, updated_at: Date.now() },
+    })), rows.map(row => ({ type: "life_finance_records", id: row.id, revision: row.revision })));
+  }
+
   async saveFinance(row: FinanceRecord, remove = false) {
     const owner = this.owner();
     if (row.workspace_owner_id !== owner) throw Error("帳號已切換");
@@ -361,8 +398,8 @@ export class LifeRepository {
       throw Error("既有帳戶幣別不可變更，請建立新帳戶");
     }
     await new WorkspacePersistence(this.db).mutate(owner, [{
-      type: "life_finance_records", kind: remove ? "soft_delete" : "save", value: { ...row, updated_at: Date.now() },
-    }]);
+      type: "life_finance_records", kind: remove ? "soft_delete" : "save", value: { ...row, updated_at: Date.now() }, createOnce: !stored && !remove,
+    }], stored ? [{ type: "life_finance_records", id: row.id, revision: row.revision }] : []);
   }
 
   async editRecurringFinance(series: FinanceRecord<"subscription">, payload: FinanceRecord<"subscription">["payload"],
@@ -393,7 +430,7 @@ export class LifeRepository {
     await new WorkspacePersistence(this.db).mutate(owner, [
       { type: "life_finance_records", kind: "save", value: previous },
       { type: "life_finance_records", kind: "save", value: next, createOnce: true },
-    ]);
+    ], [{ type: "life_finance_records", id: series.id, revision: series.revision }]);
   }
 
   async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string) {
@@ -428,7 +465,7 @@ export class LifeRepository {
     } };
     const persistence = new WorkspacePersistence(this.db);
     if (!paidDate) {
-      await persistence.mutate(owner, [{ type: "life_finance_records", kind: "save", value: updated }]);
+      await persistence.mutate(owner, [{ type: "life_finance_records", kind: "save", value: updated }], [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
       return;
     }
     const terms = recurringTerms(p, p.next);
@@ -439,7 +476,7 @@ export class LifeRepository {
     await persistence.mutate(owner, [
       { type: "life_finance_records", kind: "save", value: transaction, createOnce: true },
       { type: "life_finance_records", kind: "save", value: updated },
-    ]);
+    ], [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
   }
 
   async readTimerStudySessions() {

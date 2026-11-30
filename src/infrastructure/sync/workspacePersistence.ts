@@ -2,6 +2,7 @@ import { stockHeads, stockId, validateStockTransition, type StockEvent, type Sto
 import { validateTaskPlan, type TaskExecution } from "../../features/life/taskPlan";
 import type { HealthRecord } from "../../features/life/health/model";
 import type { FinanceRecord } from "../../features/life/finance/model";
+import { categoryReferences } from "../../features/life/finance/categories";
 import { validateFinanceRelations } from "../../features/life/finance/ledger";
 import { nextTaskId, nextTaskOccurrence } from "../../features/life/taskRepeat";
 import { dashboardSettingsKey, isDashboardConfig, type LifeDashboardConfig } from "../../features/life/dashboard/model";
@@ -119,7 +120,8 @@ export class WorkspacePersistence {
       && batch.operations.some(op => op.entity_type === "life_dashboard_configs" && op.entity_id === id));
   }
 
-  async mutate(owner: string | null, changes: WorkspaceChange[], guards: {type: EntityType; id:string; revision:number}[] = []): Promise<void> {
+  async mutate(owner: string | null, changes: WorkspaceChange[], guards: {type: EntityType; id:string; revision:number | null}[] = [],
+    categoryGuard?: { source: string; expectedIds: readonly string[] }): Promise<void> {
     const work = [...changes];
     const repeatIds = new Map(await Promise.all(work.flatMap(change => {
       const page = change.value as Page;
@@ -130,7 +132,17 @@ export class WorkspacePersistence {
     try {
       for (const guard of guards) {
         const record=await tx.objectStore(guard.type).get(guard.id) as WorkspaceRecord|undefined;
+        if (guard.revision === null && !record) continue;
         if (!record || (record.workspace_owner_id??null)!==owner || record.deleted_at!=null || !("revision" in record) || record.revision!==guard.revision) throw new Error("資料版本已變更，請重新預覽。 / Revision conflict");
+      }
+      if (categoryGuard) {
+        const rows = await tx.objectStore("life_finance_records").getAll() as FinanceRecord[];
+        const affected = rows.filter(row => row.workspace_owner_id === owner && row.deleted_at == null &&
+          categoryReferences(row).includes(categoryGuard.source));
+        const expected = new Set(categoryGuard.expectedIds);
+        if (affected.length !== expected.size || affected.some(row => !expected.has(row.id))) {
+          throw Error("分類引用已變更，請重新確認。");
+        }
       }
       const outbox = tx.objectStore("workspace_outbox");
       const metadata = tx.objectStore("workspace_sync_meta");
