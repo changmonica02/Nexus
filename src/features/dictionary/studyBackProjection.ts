@@ -11,10 +11,21 @@ export type BackDictionaryContent={
   etymologies:{id:string;body:string;source:string|null}[];
   notes:{id:string;body:string}[];
 };
+function matchesStudyWord(detail:PublishedDetail|null,front:string):detail is PublishedDetail{
+  return !!detail&&detail.entry.kind==='word'&&detail.entry.status==='published'&&
+    detail.entry.headword.trim().toLocaleLowerCase()===front.trim().toLocaleLowerCase();
+}
+
+export function studyDictionaryFrontExamples(detail:PublishedDetail|null,front:string){
+  if(!matchesStudyWord(detail,front))return [];
+  return (detail.examples??[]).filter(example=>example.body.trim())
+    .sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id))
+    .map(({id,body})=>({id,english:body.trim()}));
+}
+
 /** Published-only, read-only projection. Never changes private Card or FSRS state. */
 export function studyDictionaryBack(detail:PublishedDetail|null,front:string):BackDictionaryContent|null{
-  if(!detail||detail.entry.kind!=='word'||detail.entry.status!=='published')return null;
-  if(detail.entry.headword.trim().toLocaleLowerCase()!==front.trim().toLocaleLowerCase())return null;
+  if(!matchesStudyWord(detail,front))return null;
   const composition=studyComposition(detail,front);
   const known=new Set(detail.senses.map(x=>x.id));
   const examples=(detail.examples??[]).filter(x=>x.sense_id!==null&&known.has(x.sense_id))

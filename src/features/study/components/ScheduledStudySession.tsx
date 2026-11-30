@@ -18,6 +18,7 @@ import StudyPronunciation from "./StudyPronunciation";
 import StudyCompositionSummary from "./StudyCompositionSummary";
 import type { PublishedDetail } from '../../dictionary/reader';
 import StudyDictionaryBack from '../../dictionary/StudyDictionaryBack';
+import {studyDictionaryFrontExamples} from '../../dictionary/studyBackProjection';
 import type { StudyStyle } from "../studyStyles";
 
 type Data={session:StudySession;snapshot:StudySnapshot};
@@ -114,6 +115,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   const [card]=useOfficialContent(rawCard?[rawCard]:[]);
   const linkedIds=useMemo(()=>data?.session.queue.slice(0,3).map(id=>data.snapshot.cards.find(c=>c.id===id)?.dictionary_entry_id)??[],[data]);
   const dictionary=useStudyDictionary(linkedIds);
+  const frontExamples=useMemo(()=>studyDictionaryFrontExamples(dictionary,card?.front??''),[dictionary,card?.front]);
   const state=data?.snapshot.states.find(s=>s.id===card?.id);
   const cardId=card?.id,head=state?.head;
   const readingQuestion=JSON.stringify([session?.id,cardId,head,card?.content_revision]);
@@ -198,6 +200,9 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
                 <p className={'col-start-2 row-start-2 w-fit min-w-0 max-w-full justify-self-center whitespace-pre-wrap break-words text-center [overflow-wrap:anywhere] '+(revealed?'opacity-60':'font-medium')} lang={card.direction==='en-zh'?'en':undefined}>{revealed&&card.dictionary_entry_id?<StudyCompositionSummary inline detail={answerComposition?.front===card.front?answerComposition.detail:null} front={card.front}/>:card.front}</p>
                 <span className="contents" data-card-audio><StudyPronunciation inlineCard key={readingQuestion} question={readingQuestion} text={card.front} direction={card.direction} frontVisible={!revealed} automatic={reading?.auto_speech??true} rate={reading?.speech_rate??0.9} active={!saving&&!dictionaryEditing}/></span>
               </div>
+              {!revealed&&frontExamples.length>0&&<ul data-study-front-examples lang="en" className="absolute inset-x-0 top-full mx-auto w-full max-w-prose space-y-2 px-2 pb-3 pt-4 text-sm leading-snug opacity-75 sm:px-4 sm:text-base">
+                {frontExamples.map(example=><li key={example.id} className="whitespace-pre-wrap [overflow-wrap:anywhere]">{example.english}</li>)}
+              </ul>}
               <div hidden={!revealed}>
                 {revealed&&<p className="mb-7 mt-[1.167rem] whitespace-pre-wrap text-3xl font-semibold [overflow-wrap:anywhere] sm:text-5xl" lang={card.direction==='en-zh'?'zh':undefined}>{card.back}</p>}
               </div>
