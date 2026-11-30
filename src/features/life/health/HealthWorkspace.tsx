@@ -81,7 +81,7 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences}:{row
    await save({...row,data},remove);close();
   }catch(error){report(error);}finally{setBusy(false);}
  };
- return <ModalDialog aria-label={label} busy={busy} onDismiss={()=>void dismiss()}
+ return <ModalDialog dismissOnBackdrop aria-label={label} busy={busy} onDismiss={()=>void dismiss()}
   className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
   <h2 className="mb-4 text-xl font-semibold">{label}</h2>
   <form className="space-y-4" onSubmit={event=>{event.preventDefault();void run();}}>
@@ -185,6 +185,13 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const [custom,setCustom]=useState({from:"",to:""});
  const [waterManage,setWaterManage]=useState(false);
  const [shortcut,setShortcut]=useState<number>();
+ const shortcutInput=useRef<HTMLInputElement>(null);
+ const dismissShortcut=async()=>{
+  if(shortcut===undefined||busy)return;
+  const original=String(waterPresets[shortcut-1]||"");
+  const value=shortcutInput.current?.value??original;
+  if(value===original||await confirmDialog({title:"捨棄修改",message:"要捨棄飲水快捷容量的修改嗎？"}))setShortcut(undefined);
+ };
  const [allRecords,setAllRecords]=useState(false);
  const [undo,setUndo]=useState<{row:HealthRecord; action:"create"|"delete"}>();
  const [replacedPlan,setReplacedPlan]=useState<HealthRecord>();
@@ -578,17 +585,17 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
    </fieldset>
    {element("匯出我的健康資料",()=>downloadJsonFile("nexus-health-"+day+".json",{version:1,records:rows.map(({id,kind,data,created_at,updated_at})=>({id,kind,data,created_at,updated_at}))}))}
   </div>}
-  {shortcut!==undefined&&<ModalDialog aria-label="飲水快捷容量" busy={busy} onDismiss={()=>setShortcut(undefined)} className={surface+" m-auto w-[min(90vw,22rem)] bg-[var(--color-bg)] text-[var(--color-text)]"}>
+  {shortcut!==undefined&&<ModalDialog dismissOnBackdrop aria-label="飲水快捷容量" busy={busy} onDismiss={()=>void dismissShortcut()} className={surface+" m-auto w-[min(90vw,22rem)] bg-[var(--color-bg)] text-[var(--color-text)]"}>
    <form className="grid gap-3" onSubmit={async event=>{
     event.preventDefault();const amount=Number(new FormData(event.currentTarget).get("amount"));
     if(!Number.isFinite(amount)||amount<0||amount>100000)return;
     if(await change({["waterShortcut"+shortcut]:amount}))setShortcut(undefined);
    }}>
-    <label>快捷 {shortcut}（mL）<input className={control+" w-full"} name="amount" type="number" min="0.01" max="100000" step="any" defaultValue={waterPresets[shortcut-1]||""}/></label>
-    <p className="text-xs">留空可清除快捷。</p>{error&&<p role="alert">{error}</p>}<div className="flex gap-2"><button className={control} disabled={busy}>儲存</button>{element("取消",()=>setShortcut(undefined))}</div>
+    <label>快捷 {shortcut}（mL）<input className={control+" w-full"} ref={shortcutInput} name="amount" type="number" min="0.01" max="100000" step="any" defaultValue={waterPresets[shortcut-1]||""}/></label>
+    <p className="text-xs">留空可清除快捷。</p>{error&&<p role="alert">{error}</p>}<div className="flex gap-2"><button className={control} disabled={busy}>儲存</button><button type="button" className={control} disabled={busy} onClick={()=>void dismissShortcut()}>取消</button></div>
    </form>
   </ModalDialog>}
-  {waterManage&&shortcut===undefined&&!edit&&<ModalDialog aria-label="飲水管理" busy={busy} onDismiss={()=>setWaterManage(false)} className={surface+" m-auto max-h-[85dvh] w-[min(94vw,36rem)] overflow-y-auto bg-[var(--color-bg)] text-[var(--color-text)]"}>
+  {waterManage&&shortcut===undefined&&!edit&&<ModalDialog dismissOnBackdrop aria-label="飲水管理" busy={busy} onDismiss={()=>setWaterManage(false)} className={surface+" m-auto max-h-[85dvh] w-[min(94vw,36rem)] overflow-y-auto bg-[var(--color-bg)] text-[var(--color-text)]"}>
    <div className="grid gap-3"><h2 className="font-semibold">飲水管理</h2>
     <section><h3>飲水目標</h3>{element("新增飲水目標",()=>start("goal",{metric:"water",mode:"increase",baseline:0}))}
      <ul className="divide-y divide-[var(--color-border)]">{waterGoals.map(row=><li key={row.id} className="flex flex-wrap items-center gap-1 py-1">

@@ -105,9 +105,6 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div ref={heading} className="text-sm opacity-75">{anchor.toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric", weekday: "long" })}</div>
       {ready && !editing && <div className="flex flex-wrap gap-2">
-        <select aria-label="使用中的儀表板" className={control} value={board.id} onChange={event => onSelectBoard(event.target.value)}>
-          {config.boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>)}
-        </select>
         <button type="button" className={control + " inline-flex items-center gap-2"} onClick={() => setBaseline(config)}>
           <Settings2 size={17} aria-hidden="true"/>自訂
         </button>

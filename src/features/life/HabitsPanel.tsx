@@ -21,7 +21,7 @@ export function HabitForm({ habit, repository, close, modal = false, modeControl
     catch (error) { setProblem(error instanceof Error ? error.message : "儲存失敗"); }
     finally { setBusy(false); }
   }
-  const dismiss=async()=>{if(!busy&&(draft===habit||await confirmDialog({title:"捨棄修改",message:"要捨棄任務的修改嗎？"})))close();};
+  const dismiss=async()=>{if(!busy&&(JSON.stringify(draft)===JSON.stringify(habit)||await confirmDialog({title:"捨棄修改",message:"要捨棄任務的修改嗎？"})))close();};
   const form = <form className={surface + " space-y-3"} onSubmit={event => { event.preventDefault(); void save(); }}>
     <h3 className="font-semibold">{habit.revision ? "編輯追蹤任務" : "新增追蹤任務"}</h3>
     {modeControl}
@@ -46,7 +46,7 @@ export function HabitForm({ habit, repository, close, modal = false, modeControl
       }}>刪除追蹤任務</button>}
     </div>
   </form>;
-  return modal?<ModalDialog aria-label={habit.revision?"編輯追蹤任務":"新增追蹤任務"} busy={busy} onDismiss={()=>void dismiss()} className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">{form}</ModalDialog>:form;
+  return modal?<ModalDialog dismissOnBackdrop aria-label={habit.revision?"編輯追蹤任務":"新增追蹤任務"} busy={busy} onDismiss={()=>void dismiss()} className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">{form}</ModalDialog>:form;
 }
 
 export function HabitHistory({ habit, date, today, repository, selectDate }: {
@@ -110,7 +110,7 @@ export function HabitTrackingDialog({ habit, selected, today, repository, edit, 
   const [date, setDate] = useState(selected);
   const [adopting,setAdopting]=useState(false);
   const [error,setError]=useState("");
-  return <ModalDialog aria-label="任務追蹤紀錄" busy={adopting} onDismiss={close}
+  return <ModalDialog dismissOnBackdrop aria-label="任務追蹤紀錄" busy={adopting} onDismiss={close}
     className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] space-y-3 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="text-lg font-semibold">{habit.title}</h2>
     <label className="flex flex-wrap items-center gap-2">紀錄日期<input type="date" className={control}

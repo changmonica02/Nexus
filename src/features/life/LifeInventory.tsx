@@ -154,7 +154,7 @@ export function StockPositions({stock,owner,repo,onChange,onClose}:{
   catch(error){setError(error instanceof Error?error.message:String(error));}
   finally{pending.current=false;}
  }
- return <ModalDialog onDismiss={onClose} aria-label="共用存放位置" className="m-auto max-h-[85dvh] w-[min(95vw,40rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
+ return <ModalDialog dismissOnBackdrop onDismiss={onClose} aria-label="共用存放位置" className="m-auto max-h-[85dvh] w-[min(95vw,40rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
   <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">共用存放位置</h2><button className={control} onClick={onClose}>關閉</button></header>
   <div className="space-y-3">
    <div className="flex flex-wrap gap-2"><input aria-label="搜尋位置" className={control} value={search} onChange={event=>setSearch(event.target.value)}/>

@@ -85,7 +85,7 @@ test("life overview edits, persists and restores real-data cards across viewport
     await page.locator("article").filter({ has: page.getByRole("heading", { name: "自訂清單" }) }).getByText("閱讀第一章").waitFor();
     await page.reload();
     await first.getByRole("heading", { name: "接下來的行程" }).waitFor();
-    assert.equal(await page.getByLabel("使用中的儀表板").locator("option:checked").textContent(), "課程與交件");
+    assert.equal(await page.getByLabel("使用中的儀表板").count(), 0);
     for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 750 });
       for (const dark of [false, true]) {
@@ -112,7 +112,7 @@ test("life overview edits, persists and restores real-data cards across viewport
     await dialog.getByLabel("分類").fill("學業");
     await dialog.getByLabel("備註").fill("攜帶報告");
     await dialog.getByRole("button", { name: "儲存行程" }).click();
-    await page.getByRole("region",{name:"日曆事項管理"}).getByRole("button", { name: /課程討論/ }).click();
+    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /課程討論/ }).click();
     dialog = page.getByRole("dialog", { name: "編輯行程" });
     assert.equal(await dialog.getByLabel("備註").inputValue(), "攜帶報告");
     await dialog.getByLabel("名稱").fill("課程討論會");
@@ -124,7 +124,7 @@ test("life overview edits, persists and restores real-data cards across viewport
     await dialog.getByLabel("名稱").fill("報告日");
     await dialog.getByLabel("每年重複").check();
     await dialog.getByRole("button", { name: "儲存重要日期" }).click();
-    await page.getByRole("region",{name:"日曆事項管理"}).getByRole("button", { name: /報告日.*就是今天/ }).waitFor();
+    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /報告日.*就是今天/ }).waitFor();
 
     await selectTab("習慣");
     await page.getByRole("button", { name: "新增", exact: true }).click();
@@ -133,6 +133,7 @@ test("life overview edits, persists and restores real-data cards across viewport
     const tracked = page.getByRole("dialog",{name:"新增任務"});
     await tracked.getByLabel("名稱", { exact: true }).fill("每日閱讀");
     await tracked.getByRole("button", { name: "儲存任務" }).click();
+    await page.getByRole("button",{name:"月檢視",exact:true}).click();
     await page.locator(".life-day-details").getByRole("button",{name:/每日閱讀/}).click();
     const execution=page.getByRole("dialog",{name:"週期任務"});
     await execution.getByRole("button", { name: "標記完成", exact: true }).click();
@@ -149,7 +150,6 @@ test("life overview edits, persists and restores real-data cards across viewport
     await page.getByText("篩選",{exact:true}).click();
     await calendarPanel.getByRole("checkbox", { name: "行程", exact: true }).uncheck();
     await page.keyboard.press("Escape");
-    await page.getByRole("region",{name:"日曆事項管理"}).getByRole("button",{name:"關閉管理"}).click();
     await calendarPanel.getByRole("button", { name: /課程討論會/ }).waitFor({ state: "hidden" });
     await page.getByText("篩選",{exact:true}).click();
     await calendarPanel.getByRole("checkbox", { name: "行程", exact: true }).check();
@@ -183,14 +183,14 @@ test("life overview edits, persists and restores real-data cards across viewport
         await page.screenshot({ path: path.join(output, "Nexus-Life-calendar.png"), animations: "disabled" });
     }
     await selectTab("行程");
-    await page.getByRole("region",{name:"日曆事項管理"}).getByRole("button", { name: /課程討論會/ }).click();
+    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /課程討論會/ }).click();
     await page.getByRole("dialog", { name: "編輯行程" }).getByRole("button", { name: "刪除行程" }).click();
     await page.getByRole("dialog", { name: "刪除行程" }).getByRole("button", { name: "確認", exact: true }).click();
-    await page.getByRole("region",{name:"日曆事項管理"}).getByRole("button", { name: /課程討論會/ }).waitFor({ state: "hidden" });
+    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /課程討論會/ }).waitFor({ state: "hidden" });
     await selectTab("總覽");
     await page.evaluate(() => window.switchLifeOwner());
     await page.getByRole("heading", { name: "當日時間軸" }).waitFor();
-    assert.equal(await page.getByLabel("使用中的儀表板").locator("option").count(), 1);
+    assert.equal(await page.getByLabel("使用中的儀表板").count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

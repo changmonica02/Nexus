@@ -82,7 +82,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.getByRole('button',{name:'月檢視',exact:true}).tap();
     await page.setViewportSize({width:1440,height:1000});
     await page.getByRole('button',{name:'週檢視',exact:true}).click();
-    await page.getByRole('button',{name:'展開詳情',exact:true}).click();
+    await details.waitFor();
     await page.getByRole('button',{name:'收合生活側邊欄'}).click();
     await page.reload();
     await page.getByRole('button',{name:'展開生活側邊欄'}).waitFor();
@@ -90,20 +90,20 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.locator('.life-timeline').waitFor();
     assert.equal(await page.locator('.life-timeline-day').count(),7);
     await details.waitFor();
-    await page.getByRole('button',{name:'收合詳情',exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:'收合詳情',exact:true}).count(),0);
     await page.getByRole('button',{name:'月檢視',exact:true}).click();
     for(const legacy of ['schedule','milestones','tasks','habits']){
       await page.evaluate(tab=>window.openLegacyLife(tab),legacy);
-      await page.getByRole('region',{name:'日曆事項管理'}).waitFor();
+      await page.getByRole('region',{name:'跨日期事項'}).waitFor();
       assert.equal(await page.getByRole('tab',{name:'日曆',exact:true}).getAttribute('aria-selected'),'true');
     }
-    await page.getByRole('region',{name:'日曆事項管理'}).getByRole('button',{name:'閱讀目標',exact:true}).waitFor();
+    await page.getByRole('region',{name:'跨日期事項'}).getByRole('button',{name:'閱讀目標',exact:true}).waitFor();
     await navigateLife(page,'任務');
     await page.getByRole('button',{name:'無期限',exact:true}).click();
     await page.getByText('未排定閱讀',{exact:true}).waitFor();
     await page.getByRole('button',{name:'已逾期',exact:true}).click();
-    await page.getByRole('region',{name:'日曆事項管理'}).getByText('逾期作業',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'關閉管理',exact:true}).click();
+    await page.getByRole('region',{name:'跨日期事項'}).getByText('逾期作業',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'月檢視',exact:true}).click();
     await page.getByRole('button',{name:'新增',exact:true}).click();
     await page.getByRole('button',{name:'新增行程',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'新增行程'});
@@ -112,7 +112,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await details.getByRole('button',{name:/新行程/}).waitFor();
     await page.getByRole('button',{name:'週檢視',exact:true}).click();
     assert.equal(await page.locator('.life-timeline-day').count(),7);
-    assert.equal(await details.count(),0);
+    await details.waitFor();
     await page.getByRole('button',{name:'日檢視',exact:true}).click();
     assert.equal(await page.locator('.life-timeline-day').count(),1);
     const slot=page.locator('.life-timeline-slot').nth(10);
@@ -145,6 +145,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await details.waitFor();
     await navigateLife(page,'財務');
     await page.getByText('尚無交易。',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'收支',exact:true}).click();
     for(const [label,type] of [['記錄支出','expense'],['記錄收入','income'],['帳戶轉帳','transfer']]){
       await page.getByRole('button',{name:'新增',exact:true}).click();
       await page.locator('[data-life-add-options]').getByRole('button',{name:label,exact:true}).click();
@@ -152,6 +153,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
       assert.equal(await editor.getByLabel('交易類型',{exact:true}).inputValue(),type);
       await editor.getByRole('button',{name:'取消',exact:true}).click();
     }
+    await page.getByRole('navigation',{name:'財務功能'}).getByRole('button',{name:'總覽',exact:true}).click();
     await page.getByLabel('統計月份',{exact:true}).fill('2026-03');
     await navigateLife(page,'日曆');await page.getByLabel('日曆日期',{exact:true}).fill('2027-02-18');
     await page.getByRole('button',{name:'新增',exact:true}).click();await page.getByRole('button',{name:'新增行程',exact:true}).click();
@@ -194,12 +196,21 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await navigateLife(page,'財務');
     assert.equal(await page.getByLabel('統計月份',{exact:true}).inputValue(),'2026-03');
     assert.deepEqual(await page.evaluate(async()=>window.lifeStorage.getLifeRepository().readDashboard()),before);
-    await navigateLife(page,'總覽');await page.getByRole('button',{name:'今天',exact:true}).click();
+    await navigateLife(page,'總覽');
+    assert.equal(await page.getByRole('button',{name:'今天',exact:true}).count(),0);
+    assert.equal(await page.getByLabel('選取日期',{exact:true}).count(),0);
     if(process.env.LIFE_UX_SCREENSHOTS){await page.screenshot({path:path.join(process.env.LIFE_UX_SCREENSHOTS,`overview-${engine}.png`)});}
     for(const [width,height] of [[390,844],[820,1180],[1180,820],[1440,1000]]){
       await page.setViewportSize({width,height});
       for(const destination of ['總覽','日曆','財務']){
         await navigateLife(page,destination);
+        if(destination==='財務'){
+          await page.getByRole('button',{name:'快速記帳',exact:true}).click();
+          await page.getByRole('dialog',{name:'新增交易'}).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByRole('dialog',{name:'新增交易'}).waitFor({state:'hidden'});
+          continue;
+        }
         await page.getByRole('button',{name:'新增',exact:true}).click();
         const bounds=await page.locator('[data-life-add-options]').boundingBox();
         assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width,`${destination} add menu at ${width}`);

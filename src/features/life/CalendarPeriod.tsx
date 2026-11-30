@@ -43,14 +43,19 @@ export function CalendarItem({ item, locale, open, complete, showTime = false }:
   </div>;
 }
 
-export function CalendarList({ days, events, locale, open, complete }: PeriodProps) {
+export function CalendarList({ days, events, locale, open, complete, actions }: PeriodProps & {
+  actions?: (event: LifeCalendarEvent) => React.ReactNode;
+}) {
   const populated = days.filter(day => events.get(localDateKey(day))?.length);
   return <div className="life-calendar-list">
     {populated.length === 0 && <p className="p-3 text-sm opacity-75">這段期間沒有事項</p>}
     {populated.map(day => <section key={localDateKey(day)}>
       <h3>{day.toLocaleDateString(locale, { weekday: "short", month: "numeric", day: "numeric" })}</h3>
       <div className="grid min-w-0 gap-1">{sortCalendarEvents(events.get(localDateKey(day))!).map(item =>
-        <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} open={open} complete={complete} showTime/>)}</div>
+        <div key={calendarEventKey(item)}>
+          <CalendarItem item={item} locale={locale} open={open} complete={complete} showTime/>
+          {actions?.(item)}
+        </div>)}</div>
     </section>)}
   </div>;
 }

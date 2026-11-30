@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Page, TaskSchedulingFields } from "../../lib/types";
 import { localDateInput, localDateTimeInput } from "../../lib/todoCalendar";
 import { confirmDialog } from "../../lib/confirmDialog";
@@ -28,7 +28,8 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
   const [tab,setTab] = useState<"record"|"settings"|"history">(slot?"record":plan.retired?"history":"settings");
   const [scope,setScope] = useState<TaskScope>(slot?"one":"all");
   const [title,setTitle] = useState(page.title);
-  const [settings,setSettings] = useState<TaskSettings>(()=>slot?settingsForSlot(slot):plan.segments.at(-1)?.settings??defaultTaskSettings(new Date()));
+  const [initialSettings] = useState<TaskSettings>(()=>slot?settingsForSlot(slot):plan.segments.at(-1)?.settings??defaultTaskSettings(new Date()));
+  const [settings,setSettings] = useState(initialSettings);
   const [selected,setSelected] = useState(slot?.key);
   const [group,setGroup] = useState<"daily"|"weekly"|"monthly">("daily");
   const today = localDateInput(new Date());
@@ -36,6 +37,7 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
   const current = (selected && history.find(row => row.key === selected)) || slot;
   const [amount,setAmount] = useState(slot?.record?.amount ?? 0);
   const [completedTime,setCompletedTime]=useState(localDateTimeInput(slot?.record?.completed_at));
+  const savedInput = useRef({ key: slot?.key, amount, completedTime });
   const [details,setDetails]=useState<TaskSchedulingFields>({});
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -46,7 +48,10 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
     catch (error) { setError(error instanceof Error ? error.message : "儲存失敗"); }
     finally { setBusy(false); }
   };
-  const record = (status:TaskStatus) => current && run(()=>repository.saveTaskExecution(page,current,status,amount,completedTime?Date.parse(completedTime):undefined));
+  const record = (status:TaskStatus) => current && run(async ()=>{
+    await repository.saveTaskExecution(page,current,status,amount,completedTime?Date.parse(completedTime):undefined);
+    savedInput.current = { key: current.key, amount, completedTime };
+  });
   const changeScope = (scope:TaskScope) => {
     setScope(scope);
     const definition = plan.segments.at(-1)?.settings;
@@ -59,8 +64,20 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
     await update(page.id,{ task_plan, ...(scope==="all"&&!remove?{...details,title:title.trim(),due_date:settings.dueAt}:{}),
       task_repeat:null,task_repeat_day:null });
   },true);
+  const settingsDirty = title !== page.title || scope !== (slot ? "one" : "all") ||
+    JSON.stringify(settings) !== JSON.stringify(initialSettings) ||
+    Object.entries(details).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(page[key as keyof Page]));
+  const dismiss = async () => {
+    const unchangedInput = savedInput.current.key === current?.key && savedInput.current.amount === amount &&
+      savedInput.current.completedTime === completedTime;
+    const recordDirty = !unchangedInput && (amount !== (current?.record?.amount ?? 0) ||
+      completedTime !== localDateTimeInput(current?.record?.completed_at));
+    if (!busy && (!(settingsDirty || recordDirty) || await confirmDialog({
+      title: "捨棄修改", message: "要捨棄任務的修改嗎？",
+    }))) close();
+  };
   const stats = taskStatistics(history,today,group);
-  return <ModalDialog aria-label="週期任務" busy={busy} onDismiss={close}
+  return <ModalDialog dismissOnBackdrop aria-label="週期任務" busy={busy} onDismiss={() => void dismiss()}
     className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] space-y-3 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="break-words text-lg font-semibold">{page.title}</h2>
     <nav className="flex flex-wrap gap-2" aria-label="任務操作">
@@ -127,7 +144,7 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
       </li>)}</ul>
     </section>}
     {error&&<p role="alert">{error}</p>}
-    <button type="button" className={control} onClick={close} disabled={busy}>關閉</button>
+    <button type="button" className={control} onClick={() => void dismiss()} disabled={busy}>關閉</button>
   </ModalDialog>;
 }
 
