@@ -1,5 +1,5 @@
 import type { TaskSlot } from "../taskPlan";
-import { allowed, kindGroup, num, str, type Fields, type HealthRecord } from "./model";
+import { allowed, isMeasurement, kindGroup, num, str, type Fields, type HealthRecord } from "./model";
 
 export type TaskHealthKind = "water" | "body" | "exercise";
 
@@ -13,7 +13,7 @@ function quantity(row: HealthRecord, slot: TaskSlot): number {
   if (["km", "公里"].includes(normalized)) return num(row.data, "distance") ?? 0;
   if (["次", "次數"].includes(normalized)) return 1;
  }
- if (row.kind === "body" && ["次", "次數"].includes(normalized)) return num(row.data, "weight") === null ? 0 : 1;
+ if (row.kind === "body" && ["次", "次數"].includes(normalized)) return Object.keys(row.data).some(key=>isMeasurement(key)&&num(row.data,key)!==null)?1:0;
  return 0;
 }
 

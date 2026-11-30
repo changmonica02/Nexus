@@ -9,8 +9,11 @@ import { downloadJsonFile } from "../../../lib/fileDownload";
 import type { LifeRepository } from "../LifeRepository";
 import { civilAdvance } from "../civilPeriods";
 import { control, surface } from "../dashboard/styles";
-import { allowed, body, medicationTimes, groups, kindGroup, labels, makeHealth, metricGroup, metrics, nutrition, num, str, toItem, type Entry, type Fields, type Group, type HealthRecord, type Item } from "./model";
-import { cycleSummary, doseIsDuplicate, medicationDue, medicationState, medicationStock, scheduledDose } from "./sensitive";
+import { allowed, body, medicationTimes, groups, kindGroup, labels, makeHealth, metricGroup, metrics, nutrition, num, str, toItem, validDay, isMeasurement, isSupplyCare, type Entry, type Fields, type Group, type HealthRecord, type Item, type TrainingSet } from "./model";
+import { dayDistance, doseIsDuplicate, medicationDue, medicationState, medicationStock, scheduledDose } from "./sensitive";
+import HealthCatalog, { catalogLabels } from "./HealthCatalog";
+import PhysiologyView from "./PhysiologyView";
+import { bodyGroups, catalog, measurementLabel, measurementUnit, physiologyId, physiologyPresets, selectable, type Catalog } from "./catalog";
 import { bmi, dayOf, duration, latest, latestMeasurement, planOn, progress, totals, value } from "./summary";
 
 type Reference={id:string;title:string};
@@ -35,81 +38,193 @@ export function healthTabFromUrl(){
 const sectionGroups: Partial<Record<HealthSection, Group[]>> = {
  body:["body","cycle"], diet:["diet"], activity:["exercise","sleep"], medication:["medication"],
 };
-const sectionEntries: Record<HealthSection, Entry[]> = {
- overview:["body","meal","water","exercise","sleep","cycle","medication","goal"],
- body:["body","cycle","goal"], diet:["meal","water","food","recipe","goal"],
- activity:["exercise","sleep","goal"], medication:["medication","goal"], analysis:["goal"],
-};
 const fields:Record<Entry,Field[]> = {
- cycle:[["date","經期開始","date"],["until","經期結束","date"],["flow","經血量"],["symptoms","症狀"],["pain","疼痛程度（0–10）","number"],["mood","情緒"],["temperature","基礎體溫（°C）","number"]],
- medication:[["title","名稱"],["category","類型","select",{medicine:"藥品",vitamin:"維生素",supplement:"保健食品"}],["quantity","每次數量","number"],["unit","單位"],["date","起始日期","date"],["until","結束日期","date"],["frequency","服用週期","select",{daily:"每日",weekly:"指定星期",monthly:"每月",interval:"固定間隔",asNeeded:"需要時"}],["weekdays","星期（日 0 至六 6）"],["interval","間隔（日／月）","number"],["times","預定時間（以逗號分隔，例如 08:00,20:00）"],["meal","餐前／餐後"],["stock","起始庫存","number"],["expiry","效期","date"]],
- dose:[["status","服用狀態","select",{taken:"已服用",missed:"未服用",skipped:"略過"}],["date","紀錄日期","date"],["planned","預定時間","time"],["actual","實際服用時間","datetime-local"],["quantity","實際服用數量","number"]],
- body:[["date","日期","date"],...Object.entries(body).map(([key,label]):Field=>[key,label,"number"]),["task","關聯任務","task"]],
- goal:[["title","名稱"],["metric","指標","select",metrics],["mode","方向","select",{increase:"增加",decrease:"減少",maintain:"維持範圍"}],["date","起始日期","date"],["until","目標日期","date"],["baseline","起始值","number"],["target","目標值／範圍下限","number"],["upper","範圍上限","number"],["current","自訂指標目前值","number"],["period","統計週期","select",{"":"依指標預設",day:"日",week:"週",month:"月"}],["aggregation","彙整方式","select",{"":"依指標預設",total:"累計",average:"每日平均"}],["habit","關聯習慣","habit"]],
- food:[["title","名稱"],["unit","營養標示基準","select",{g:"每 100 g",ml:"每 100 ml","份":"每份"}],["grams","一份等於幾公克","number"],["ml","一份等於幾毫升","number"],...Object.entries(nutrition).map(([key,label]):Field=>[key,label,"number"]),["archived","封存","checkbox"]],
+ activity:[["date","活動日期","date"],["steps","步數","number"],["distance","活動距離（km）","number"],["kcal","活動消耗熱量（kcal）","number"]],
+ cycle:[["recordMode","紀錄方式","select",{single:"單日紀錄",range:"日期區間",ongoing:"持續中"}],["date","日期／開始日期","date"],["until","結束日期","date"]],
+ medication:[["title","名稱"],["category","類型","select",{medicine:"藥物",vitamin:"維生素",supplement:"保健食品",routine:"日常照護",measurement:"定期測量",medical:"醫療事項",custom:"自訂照護"}],["quantity","每次數量","number"],["unit","單位"],["date","起始日期","date"],["until","結束日期","date"],["frequency","服用週期","select",{daily:"每日",weekly:"指定星期",monthly:"每月",interval:"固定間隔",asNeeded:"需要時"}],["weekdays","星期（日 0 至六 6）"],["interval","間隔（日／月）","number"],["times","預定時間（以逗號分隔，例如 08:00,20:00）"],["meal","餐前／餐後"],["stock","起始庫存","number"],["expiry","效期","date"]],
+ dose:[["status","服用狀態","select",{taken:"已服用",missed:"未服用",skipped:"略過",cancelled:"已取消"}],["date","紀錄日期","date"],["planned","預定時間","time"],["actual","實際服用時間","datetime-local"],["quantity","實際服用數量","number"]],
+ body:[["date","日期","date"],["time","測量時間","time"]],
+ goal:[["title","名稱"],["metric","指標","select",metrics],["mode","方向","select",{increase:"增加",decrease:"減少",maintain:"指定範圍",minimum:"至少達到",maximum:"不超過",exact:"指定數值",frequency:"維持頻率",cumulative:"累積達成"}],["date","起始日期","date"],["until","目標日期","date"],["baseline","起始值","number"],["target","目標值／範圍下限","number"],["upper","範圍上限","number"],["current","自訂指標目前值","number"],["period","統計週期","select",{"":"依指標預設",day:"日",week:"週",month:"月"}],["aggregation","彙整方式","select",{"":"依指標預設",total:"累計",average:"每日平均"}],["habit","關聯習慣","habit"],["paused","停用目標","checkbox"]],
+ food:[["title","名稱"],["brand","品牌"],["category","分類"],["basis","基準份量（留空沿用單位預設）","number"],["usual","常用份量","number"],["favorite","標為常用","checkbox"],["unit","營養標示基準","select",{g:"每 100 g",ml:"每 100 ml","份":"每份"}],["grams","一份等於幾公克","number"],["ml","一份等於幾毫升","number"],...Object.entries(nutrition).map(([key,label]):Field=>[key,label,"number"]),["archived","封存","checkbox"]],
  recipe:[["title","名稱"],["archived","封存","checkbox"]],
  meal:[["title","名稱"],["date","日期","date"],["time","時間","time"],["meal","餐別","meal"]],
  water:[["date","日期","date"],["time","時間","time"],["amount","容量（ml）","number"],["task","關聯任務","task"]],
  plan:[["title","名稱"],["date","開始日期","date"],["time","時間","time"],["minutes","預計分鐘","number"],["weekdays","重複星期（日 0 至六 6，單次留空）"],["until","重複截止日","date"],["task","關聯任務","task"]],
- exercise:[["title","名稱"],["date","日期","date"],["time","時間","time"],["type","運動類型","exerciseType"],["intensity","強度"],["minutes","實際分鐘","number"],["distance","距離（km）","number"],["lift","重量（kg）","number"],["reps","次數","number"],["sets","組數","number"],["kcal","手動消耗熱量（kcal）","number"],["task","關聯任務","task"]],
- sleep:[["start","入睡時間","datetime-local"],["end","起床時間","datetime-local"],["nap","午睡","checkbox"],["quality","品質（1–5）","number"],["wakes","夜間醒來次數","number"]],
+ exercise:[["title","名稱"],["date","日期","date"],["time","時間","time"],["type","運動類型","exerciseType"],["intensity","強度"],["minutes","實際分鐘","number"],["distance","距離（km）","number"],["pace","配速（分鐘／公里）","number"],["speed","速度（km／h）","number"],["stroke","泳姿"],["movement","動作"],["lift","重量（kg）","number"],["reps","次數","number"],["sets","組數","number"],["kcal","手動消耗熱量（kcal）","number"],["task","關聯任務","task"]],
+ sleep:[["bed","上床時間","datetime-local"],["start","入睡時間","datetime-local"],["end","起床時間","datetime-local"],["nap","午睡","checkbox"],["quality","品質（1–5）","number"],["awakeMinutes","清醒分鐘","number"],["wakes","夜間醒來次數","number"]],
 };
 const element=(label:string,action:()=>void)=><button className={control} type="button" onClick={action}>{label}</button>;
-export function HealthEditor({row,rows,save,close,tasks,habits,preferences}:{row:HealthRecord;rows:HealthRecord[];save:(row:HealthRecord,remove?:boolean)=>Promise<void>;close:()=>void;tasks:Reference[];habits:Reference[];preferences:Fields}){
- const [draft,set]=useState(row.kind==="medication"?{...row.data,times:medicationTimes(row.data).join(", ")}:row.data),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const dirty = JSON.stringify(draft) !== JSON.stringify(row.kind === "medication"
-  ? {...row.data, times:medicationTimes(row.data).join(", ")} : row.data);
- useUnsavedDraft(dirty,busy);
- const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄尚未儲存的健康紀錄嗎？"})))close();};
+type EditorOptions={metric?:string;finish?:boolean;readOnly?:boolean};
+export function HealthEditor({row,rows,save,close,tasks,habits,preferences,options,today=localDateInput(new Date())}:{row:HealthRecord;rows:HealthRecord[];save:(row:HealthRecord,remove?:boolean)=>Promise<void>;close:()=>void;tasks:Reference[];habits:Reference[];preferences:Fields;options?:EditorOptions;today?:string}){
+ const original:Fields=row.kind==="medication"?{...row.data,times:medicationTimes(row.data).join(", ")}
+  :row.kind==="cycle"?{...row.data,physiologyId:row.revision?physiologyId(row):row.data.physiologyId,recordMode:options?.finish?"range":row.data.recordMode??(row.data.until?"range":"single"),until:options?.finish?today:row.data.until}:row.data;
+ const [draft,set]=useState(original),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const saving=useRef(false);
+ const measurements=catalog(preferences,"measurements");
+ const [shown,setShown]=useState(()=> options?.metric?[options.metric]:[
+  ...new Set([...Object.keys(row.data).filter(key=>isMeasurement(key)&&row.data[key]!==undefined),...(!row.revision?["height","weight"].filter(key=>measurements.some(item=>item.id===key&&selectable(item))):[])])
+ ]);
+ const [quickMeasurement,setQuickMeasurement]=useState(!!options?.metric);
  const [foodQuery,setFoodQuery]=useState("");
  const [food,setFood]=useState(""),[recipe,setRecipe]=useState(""),[amount,setAmount]=useState("1"),[unit,setUnit]=useState("份"),[manual,setManual]=useState<Fields>({});
+ const dirty=JSON.stringify(draft)!==JSON.stringify(original)||Object.values(manual).some(value=>value!==undefined&&value!=="");
+ useUnsavedDraft(dirty,busy);
+ const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄尚未儲存的健康紀錄嗎？",confirmLabel:"捨棄",cancelLabel:"繼續編輯"})))close();};
  if(row.kind==="privacy")return null;
- const kind=row.kind,label=(row.revision?"編輯":"新增")+labels[kind],write=(key:string,v:Fields[string])=>set(current=>({...current,[key]:v}));
- const choices=(source:Reference[])=>Object.fromEntries([["","未關聯"],...source.map(item=>[item.id,item.title])]);
+ const kind=row.kind,label=(options?.readOnly?"查看":row.revision?"編輯":"新增")+labels[kind],write=(key:string,v:Fields[string])=>set(current=>({...current,[key]:v}));
+ const choices=(source:Reference[]):Record<string,string>=>Object.fromEntries([["","未關聯"],...source.map(item=>[item.id,item.title])]);
  const items=draft.items??[];
+ const physiology=catalog(preferences,"physiology").filter(item=>selectable(item)||item.id===original.physiologyId);
+ if(row.kind==="cycle"&&row.revision&&!physiology.some(item=>item.id===original.physiologyId))
+  physiology.push(original.physiologyId==="period"?physiologyPresets[0]:{...physiologyPresets[0],id:String(original.physiologyId),name:String(row.data.categoryName??"生理紀錄")});
+ const workoutTypes=catalog(preferences,"workouts");
+ const workout=workoutTypes.find(item=>item.id===draft.type);
+ const workoutTemplate=catalog(preferences,"workoutTemplates").find(item=>item.id===draft.workoutTemplate);
+ const typeLabels=Object.fromEntries([["","未指定"],...workoutTypes.filter(item=>selectable(item)||item.id===draft.type)
+  .sort((a,b)=>Number(!!b.favorite)-Number(!!a.favorite)).map(item=>[item.id,item.name]),
+  ...String(preferences.exerciseTypes??"").split(/[、,，]/).filter(id=>id&&!workoutTypes.some(item=>item.id===id)).map(id=>[id,id])]);
+ if(draft.type&&!Object.hasOwn(typeLabels,String(draft.type)))typeLabels[String(draft.type)]=String(draft.type);
+ const workoutOptions=new Set([...(workout?.fields??[]),...(workoutTemplate?.fields??[]),"kcal"]);
+ const training=(draft.training??[]) as TrainingSet[];
+ const dynamicFields=kind==="body"?[...fields.body,...shown.flatMap(key=>{
+  const item=measurements.find(item=>item.id===key);
+  if(!item)return [];
+  const unit=str(row,"unit_"+key)||item.unit;
+  return [[key,measurementLabel({...item,unit}),"number"] as Field];
+ })]:kind==="cycle"?[
+  ["physiologyId","分類","select",{"":"請選擇",...Object.fromEntries(physiology.map(item=>[item.id,item.name]))}] as Field,
+  ...fields.cycle.filter(([key])=>key!=="until"||draft.recordMode==="range")
+ ]:kind==="exercise"?fields.exercise.filter(([key])=>
+  ["title","date","time","type","minutes","intensity"].includes(key)||workoutOptions.has(key)||draft[key]!==undefined&&draft[key]!=="").map((field):Field=>field[0]==="type"?["type","運動類型","select",typeLabels]:field)
+ :kind==="goal"?fields.goal.map((field):Field=>field[0]==="metric"?[field[0],field[1],field[2],{...metrics,steps:"步數",...Object.fromEntries(measurements.filter(item=>selectable(item)||item.id===draft.metric).map(item=>[item.id,measurementLabel(item)]))}]:field)
+ :kind==="medication"&&!isSupplyCare(draft)?fields.medication.filter(([key])=>!["quantity","unit","stock","expiry","meal"].includes(key))
+ :kind==="meal"&&draft.mealPreset===true?fields.meal.filter(([key])=>key!=="meal"):fields[kind];
  const report=(error:unknown)=>setError(error instanceof Error?error.message:"操作失敗");
  const run=async(remove=false)=>{
-  if(busy)return;
-  setBusy(true);setError("");
+  if(saving.current||options?.readOnly)return;
+  saving.current=true;setBusy(true);setError("");
   try{
    let data=draft;
-   if(kind==="sleep"&&!remove)data={...data,startAt:draft.start===row.data.start&&row.data.startAt?row.data.startAt:Date.parse(String(draft.start)),
-    endAt:draft.end===row.data.end&&row.data.endAt?row.data.endAt:Date.parse(String(draft.end))};
+   if(kind==="meal"&&draft.mealPreset!==undefined){data={...draft};delete data.mealPreset;}
+   if((kind==="meal"||kind==="recipe")&&!remove&&Object.values(manual).some(value=>value!==undefined&&value!==""))throw Error("請先加入手動輸入的食品，或清除輸入。");
+   if(kind==="medication"&&!remove&&!isSupplyCare(draft))data={...draft,quantity:1,unit:"次",stock:undefined,expiry:undefined};
+   if(kind==="body"&&!remove){
+    data={...draft};
+    for(const item of measurements)if(data[item.id]!==undefined&&item.unit)data["unit_"+item.id]=str(row,"unit_"+item.id)||item.unit;
+   }
+   if(kind==="cycle"&&!remove){
+    if(draft.recordMode==="ongoing"&&String(draft.date)>today)throw Error("持續中的開始日期不可晚於今天");
+    data={...draft,until:draft.recordMode==="range"?draft.until:undefined,
+     physiologyId:row.revision&&!row.data.physiologyId&&draft.physiologyId==="period"?undefined:draft.physiologyId,
+     categoryName:physiology.find(item=>item.id===draft.physiologyId)?.name};
+    if(!data.physiologyId&&row.revision&&draft.recordMode!=="ongoing")data.recordMode=undefined;
+    if(!data.physiologyId&&draft.recordMode==="ongoing")data.physiologyId="period";
+    if(!data.physiologyId&&!row.revision)throw Error("請選擇生理紀錄分類");
+    if(draft.recordMode==="range"&&!draft.until)throw Error("請填寫結束日期");
+   }
+   if(kind==="goal"&&!remove){
+    const item=measurements.find(item=>item.id===draft.metric);
+    data={...draft,baseline:draft.baseline??0,metricName:item?.name??(draft.metric==="steps"?"步數":undefined),metricUnit:item?.id.startsWith("metric_")?
+     row.revision&&row.data.metric===draft.metric?row.data.metricUnit??item.unit:item.unit:undefined};
+   }
+   if(kind==="sleep"&&!remove){
+    const timestamp=(key:"start"|"end")=>{
+     const offset=String(draft[key+"Offset"]??"");
+     if(offset&&!/^[+-](0[0-9]|1[0-4]):[0-5][0-9]$/.test(offset))throw Error("時差格式請使用 +08:00 或 -05:00。");
+     if(draft[key]===row.data[key]&&draft[key+"Offset"]===row.data[key+"Offset"]&&row.data[key+"At"])return Number(row.data[key+"At"]);
+     return Date.parse(String(draft[key])+offset);
+    };
+    data={...data,startAt:timestamp("start"),endAt:timestamp("end")};
+   }
    if(kind==="goal"&&row.revision&&["metric","mode","baseline","target","upper","date","until"].some(key=>draft[key]!==row.data[key])){
     data={...data,history:[...(row.data.history??[]),`${row.data.date} 至 ${row.data.until} · ${row.data.baseline} → ${row.data.target}${row.data.upper!==undefined?"–"+row.data.upper:""}`]};
    }
    await save({...row,data},remove);close();
-  }catch(error){report(error);}finally{setBusy(false);}
+  }catch(error){report(error);}finally{saving.current=false;setBusy(false);}
  };
  return <ModalDialog dismissOnBackdrop aria-label={label} busy={busy} onDismiss={()=>void dismiss()}
-  className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
-  <h2 className="mb-4 text-xl font-semibold">{label}</h2>
-  <form className="space-y-4" onSubmit={event=>{event.preventDefault();void run();}}>
-   <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">{fields[kind].map(([key,title,type,options])=><label key={key} className="grid min-w-0 gap-1 text-sm">{title}
+  className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+  <form className="flex max-h-[90dvh] flex-col" onSubmit={event=>{event.preventDefault();void run();}}>
+   <h2 className="px-4 pt-4 text-xl font-semibold">{label}</h2>
+   <div className="min-h-0 space-y-3 overflow-y-auto px-4 py-3">
+   {kind==="cycle"&&row.revision&&["flow","symptoms","pain","mood","temperature"].some(key=>row.data[key]!==undefined)&&
+    <details><summary>原有經期備註</summary><dl>{Object.entries({flow:"經血量",symptoms:"症狀",pain:"疼痛程度",mood:"情緒",temperature:"基礎體溫"}).filter(([key])=>row.data[key]!==undefined).map(([key,title])=>
+     <div key={key}><dt className="inline">{title} · </dt><dd className="inline">{str(row,key)}</dd></div>)}</dl></details>}
+   {kind==="cycle"&&!physiology.length&&<p>請先在生理紀錄設定選用或新增分類。</p>}
+   {kind==="body"&&quickMeasurement&&element("加入其他指標",()=>setQuickMeasurement(false))}
+   {kind==="body"&&!quickMeasurement&&<div className="flex flex-wrap gap-2">
+    <select aria-label="加入測量指標" className={control} value="" onChange={event=>event.target.value&&setShown([...shown,event.target.value])}>
+     <option value="">加入測量指標</option>{measurements.filter(item=>selectable(item)&&!shown.includes(item.id)).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+    <select aria-label="套用測量範本" className={control} value="" onChange={event=>{
+     const template=catalog(preferences,"measurementTemplates").find(item=>item.id===event.target.value);
+     if(template)setShown([...new Set([...shown.filter(key=>draft[key]!==undefined),...template.fields?.filter(key=>measurements.some(item=>item.id===key&&selectable(item)))??[]])]);
+    }}><option value="">套用測量範本</option>{catalog(preferences,"measurementTemplates").filter(selectable).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+   </div>}
+   <fieldset disabled={busy||options?.readOnly} className="grid gap-3 sm:grid-cols-2">{dynamicFields.map(([key,title,type,options])=><label key={key} className="grid min-w-0 gap-1 text-sm">{title}
     {options||type==="task"||type==="habit"?<select className={control} aria-label={title} value={String(draft[key]??"")} onChange={event=>write(key,event.target.value)}>
      {Object.entries(options??choices(type==="task"?tasks:habits)).map(([id,name])=><option key={id} value={id}>{String(name)}</option>)}
     </select>:type==="checkbox"?<input className="size-5" type="checkbox" checked={!!draft[key]} onChange={event=>write(key,event.target.checked)}/>:
-     <input className={control} aria-label={title} list={type==="meal"||type==="exerciseType"?"health-"+type:undefined}
-      type={type==="meal"||type==="exerciseType"?"text":type??"text"} step={type==="number"?"any":undefined} min={type==="number"?0:undefined} value={String(draft[key]??"")}
+     <input className={control} aria-label={title} list={type==="meal"?"health-meal":undefined}
+      type={type==="meal"?"text":type??"text"} step={type==="number"?"any":undefined} min={type==="number"&&!key.startsWith("metric_")&&!(kind==="goal"&&String(draft.metric).startsWith("metric_")&&["baseline","target","upper"].includes(key))?0:undefined} value={String(draft[key]??"")}
       onChange={event=>write(key,type==="number"?event.target.value===""?undefined:event.target.valueAsNumber:event.target.value)}/>}
    </label>)}</fieldset>
-   {kind==="meal"&&<datalist id="health-meal">{String(preferences.mealTypes??"早餐、午餐、晚餐、點心").split(/[、,，]/).map(value=><option key={value} value={value}/>)}</datalist>}
-   {kind==="exercise"&&<datalist id="health-exerciseType">{String(preferences.exerciseTypes??"步行、跑步、阻力訓練、伸展").split(/[、,，]/).map(value=><option key={value} value={value}/>)}</datalist>}
+   {kind==="meal"&&<datalist id="health-meal">{[...new Set(["早餐","午餐","晚餐","點心",...String(preferences.mealTypes??"").split(/[、,，]/).filter(Boolean)])].map(value=><option key={value} value={value}/>)}</datalist>}
+   {kind==="meal"&&draft.mealPreset===true&&<p>餐別 · {String(draft.meal)}</p>}
+   {kind==="exercise"&&<>
+    <select aria-label="套用運動範本" className={control} value={String(draft.workoutTemplate??"")} onChange={event=>{
+     const template=catalog(preferences,"workoutTemplates").find(item=>item.id===event.target.value);
+     set(current=>({
+      ...current,workoutTemplate:template?.id,type:template?.category??current.type,
+      training:!current.training&&template?.movements?template.movements.split("、").map(name=>name.trim()).filter(Boolean).map(movement=>({movement,weight:NaN,reps:NaN})):current.training,
+     }));
+    }}><option value="">套用運動範本</option>{catalog(preferences,"workoutTemplates").filter(selectable).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+    {draft.type&&(()=>{
+     const previous=rows.filter(item=>item.kind==="exercise"&&item.id!==row.id&&item.data.type===draft.type&&str(item,"date")<=String(draft.date))
+      .sort((a,b)=>str(b,"date").localeCompare(str(a,"date"))||b.created_at-a.created_at)[0];
+     return previous&&<details><summary>參考上次紀錄</summary>
+      <p>{dayOf(previous)} · {str(previous,"minutes")} 分鐘{previous.data.distance!==undefined?" · "+str(previous,"distance")+" km":""}</p>
+      {Array.isArray(previous.data.training)&&<p>{(previous.data.training as TrainingSet[]).map(item=>item.movement+" "+item.weight+" kg × "+item.reps).join("、")}</p>}
+     </details>;
+    })()}
+    {(workoutOptions.has("training")||training.length>0)&&<fieldset disabled={busy} className="space-y-2"><legend>重量訓練 · 逐組紀錄</legend>
+     {training.map((item,index)=>{
+      const update=(patch:Partial<TrainingSet>)=>write("training",training.map((entry,i)=>i===index?{...entry,...patch}:entry));
+      return <div className="flex flex-wrap gap-2" key={index}>
+       <label>動作<input className={control} value={item.movement} required onChange={event=>update({movement:event.target.value})}/></label>
+       <label>重量（kg）<input className={control+" w-24"} type="number" min="0" step="any" required value={Number.isFinite(item.weight)?item.weight:""} onChange={event=>update({weight:event.target.valueAsNumber})}/></label>
+       <label>次數<input className={control+" w-20"} type="number" min="1" required value={Number.isFinite(item.reps)?item.reps:""} onChange={event=>update({reps:event.target.valueAsNumber})}/></label>
+       {element("移除組別",()=>write("training",training.filter((_,i)=>i!==index)))}
+      </div>;
+     })}
+     {element("新增一組",()=>write("training",[...training,{movement:training.at(-1)?.movement??"",weight:NaN,reps:NaN}]))}
+    </fieldset>}
+   </>}
+   {((kind==="body"&&!quickMeasurement)||kind==="exercise")&&<details><summary>關聯任務</summary>
+    <select className={control} aria-label="關聯任務" value={String(draft.task??"")} onChange={event=>write("task",event.target.value)}>
+     {Object.entries(choices(tasks)).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></details>}
    {(kind==="meal"||kind==="recipe")&&<fieldset className="space-y-3 rounded-xl border border-[var(--color-border)] p-3">
     <legend>食品與份量</legend>
     <ul>{items.map((item,index)=><li className="flex flex-wrap items-center justify-between gap-2" key={index}>{item.title} · {item.amount} {item.unit} · {value(item.values.kcal??null,"kcal")}
+     <label className="inline-flex items-center gap-1">調整份量<input className={control+" w-24"} type="number" min="0.001" step="any" defaultValue={item.amount}
+      key={item.amount} onBlur={event=>{
+       const next=event.target.valueAsNumber;
+       if(!(next>0)){event.target.value=String(item.amount);return;}
+       if(next!==item.amount)write("items",items.map((entry,i)=>i===index?{...entry,amount:next,values:Object.fromEntries(Object.entries(entry.values).map(([nutrient,value])=>[nutrient,value*next/entry.amount]))}:entry));
+      }}/></label>
      {element("移除",()=>write("items",items.filter((_,i)=>i!==index)))}</li>)}</ul>
     <div className="flex flex-wrap items-end gap-2">
      <label className="grid gap-1">搜尋常用食品<input type="search" className={control} value={foodQuery} onChange={event=>setFoodQuery(event.target.value)}/></label>
      <label className="grid gap-1">常用食品<select aria-label="常用食品" className={control} value={food} onChange={event=>{
       const id=event.target.value;
       setFood(id);
-      const title=rows.find(item=>item.id===id)?.data.title;
+      const selected=rows.find(item=>item.id===id);
+      const title=selected?.data.title;
       const snapshot=rows.filter(item=>item.kind==="meal").sort((a,b)=>b.updated_at-a.updated_at)
-       .flatMap(item=>item.data.items??[]).find(item=>item.title===title);
+       .flatMap(item=>item.data.items??[]).find(item=>item.foodId===id||!item.foodId&&item.title===title);
       if(snapshot){setAmount(String(snapshot.amount));setUnit(snapshot.unit);}
+      else if(selected){setAmount(String(selected.data.usual??selected.data.basis??(selected.data.unit==="份"?1:100)));setUnit(str(selected,"unit"));}
      }}><option value="">選擇食品</option>
-      {rows.filter(item=>item.kind==="food"&&!item.data.archived&&str(item,"title").toLowerCase().includes(foodQuery.toLowerCase())).map(item=><option key={item.id} value={item.id}>{str(item,"title")}</option>)}</select></label>
+      {rows.filter(item=>item.kind==="food"&&!item.data.archived&&(str(item,"title")+" "+str(item,"brand")).toLowerCase().includes(foodQuery.toLowerCase())).map(item=><option key={item.id} value={item.id}>{str(item,"title")}{item.data.brand?" · "+str(item,"brand"):""}</option>)}</select></label>
      <label className="grid gap-1">份量<input className={control+" w-24"} type="number" step="any" min="0.001" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
      <label className="grid gap-1">單位<select className={control} value={unit} onChange={event=>setUnit(event.target.value)}>{["份","g","ml"].map(key=><option key={key}>{key}</option>)}</select></label>
      {element("加入食品",()=>{const item=rows.find(item=>item.id===food);if(item)try{write("items",[...items,toItem(item,Number(amount),unit)]);setError("");}catch(error){report(error);}})}
@@ -122,7 +237,7 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences}:{row
      {Object.entries(nutrition).map(([key,label])=><label key={key} className="grid gap-1">{label}<input className={control} type="number" min="0" step="any"
       value={String(manual[key]??"")} onChange={event=>setManual({...manual,[key]:event.target.value===""?undefined:event.target.valueAsNumber})}/></label>)}</div>
      {element("加入手動食品",()=>{if(manual.title&&Number(amount)>0){const item:Item={title:String(manual.title),amount:Number(amount),unit,values:Object.fromEntries(Object.keys(nutrition).flatMap(key=>num(manual,key)===null?[]:[[key,num(manual,key)!]]))};
-       write("items",[...items,item]);setManual({});}})}</details>
+       write("items",[...items,item]);setManual({});}})} {element("清除手動輸入",()=>setManual({}))}</details>
    </fieldset>}
    {kind==="meal"&&<label className="grid gap-1">餐點圖片（最多 128 KiB）<input className={control} type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>{
     const file=event.target.files?.[0];if(!file)return;if(file.size>131072||!["image/png","image/jpeg","image/webp"].includes(file.type)){setError("圖片格式或大小不符");return;}
@@ -130,11 +245,23 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences}:{row
     reader.readAsDataURL(file);
    }}/></label>}
    {draft.image&&element("移除餐點圖片",()=>write("image",undefined))}
-   <label className="grid gap-1">備註<textarea className={control} value={String(draft.notes??"")} onChange={event=>write("notes",event.target.value)}/></label>
+   <label className="grid gap-1">備註<textarea className={control} readOnly={options?.readOnly} value={String(draft.notes??"")} onChange={event=>write("notes",event.target.value)}/></label>
+   {kind==="sleep"&&<details open={Boolean(draft.startOffset||draft.endOffset)||undefined}><summary>跨時區時間</summary>
+    <div className="flex flex-wrap gap-2">{[["startOffset","入睡地時差"],["endOffset","起床地時差"]].map(([key,title])=><label key={key}>{title}
+     <input className={control} placeholder="+08:00" value={String(draft[key]??"")} onChange={event=>write(key,event.target.value)}/>
+    </label>)}</div>
+   </details>}
+   {kind==="medication"&&<details><summary>照護提醒與關聯</summary>
+    <label>關聯週期任務<select className={control} disabled={options?.readOnly} value={String(draft.task??"")} onChange={event=>write("task",event.target.value)}>
+     {Object.entries(choices(tasks)).map(([id,title])=><option value={id} key={id}>{title}</option>)}
+    </select></label>
+    <p>提醒與執行期別可在關聯的生活任務設定。</p>
+   </details>}
    {kind==="goal"&&draft.history?.length?<details><summary>目標修改歷史</summary>{draft.history.map((line,index)=><p key={index}>{line}</p>)}</details>:null}
-   {error&&<p role="alert">{error}</p>}
-   <div className="flex gap-2"><button className={control} disabled={busy}>儲存</button>{element("取消",()=>void dismiss())}
-    {!!row.revision&&<button className={control} disabled={busy} type="button" onClick={async()=>{
+   </div>
+   {error&&<p className="px-4" role="alert">{error}</p>}
+   <div className="flex shrink-0 gap-2 border-t border-[var(--color-border)] px-4 py-3">{!options?.readOnly&&<button className={control} disabled={busy}>儲存</button>}{element(options?.readOnly?"關閉":"取消",()=>void dismiss())}
+    {!!row.revision&&!options?.readOnly&&<button className={control} disabled={busy} type="button" onClick={async()=>{
      if(await confirmDialog({title:"永久刪除健康紀錄",message:"確定永久刪除這筆健康紀錄？",danger:true}))await run(true);
     }}>刪除</button>}</div>
   </form>
@@ -146,7 +273,7 @@ export function GoalList({rows,day,open,linked,addWater,group}:{rows:HealthRecor
   const habit=linked?.find(item=>item.id===row.data.habit);
   return <article className={surface+" space-y-2"} key={row.id}>
    {element(str(row,"title"),()=>open(row))}
-   <p>{metrics[str(row,"metric") as keyof typeof metrics]} · {value(p.current)} / {str(row,"target")}{row.data.mode==="maintain"?"–"+row.data.upper:""}</p>
+   <p>{metrics[str(row,"metric") as keyof typeof metrics]??str(row,"metricName")} · {value(p.current)} / {str(row,"target")}{row.data.mode==="maintain"?"–"+row.data.upper:""}</p>
    {habit&&<p className="text-sm">關聯習慣：{habit.title}</p>}
    {addWater&&row.data.metric==="water"&&element("記錄飲水",addWater)}
    <p className="text-sm opacity-75">{str(row,"date")} 至 {str(row,"until")}</p>
@@ -178,14 +305,27 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
 }){
  const focusRow=rows.find(row=>row.id===focused);
  const focusGroup=focusRow?.kind && focusRow.kind!=="privacy"?kindGroup[focusRow.kind]:undefined;
- const [tab,setTab]=useState<HealthSection|"privacy">(()=>focusGroup==="medication"?"medication":
+ const [tab,setTab]=useState<HealthSection|"privacy">(()=>focusGroup==="goal"?"privacy":focusGroup==="medication"?"medication":
   focusGroup==="cycle"||focusGroup==="body"?"body":focusGroup==="exercise"||focusGroup==="sleep"?"activity":
   focusGroup==="diet"||focused==="new-water"?"diet":healthTabFromUrl()??"overview");
- const [day,setDay]=useState(initial),[period,setPeriod]=useState(7),[query,setQuery]=useState("");
+ const [day,setDay]=useState(initial),[period,setPeriod]=useState(7),[measurementPeriod,setMeasurementPeriod]=useState(30),[query,setQuery]=useState("");
  const [custom,setCustom]=useState({from:"",to:""});
+ const [analysisDay,setAnalysisDay]=useState(initial);
+ const [activityPeriod,setActivityPeriod]=useState(1);
+ const [settingsReturn,setSettingsReturn]=useState<HealthSection>("overview");
+ const [settingsView,setSettingsView]=useState(()=>focusGroup==="goal"||typeof window!=="undefined"&&["goal","goals"].includes(new URLSearchParams(window.location.search).get("health")??"")?"goal":"privacy");
+ const [requestedBodyView,setBodyView]=useState<"metrics"|"history"|"physiology">(()=>focusGroup==="cycle"||typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("health")==="cycle"?"physiology":"metrics");
+ const [measurementFilter,setMeasurementFilter]=useState("");
+ const [editorOptions,setEditorOptions]=useState<EditorOptions|undefined>(()=>focusRow?.kind==="medication"&&!plannedTime?{readOnly:true}:undefined);
+ const [historyLimit,setHistoryLimit]=useState(30);
+ const [foodView,setFoodView]=useState("all");
+ const [mealHistory,setMealHistory]=useState(false);
+ const [analysisView,setAnalysisView]=useState("body");
+ const [comparisonMetric,setComparisonMetric]=useState("");
  const [waterManage,setWaterManage]=useState(false);
  const [shortcut,setShortcut]=useState<number>();
  const shortcutInput=useRef<HTMLInputElement>(null);
+ const writing=useRef(false);
  const dismissShortcut=async()=>{
   if(shortcut===undefined||busy)return;
   const original=String(waterPresets[shortcut-1]||"");
@@ -199,10 +339,10 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const today=localDateInput(new Date());
  const [edit,setEdit]=useState(()=>{
   const clock=new Date().toTimeString().slice(0,5);
-  if(taskFocus)return makeHealth(owner,taskFocus.kind,{date:initial,time:clock,amount:250,minutes:30,task:taskFocus.id});
+  if(taskFocus)return makeHealth(owner,taskFocus.kind,{date:initial,time:clock,amount:taskFocus.kind==="water"?250:undefined,task:taskFocus.id});
   if(focused==="new-water")return makeHealth(owner,"water",{date:initial,time:clock,amount:250});
   if(focusRow?.kind==="plan"&&planOn(focusRow,initial)){
-   return rows.find(row=>row.kind==="exercise"&&row.data.planId===focusRow.id&&dayOf(row)===initial)??makeHealth(owner,"exercise",{date:initial,title:focusRow.data.title,minutes:focusRow.data.minutes,time:focusRow.data.time,task:focusRow.data.task,planId:focusRow.id});
+   return rows.find(row=>row.kind==="exercise"&&row.data.planId===focusRow.id&&dayOf(row)===initial)??makeHealth(owner,"exercise",{date:initial,title:focusRow.data.title,time:focusRow.data.time,task:focusRow.data.task,planId:focusRow.id});
   }
   if(focusRow?.kind==="medication"&&plannedTime&&medicationDue(focusRow,initial)&&medicationTimes(focusRow.data).includes(plannedTime)){
    return scheduledDose(rows,focusRow,initial,plannedTime)??makeHealth(owner,"dose",{date:initial,actual:initial+"T"+clock,
@@ -212,11 +352,25 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  });
  const [error,setError]=useState(""),[busy,setBusy]=useState(false),[trend,setTrend]=useState("weight");
  const [foodLibrary,setFoodLibrary]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("health")==="foods");
- const [activityView,setActivityView]=useState<"all"|"exercise"|"sleep">("all");
+ const [requestedActivityView,setActivityView]=useState<"all"|"exercise"|"sleep">(()=>{
+  const key=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("health"):null;
+  return key==="sleep"||key==="exercise"?key:"all";
+ });
  const [careView,setCareView]=useState<"today"|"plans"|"history">("today");
- const pref=rows.find(row=>row.kind==="privacy"),privacy=pref?.data??{},enabled=(group:Group)=>allowed(privacy,group);
+ const pref=rows.find(row=>row.kind==="privacy");
+ const privacy=pref?.data??{},enabled=(group:Group)=>allowed(privacy,group);
  const safe=rows.filter(row=>row.kind!=="privacy"&&enabled(kindGroup[row.kind])&&(row.kind!=="goal"||enabled(metricGroup(str(row,"metric")))));
+ const measurements=catalog(privacy,"measurements");
+ const availableMeasurements=measurements.filter(selectable);
+ const overviewMeasurements=availableMeasurements.filter(item=>item.overview);
+ const analysisGroups:Record<string,string>={body:"身體",nutrition:"營養",water:"飲水",activity:"活動",sleep:"睡眠",care:"照護",physiology:"生理紀錄"};
+ const analysisMetrics:Record<string,string[]>={body:measurements.map(item=>item.id),nutrition:Object.keys(nutrition),water:["water"],activity:["steps","minutes","sessions","distance","lift","trainingVolume","activityDistance","activityKcal"],sleep:["sleep","quality"],care:["care"]};
+ const analysisGroup=(key:string):Group=>key==="nutrition"||key==="water"?"diet":key==="activity"?"exercise":key==="care"?"medication":key==="physiology"?"cycle":key as Group;
+ const selectedAnalysis=enabled(analysisGroup(analysisView))?analysisView:Object.keys(analysisGroups).find(key=>enabled(analysisGroup(key)))??"";
+ const analysisMetric=analysisMetrics[selectedAnalysis]?.includes(trend)?trend:analysisMetrics[selectedAnalysis]?.[0]??"";
  const active=tab==="privacy"||!sectionGroups[tab]||sectionGroups[tab].some(enabled)?tab:"overview";
+ const bodyView=requestedBodyView==="physiology"?(enabled("cycle")?"physiology":"metrics"):enabled("body")?requestedBodyView:"physiology";
+ const activityView=requestedActivityView==="exercise"&&!enabled("exercise")||requestedActivityView==="sleep"&&!enabled("sleep")?"all":requestedActivityView;
  useEffect(()=>{
   const current=navigation.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
   const nav=navigation.current;
@@ -226,71 +380,121 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
    else if(selected.right>frame.right)nav.scrollLeft+=selected.right-frame.right;
   }
  },[active]);
- const cycle=cycleSummary(safe);
  const displayWeight=(amount:number|null)=>privacy.weightUnit==="lb"?value(amount===null?null:amount/0.45359237,"lb"):value(amount,"kg");
  const displayDistance=(amount:number|null)=>privacy.distanceUnit==="mi"?value(amount===null?null:amount/1.609344,"mi"):value(amount,"km");
  const visibleBlock=(key:OverviewBlock)=>privacy["overview_"+key]!==false;
  const quick=(key:OverviewBlock)=>privacy["quick_"+key]!==false;
- const customValid=period===0&&custom.from&&custom.to&&custom.from<=custom.to;
+ const customValid=period===0&&validDay(custom.from)&&validDay(custom.to)&&custom.from<=custom.to;
  const useCustom=active==="analysis"&&customValid;
- const rangeEnd=useCustom?custom.to:day;
+ const rangeEnd=active==="analysis"?(useCustom?custom.to:analysisDay):day;
  const to=civilAdvance(rangeEnd,"day",1);
- const from=useCustom?custom.from:civilAdvance(day,"day",1-(period||7));
- const summary=totals(safe,active==="overview"?day:from,to);
+ const analysisStart=active==="analysis"&&period===-1?safe.reduce((first,row)=>{
+  const date=dayOf(row);return date&&date<first?date:first;
+ },analysisDay):analysisDay;
+ const from=active==="analysis"?useCustom?custom.from:period===-1?analysisStart:period===180||period===365?civilAdvance(civilAdvance(rangeEnd,"month",period===180?-6:-12),"day",1):civilAdvance(rangeEnd,"day",1-(period||7)):
+  active==="activity"?civilAdvance(day,"day",1-activityPeriod):active==="body"?civilAdvance(day,"day",1-measurementPeriod):day;
+ const summary=totals(safe,from,to);
  const dayRows=summary.period.filter(row=>dayOf(row)===day);
- const selectedPeriod=active==="overview"?7:Math.round((Date.parse(to)-Date.parse(from))/86400000);
- const visiblePoints=active==="overview"||active==="analysis"&&(period!==0||customValid);
- const start=(kind:Entry,patch:Fields={})=>setEdit(makeHealth(owner,kind,{date:day,time:new Date().toTimeString().slice(0,5),quantity:1,frequency:"daily",interval:1,category:"medicine",unit:"份",metric:"weight",mode:"decrease",until:kind==="goal"?civilAdvance(day,"day",30):"",
-  start:civilAdvance(day,"day",-1)+"T23:00",end:day+"T07:00",quality:3,meal:"早餐",amount:250,minutes:30,...patch}));
+ const selectedPeriod=Math.round((Date.parse(to)-Date.parse(from))/86400000);
+ const start=(kind:Entry,patch:Fields={},options?:EditorOptions)=>{
+  setEditorOptions(options);
+  const defaults:Partial<Record<Entry,Fields>>={
+   medication:{quantity:1,frequency:"daily",interval:1,category:"medicine",unit:""},
+   goal:{metric:"weight",mode:"decrease",until:civilAdvance(day,"day",30)},
+   cycle:{recordMode:"single"},
+   food:{unit:"份"},
+   sleep:{start:civilAdvance(day,"day",-1)+"T23:00",end:day+"T07:00",quality:privacy.undefined,nap:privacy.sleepNapDefault===true},
+   meal:{meal:"早餐"},water:{amount:250},
+  };
+  setEdit(makeHealth(owner,kind,{date:day,time:new Date().toTimeString().slice(0,5),...defaults[kind],...patch}));
+ };
+ const manage=(key:string)=>{if(active!=="privacy")setSettingsReturn(active);setSettingsView(key);setTab("privacy");};
  const change=async(patch:Fields)=>{
-  if(busy)return;setBusy(true);setError("");
+  if(writing.current)return false;writing.current=true;setBusy(true);setError("");
   try{await repository.saveHealth(pref?{...pref,data:{...privacy,...patch}}:makeHealth(owner,"privacy",patch));}
-  catch(error){setError(error instanceof Error?error.message:"儲存失敗");return false;}finally{setBusy(false);}
+  catch(error){setError(error instanceof Error?error.message:"儲存失敗");return false;}finally{writing.current=false;setBusy(false);}
   return true;
  };
  const list=(kind:Entry,details:(row:HealthRecord)=>React.ReactNode,all=false,match:(row:HealthRecord)=>boolean=()=>true)=>{
-  const matches=(all?safe:summary.period).filter(row=>row.kind===kind&&match(row)&&str(row,"title").toLowerCase().includes(query.toLowerCase()))
+  const matches=(all?safe:summary.period).filter(row=>row.kind===kind&&match(row)&&(str(row,"title")+" "+str(row,"brand")).toLowerCase().includes(query.toLowerCase()))
    .sort((a,b)=>dayOf(b).localeCompare(dayOf(a))||b.updated_at-a.updated_at);
-  return matches.length?<ul className="divide-y divide-[var(--color-border)]">{matches.map(row=><li className="py-2" key={row.id}>
-   <button className="min-h-11 w-full break-words text-left font-semibold" type="button" onClick={()=>setEdit(row)}>{str(row,"title")||labels[kind]}</button>{details(row)}
-  </li>)}</ul>:<p className={surface}>尚無{labels[kind]}紀錄。</p>;
+  return matches.length?<ul className="divide-y divide-[var(--color-border)]">{matches.slice(0,historyLimit).map(row=><li className="py-2" key={row.id}>
+   <button className="min-h-11 w-full break-words text-left font-semibold" type="button" onClick={()=>{if(kind==="medication"&&str(row,"date")<=today)setEditorOptions({readOnly:true});setEdit(row);}}>{str(row,"title")||labels[kind]}</button>{details(row)}
+  </li>)}{matches.length>historyLimit&&<li>{element("顯示更多",()=>setHistoryLimit(historyLimit+30))}</li>}</ul>:<p className={surface}>尚無{labels[kind]}紀錄。</p>;
  };
 
- const byDay=new Map<string,HealthRecord[]>();
- for(const row of safe){
-  const date=dayOf(row);
-  const entries=byDay.get(date);
-  if(entries)entries.push(row);
-  else byDay.set(date,[row]);
+ const byDay=(()=>{
+  const index=new Map<string,HealthRecord[]>();
+  if(active!=="overview")return index;
+  const first=civilAdvance(day,"day",-6);
+  for(const row of safe){
+   const date=dayOf(row);
+   if(date<first||date>day)continue;
+   const entries=index.get(date);
+   if(entries)entries.push(row);
+   else index.set(date,[row]);
+  }
+  return index;
+ })();
+ const grain=selectedPeriod<=31?"day":selectedPeriod<=120?"week":"month";
+ const analysisBuckets=new Map<string,HealthRecord[]>();
+ if(active==="analysis"&&selectedAnalysis!=="physiology"&&(period!==0||customValid)){
+  for(const row of summary.period){
+   const date=dayOf(row),key=grain==="month"?date.slice(0,7)+"-01":grain==="week"?civilAdvance(date,"day",-((new Date(date+"T00:00:00Z").getUTCDay()+6)%7)):date;
+   const bucket=analysisBuckets.get(key);
+   if(bucket)bucket.push(row);
+   else analysisBuckets.set(key,[row]);
+  }
  }
- const point=(date:string)=>{
-  const entries=byDay.get(date)??[];
-  const data=totals(entries,date,civilAdvance(date,"day",1));
-  return Object.hasOwn(body,trend)?latest(entries,trend,date):
-   trend==="care"?entries.filter(row=>row.kind==="dose"&&row.data.status==="taken"&&!doseIsDuplicate(row,safe)).length||null:
-   trend==="quality"?data.sleepQuality:trend==="sessions"?data.sessions:trend==="water"?data.water:trend==="sleep"?data.sleep:trend==="minutes"?data.minutes:trend==="distance"?data.distance:trend==="lift"?data.lift:data.nutrients[trend]?.amount??null;
+ const series=(metric:string)=>{
+  const measurement=measurements.find(item=>item.id===metric);
+  return [...analysisBuckets.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,entries])=>{
+   if(isMeasurement(metric)){
+    const comparable=metric.startsWith("metric_")?entries.filter(item=>str(item,"unit_"+metric)===measurement?.unit):entries;
+    return {date,amount:latest(comparable,metric,rangeEnd)};
+   }
+   const data=totals(entries,from,to);
+   const amount=metric==="care"?entries.some(row=>row.kind==="dose")?entries.filter(row=>row.kind==="dose"&&row.data.status==="taken"&&!doseIsDuplicate(row,entries)).length:null:
+    metric==="quality"?data.sleepQuality:metric==="sessions"?data.sessions:metric==="water"?data.water:metric==="sleep"?data.sleep:
+    metric==="minutes"?data.minutes:metric==="distance"?data.distance:metric==="lift"?data.lift:
+    metric==="steps"?data.steps:metric==="trainingVolume"?data.trainingVolume:metric==="activityDistance"?data.activityDistance:
+    metric==="activityKcal"?data.activityKcal:data.nutrients[metric]?.missing?null:data.nutrients[metric]?.amount??null;
+   return {date,amount};
+  });
  };
- const trendGroup=(key:string)=>key==="care"?"medication":key==="quality"?"sleep":key==="distance"||key==="lift"?"exercise":metricGroup(key);
- const points=visiblePoints&&enabled(trendGroup(trend))?Array.from({length:Math.min(selectedPeriod,366)},(_,index)=>{
-  const count=Math.min(selectedPeriod,366),offset=Math.floor(index*(selectedPeriod-1)/Math.max(1,count-1));
-  const date=civilAdvance(active==="overview"?civilAdvance(day,"day",-6):from,"day",offset);
-  return {date,amount:point(date)};
- }):[];
- const max=Math.max(1,...points.map(item=>item.amount??0));
+ const renderSeries=(points:ReturnType<typeof series>,heading?:string)=>{
+  if(!points.some(point=>point.amount!==null))return <div>{heading&&<h4 className="font-semibold">{heading}</h4>}<p>尚無這項數據。</p></div>;
+  const signed=points.some(point=>(point.amount??0)<0);
+  const peak=Math.max(1,...points.map(point=>Math.abs(point.amount??0)));
+  return <div className="space-y-2">
+   {heading&&<h4 className="font-semibold">{heading}</h4>}
+   <div className="flex h-24 gap-px" aria-hidden="true">{points.map(point=>{
+    const size=point.amount===null?0:Math.max(2,Math.abs(point.amount)/peak*(signed?50:100));
+    return <div className="relative min-w-0 flex-1" key={point.date}>
+     {signed&&<div className="absolute inset-x-0 top-1/2 border-t border-[var(--color-border)]"/>}
+     <div className={"absolute inset-x-0 rounded-sm "+(point.amount===null?"bg-zinc-500/25":"bg-emerald-600/65")}
+      style={{height:point.amount===null?1:size+"%",...(point.amount!==null&&point.amount<0?{top:"50%"}:{bottom:signed?"50%":0})}}/>
+    </div>;
+   })}</div>
+   <details><summary>{grain==="day"?"檢視每日數值":grain==="week"?"檢視每週數值":"檢視每月數值"}</summary>
+    {points.map(point=><p key={point.date}>{point.date} · {value(point.amount)}</p>)}</details>
+  </div>;
+ };
+ const analysisPoints=series(analysisMetric);
  const taskLink=(row:HealthRecord)=>tasks.some(task=>task.id===row.data.task)?element("開啟關聯任務",()=>taskOpen(str(row,"task"))):null;
- const goalFor=(group:Group)=>enabled("goal")&&<GoalList rows={safe} day={day} open={setEdit} group={group}/>;
+ const goalFor=(group:Group)=>enabled("goal")&&<GoalList rows={safe} day={day} open={()=>manage("goal")} group={group}/>;
  const waterPresets=[num(privacy,"waterShortcut1"),num(privacy,"waterShortcut2")];
  const waterValue=(amount:number|null)=>privacy.waterUnit==="L"?value(amount===null?null:amount/1000,"L"):value(amount,"mL");
  const logWater=async(amount:number)=>{
-  if(busy)return;
-  setBusy(true);setError("");
+  if(writing.current)return;
+  writing.current=true;setBusy(true);setError("");
   try{
    const row=makeHealth(owner,"water",{date:day,time:new Date().toTimeString().slice(0,5),amount});
    await repository.saveHealth(row);
    setUndo({row,action:"create"});
   }
   catch(error){setError(error instanceof Error?error.message:String(error));}
-  finally{setBusy(false);}
+  finally{writing.current=false;setBusy(false);}
  };
  const waterActions=<div className="flex flex-wrap gap-1">
   <button type="button" className={control+" px-2"} aria-label="新增飲水" onClick={()=>start("water",{amount:undefined})}><Plus size={16}/></button>
@@ -302,16 +506,19 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const cards=["water","meal","exercise","sleep","body"] as const;
  const order=[...new Set([...String(privacy.overviewOrder??"").split(",").filter((key):key is typeof cards[number]=>cards.some(card=>card===key)),...cards])];
  const icons={water:Droplets,meal:Utensils,exercise:Activity,sleep:Moon,body:Scale};
- const bodyMetric=Object.hasOwn(body,String(privacy.overviewBodyMetric))?String(privacy.overviewBodyMetric):"weight";
+ const primaryMeasurement=overviewMeasurements.find(item=>item.id===privacy.overviewBodyMetric)??overviewMeasurements.find(item=>item.id==="weight")??overviewMeasurements[0];
+ const bodyMetric=primaryMeasurement?.id??"";
  const bodyEntry=latestMeasurement(safe,bodyMetric,day);
  const waterGoals=safe.filter(row=>row.kind==="goal"&&row.data.metric==="water");
- const history=safe.filter(row=>dayOf(row)&&(!["goal","plan","medication"].includes(row.kind))&&dayOf(row)<=day&&(allRecords||dayOf(row)>=civilAdvance(day,"day",-6)))
-  .sort((a,b)=>dayOf(b).localeCompare(dayOf(a))||b.created_at-a.created_at);
- const recent=allRecords?history:history.slice(0,5);
+ const lastWater=dayRows.filter(row=>row.kind==="water").reduce<HealthRecord|undefined>((last,row)=>!last||str(row,"time")>str(last,"time")?row:last,undefined);
+ const history=active==="overview"?safe.filter(row=>dayOf(row)&&(!["goal","plan","medication","cycle"].includes(row.kind))&&dayOf(row)<=day&&(allRecords||dayOf(row)>=civilAdvance(day,"day",-6)))
+  .sort((a,b)=>dayOf(b).localeCompare(dayOf(a))||b.created_at-a.created_at):[];
+ const recent=history.slice(0,allRecords?historyLimit:5);
  const metricValue=(kind:typeof cards[number],records:HealthRecord[],date:string)=>{
+  if(kind==="body")return latest(records,bodyMetric,date);
   const summary=totals(records,date,civilAdvance(date,"day",1));
   return kind==="water"?summary.water:kind==="meal"?summary.nutrients.kcal.amount:kind==="exercise"?summary.minutes:
-   kind==="sleep"?summary.sleep:latest(records,bodyMetric,date);
+   summary.sleep;
  };
  const historyLabel=(row:HealthRecord)=>{
   const stats=totals([row],dayOf(row),civilAdvance(dayOf(row),"day",1));
@@ -319,10 +526,10 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
    row.kind==="sleep"?value(duration(row),"小時"):row.kind==="exercise"?value(stats.minutes,"分鐘"):
    row.kind==="body"?Object.entries(body).filter(([key])=>num(row.data,key)!==null).slice(0,2).map(([key,label])=>label+" "+num(row.data,key)).join(" · "):"";
  };
- const goalsWithProgress=safe.filter(row=>row.kind==="goal"&&str(row,"date")<=rangeEnd&&str(row,"until")>=from).map(row=>progress(safe,row,rangeEnd).ratio);
+ const goalsWithProgress=active==="analysis"?safe.filter(row=>row.kind==="goal"&&str(row,"date")<=rangeEnd&&str(row,"until")>=from).map(row=>progress(safe,row,rangeEnd).ratio):[];
  const knownGoals=goalsWithProgress.filter(ratio=>ratio!==null);
  const careLogs=active==="analysis"?summary.period.filter(row=>row.kind==="dose"&&!doseIsDuplicate(row,safe)):[];
- const careStatus=(dose?:HealthRecord,time="")=>dose?({taken:"已執行",missed:"未執行",skipped:"已跳過"}[str(dose,"status")]??"已記錄"):day<today||day===today&&time&&time<=new Date().toTimeString().slice(0,5)?"待確認":"預定";
+ const careStatus=(dose?:HealthRecord,time="")=>dose?({taken:"已執行",missed:"未執行",skipped:"已略過",cancelled:"已取消"}[str(dose,"status")]??"已記錄"):day<today||day===today&&time&&time<=new Date().toTimeString().slice(0,5)?"未完成":"預定";
  const changeCare=async(row:HealthRecord,state:"paused"|"active"|"ended")=>{
   if(busy||!await confirmDialog({title:{paused:"暫停計畫",active:"恢復計畫",ended:"終止計畫"}[state],message:"變更自今天起生效，保留既有服用紀錄。"}))return;
   setBusy(true);setError("");
@@ -340,32 +547,43 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const openDose=(row:HealthRecord,time:string,dose?:HealthRecord)=>setEdit(dose??makeHealth(owner,"dose",{
   date:day,actual:day+"T"+new Date().toTimeString().slice(0,5),medication:row.id,title:str(row,"title"),status:"taken",quantity:row.data.quantity,planned:time,
  }));
+const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(privacy.mealTypes??"").split(/[、,，]/).map(item=>item.trim()).filter(Boolean)])];
+ const selectedEntries:Entry[]=active==="body"?bodyView==="physiology"?["cycle"]:["body"]:
+  active==="diet"?foodLibrary?["food","recipe"]:["meal","food"]:
+  active==="activity"?activityView==="sleep"?["sleep"]:activityView==="exercise"?["exercise"]:["exercise","sleep"]:
+  active==="medication"?careView==="history"?[]:["medication"]:[];
+ const showDay=active==="overview"||active==="diet"&&!foodLibrary||active==="activity"||active==="medication"&&careView==="today"||active==="body"&&bodyView==="history"||active==="analysis";
+ const pickerDay=active==="analysis"?analysisDay:day;
+ const pickDay=active==="analysis"?setAnalysisDay:setDay;
  return <section className="min-w-0 space-y-3" aria-label="健康管理">
   <header className="flex flex-wrap items-center gap-2">
-   <div className="flex min-w-0 items-center gap-1">
-   <button type="button" aria-label="前一天" className={control+" px-2"} onClick={()=>setDay(civilAdvance(day,"day",-1))}><ChevronLeft size={16}/></button>
+   {showDay&&<div className="flex min-w-0 items-center gap-1">
+   <button type="button" aria-label="前一天" className={control+" px-2"} onClick={()=>pickDay(civilAdvance(pickerDay,"day",-1))}><ChevronLeft size={16}/></button>
    <label className={control+" relative inline-flex items-center gap-2 whitespace-nowrap focus-within:ring-2"}>
-    <span aria-hidden="true">{day.slice(5,7).replace(/^0/,"")+" 月 "+day.slice(8).replace(/^0/,"")+" 日 "+new Date(day+"T12:00:00").toLocaleDateString("zh-TW",{weekday:"short"})}</span><CalendarDays size={16} aria-hidden="true"/>
+    <span aria-hidden="true">{pickerDay.slice(5,7).replace(/^0/,"")+" 月 "+pickerDay.slice(8).replace(/^0/,"")+" 日 "+new Date(pickerDay+"T12:00:00").toLocaleDateString("zh-TW",{weekday:"short"})}</span><CalendarDays size={16} aria-hidden="true"/>
     <input aria-label="紀錄日期" type="date" lang="zh-TW" className="absolute inset-0 size-full cursor-pointer opacity-0"
-     value={day} onChange={event=>event.target.value&&setDay(event.target.value)}/>
+     value={pickerDay} onChange={event=>event.target.value&&pickDay(event.target.value)}/>
    </label>
-   <button type="button" aria-label="後一天" className={control+" px-2"} onClick={()=>setDay(civilAdvance(day,"day",1))}><ChevronRight size={16}/></button>
-   {day!==today&&<button type="button" className={control} onClick={()=>setDay(today)}>今天</button>}</div>
-   {active!=="overview"&&active!=="privacy"&&<select aria-label="統計期間" className={control} value={period}
-    onChange={event=>setPeriod(Number(event.target.value))}>{[7,30,90,365].map(value=><option key={value} value={value}>{value===365?"一年":value+" 日"}</option>)}{active==="analysis"&&<option value={0}>自訂期間</option>}</select>}
-   {active!=="privacy"&&<AddMenu iconOnly items={[
-    ...sectionEntries[active].filter(kind=>enabled(kindGroup[kind])).map(kind=>({
-     label:"新增"+labels[kind],action:()=>start(kind,kind==="medication"?{unit:""}:kind==="goal"&&active==="medication"?{metric:"care",mode:"increase"}:{})
+   <button type="button" aria-label="後一天" className={control+" px-2"} onClick={()=>pickDay(civilAdvance(pickerDay,"day",1))}><ChevronRight size={16}/></button>
+   {pickerDay!==today&&<button type="button" className={control} onClick={()=>pickDay(today)}>今天</button>}</div>}
+   {(active==="analysis"||active==="body"&&bodyView==="history")&&<select aria-label="統計期間" className={control} value={active==="analysis"?period:measurementPeriod}
+    onChange={event=>{(active==="analysis"?setPeriod:setMeasurementPeriod)(Number(event.target.value));setHistoryLimit(30);}}>{[[7,"7 日"],[30,"30 日"],[90,"90 日"],[180,"半年"],[365,"一年"],[-1,"全部"],[0,"自訂期間"]].filter(([key])=>active==="analysis"||Number(key)>0).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>}
+   {active==="activity"&&<select aria-label="活動期間" className={control} value={activityPeriod} onChange={event=>setActivityPeriod(Number(event.target.value))}>
+    <option value={1}>所選日</option><option value={7}>7 日</option><option value={30}>30 日</option><option value={90}>90 日</option></select>}
+   {active==="activity"&&activityView==="all"&&enabled("exercise")&&element("記錄活動摘要",()=>dayRows.some(row=>row.kind==="activity")?setEdit(dayRows.filter(row=>row.kind==="activity").sort((a,b)=>b.updated_at-a.updated_at)[0]):start("activity"))}
+   {(selectedEntries.length>0||active==="activity"&&activityView!=="sleep"&&planExercise)&&<AddMenu iconOnly items={[
+    ...selectedEntries.filter(kind=>enabled(kindGroup[kind])).map(kind=>({
+     label:"新增"+labels[kind],action:()=>start(kind)
     })),
-    ...(active==="activity"&&enabled("exercise")&&planExercise?[{label:"安排運動任務",action:()=>planExercise(day)}]:[]),
+    ...(active==="activity"&&activityView!=="sleep"&&enabled("exercise")&&planExercise?[{label:"安排運動任務",action:()=>planExercise(day)}]:[]),
    ]}/>}
    <button type="button" className={control+" ml-auto"} aria-label="隱私與資料" aria-pressed={active==="privacy"}
-    onClick={()=>setTab(active==="privacy"?"overview":"privacy")}><Settings size={17}/></button>
+    onClick={()=>active==="privacy"?setTab(settingsReturn):manage("privacy")}><Settings size={17}/></button>
   </header>
   <nav ref={navigation} aria-label="健康功能" className="flex gap-1 overflow-x-auto rounded-xl bg-[var(--color-panel-bg)] p-1">
    {(Object.keys(sections) as HealthSection[]).filter(key=>!sectionGroups[key]||sectionGroups[key].some(enabled)).map(key=>
     <button key={key} type="button" aria-pressed={active===key} className={"min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm "+(active===key?"bg-zinc-500/15 font-semibold":"")}
-     onClick={()=>{setQuery("");setFoodLibrary(false);setTab(key);}}>{sections[key]}</button>)}</nav>
+     onClick={()=>{setQuery("");setFoodLibrary(false);setMealHistory(false);setHistoryLimit(30);setTab(key);}}>{sections[key]}</button>)}</nav>
   {error&&<p role="alert">{error}</p>}
   {active==="overview"&&<>
    <div className="grid items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -383,23 +601,26 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
       <div className="flex items-center justify-between"><h3 className="flex items-center gap-2 font-semibold"><Icon size={17} className="text-emerald-700 dark:text-emerald-400"/>{overviewLabels[kind]}</h3>
        <button type="button" className="min-h-11 px-2 text-xs hover:underline" onClick={()=>{setFoodLibrary(false);setTab(target);}}>詳細</button></div>
       <p className="text-xl font-semibold tabular-nums">{kind==="water"?waterValue(metric):kind==="body"&&bodyMetric==="weight"?displayWeight(metric):
-       value(metric,kind==="meal"?"kcal":kind==="exercise"?"分鐘":kind==="sleep"?"小時":"")}</p>
+       value(metric,kind==="meal"?"kcal":kind==="exercise"?"分鐘":kind==="sleep"?"小時":kind==="body"&&bodyEntry&&primaryMeasurement?measurementUnit(bodyEntry,primaryMeasurement):"")}</p>
+      {kind==="water"&&lastWater&&<p className="text-xs opacity-75">最近飲水 {str(lastWater,"time")} · {waterValue(num(lastWater.data,"amount"))}</p>}
+      {kind==="meal"&&summary.nutrients.kcal.missing>0&&<p className="text-xs">部分食品未填熱量</p>}
       {kind==="meal"&&<p className="text-xs opacity-75">{Object.entries(nutrition).filter(([key])=>key!=="kcal").flatMap(([key,name])=>{
        const entry=summary.nutrients[key];
        return entry.amount===null?[]:[name+" "+value(entry.amount)+(entry.missing?"（部分）":"")];
       }).slice(0,3).join(" · ")}</p>}
       {kind==="meal"&&dayRows.filter(row=>row.kind==="meal").map(row=><p key={row.id} className="text-xs opacity-75">{str(row,"meal")} · {str(row,"title")}</p>)}
       {kind==="exercise"&&summary.sessions!==null&&<p className="text-xs opacity-75">{summary.sessions} 次運動</p>}
-      {kind==="body"&&bodyEntry&&<p className="text-xs opacity-75">{body[bodyMetric as keyof typeof body]} · {dayOf(bodyEntry)}</p>}
-      {kind==="sleep"&&dayRows.filter(row=>row.kind==="sleep").map(row=><p key={row.id} className="text-xs opacity-75">{str(row,"start").replace("T"," ")} 至 {str(row,"end").replace("T"," ")} · 品質 {str(row,"quality")}/5</p>)}
+      {kind==="body"&&bodyEntry&&<p className="text-xs opacity-75">{primaryMeasurement?.name} · {dayOf(bodyEntry)}</p>}
+      {kind==="sleep"&&dayRows.filter(row=>row.kind==="sleep").map(row=><p key={row.id} className="text-xs opacity-75">{str(row,"start").replace("T"," ")} 至 {str(row,"end").replace("T"," ")}{row.data.quality!==undefined?" · 品質 "+str(row,"quality")+"/5":""}</p>)}
       {enabled("goal")&&privacy.overviewTargets!==false&&safe.filter(row=>row.kind==="goal"&&row.data.paused!==true&&inCard(str(row,"metric"))&&str(row,"date")<=day&&str(row,"until")>=day).map(row=>{
        const ratio=progress(safe,row,day).ratio;
        return <div key={row.id} className="text-xs"><p>{str(row,"title")} · 目標 {kind==="water"?waterValue(num(row.data,"target")):str(row,"target")}</p>
-        {ratio!==null&&<progress aria-label={str(row,"title")} max={100} value={ratio} className="w-full accent-emerald-600"/>}</div>;
+        {ratio!==null&&<progress aria-label={str(row,"title")} max={100} value={ratio} className="w-full accent-emerald-600"/>}
+        {kind==="water"&&metric!==null&&["increase","minimum","cumulative"].includes(str(row,"mode"))&&<p>尚差 {waterValue(Math.max(0,Number(row.data.target)-metric))}</p>}</div>;
       })}
       {privacy.overviewTrends!==false&&trend.filter(point=>point!==null).length>=2&&<div role="img" aria-label="近七日趨勢" className="flex h-5 items-end gap-1">
        {trend.map((point,index)=><span key={index} className="w-2 rounded-sm bg-emerald-600/60" style={{height:point===null?0:Math.max(8,point/peak*100)+"%"}}/>)}</div>}
-      {kind==="water"?waterActions:quick(kind)&&element("新增"+labels[kind],()=>start(kind))}
+      {kind==="water"&&quick(kind)?waterActions:kind!=="water"&&quick(kind)&&element("新增"+labels[kind],()=>start(kind,{},kind==="body"&&bodyMetric?{metric:bodyMetric}:undefined))}
      </section>;
     })}
    </div>
@@ -413,96 +634,172 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
        <span className="text-xs opacity-75">{str(row,"time")||str(row,"end").slice(11)}</span><strong className="text-sm">{historyLabel(row)}</strong>
       </button></li>;
      })}</ul></section>)}
-    {!recent.length&&<p>尚無紀錄</p>}
+    {!recent.length&&<p>尚無紀錄</p>}{allRecords&&history.length>historyLimit&&element("顯示更多",()=>setHistoryLimit(historyLimit+30))}
    </section>}
   </>}
   {active==="analysis"&&<>
-   {active==="analysis"&&<>
-    {period===0&&<div className="flex flex-wrap gap-1">
-     <label>開始日期<input type="date" className={control} value={custom.from} onChange={event=>setCustom({...custom,from:event.target.value})}/></label>
-     <label>結束日期<input type="date" className={control} value={custom.to} onChange={event=>setCustom({...custom,to:event.target.value})}/></label>
+   <nav aria-label="分析分類" className="flex flex-wrap gap-1">
+    {Object.entries(analysisGroups).filter(([key])=>enabled(analysisGroup(key))).map(([key,label])=>
+     <button key={key} type="button" className={control} aria-pressed={selectedAnalysis===key} onClick={()=>setAnalysisView(key)}>{label}</button>)}
+   </nav>
+   {period===0&&<div className="flex flex-wrap gap-2">
+    <label>開始日期<input type="date" className={control} value={custom.from} onChange={event=>setCustom({...custom,from:event.target.value})}/></label>
+    <label>結束日期<input type="date" className={control} value={custom.to} onChange={event=>setCustom({...custom,to:event.target.value})}/></label>
+   </div>}
+   <p className="text-sm">{period===0&&!customValid?"請選擇有效起訖日期":localDay(from)+" 至 "+localDay(rangeEnd)}</p>
+   {(period!==0||customValid)&&(selectedAnalysis==="physiology"?(()=>{
+    const records=safe.filter(row=>row.kind==="cycle"&&dayOf(row)<to&&(str(row,"until")|| (row.data.recordMode==="ongoing"?today:dayOf(row)))>=from);
+    const groups=[...new Set(records.map(physiologyId))];
+    return <section className={surface}><h3 className="font-semibold">生理紀錄基本統計</h3>
+     {!groups.length&&<p>尚無紀錄</p>}
+     {groups.map(id=>{
+      const matching=records.filter(row=>physiologyId(row)===id);
+      const lengths=matching.filter(row=>row.data.until||row.data.recordMode==="single").map(row=>dayDistance(dayOf(row),str(row,"until")||dayOf(row))+1);
+      return <div className="py-2" key={id}><p>{catalog(privacy,"physiology").find(item=>item.id===id)?.name??(id==="period"?"經期":str(matching[0],"categoryName"))} · {matching.length} 次 · 平均 {value(lengths.length?lengths.reduce((a,b)=>a+b,0)/lengths.length:null,"天")}</p>
+       <p className="text-sm">{matching.map(row=>dayOf(row)+(row.data.until?" 至 "+str(row,"until"):row.data.recordMode==="ongoing"?" 起，持續中":"")).join("、")}</p></div>;
+     })}
+    </section>;
+   })():<section className={surface+" space-y-3"}>
+    <label>趨勢指標<select className={control} value={analysisMetric} onChange={event=>{const key=event.target.value;setTrend(key);setAnalysisView(Object.keys(analysisMetrics).find(group=>analysisMetrics[group].includes(key))??"body");}}>
+     {Object.entries(analysisMetrics).filter(([group])=>enabled(analysisGroup(group))).map(([group,keys])=><optgroup key={group} label={analysisGroups[group]}>{keys.map(key=><option key={key} value={key}>{measurements.find(item=>item.id===key)?measurementLabel(measurements.find(item=>item.id===key)!):metrics[key as keyof typeof metrics]??({distance:"運動距離（km）",lift:"運動重量（kg）",quality:"睡眠品質（1–5）",steps:"步數",trainingVolume:"訓練量（kg × 次）",activityDistance:"活動距離（km）",activityKcal:"活動消耗（kcal）"}[key])}</option>)}</optgroup>)}
+    </select></label>
+    {selectedAnalysis==="sleep"&&<p>平均睡眠 {value(summary.sleep,"小時")}</p>}
+    {selectedAnalysis==="care"&&careLogs.length>0&&(()=>{
+     const assessable=careLogs.filter(row=>row.data.status!=="cancelled");
+     const completed=assessable.filter(row=>row.data.status==="taken").length;
+     return <p>照護完成 {completed} ／ {assessable.length} 筆可評估回報
+      {assessable.length?" · "+Math.round(completed/assessable.length*100)+"%":""}</p>;
+    })()}
+    {selectedAnalysis==="nutrition"&&summary.nutrients[analysisMetric]?.missing>0&&<p>期間有 {summary.nutrients[analysisMetric].missing} 個食品缺少此營養數值。</p>}
+    {selectedAnalysis==="body"&&(()=>{
+     const points=analysisPoints.flatMap(point=>point.amount??[]);
+     if(!points.length)return null;
+     const unit=measurements.find(item=>item.id===analysisMetric)?.unit;
+     return <p>最新 {value(points.at(-1)!,unit)} · 期間平均 {value(points.reduce((sum,point)=>sum+point,0)/points.length,unit)}
+      {points.length>1?" · 期間變化 "+value(points.at(-1)!-points[0],unit):""}</p>;
+    })()}
+    {renderSeries(analysisPoints)}
+    {selectedAnalysis==="body"&&<div className="space-y-2 border-t border-[var(--color-border)] pt-2">
+     <label>比較指標<select className={control} value={comparisonMetric===analysisMetric?"":comparisonMetric} onChange={event=>setComparisonMetric(event.target.value)}>
+      <option value="">選擇比較指標</option>{measurements.filter(item=>item.id!==analysisMetric).map(item=><option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}
+     </select></label>
+     {comparisonMetric&&comparisonMetric!==analysisMetric&&renderSeries(series(comparisonMetric),measurementLabel(measurements.find(item=>item.id===comparisonMetric)!))}
     </div>}
-    <p className="text-sm">{period===0&&!customValid?"請選擇有效起訖日期":localDay(from)+" 至 "+localDay(rangeEnd)}{selectedPeriod>366?" · 圖表取樣 366 日":""}</p>
-    {(period!==0||customValid)&&<dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-4"}>
-     {enabled("diet")&&<div><dt>期間飲水</dt><dd>{value(summary.water,"ml")}</dd></div>}
-     {enabled("diet")&&<div><dt>期間熱量</dt><dd>{value(summary.nutrients.kcal.amount,"kcal")}{summary.nutrients.kcal.missing?"（部分）":""}</dd></div>}
-     {enabled("exercise")&&<div><dt>運動時間</dt><dd>{value(summary.minutes,"分鐘")}</dd></div>}
-     {enabled("sleep")&&<div><dt>平均睡眠</dt><dd>{value(summary.sleep,"小時")}</dd></div>}
-    </dl>}
-    {(period!==0||customValid)&&enabled("medication")&&careLogs.length>0&&<section className={surface}>
-     <h3 className="font-semibold">期間照護紀錄</h3>
-     <ul className="flex flex-wrap gap-3 text-sm">{([["taken","已執行"],["missed","未執行"],["skipped","已跳過"]] as const).map(([status,label])=>
-      <li key={status}>{label} {careLogs.filter(row=>row.data.status===status).length} 次</li>)}</ul>
-    </section>}
-    {enabled("goal")&&<section className="space-y-2"><h3 className="font-semibold">健康目標</h3>
-     {knownGoals.length>0&&<p className="text-sm">期末已達成 {knownGoals.filter(ratio=>ratio===100).length} ／ {knownGoals.length} 項可評估目標
-      {goalsWithProgress.length>knownGoals.length?" · "+(goalsWithProgress.length-knownGoals.length)+" 項缺少紀錄":""}</p>}
-     <GoalList rows={safe} day={rangeEnd} open={setEdit}/>
-    </section>}
-   </>}
-   <section className={surface+" space-y-3"}><h3 className="font-semibold">健康趨勢</h3><select aria-label="趨勢指標" className={control} value={trend} onChange={event=>setTrend(event.target.value)}>
-    {[...Object.keys(body),...Object.keys(nutrition),"water","sleep","quality","minutes","sessions","distance","lift","care"].filter(key=>enabled(trendGroup(key))).map(key=><option key={key} value={key}>{metrics[key as keyof typeof metrics]??({distance:"運動距離（km）",lift:"運動重量（kg）",quality:"睡眠品質（1–5）",care:"已執行照護（次）"}[key])}</option>)}</select>
-    {points.some(point=>point.amount!==null)?<><div className="flex h-24 items-end gap-px" aria-hidden="true">{points.map(item=>
-     <span className={item.amount===null?"h-px min-w-0 flex-1 bg-zinc-500/25":"min-w-0 flex-1 rounded-t bg-emerald-600/65"} key={item.date} style={item.amount===null?{}:{height:Math.max(2,item.amount/max*100)+"%"}}/>)}</div>
-     <details><summary>檢視每日數值</summary>{points.map(item=><p key={item.date}>{item.date} · {value(item.amount)}</p>)}</details></>:<p>尚無這項數據。</p>}
-   </section>
+   </section>)}
+   {enabled("goal")&&<section className="space-y-2"><h3 className="font-semibold">健康目標</h3>
+    {knownGoals.length>0&&<p>期末已達成 {knownGoals.filter(ratio=>ratio===100).length} ／ {knownGoals.length} 項可評估目標</p>}
+    {element("管理健康目標",()=>manage("goal"))}<GoalList rows={safe} day={rangeEnd} open={()=>manage("goal")}/>
+   </section>}
   </>}
-  {active==="body"&&enabled("body")&&<>{goalFor("body")}<dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-3"}>
-   {Object.entries(body).map(([key,label])=>{
-    const measurement=latestMeasurement(safe,key,day);
-    return <div key={key}><dt>{label}</dt><dd className="font-semibold">{key==="weight"&&privacy.weightUnit==="lb"?displayWeight(latest(safe,key,day)):value(latest(safe,key,day))}</dd>
-     {measurement&&<button className="min-h-11 text-sm underline-offset-4 hover:underline" type="button" onClick={()=>{setTrend(key);setTab("analysis");}}>{dayOf(measurement)} · 趨勢</button>}</div>;
+  {active==="body"&&<nav aria-label="身體檢視" className="flex flex-wrap gap-1">
+   {([["metrics","身體指標"],["history","測量紀錄"],["physiology","生理紀錄"]] as const).filter(([key])=>enabled(key==="physiology"?"cycle":"body")).map(([key,label])=>
+    <button type="button" className={control} aria-pressed={bodyView===key} key={key} onClick={()=>{setBodyView(key);setHistoryLimit(30);}}>{label}</button>)}
+  </nav>}
+  {active==="body"&&bodyView==="metrics"&&enabled("body")&&<>
+   {element("管理健康指標",()=>manage("measurements"))}
+   {bodyGroups.map(group=>{
+    const items=availableMeasurements.filter(item=>item.category===group);
+    return items.length>0&&<section className={surface+" space-y-2"} key={group}><h3 className="font-semibold">{group}</h3>
+     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{items.map(item=>{
+      const row=latestMeasurement(safe,item.id,today);
+      const amount=row?num(row.data,item.id):null;
+      const unit=row?measurementUnit(row,item):item.unit;
+      return <div key={item.id} className="min-w-0"><p><span style={{color:item.color}} aria-hidden>{item.icon}</span> {item.name}</p>
+       <p className="font-semibold">{amount===null?"尚無紀錄":amount.toFixed(item.precision??2)+" "+unit}</p>
+       {row&&<p className="text-sm">{dayOf(row)} {str(row,"time")}</p>}
+       {row&&(()=>{
+        const prior=latestMeasurement(safe.filter(record=>record.id!==row.id&&
+         (!str(record,"unit_"+item.id)||measurementUnit(record,item)===unit)),item.id,today);
+        const previous=prior?num(prior.data,item.id):null;
+        return previous!==null&&amount!==null?<p className="text-xs">較前次 {amount>=previous?"+":""}{value(amount-previous,unit)}</p>:null;
+       })()}
+       <div className="flex flex-wrap gap-1">{element("記錄"+item.name,()=>start("body",{}, {metric:item.id}))}
+        {row&&element("紀錄",()=>{setMeasurementFilter(item.id);setBodyView("history");})}
+        {row&&element("趨勢",()=>{setTrend(item.id);setAnalysisView("body");setTab("analysis");})}
+        {enabled("goal")&&element("設定目標",()=>{manage("goal");start("goal",{metric:item.id,mode:"exact",baseline:undefined});})}</div>
+      </div>;
+     })}</div></section>;
    })}
-   <div><dt>BMI</dt><dd className="font-semibold">{value(bmi(safe,day))}</dd></div></dl>
-   <RestingEnergyEstimate height={latest(safe,"height",day)} weight={latest(safe,"weight",day)}/>
-   {list("body",row=><p>{dayOf(row)} · {Object.entries(body).filter(([key])=>row.data[key]!==undefined).map(([key,label])=>label+" "+row.data[key]).join(" ・")}</p>)}{goalFor("cycle")}</>}
+   <section className={surface}><h3 className="font-semibold">BMI</h3><p>{value(bmi(safe,today))}</p>
+    {bmi(safe,today)!==null&&<p className="text-sm">依身高（{dayOf(latestMeasurement(safe,"height",today)!)}）及體重（{dayOf(latestMeasurement(safe,"weight",today)!)}）計算。</p>}</section>
+   <RestingEnergyEstimate height={latest(safe,"height",today)} weight={latest(safe,"weight",today)}/>
+  </>}
+  {active==="body"&&bodyView==="history"&&enabled("body")&&<>
+   <select aria-label="篩選測量指標" className={control} value={measurementFilter} onChange={event=>{setMeasurementFilter(event.target.value);setHistoryLimit(30);}}>
+    <option value="">全部指標</option>{measurements.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+   {list("body",row=><p>{dayOf(row)} {str(row,"time")} · {measurements.filter(item=>num(row.data,item.id)!==null).map(item=>item.name+" "+num(row.data,item.id)+" "+measurementUnit(row,item)).join(" ・")}</p>,false,row=>!measurementFilter||num(row.data,measurementFilter)!==null)}
+  </>}
+  {active==="body"&&bodyView==="physiology"&&enabled("cycle")&&<PhysiologyView rows={safe} settings={privacy} day={day} today={today} open={setEdit}
+   finish={row=>{setEditorOptions({finish:true});setEdit(row);}} busy={busy} manage={()=>manage("physiology")}/>}
   {active==="diet"&&<div className="flex flex-wrap gap-2">
-   {element(foodLibrary?"返回飲食紀錄":"常用食品",()=>{setQuery("");setFoodLibrary(!foodLibrary);})}
-   {!foodLibrary&&waterActions}
+   {element(foodLibrary?"返回飲食紀錄":"個人食品庫",()=>{setQuery("");setHistoryLimit(30);setFoodLibrary(!foodLibrary);})}
+   {!foodLibrary&&element(mealHistory?"關閉歷史餐點":"查看歷史餐點",()=>setMealHistory(!mealHistory))}
   </div>}
-  {active==="diet"&&!foodLibrary&&<>{goalFor("diet")}
-   <dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-4"}>{Object.entries(nutrition).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{value(summary.nutrients[key].amount)}{summary.nutrients[key].missing?"（"+summary.nutrients[key].missing+" 項未填）":""}</dd></div>)}<div><dt>飲水（ml）</dt><dd>{value(summary.water)}</dd></div></dl>
-   {[...new Set([...String(privacy.mealTypes??"早餐、午餐、晚餐、點心").split(/[、,，]/),...summary.period.filter(row=>row.kind==="meal").map(row=>str(row,"meal")||"未分類")])].map(meal=>
-    <section key={meal}><h3 className="font-semibold">{meal}</h3>{list("meal",row=><div><p>{dayOf(row)} {str(row,"time")} · {row.data.items?.map(item=>item.title).join("、")}</p>
-     <p>{value(totals([row],dayOf(row),civilAdvance(dayOf(row),"day",1)).nutrients.kcal.amount,"kcal")}</p>
-     {element("複製餐點",()=>start("meal",{...row.data,date:day,time:new Date().toTimeString().slice(0,5)}))}
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    {row.data.image&&<img alt="餐點紀錄" className="max-h-32 rounded-lg object-cover" src={str(row,"image")}/>}</div>,false,row=>(str(row,"meal")||"未分類")===meal)}</section>)}
-   {list("water",row=><p>{dayOf(row)} {str(row,"time")} · {str(row,"amount")} ml</p>)}
+  {active==="diet"&&!foodLibrary&&<>
+   <dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-4"}>{Object.entries(nutrition).filter(([key])=>["kcal","protein","carbs","lipid"].includes(key)||privacy["nutrient_"+key]===true).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{value(summary.nutrients[key].amount)}{summary.nutrients[key].missing?"（"+summary.nutrients[key].missing+" 項未填）":""}</dd></div>)}</dl>
+   {mealHistory?<section className={surface}><h3 className="font-semibold">歷史餐點</h3>
+    {list("meal",row=><p>{dayOf(row)} · {str(row,"meal")} · {row.data.items?.map(item=>item.title).join("、")} {element("複製到所選日",()=>start("meal",{...row.data,date:day,time:new Date().toTimeString().slice(0,5)}))}</p>,true,row=>dayOf(row)<day)}
+   </section>:<>
+    {[...new Set([...mealTypes,...dayRows.filter(row=>row.kind==="meal").map(row=>str(row,"meal")||"未分類")])].map(meal=>{
+     const atMeal=(row:HealthRecord)=>(str(row,"meal")||"未分類")===meal;
+     const current=dayRows.filter(row=>row.kind==="meal"&&atMeal(row));
+     const previous=safe.filter(row=>row.kind==="meal"&&dayOf(row)===civilAdvance(day,"day",-1)&&atMeal(row));
+     return <section className="border-b border-[var(--color-border)] py-2" key={meal}><div className="flex flex-wrap items-center gap-2">
+      <h3 className="mr-auto font-semibold">{meal}</h3>{element("新增"+meal,()=>start("meal",{meal,mealPreset:true,title:meal}))}
+      {previous.length>0&&element("複製昨日"+meal,()=>start("meal",{title:meal,meal,mealPreset:true,items:previous.flatMap(row=>row.data.items??[])}))}
+      {current.length>0&&element("儲存整餐為範本",()=>start("recipe",{title:meal,items:current.flatMap(row=>row.data.items??[])}))}
+     </div>
+     {current.length>0&&list("meal",row=><div><p>{str(row,"time")} · {row.data.items?.map(item=>item.title).join("、")}</p>
+      <p>{value(totals([row],day, to).nutrients.kcal.amount,"kcal")}</p>
+      {element("複製餐點",()=>start("meal",{...row.data,date:day,time:new Date().toTimeString().slice(0,5)}))}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {row.data.image&&<img alt="餐點紀錄" className="max-h-32 rounded-lg object-cover" src={str(row,"image")}/>}</div>,false,row=>(str(row,"meal")||"未分類")===meal)}
+     </section>;
+    })}
+   </>}
+   <section className={surface+" space-y-2"}><h3 className="font-semibold">飲水 · {waterValue(summary.water)}</h3>
+    {waterActions}{list("water",row=><p>{str(row,"time")} · {waterValue(num(row.data,"amount"))}</p>)}</section>
   </>}
   {active==="diet"&&foodLibrary&&<>
-   <div className="flex flex-wrap gap-2">
-    <input aria-label="搜尋食品及餐點" type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></div>
-   {list("food",row=><p>{row.data.archived?"已封存 · ":""}{value(num(row.data,"kcal"),"kcal")} ／{row.data.unit==="份"?"份":"100 "+row.data.unit}</p>,true)}
-   {list("recipe",row=><p>{row.data.archived?"已封存 · ":""}{row.data.items?.length} 個項目</p>,true)}
+   <nav aria-label="食品庫檢視" className="flex flex-wrap gap-1">{Object.entries({all:"全部食品",favorite:"常用食品",recent:"最近使用",recipe:"餐點範本"}).map(([key,label])=>
+    <button key={key} type="button" className={control} aria-pressed={foodView===key} onClick={()=>{setFoodView(key);setHistoryLimit(30);}}>{label}</button>)}</nav>
+   <label>搜尋名稱或品牌 <input type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></label>
+   {foodView==="recipe"?list("recipe",row=><p>{row.data.archived?"已封存 · ":""}{row.data.items?.length} 個項目</p>,true):
+    list("food",row=><p>{[str(row,"brand"),str(row,"category"),row.data.archived?"已封存":""].filter(Boolean).join(" · ")} {value(num(row.data,"kcal"),"kcal")} ／{num(row.data,"basis")??(row.data.unit==="份"?1:100)} {str(row,"unit")}</p>,true,row=>
+     foodView==="all"||!row.data.archived&&(foodView==="favorite"?row.data.favorite===true:safe.some(meal=>meal.kind==="meal"&&dayOf(meal)>=civilAdvance(today,"day",-29)&&dayOf(meal)<=today&&meal.data.items?.some(item=>item.foodId===row.id||!item.foodId&&item.title===row.data.title))))}
   </>}
   {active==="activity"&&<nav aria-label="活動與休息檢視" className="flex flex-wrap gap-1">
    {([["all","活動摘要"],["exercise","運動"],["sleep","睡眠"]] as const).filter(([key])=>key==="all"||enabled(key)).map(([key,label])=>
     <button key={key} type="button" className={control} aria-pressed={activityView===key} onClick={()=>setActivityView(key)}>{label}</button>)}
   </nav>}
   {active==="activity"&&activityView!=="sleep"&&enabled("exercise")&&<>{goalFor("exercise")}
-   <div className="flex flex-wrap gap-2">
-    <input aria-label="篩選運動名稱" type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></div>
-   <div className={surface}>完成 {value(summary.sessions,"次")} ・{value(summary.minutes,"分鐘")} ・{displayDistance(summary.distance)}</div>
-   {safe.some(row=>row.kind==="plan")&&<section><h3 className="font-semibold">既有運動計畫</h3>{list("plan",row=><div className="space-y-2"><p>{dayOf(row)} · {str(row,"time")} · 預計 {str(row,"minutes")} 分鐘{row.data.weekdays?" · 每週 "+str(row,"weekdays").split("").map(value=>"日一二三四五六"[Number(value)]).join("、"):""}</p>
-    {planOn(row,day)&&!dayRows.some(item=>item.kind==="exercise"&&item.data.planId===row.id)&&element("記錄實際完成",()=>start("exercise",{title:row.data.title,minutes:row.data.minutes,time:row.data.time,task:row.data.task,planId:row.id}))} {taskLink(row)}</div>,true)}</section>}
-   {list("exercise",row=><div><p>{dayOf(row)} {str(row,"time")} · {str(row,"minutes")} 分鐘{row.data.distance!==undefined?" · "+row.data.distance+" km":""}{row.data.lift!==undefined?" · "+row.data.lift+" kg":""}</p>{taskLink(row)}</div>)}
+   {activityView==="exercise"&&<div className="flex flex-wrap gap-2">
+    <label>篩選運動名稱 <input type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></label>
+    {element("管理運動類型",()=>manage("workouts"))}</div>}
+   {activityView==="all"&&<dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-4"}>
+    <div><dt>步數</dt><dd>{value(summary.steps,"步")}</dd></div>
+    <div><dt>活動距離</dt><dd>{displayDistance(summary.activityDistance)}</dd></div>
+    <div><dt>運動時間</dt><dd>{value(summary.minutes,"分鐘")}</dd></div>
+    <div><dt>活動消耗熱量（手動）</dt><dd>{value(summary.activityKcal,"kcal")}</dd></div>
+   </dl>}
+   {activityView==="all"&&summary.period.some(row=>row.kind==="activity")&&list("activity",row=><p>{dayOf(row)} · {value(num(row.data,"steps"),"步")} · {displayDistance(num(row.data,"distance"))} · {value(num(row.data,"kcal"),"kcal")}</p>)}
+   {activityView==="exercise"&&<div className={surface}>完成 {value(summary.sessions,"次")} ・{value(summary.minutes,"分鐘")} ・{displayDistance(summary.distance)}</div>}
+   {activityView==="exercise"&&safe.some(row=>row.kind==="plan")&&<section><h3 className="font-semibold">既有運動計畫</h3>{list("plan",row=><div className="space-y-2"><p>{dayOf(row)} · {str(row,"time")} · 預計 {str(row,"minutes")} 分鐘{row.data.weekdays?" · 每週 "+str(row,"weekdays").split("").map(value=>"日一二三四五六"[Number(value)]).join("、"):""}</p>
+    {planOn(row,day)&&!dayRows.some(item=>item.kind==="exercise"&&item.data.planId===row.id)&&element("記錄實際完成",()=>start("exercise",{title:row.data.title,time:row.data.time,task:row.data.task,planId:row.id}))} {taskLink(row)}</div>,true)}</section>}
+   {list("exercise",row=><div><p>{dayOf(row)} {str(row,"time")} · {str(row,"minutes")} 分鐘{row.data.distance!==undefined?" · "+row.data.distance+" km":""}{row.data.lift!==undefined?" · "+row.data.lift+" kg":""}</p>{Array.isArray(row.data.training)&&<p>{(row.data.training as TrainingSet[]).map(item=>item.movement+" "+item.weight+" kg × "+item.reps).join("、")}</p>}
+    {taskLink(row)}</div>)}
   </>}
   {active==="activity"&&activityView!=="exercise"&&enabled("sleep")&&<>{goalFor("sleep")}<div className={surface}>期間平均 {value(summary.sleep,"小時")}</div>
-   {list("sleep",row=><p>{row.data.nap?"午睡":"睡眠"} · {str(row,"start")} 至 {str(row,"end")} · {value(duration(row),"小時")} · 品質 {str(row,"quality")}/5</p>)}</>}
-  {active==="body"&&enabled("cycle")&&<>
-   <section className={surface+" space-y-2"}><p>平均週期 {value(cycle.cycle,"天")} · 平均經期 {value(cycle.duration,"天")}</p>
-    <p>下次估計 {cycle.next??"至少需要三次不同的開始日期"}</p>
-    <p className="text-sm">估計日期僅供個人紀錄參考。</p>
-    <h3 className="font-semibold">{day.slice(0,7)} 經期月曆</h3>
-    <div className="grid grid-cols-7 gap-1">{Array.from({length:new Date(Number(day.slice(0,4)),Number(day.slice(5,7)),0).getDate()},(_,index)=>{
-      const date=day.slice(0,8)+String(index+1).padStart(2,"0");
-      const recorded=cycle.records.some(row=>str(row,"date")<=date&&date<=(str(row,"until")||str(row,"date")));
-      const label=recorded?"已記錄":date===cycle.next?"估計開始":"";
-      return <button key={date} type="button" className={control+(recorded?" bg-emerald-600/20":label?" border-dashed":"")} aria-label={date+" "+label} onClick={()=>setDay(date)}>{index+1}</button>;
-    })}</div></section>
-   {list("cycle",row=><p>{str(row,"date")} 至 {str(row,"until")||"尚未填寫結束日期"} · {str(row,"symptoms")}</p>,true)}
-  </>}
+   {(()=>{
+    const nights=summary.period.filter(row=>row.kind==="sleep"&&!row.data.nap).sort((a,b)=>Number(b.data.endAt)-Number(a.data.endAt));
+    const wakeMinutes=nights.map(row=>str(row,"end").slice(11).split(":").map(Number)).filter(parts=>parts.length===2).map(([hour,minute])=>hour*60+minute);
+    const baseline=wakeMinutes[0];
+    const typicalDeviation=wakeMinutes.length>1?wakeMinutes.slice(1).reduce((total,minute)=>{
+     const difference=Math.abs(minute-baseline);return total+Math.min(difference,1440-difference);
+    },0)/(wakeMinutes.length-1):null;
+    return <p>最近睡眠 {nights[0]?str(nights[0],"start")+" 至 "+str(nights[0],"end"):"尚無紀錄"}{typicalDeviation!==null?" · 起床時間相對最近一筆平均差 "+value(typicalDeviation,"分鐘"):""}</p>;
+   })()}
+   {list("sleep",row=><p>{row.data.nap?"午睡":"睡眠"} · {str(row,"start")} 至 {str(row,"end")} · {value(duration(row),"小時")}{row.data.quality!==undefined?" · 品質 "+str(row,"quality")+"/5":""}</p>)}</>}
   {active==="medication"&&<>
    <nav aria-label="照護檢視" className="flex flex-wrap gap-1">
     {([["today","所選日照護"],["plans","照護計畫"],["history","歷史紀錄"]] as const).map(([key,label])=>
@@ -510,27 +807,33 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
    </nav>
    {goalFor("medication")}
    {careView==="today"&&<>
-    <h3 className="font-semibold">預定服用</h3>
+    <h3 className="font-semibold">所選日執行進度</h3>
+    {(()=>{
+     const slots=safe.filter(row=>medicationDue(row,day)).flatMap(row=>medicationTimes(row.data).map(time=>scheduledDose(safe,row,day,time))).filter(row=>row?.data.status!=="cancelled");
+     return slots.length?<p>{slots.filter(row=>row?.data.status==="taken").length} ／ {slots.length} 項完成</p>:<p>當日無預定照護。</p>;
+    })()}
     {list("medication",row=>{
      const due=medicationDue(row,day),stock=medicationStock(row,safe);
-     const slots=due?medicationTimes(row.data):row.data.frequency==="asNeeded"&&medicationState(row,day)==="active"?[""]:[];
+     const state=medicationState(row,day);
+     const wasDue=state!=="active"&&medicationDue({...row,data:{...row.data,lifecycle:[]}},day);
+     const slots=due||wasDue?medicationTimes(row.data):row.data.frequency==="asNeeded"&&state==="active"?[""]:[];
      return <div className="space-y-1"><p>{str(row,"quantity")} {str(row,"unit")} · {str(row,"meal")}</p>
       {stock!==null&&<p>剩餘庫存 {value(stock,str(row,"unit"))}{stock<=0?" · 庫存不足":""}</p>}
       {slots.map(time=>{
        const dose=time?scheduledDose(safe,row,day,time):undefined;
        return <div key={time} className="flex flex-wrap items-center gap-2">
-        {time&&<span>{time} · {careStatus(dose,time)}</span>}
-        {element(dose?"查看當日服用紀錄":"新增服用紀錄",()=>openDose(row,time,dose))}
+        {time&&<span>{time} · {wasDue&&!dose?"已取消":careStatus(dose,time)}</span>}
+        {(!wasDue||dose)&&element(dose?"查看當日服用紀錄":"新增服用紀錄",()=>openDose(row,time,dose))}
        </div>;
       })}
      </div>;
-    },true,row=>medicationDue(row,day)||row.data.frequency==="asNeeded"&&medicationState(row,day)==="active"&&day>=str(row,"date")&&(!row.data.until||day<=str(row,"until")))}
+    },true,row=>medicationDue({...row,data:{...row.data,lifecycle:[]}},day)||row.data.frequency==="asNeeded"&&medicationState(row,day)==="active"&&day>=str(row,"date")&&(!row.data.until||day<=str(row,"until")))}
    </>}
    {careView==="plans"&&list("medication",row=>{
     const state=medicationState(row,today),stock=medicationStock(row,safe),expiry=str(row,"expiry");
     return <div className="space-y-1">
      <p>{str(row,"date")} 起{row.data.until?" 至 "+str(row,"until"):""} · {{active:"進行中",paused:"暫停",ended:"已終止"}[state]}</p>
-     <p>{str(row,"quantity")} {str(row,"unit")} · {medicationTimes(row.data).filter(Boolean).join("、")}</p>
+     <p>{str(row,"quantity")} {str(row,"unit")} · {medicationTimes(row.data).filter(Boolean).join("、")}</p>{taskLink(row)}
      {stock!==null&&<p>剩餘庫存 {value(stock,str(row,"unit"))}</p>}
      {expiry&&<p>有效期限 {expiry}{expiry<today?" · 已到期":expiry<=civilAdvance(today,"day",7)?" · 即將到期":""}</p>}
      {state!=="ended"&&<div className="flex flex-wrap gap-1">
@@ -544,7 +847,17 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
     {list("dose",row=><p>{str(row,"date")} · {careStatus(row)} · {str(row,"actual").replace("T"," ")}{doseIsDuplicate(row,safe)?" · 同時段重複，未計入庫存":""}</p>,true)}
    </>}
   </>}
-  {active==="privacy"&&<div className={surface+" space-y-4"}><p>健康資料預設僅在健康管理顯示。</p>
+  {active==="privacy"&&<div className={surface+" space-y-4"}>
+   <label>健康設定<select className={control} value={settingsView} onChange={event=>setSettingsView(event.target.value)}>
+    {Object.entries({overview:"總覽配置",...catalogLabels,diet:"飲食與食品管理",water:"飲水設定",sleep:"睡眠設定",goal:"健康目標",integration:"日曆與任務整合",privacy:"隱私與資料管理"}).map(([key,label])=><option value={key} key={key}>{label}</option>)}
+   </select></label>
+   {Object.hasOwn(catalogLabels,settingsView)&&<HealthCatalog key={settingsView} settings={privacy} kind={settingsView as Catalog} save={change} busy={busy}/>}
+   {settingsView==="goal"&&<>{element("新增健康目標",()=>start("goal"))}<GoalList rows={safe} day={today} open={setEdit}/></>}
+   {settingsView==="water"&&waterActions}
+   {settingsView==="sleep"&&<fieldset disabled={busy} className="grid gap-2"><legend>新增睡眠預設</legend>
+    <label><input type="checkbox" checked={privacy.sleepNapDefault===true} onChange={event=>void change({sleepNapDefault:event.target.checked})}/> 標記為午睡</label>
+   </fieldset>}
+   {settingsView==="overview"&&<>
    <fieldset disabled={busy} className="space-y-2"><legend className="font-semibold">總覽配置</legend>
     {Object.entries(overviewLabels).map(([key,label])=><div key={key} className="flex flex-wrap gap-3">
      <label><input type="checkbox" checked={visibleBlock(key as OverviewBlock)} onChange={event=>void change({["overview_"+key]:event.target.checked})}/> 顯示{label}</label>
@@ -552,14 +865,24 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
       onChange={event=>void change({["quick_"+key]:event.target.checked})}/> 快捷紀錄</label>}
     </div>)}
    </fieldset>
-   <form className="flex flex-wrap items-end gap-2" onSubmit={event=>{
+   <fieldset className="flex flex-wrap gap-2"><legend>卡片排列與指標</legend>
+    {order.map((key,index)=><button key={key} type="button" className={control} disabled={busy||index===0}
+     onClick={()=>{const ordered=[...order];[ordered[index-1],ordered[index]]=[ordered[index],ordered[index-1]];void change({overviewOrder:ordered.join(",")});}}>上移{overviewLabels[key]}</button>)}
+    <label>身體主要指標<select className={control} value={bodyMetric} onChange={event=>void change({overviewBodyMetric:event.target.value})}>
+     {overviewMeasurements.map(item=><option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}</select></label>
+    <label><input type="checkbox" checked={privacy.overviewTargets!==false} onChange={event=>void change({overviewTargets:event.target.checked})}/> 顯示目標</label>
+    <label><input type="checkbox" checked={privacy.overviewTrends!==false} onChange={event=>void change({overviewTrends:event.target.checked})}/> 顯示趨勢</label>
+   </fieldset></>}
+   {settingsView==="diet"&&<><form className="flex flex-wrap items-end gap-2" onSubmit={event=>{
     event.preventDefault();const form=new FormData(event.currentTarget);
-    void change({mealTypes:String(form.get("mealTypes")).trim(),exerciseTypes:String(form.get("exerciseTypes")).trim()});
+    void change({mealTypes:String(form.get("mealTypes")).trim()});
    }}>
-    <label className="grid gap-1">常用餐別<input className={control} name="mealTypes" defaultValue={String(privacy.mealTypes??"早餐、午餐、晚餐、點心")}/></label>
-    <label className="grid gap-1">常用運動類型<input className={control} name="exerciseTypes" defaultValue={String(privacy.exerciseTypes??"步行、跑步、阻力訓練、伸展")}/></label>
-    <button className={control} disabled={busy}>儲存常用選項</button>
+    <label className="grid gap-1">餐別（以頓號分隔）<input className={control} name="mealTypes" defaultValue={mealTypes.join("、")}/></label>
+    <button className={control} disabled={busy}>儲存餐別</button>
    </form>
+   {["sugar","sodium","fiber"].map(key=><label key={key} className="mr-3"><input type="checkbox" checked={privacy["nutrient_"+key]===true} onChange={event=>void change({["nutrient_"+key]:event.target.checked})}/> {nutrition[key as keyof typeof nutrition]}</label>)}
+   {element("管理食品與餐點範本",()=>{setTab("diet");setFoodLibrary(true);})}</>}
+   {settingsView==="privacy"&&<>
    <fieldset disabled={busy} className="flex flex-wrap gap-2"><legend className="font-semibold">顯示單位</legend>
     <label className="grid gap-1">體重<select className={control} value={String(privacy.weightUnit??"kg")} onChange={event=>void change({weightUnit:event.target.value})}><option>kg</option><option>lb</option></select></label>
     <label className="grid gap-1">運動距離<select className={control} value={String(privacy.distanceUnit??"km")} onChange={event=>void change({distanceUnit:event.target.value})}><option>km</option><option>mi</option></select></label>
@@ -569,21 +892,13 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={enabled(key as Group)} onChange={event=>void change({["off_"+key]:!event.target.checked})}/>啟用{label}</label>
      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={!enabled(key as Group)} checked={enabled(key as Group)&&privacy["share_"+key]===true}
       onChange={event=>void change({["share_"+key]:event.target.checked})}/>允許顯示{label}摘要</label></div>)}
-    <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={!enabled("exercise")} checked={enabled("exercise")&&privacy.calendar===true}
-     onChange={event=>void change({calendar:event.target.checked})}/>在行事曆顯示運動</label>
     <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={!enabled("goal")} checked={enabled("goal")&&privacy.habits===true}
      onChange={event=>void change({habits:event.target.checked})}/>在習慣頁顯示已授權的關聯健康目標</label></fieldset>
-   <div className="flex flex-wrap gap-4">{([["cycle","calendarCycle","經期"],["medication","calendarMedication","服用提醒"],["body","calendar_body","身體數據"],["diet","calendar_diet","飲食飲水"],["sleep","calendar_sleep","睡眠"]] as const).map(([group,key,label])=><label key={key} className="flex min-h-11 items-center gap-2">
-    <input type="checkbox" disabled={busy||!enabled(group)} checked={enabled(group)&&privacy[key]===true} onChange={event=>void change({[key]:event.target.checked})}/>在行事曆顯示{label}</label>)}</div>
-   <fieldset className="flex flex-wrap gap-2"><legend>卡片排列與指標</legend>
-    {order.map((key,index)=><button key={key} type="button" className={control} disabled={busy||index===0}
-     onClick={()=>{const ordered=[...order];[ordered[index-1],ordered[index]]=[ordered[index],ordered[index-1]];void change({overviewOrder:ordered.join(",")});}}>上移{overviewLabels[key]}</button>)}
-    <label>身體主要指標<select className={control} value={bodyMetric} onChange={event=>void change({overviewBodyMetric:event.target.value})}>
-     {Object.entries(body).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-    <label><input type="checkbox" checked={privacy.overviewTargets!==false} onChange={event=>void change({overviewTargets:event.target.checked})}/> 顯示目標</label>
-    <label><input type="checkbox" checked={privacy.overviewTrends!==false} onChange={event=>void change({overviewTrends:event.target.checked})}/> 顯示趨勢</label>
-   </fieldset>
    {element("匯出我的健康資料",()=>downloadJsonFile("nexus-health-"+day+".json",{version:1,records:rows.map(({id,kind,data,created_at,updated_at})=>({id,kind,data,created_at,updated_at}))}))}
+   </>}
+   {settingsView==="privacy"&&element("管理日曆與任務整合",()=>setSettingsView("integration"))}
+   {settingsView==="integration"&&<fieldset className="flex flex-wrap gap-4"><legend>日曆顯示</legend>{([["cycle","calendarCycle","舊有經期紀錄"],["medication","calendarMedication","服用提醒"],["body","calendar_body","身體數據"],["diet","calendar_diet","飲食飲水"],["sleep","calendar_sleep","睡眠"],["exercise","calendar","運動"]] as const).map(([group,key,label])=><label key={key} className="flex min-h-11 items-center gap-2">
+    <input type="checkbox" disabled={busy||!enabled(group)} checked={enabled(group)&&privacy[key]===true} onChange={event=>void change({[key]:event.target.checked})}/>在行事曆顯示{label}</label>)}</fieldset>}
   </div>}
   {shortcut!==undefined&&<ModalDialog dismissOnBackdrop aria-label="飲水快捷容量" busy={busy} onDismiss={()=>void dismissShortcut()} className={surface+" m-auto w-[min(90vw,22rem)] bg-[var(--color-bg)] text-[var(--color-text)]"}>
    <form className="grid gap-3" onSubmit={async event=>{
@@ -597,15 +912,10 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
   </ModalDialog>}
   {waterManage&&shortcut===undefined&&!edit&&<ModalDialog dismissOnBackdrop aria-label="飲水管理" busy={busy} onDismiss={()=>setWaterManage(false)} className={surface+" m-auto max-h-[85dvh] w-[min(94vw,36rem)] overflow-y-auto bg-[var(--color-bg)] text-[var(--color-text)]"}>
    <div className="grid gap-3"><h2 className="font-semibold">飲水管理</h2>
-    <section><h3>飲水目標</h3>{element("新增飲水目標",()=>start("goal",{metric:"water",mode:"increase",baseline:0}))}
+    <section><h3>飲水目標</h3>{element("管理健康目標",()=>{setWaterManage(false);manage("goal");})}
      <ul className="divide-y divide-[var(--color-border)]">{waterGoals.map(row=><li key={row.id} className="flex flex-wrap items-center gap-1 py-1">
-      <span className="flex-1">{str(row,"title")}</span>{element("修改目標",()=>setEdit(row))}
-      <button type="button" className={control} disabled={busy} onClick={async()=>{
-       setBusy(true);setError("");
-       try{await repository.saveHealth({...row,data:{...row.data,paused:row.data.paused!==true}});}
-       catch(error){setError(error instanceof Error?error.message:String(error));}
-       finally{setBusy(false);}
-      }}>{row.data.paused?"恢復目標":"停用目標"}</button>
+      <span className="flex-1">{str(row,"title")}</span>{element("查看目標",()=>{setWaterManage(false);manage("goal");})}
+
      </li>)}</ul>
     </section>
     <section><h3>快捷容量</h3><div className="flex gap-1">{waterPresets.map((amount,index)=>
@@ -634,7 +944,7 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
     finally{setBusy(false);}
    }}>復原</button>
   </aside>}
-  {edit&&edit.kind!=="privacy"&&enabled(kindGroup[edit.kind])&&<HealthEditor key={edit.id} row={edit} rows={safe} tasks={tasks} habits={habits} preferences={privacy} close={()=>{setEdit(undefined);setReplacedPlan(undefined);}} save={async(row,remove)=>{
+  {edit&&edit.kind!=="privacy"&&enabled(kindGroup[edit.kind])&&<HealthEditor key={edit.id} row={edit} rows={safe} tasks={tasks} habits={habits} preferences={privacy} options={editorOptions} today={today} close={()=>{setEdit(undefined);setEditorOptions(undefined);setReplacedPlan(undefined);}} save={async(row,remove)=>{
     if(replacedPlan)await repository.replaceMedication(replacedPlan,row,today);
     else await repository.saveHealth(row,remove);
     if(row.kind==="water"){if(remove)setUndo({row:edit,action:"delete"});else if(!edit.revision)setUndo({row,action:"create"});}
