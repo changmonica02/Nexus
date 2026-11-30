@@ -27,7 +27,7 @@ export function dailyNewUsed(snapshot: StudySnapshot, now: number) {
   ]).size;
 }
 // Presentation consumes quota but is not yet a due review/forgotten backlog.
-function countsAsBacklog(state:StudyState,now:number){
+export function countsAsBacklog(state:StudyState,now:number){
   return (activeFixed(state)||state.fsrs!=null||state.legacy_due_at!=null||state.learned_at!=null)&&dueAt(state,now)<=now;
 }
 function eligible(snapshot: StudySnapshot, states: Map<string, StudyState>, ordered = false) {
@@ -92,7 +92,7 @@ export function makeScheduled(snapshot: StudySnapshot, now: number, id: string) 
   session.study_mode = snapshot.settings.study_mode ?? 'scheduled';
   session.quota_limit = plan.limit;
   for (const t of session.targets) { t.counts_toward_limit = true; t.early_review = plan.earlyIds.has(t.card_id); }
-  return refreshScheduled(session, snapshot, now);
+  return session.settings_snapshot?.interval_version===2 ? session : refreshScheduled(session, snapshot, now);
 }
 /** Derive availability from actual FSRS due, never a session-only mastery loop. */
 export function refreshScheduled(session: StudySession, snapshot: StudySnapshot, now: number): StudySession {
@@ -133,13 +133,11 @@ export function refreshScheduled(session: StudySession, snapshot: StudySnapshot,
 export function scheduledStatus(session: StudySession, snapshot: StudySnapshot, now: number) {
   const hidden=new Set(snapshot.cards.filter(c=>c.hidden).map(c=>c.id));
   const visibleTargets=session.targets.filter(t=>!hidden.has(t.card_id)||t.easy_at!=null);
-  const targets = new Set(session.targets.map(t => t.card_id));
   const states = new Map(snapshot.states.map(s => [s.id, s]));
-  const remainingDue = eligible(snapshot, states).filter(c => !targets.has(c.id) && countsAsBacklog(states.get(c.id)!,now)).length;
   const waits = visibleTargets.filter(t => !t.skipped && t.easy_at == null).flatMap(t => {
     const state = states.get(t.card_id); return state && isShortStep(state, now) && dueAt(state, now) > now ? [dueAt(state, now)] : [];
   });
-  return { remainingDue, blocked:visibleTargets.filter(t=>!t.skipped&&t.easy_at==null&&states.get(t.card_id)?.conflict).length, waiting: waits.length, nextDue: waits.length ? Math.min(...waits) : null,
+  return { blocked:visibleTargets.filter(t=>!t.skipped&&t.easy_at==null&&states.get(t.card_id)?.conflict).length, waiting: waits.length, nextDue: waits.length ? Math.min(...waits) : null,
     slots: visibleTargets.filter(t => t.counts_toward_limit !== false).length,
     completed: visibleTargets.filter(t => t.easy_at != null).length };
 }

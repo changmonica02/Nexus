@@ -1,6 +1,6 @@
 import {defaultStudyStyle,defaultStyleId,validateStudyStyle, unifiedStudyStyle,styleFromLegacy,hasLegacyOverrides,applyStyle,type StudyStyle} from './studyStyles';
 import { mergeCardVisibility, validateCardVisibility } from './cardVisibility';
-import { makeScheduled, refreshScheduled, isUnintroduced, dailyNewUsed, dueAt, isShortStep, practiceCards } from "./scheduledStudy";
+import { makeScheduled, refreshScheduled, isUnintroduced, dailyNewUsed, dueAt, isShortStep, practiceCards, countsAsBacklog } from "./scheduledStudy";
 import type { IDBPDatabase, IDBPTransaction } from "idb";
 import {cleanState, reliableEvent, originalEvent, effectiveEvent, clearedStudyState, projectStudyEvent} from "./studyReliability";
 import type { Page } from "../../lib/types";
@@ -393,6 +393,36 @@ export class StudyRepository {
     ]);
     return {settings,cards,states,events:[]};
   }
+  /** A modern batch cannot add targets during reconciliation. */
+  private async batchSnapshotIn(tx:Write,session:StudySession,now:number,afterRating=false):Promise<StudySnapshot> {
+    const style=session.settings_snapshot;
+    if(style?.interval_version!==2||session.targets.length>256)return this.snapshotIn(tx,session.deck_id,style?.interval_version===2?style:undefined);
+    const deckId=session.deck_id;
+    const cardStore=tx.objectStore("study_cards"),stateStore=tx.objectStore("study_states");
+    const targetIds=new Set(session.targets.map(target=>target.card_id));
+    const [settings,cards,targetStates]=await Promise.all([
+      tx.objectStore("study_settings").get(deckId) as Promise<StudySettings>,
+      Promise.all(Array.from(targetIds,id=>cardStore.get(id))) as Promise<(StudyCard|undefined)[]>,
+      Promise.all(Array.from(targetIds,id=>stateStore.get(id))) as Promise<(StudyState|undefined)[]>,
+    ]);
+    this.owned(settings);
+    const inDeck=(row:{deck_id:string;owner_id:string|null}|undefined)=>row?.deck_id===deckId&&row.owner_id===this.owner();
+    const batchCards=cards.filter((card):card is StudyCard=>!!card&&inDeck(card));
+    const batchStates=targetStates.filter((state):state is StudyState=>!!state&&inDeck(state));
+    const snapshot:StudySnapshot={settings:applyStyle(settings,style),cards:batchCards,states:batchStates,events:[]};
+    if(!batchStates.some(isUnintroduced))return snapshot;
+
+    // Legacy introductions can be represented only by state, so the quota still uses
+    // every state. If the due threshold could be reached, also read all card eligibility.
+    const states:StudyState[]=await stateStore.index("deck").getAll(deckId);
+    snapshot.states=states.filter(inDeck);
+    const possibleBacklog=snapshot.states.filter(state=>countsAsBacklog(state,now)).length;
+    if(possibleBacklog+(afterRating?1:0)>=(style.new_pause_threshold??200)){
+      const allCards:StudyCard[]=await cardStore.index("deck").getAll(deckId);
+      snapshot.cards=allCards.filter(inDeck);
+    }
+    return snapshot;
+  }
   private async saveSession(tx: Write, session: StudySession) {
     await tx.objectStore("study_sessions").put(session);
   }
@@ -421,12 +451,13 @@ export class StudyRepository {
     }
     return next;
   }
-  private async startSessionIn(tx:Write,deckId:string,now:number,snapshot:StudySnapshot,savedSessions:StudySession[],present:boolean):Promise<StudySession> {
-    if(!snapshot.settings.direction_confirmed) throw new Error("請先確認字卡方向為英 → 中。");
+  private async startSessionIn(tx:Write,deckId:string,now:number,savedSessions:StudySession[],present:boolean):Promise<{session:StudySession;snapshot:StudySnapshot}> {
     const sessions=savedSessions
       .filter(s=>s.owner_id===this.owner() && s.deck_id===deckId && s.completed_at==null && s.ended_at==null)
       .sort((a,b)=>a.started_at-b.started_at);
     const scheduled=sessions.find(s=>s.mode==="scheduled");
+    const snapshot=scheduled?await this.batchSnapshotIn(tx,scheduled,now):await this.snapshotIn(tx,deckId);
+    if(!snapshot.settings.direction_confirmed)throw new Error("請先確認字卡方向為英 → 中。");
     const legacy=scheduled?undefined:sessions.find(s=>s.mode==="daily" || s.mode==="free");
     if(legacy && (legacy.mode==="daily" || legacy.mode==="free")) {
       legacy.legacy_mode=legacy.mode;
@@ -440,13 +471,13 @@ export class StudyRepository {
     if(existing){
       const session=await this.reconciled(tx,existing,snapshot,now);
       if(present)await this.presentIn(tx,session,snapshot,now);
-      return session;
+      return {session,snapshot};
     }
     snapshot.events=await this.dayIntroductions(deckId,now,tx);
     const session=makeScheduled(snapshot,now,newId());
     if(present)await this.presentIn(tx,session,snapshot,now,false);
     await this.saveSession(tx,session);
-    return session;
+    return {session,snapshot};
   }
   async startSession(deckId:string,mode:"scheduled",now=Date.now()):Promise<StudySession> {
     if(mode!=="scheduled") throw new Error("請使用正式排程開始學習。");
@@ -458,9 +489,8 @@ export class StudyRepository {
   }
   private async openSession(deckId:string,now:number,present:boolean) {
     return this.sessionWrite(async tx=>{
-      const [snapshot,sessions]=await Promise.all([this.snapshotIn(tx,deckId),tx.objectStore("study_sessions").getAll()]);
-      const session=await this.startSessionIn(tx,deckId,now,snapshot,sessions,present);
-      return {session,snapshot};
+      const sessions=await tx.objectStore("study_sessions").getAll();
+      return this.startSessionIn(tx,deckId,now,sessions,present);
     });
   }
   async endSession(id:string,now=Date.now()):Promise<void>{
@@ -475,7 +505,7 @@ export class StudyRepository {
   async readSession(id:string,now=Date.now()):Promise<{session:StudySession;snapshot:StudySnapshot}> {
     return this.sessionWrite(async tx=>{
       const value:StudySession=await tx.objectStore("study_sessions").get(id);if(!value)throw Error('study.sessionCleared');this.owned(value);
-      const snapshot=await this.snapshotIn(tx,value.deck_id);
+      const snapshot=await this.batchSnapshotIn(tx,value,now);
       const session=await this.reconciled(tx,value,snapshot,now);
       return {session,snapshot};
     },false);
@@ -506,7 +536,7 @@ export class StudyRepository {
       const saved:StudySession=await tx.objectStore('study_sessions').get(sessionId);
       if(!saved)throw Error('study.sessionCleared');this.owned(saved);
       if(requireScheduled&&saved.mode!=='scheduled')throw Error('非正式排程 Session。');
-      const snapshot=await this.snapshotIn(tx,saved.deck_id);
+      const snapshot=await this.batchSnapshotIn(tx,saved,now);
       const session=await this.reconciled(tx,saved,snapshot,now);
       if(session.mode==='scheduled')introduced=await this.presentIn(tx,session,snapshot,now);
       return {session,snapshot};
@@ -529,7 +559,7 @@ export class StudyRepository {
       if(saved.last_action_id===actionId){
         if(!presentNext)return saved;
         const resumedAt=Date.now();
-        const snapshot=await this.snapshotIn(tx,saved.deck_id);
+        const snapshot=await this.batchSnapshotIn(tx,saved,resumedAt);
         const session=await this.reconciled(tx,saved,snapshot,resumedAt);
         await this.presentIn(tx,session,snapshot,resumedAt);
         return {session,snapshot};
@@ -540,7 +570,7 @@ export class StudyRepository {
       const presented=saved.presented_card_id===cardId && saved.queue[0]===cardId && frozenStyle?.interval_version===2;
       if(saved.conflict || saved.completed_at!=null || saved.ended_at!=null ||
         (presented ? input.revision>saved.revision : input.revision!==saved.revision))throw new StudyQuestionChanged();
-      const snapshot=await this.snapshotIn(tx,saved.deck_id,presented?frozenStyle:undefined);
+      const snapshot=await this.batchSnapshotIn(tx,saved,now,true);
       const session=presented?saved:await this.reconciled(tx,saved,snapshot,now);
       if(presented){
         validateStudyStyle(frozenStyle);

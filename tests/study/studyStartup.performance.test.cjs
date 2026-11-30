@@ -15,7 +15,7 @@ test('startup: small/6300-card new/resumed sessions retain IDs, quota and events
     await f.repo.readScheduledDeck('deck');const s=await f.repo.startSession('deck','scheduled',now);await f.repo.readSession(s.id,now);data=await f.repo.presentScheduled(s.id,now);
    }else data=await f.repo.openScheduledSession('deck',now);
    const elapsed=performance.now()-begin;
-   if(process.env.BASELINE!=='1'){assert.equal(reads,2);assert.equal(records,count*2);}
+   if(process.env.BASELINE!=='1'){assert.equal(reads,resumed?1:2);assert.equal(records,count*(resumed?1:2));}
    if(existing)assert.equal(data.session.id,existing.id);
    assert.ok(data.session.queue.length);assert.equal((await f.repo.exportData()).events.filter(e=>e.kind==='introduce').length,1);
    results.push({count,resumed,ms:+elapsed.toFixed(2),fullReads:reads,records});

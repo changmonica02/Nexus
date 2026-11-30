@@ -137,3 +137,24 @@ test('a change to another target keeps the shown answer valid and retry records 
   assert.deepEqual(await f.repo.exportData(),before);
  }finally{await f.close();}
 });
+
+test('resuming a batch accounts for due cards outside it and their visibility',async()=>{
+ for(const hidden of [false,true]){
+  const f=await fixture(3);
+  try{
+   await f.repo.configure('deck',{review_limit:2,new_pause_threshold:1});
+   const opened=await f.repo.openScheduledSession('deck',now);
+   const outside=opened.snapshot.cards.find(card=>!opened.session.queue.includes(card.id));
+   const review=createStudyEvent(outside,emptyStudyState(outside),'review',now-60*86400000,'device',crypto.randomUUID(),3);
+   await f.db.put('study_states',review.after);
+   if(hidden)await f.repo.setCardHidden('deck',outside.id,true);
+   const resumed=await f.repo.openScheduledSession('deck',now);
+   assert.equal(resumed.session.id,opened.session.id);
+   assert.equal(resumed.session.queue.length,hidden?2:1);
+   const card=resumed.snapshot.cards.find(c=>c.id===resumed.session.queue[0]);
+   const state=resumed.snapshot.states.find(s=>s.id===card.id);
+   const answered=await f.repo.rateSession({sessionId:resumed.session.id,cardId:card.id,revision:resumed.session.revision,contentRevision:card.content_revision,expectedHead:state.head,rating:3,actionId:crypto.randomUUID(),now},true);
+   assert.equal(answered.session.queue.length,hidden?1:0);
+  }finally{await f.close();}
+ }
+});
