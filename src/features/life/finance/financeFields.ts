@@ -1,5 +1,5 @@
 import { localDateInput } from "../../../lib/todoCalendar";
-import { accountKinds, financeRows, isTransfer, transactionKinds, type FinanceKind, type FinanceRecord } from "./model";
+import { accountKinds, financeRows, isTransfer, tradeAmount, transactionKinds, type FinanceKind, type FinanceRecord } from "./model";
 import { currencies, currencyDigits, decimalText, decimalUnits, minorUnits } from "./money";
 
 export type EditableKind = Exclude<FinanceKind, "preferences">;
@@ -81,9 +81,9 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
       const currency = instrument?.payload.currency ?? unit;
       return [title, select("instrument", "投資標的", [none, ...named(records, "instrument")], true),
         select("type", "交易類型", [["buy","買入"],["sell","賣出"],["dividend","股息或其他收益"]], true),
-        field("date", "成交日期", "date", true),
-        ...(draft.type === "dividend" ? [] : [field("quantity", "成交數量（最多六位小數）", "quantity", true)]),
-        moneyField("price", draft.type === "dividend" ? "收益金額" : "成交單價", currency), moneyField("fee", "交易費用", currency), select("account","交割帳戶（選填）",accountOptions), note];
+        field("date", "交易日期", "date", true),
+        ...(draft.type === "dividend" ? [] : [field("quantity", "交易數量", "quantity", true)]),
+        moneyField("amount", "交易金額（含手續費及稅金）", currency), select("account","交割帳戶（選填）",accountOptions), note];
     }
   }
 }
@@ -92,10 +92,11 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   if (row.kind === "preferences") throw Error("請由財務設定編輯偏好");
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
+  if (row.kind === "trade") draft.amount = tradeAmount(row.payload).toString();
   if (row.kind==="instrument"&&row.payload.prices) draft.priceDate=Object.keys(row.payload.prices).sort().at(-1)??draft.priceDate;
   for (const item of fieldsFor(row.kind, draft, records, categories, true)) {
     if (item.type === "money" && draft[item.key] !== "") draft[item.key] = decimalText(BigInt(draft[item.key]), currencyDigits(item.currency ?? base));
-    if (item.type === "quantity" && draft[item.key]) draft[item.key] = decimalText(BigInt(draft[item.key]), 6);
+    if (item.type === "quantity" && draft[item.key]) draft[item.key] = decimalText(BigInt(draft[item.key]), 6).replace(/\.?0+$/, "");
   }
   return draft;
 }
