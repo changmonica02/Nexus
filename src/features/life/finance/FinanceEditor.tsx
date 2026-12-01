@@ -103,7 +103,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             setDraft(current => ({ ...current, next: value === "all" ? row.payload.next : occurrence }));
           }}><option value="single">僅本次</option><option value="future">本次及後續</option><option value="all">整個系列</option></select>
         </label>}
-        {displayFields.filter(item => !occurrence || scope !== "single" || !["cycle", "interval", "next", "until", "trial", "url", "state", "icon"].includes(item.key)).map(item => {
+        {displayFields.filter(item => !occurrence || scope !== "single" || !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "participants", "originalExpense"].includes(item.key)).map(item => {
           const update = (value: string) => setDraft(current => ({
             ...current, [item.key]: value,
             ...(item.key === "type" && categorySettings?.some(category => category.id === current.category &&
@@ -120,14 +120,22 @@ export default function FinanceEditor({ editor, records, base, categories, categ
               </button>)}
             </div>
           </fieldset>;
+          if (item.key === "notes") return <details key={item.key} className="sm:col-span-2" open={!!baseline.notes}>
+            <summary className="min-h-11 cursor-pointer">備註（選填）</summary>
+            <textarea aria-label={label} className={control + " w-full"} autoCorrect="on" spellCheck rows={2}
+              maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
+          </details>;
           return <label key={item.key} className={item.type === "check" ? "flex min-h-11 items-center gap-2" : "grid min-w-0 gap-1"}>
             {item.type === "check" ? <><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</> : <>
               {item.label}{item.currency && <span className="sr-only">（{item.currency}）</span>}
               {item.options ? <select aria-label={label} className={control} value={draft[item.key]} required={item.required} disabled={item.lock}
                 onChange={event => update(event.target.value)}>{item.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-                : item.type === "textarea" ? <textarea aria-label={label} className={control} rows={2} maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
+                : item.type === "textarea" ? <textarea aria-label={label} className={control} autoCorrect="on" spellCheck rows={2} maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
                   : <input aria-label={label} className={control} type={item.type === "money" || item.type === "quantity" ? hideAmounts ? "password" : "text" : item.type ?? "text"}
-                    inputMode={item.type === "money" || item.type === "quantity" ? "decimal" : undefined}
+                    inputMode={item.type === "money" || item.type === "quantity" ? "decimal" : item.type === "number" ? "numeric" : undefined}
+                    autoCorrect={item.type === undefined ? "on" : "off"}
+                    spellCheck={item.type === undefined}
+                    placeholder={item.type === "money" ? "例如 500" : item.type === "quantity" ? "例如 1.25" : item.key === "participants" ? "例如 小安、小宇，留空則逐期結算" : undefined}
                     required={item.required && !(quick && item.key === "title")} autoFocus={quick && item.key === "amount"} value={draft[item.key]} onChange={event => update(event.target.value)}/>}
             </>}
           </label>;

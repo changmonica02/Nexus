@@ -14,7 +14,15 @@ export function decimalText(amount: bigint, digits: number) {
   const raw = (amount < BigInt(0) ? -amount : amount).toString().padStart(digits + 1, "0");
   return (amount < BigInt(0) ? "-" : "") + (digits ? raw.slice(0, -digits) + "." + raw.slice(-digits) : raw);
 }
-export const money = (amount: bigint, currency: string) => currency + " " + decimalText(amount, currencyDigits(currency));
+export function displayDecimal(amount: bigint, digits: number) {
+  const [whole, fraction] = decimalText(amount, digits).split(".");
+  const remainder = fraction?.replace(/0+$/, "");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return remainder ? grouped + "." + remainder : grouped;
+}
+
+export const money = (amount: bigint, currency: string) =>
+  (currency === "TWD" ? "NT$" : currency + " ") + displayDecimal(amount, currencyDigits(currency));
 
 export function roundRatio(numerator: bigint, denominator: bigint) {
   if (denominator <= BigInt(0)) throw Error("除數必須大於零");

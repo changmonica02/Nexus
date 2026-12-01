@@ -16,7 +16,34 @@ export default function ModalDialog({ open = true, onDismiss, busy = false, dism
     if (!open) return;
     const dialog = ref.current, trigger = returnFocusRef?.current ?? document.activeElement as HTMLElement | null;
     if (!dialog?.open) dialog?.showModal();
+    const viewport = window.visualViewport;
+    const adjustForKeyboard = () => {
+      if (!dialog || !viewport) return;
+      const focused = dialog.contains(document.activeElement) && document.activeElement;
+      const typing = focused instanceof HTMLElement &&
+        focused.matches('textarea, [contenteditable="true"], input:not([type]), input[type="text"], input[type="number"], input[type="password"], input[type="url"], input[type="email"], input[type="search"], input[type="tel"]');
+      const keyboardOpen = (typing || dialog.hasAttribute("data-keyboard-viewport")) && viewport.scale === 1 && window.innerHeight - viewport.height > 120;
+      dialog.toggleAttribute("data-keyboard-viewport", !!keyboardOpen);
+      if (keyboardOpen) {
+        dialog.style.setProperty("--dialog-viewport-top", viewport.offsetTop + "px");
+        dialog.style.setProperty("--dialog-viewport-height", viewport.height + "px");
+        if (typing) {
+          const field = focused.getBoundingClientRect();
+          const bounds = dialog.getBoundingClientRect();
+          if (field.bottom > bounds.bottom || field.top < bounds.top) {
+            focused.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }
+        }
+      }
+    };
+    viewport?.addEventListener("resize", adjustForKeyboard);
+    viewport?.addEventListener("scroll", adjustForKeyboard);
+    dialog?.addEventListener("focusin", adjustForKeyboard);
     return () => {
+      viewport?.removeEventListener("resize", adjustForKeyboard);
+      viewport?.removeEventListener("scroll", adjustForKeyboard);
+      dialog?.removeEventListener("focusin", adjustForKeyboard);
+      dialog?.removeAttribute("data-keyboard-viewport");
       dialog?.close();
       queueMicrotask(() => { if (trigger?.isConnected) trigger.focus(); });
     };

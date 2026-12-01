@@ -1122,3 +1122,44 @@ test("moving an item keeps its container; copying the item does not duplicate st
   assert.equal((await pg.query("select count(*)::int n from life_stock_events")).rows[0].n,1);
  }finally{a.db.close();b.db.close();await pg.close();}
 });
+
+test("cloud settles a recurring batch atomically and rejects stale revisions and overpayment", async () => {
+ const { financeRow } = require("../../src/features/life/finance/model.ts");
+ const pg = await setup();
+ const a = await device();
+ const b = await device();
+ try {
+  for (const name of ["20261201020000_life_finance_trade_amount.sql", "20261201030000_life_finance_cumulative_settlements.sql"]) {
+   await pg.exec(fs.readFileSync("supabase/migrations/" + name, "utf8"));
+  }
+  const common = { title: "結算", notes: "" };
+  await a.getLifeRepository().saveFinance(financeRow(owner, "account", {
+   ...common, type: "bank", currency: "TWD", opening: "1000", icon: "", color: "#000000",
+   archived: false, limit: "0", statementDay: 1, paymentDay: 1, due: "",
+  }, "cloud-bank"));
+  await a.getLifeRepository().saveFinance(financeRow(owner, "subscription", {
+   ...common, type: "expense", amount: "100", currency: "TWD", cycle: "month", interval: 1, anchorDay: 1,
+   next: "2026-01-01", account: "cloud-bank", category: "", state: "active", trial: "", url: "", icon: "", participants: ["甲"],
+  }, "cloud-series"));
+  await flushWorkspace(client(pg), a.getWorkspacePersistence(), owner);
+  await pullWorkspace(client(pg), b.getWorkspacePersistence(), owner);
+  for (const adapter of [a, b]) {
+   const repo = adapter.getLifeRepository();
+   const row = (await repo.readFinance()).find(item => item.id === "cloud-series");
+   await repo.settleRecurringFinance(row, "甲", ["2026-01-01"], "2026-01-01", 70n);
+  }
+  await flushWorkspace(client(pg), a.getWorkspacePersistence(), owner);
+  await assert.rejects(flushWorkspace(client(pg), b.getWorkspacePersistence(), owner), /revision conflict/i);
+  const stored = await pg.query("select payload from life_finance_records where kind='transaction'");
+  assert.equal(stored.rows.length, 1);
+  assert.equal(stored.rows[0].payload.amount, "70");
+  await assert.rejects(pg.transaction(async tx => {
+   await tx.exec("update life_finance_records set payload=jsonb_set(payload, '{amount}', '\"60\"') where kind='subscription'");
+   await tx.query("select validate_life_finance($1)", [owner]);
+  }), /overpaid/i);
+ } finally {
+  await a.close();
+  await b.close();
+  await pg.close();
+ }
+});

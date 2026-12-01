@@ -316,7 +316,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   if(event.source==='finance'){
    const row=finances.find(item=>item.id===event.sourceId);
    if(!row)return;
-   setFinanceTab(row.kind==='subscription'?'subscription':row.kind==='transaction'?'transaction':row.kind==='goal'?'goal':row.kind==='account'?(isDebt(row.payload.type)?'debt':'account'):row.kind==='asset'&&row.payload.type==='liability'?'debt':'asset');
+   setFinanceTab(row.kind==='subscription'||row.kind==='transaction'?'transaction':row.kind==='goal'?'goal':row.kind==='account'?(isDebt(row.payload.type)?'debt':'account'):row.kind==='asset'&&row.payload.type==='liability'?'debt':'account');
    setFinanceFocus(row.id);
    setFinanceDate(row.kind==='subscription'&&!event.completed?localDateInput(new Date(event.date)):undefined);
    change({tab:'finance',scroll:0});

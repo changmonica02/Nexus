@@ -565,3 +565,11 @@ html, body { overscroll-behavior-y: none; }
   .life-month-cell { padding-inline:1px; }
   .life-calendar-filter-panel { inset-inline-end:auto; }
 }
+
+dialog[data-keyboard-viewport] {
+  inset-block: var(--dialog-viewport-top) auto;
+  max-height: calc(var(--dialog-viewport-height) - 1rem);
+  margin-block: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

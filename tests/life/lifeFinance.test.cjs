@@ -181,3 +181,41 @@ test("category rename preserves legacy references and transfer updates recurring
   await db.close();
  }
 });
+
+test("cumulative settlement allocates across periods and rejects stale concurrent confirmation", async () => {
+ const db = new IndexedDBAdapter();
+ await db.init();
+ const settlementOwner = owner + "-cumulative";
+ db.setWorkspaceOwner(settlementOwner);
+ try {
+  const { settlementPeriods } = require("../../src/features/life/finance/settlement.ts");
+  const repo = db.getLifeRepository();
+  await repo.saveFinance({ ...account("shared-bank", "bank", "TWD", "1000"), workspace_owner_id: settlementOwner });
+  await repo.saveFinance({ ...transaction("shared-bill", "expense", "shared-bank", "900"), workspace_owner_id: settlementOwner });
+  const payload = { ...common, type: "income", amount: "100", currency: "TWD", cycle: "month",
+   interval: 1, anchorDay: 31, next: "2026-01-31", account: "shared-bank", category: "",
+   state: "active", trial: "", url: "", icon: "", originalExpense: "shared-bill", participants: ["甲", "乙"] };
+  await repo.saveFinance(financeRow(settlementOwner, "subscription", payload, "family"));
+  const row = financeRows(await repo.readFinance(), "subscription")[0];
+  await repo.editRecurringFinance(row, { ...payload, amount: "120" }, "2026-01-31", "single");
+  const adjusted = financeRows(await repo.readFinance(), "subscription")[0];
+  assert.equal(financeTotals(await repo.readFinance(), "2026-01-01", "2026-03-31").net, 100n);
+  const dates = ["2026-01-31", "2026-02-28"];
+  const outcomes = await Promise.allSettled([
+   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n),
+   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n),
+  ]);
+  assert.equal(outcomes.filter(outcome => outcome.status === "fulfilled").length, 1);
+  const records = await repo.readFinance();
+  const latest = financeRows(records, "subscription")[0];
+  const entry = financeRows(records, "transaction").find(row => row.payload.settlement);
+  assert.deepEqual(entry.payload.settlement.allocations, [{ date: dates[0], amount: "120" }, { date: dates[1], amount: "30" }]);
+  assert.deepEqual(settlementPeriods(latest, records, dates[1], "甲"), [{ date: dates[1], remaining: 70n }]);
+  assert.equal(settlementPeriods(latest, records, dates[1], "乙")[0].remaining, 120n);
+  const totals = financeTotals(records, "2026-01-01", "2026-03-31");
+  assert.equal(totals.income, 0n);
+  assert.equal(totals.expense, 750n);
+  assert.equal(totals.net, 250n);
+  await assert.rejects(repo.settleRecurringFinance(latest, "甲", dates, "2026-03-31", 71n), /未結算金額/);
+ } finally { await db.close(); }
+});

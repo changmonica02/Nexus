@@ -57,6 +57,7 @@ export function convertFinance(amount: bigint, currency: string, prefs: FinanceP
 export function latestAssetValues(records: FinanceRecord[], through: string) {
   const latest = new Map<string, FinanceRecord<"asset">>();
   for (const row of financeRows(records, "asset")) {
+    if (row.payload.type !== "liability") continue;
     const key = row.payload.series || row.id;
     const prior=latest.get(key);
     if (row.payload.date <= through && (!prior || prior.payload.date < row.payload.date
@@ -73,7 +74,7 @@ export function goalProgress(records: FinanceRecord[], goal: FinanceRecord<"goal
   return manual + (balance > BigInt(0) ? balance : BigInt(0));
 }
 
-export function financeTotals(records: FinanceRecord[], start: string, end: string) {
+export function financeTotals(records: FinanceRecord[], start: string, end: string, recurringOnly = false) {
   const prefs = financeRows(records, "preferences")[0]?.payload ?? defaultPreferences;
   const accounts = financeRows(records, "account");
   const accountById = new Map(accounts.map(row => [row.id, row.payload]));
@@ -91,18 +92,27 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   const addValue = (value: bigint) => { if (value < BigInt(0)) debts -= value; else assets += value; };
   for (const account of accounts) addValue(convert(balances.get(account.id) ?? BigInt(0), account.payload.currency));
   for (const { payload } of latestAssetValues(records, end)) {
-    addValue(convert(BigInt(payload.amount) * (payload.type === "liability" ? -BigInt(1) : BigInt(1)), payload.currency));
+    addValue(convert(-BigInt(payload.amount), payload.currency));
   }
   const portfolios = holdings(records, end);
   for (const item of portfolios) {
     if (item.market !== null) addValue(convert(item.market, item.instrument.payload.currency));
   }
-  for (const { payload } of financeRows(records, "transaction")) {
-    if (payload.date < start || payload.date > end || payload.type !== "income" && payload.type !== "expense" && !(payload.type === "repayment" && payload.interest)) continue;
+  const transactions = financeRows(records, "transaction");
+  const expensesById = new Map(transactions.filter(row => row.payload.type === "expense" && !row.payload.settlement).map(row => [row.id, row.payload]));
+  for (const { payload } of transactions) {
+    if (recurringOnly && !payload.source || payload.date < start || payload.date > end || payload.type !== "income" && payload.type !== "expense" && !(payload.type === "repayment" && payload.interest)) continue;
     const account = accountById.get(payload.account);
     if (!account) continue;
     const value = convert(BigInt(payload.type === "repayment" ? payload.interest ?? "0" : payload.amount), account.currency,payload.date);
-    if (payload.type === "income") income += value;
+    const originalExpense = payload.settlement?.originalExpense ? expensesById.get(payload.settlement.originalExpense) : undefined;
+    if (originalExpense) {
+      if (payload.type === "income") {
+        expense -= value;
+        const category = originalExpense.category || "未分類";
+        categories.set(category, (categories.get(category) ?? BigInt(0)) - value);
+      }
+    } else if (payload.type === "income") income += value;
     else {
       expense += value;
       const category = payload.category || (payload.type === "repayment" ? "貸款利息" : "未分類");
@@ -180,21 +190,40 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
   const accounts = new Map(financeRows(records, "account").map(row => [row.id, row.payload]));
   const goals = new Set(financeRows(records, "goal").map(row => row.id));
   const instruments = new Map(financeRows(records, "instrument").map(row => [row.id,row.payload]));
-  const subscriptions = new Set(financeRows(records, "subscription").map(row => row.id));
+  const subscriptionRows = financeRows(records, "subscription");
+  const subscriptions = new Set(subscriptionRows.map(row => row.id));
+  const transactions = financeRows(records, "transaction");
+  const expenses = new Map(transactions.filter(row => row.payload.type === "expense" && !row.payload.settlement).map(row => [row.id, row]));
+  const recovered = new Map<string, bigint>();
   const sources = new Set<string>();
-  for (const { payload } of financeRows(records, "transaction")) {
+  for (const { payload } of transactions) {
     const account = accounts.get(payload.account), target = accounts.get(payload.target);
     if (!account || (isTransfer(payload.type) && !target)) throw Error("交易引用不存在的帳戶");
     if (account.opened&&payload.date<account.opened||target?.opened&&payload.date<target.opened) throw Error("交易日期早於帳戶期初日期");
     if (target && account.currency === target.currency && BigInt(payload.amount) !== BigInt(payload.targetAmount)) throw Error("同幣別轉帳兩端金額須一致");
     if (payload.type === "cardPayment" && (target?.type !== "card" || account.type === "card")) throw Error("請選擇付款帳戶及信用卡");
     if (payload.type === "repayment" && target?.type !== "loan") throw Error("請選擇貸款帳戶");
+    if (payload.settlement?.originalExpense) {
+      const original = expenses.get(payload.settlement.originalExpense);
+      if (!original || accounts.get(original.payload.account)?.currency !== account.currency || original.payload.date > payload.date) {
+        throw Error("原始支出須先入帳，且與結算帳戶幣別相符");
+      }
+      if (payload.type === "income") {
+        const total = (recovered.get(original.id) ?? BigInt(0)) + BigInt(payload.amount);
+        if (total > BigInt(original.payload.amount)) throw Error("收回金額超過原始支出");
+        recovered.set(original.id, total);
+      }
+    }
     if (payload.source) {
       if (!["expense", "income", "transfer"].includes(payload.type) || sources.has(payload.source) || !subscriptions.has(payload.source.split("|")[0])) throw Error("此期訂閱已記帳或來源無效");
       sources.add(payload.source);
     }
   }
-  for (const { payload: series } of financeRows(records, "subscription")) {
+  for (const { payload: series } of subscriptionRows) {
+    if (series.originalExpense) {
+      const original = expenses.get(series.originalExpense);
+      if (!original || accounts.get(original.payload.account)?.currency !== series.currency) throw Error("請確認關聯的原始支出");
+    }
     for (const payload of [series, ...Object.values(series.overrides ?? {})]) {
       if (payload.account && accounts.get(payload.account)?.currency !== payload.currency) throw Error("週期交易與帳戶幣別須一致");
       if (payload.type === "transfer") {

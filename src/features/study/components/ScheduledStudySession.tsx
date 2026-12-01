@@ -5,7 +5,7 @@ import {useStudyDictionary} from "../useStudyDictionary";
 import {useOfficialContent} from "../useOfficialContent";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StudyQuestionChanged, type StudyRepository } from '../StudyRepository';
-import { previewStudy, type Grade, type StudySnapshot } from '../studyFSRS';
+import { binaryState, previewStudy, type Grade, type StudySnapshot } from '../studyFSRS';
 import type { StudySession } from '../studySessions';
 import { scheduledStatus } from '../scheduledStudy';
 import { useLanguage } from '../../../lib/LanguageContext';
@@ -115,8 +115,10 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   const [card]=useOfficialContent(rawCard?[rawCard]:[]);
   const linkedIds=useMemo(()=>data?.session.queue.slice(0,3).map(id=>data.snapshot.cards.find(c=>c.id===id)?.dictionary_entry_id)??[],[data]);
   const dictionary=useStudyDictionary(linkedIds);
-  const frontExamples=useMemo(()=>studyDictionaryFrontExamples(dictionary,card?.front??''),[dictionary,card?.front]);
   const state=data?.snapshot.states.find(s=>s.id===card?.id);
+  const showFrontExamples=!!state&&binaryState(state).level==='forgotten';
+  const frontExamples=useMemo(()=>showFrontExamples?studyDictionaryFrontExamples(dictionary,card?.front??''):[],
+    [showFrontExamples,dictionary,card?.front]);
   const cardId=card?.id,head=state?.head;
   const readingQuestion=JSON.stringify([session?.id,cardId,head,card?.content_revision]);
   useLayoutEffect(()=>{if(scroll.current)scroll.current.scrollTop=0;},[readingQuestion,revealed]);

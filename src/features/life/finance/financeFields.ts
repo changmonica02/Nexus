@@ -15,7 +15,7 @@ const named = <K extends FinanceKind,>(records: FinanceRecord[], kind: K) => fin
   .map(row => [row.id, "title" in row.payload ? row.payload.title : row.id] as [string, string]);
 
 export const kindLabels: Record<EditableKind, string> = {
-  account: "帳戶", transaction: "交易", estimate: "預估支出", budget: "預算", subscription: "週期交易", asset: "資產與負債",
+  account: "帳戶", transaction: "交易", estimate: "預估支出", budget: "預算", subscription: "週期交易", asset: "其他負債",
   goal: "財務目標", contribution: "資金異動", instrument: "投資標的", trade: "投資交易",
 };
 
@@ -23,10 +23,10 @@ export function initialDraft(kind: EditableKind, base: string, anchor: Date): Dr
   const date = localDateInput(anchor);
   return { title: "", notes: "", currency: base, date, month: date.slice(0, 7), due: "", amount: "", icon: "", color: "#668377",
     opening: "0", limit: "0", statementDay: "1", paymentDay: "1", archived: "",
-    type: { account: "cash", transaction: "expense", subscription: "expense", asset: "asset", instrument: "stock", trade: "buy" }[kind as "account"] ?? "",
+    type: { account: "cash", transaction: "expense", subscription: "expense", asset: "liability", instrument: "stock", trade: "buy" }[kind as "account"] ?? "",
     account: "", target: "", targetAmount: "", interest: "0", category: "", attachment: "", source: "",
     cycle: "month", interval: "1", anchorDay: date.slice(8, 10), next: date, state: "active", trial: "", url: "", until: "",
-    series: "", progress: "manual", opened: date, priceDate: date, goal: "", instrument: "", quantity: "", price: "", fee: "0",
+    participants: "", originalExpense: "", series: "", progress: "manual", opened: date, priceDate: date, goal: "", instrument: "", quantity: "", price: "", fee: "0",
   };
 }
 
@@ -56,14 +56,19 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
     case "estimate": return [title,field("date","預估日期","date",true),currencyField(),moneyField("amount","預估金額",unit),classification,note];
     case "budget": return [title, field("month", "預算月份", "month", true), classification, currencyField(), moneyField("amount", "預算金額", unit), note];
     case "subscription": return [title, select("type", "交易類型", Object.entries(transactionKinds).filter(([key]) => ["expense", "income", "transfer"].includes(key)), true),
-      field("icon", "圖示"), currencyField(), moneyField("amount", "每期金額", unit), select("account", "入帳帳戶", accountOptions, draft.type === "transfer"),
+      field("icon", "圖示"), currencyField(), moneyField("amount", "每期金額", unit),
+      ...(draft.type !== "transfer" ? [field("participants", "累計結算對象（以逗號分隔，每人適用同一每期金額）")] : []), select("account", "入帳帳戶", accountOptions, draft.type === "transfer"),
       ...(draft.type === "transfer" ? [select("target", "轉入帳戶", accountOptions, true),
         ...(unit === target?.currency ? [] : [moneyField("targetAmount", "轉入金額", target?.currency ?? unit)])] : []),
-      classification, select("cycle", "付款週期", [["week","每週"],["month","每月"],["quarter","每季"],["year","每年"],["custom","自訂天數"]], true),
+      ...(draft.participants.trim() && draft.type !== "transfer" ? [select("originalExpense", "關聯原始支出（選填）", [none,
+        ...financeRows(records, "transaction").filter(row => row.payload.type === "expense" && !row.payload.settlement &&
+          accounts.some(account => account.id === row.payload.account && account.payload.currency === unit))
+          .map((row): [string, string] => [row.id, row.payload.date + " · " + row.payload.title])])] : []),
+      classification, select("cycle", "費用發生週期", [["week","每週"],["month","每月"],["quarter","每季"],["year","每年"],["custom","自訂天數"]], true),
       field("interval", "週期間隔", "number", true), field("next", "下次預定日期", "date", true), field("until", "結束日期", "date"),
       ...(draft.type === "expense" ? [field("trial", "試用截止", "date"), field("url", "取消訂閱連結", "url")] : []),
       select("state", "狀態", [["active","使用中"],["paused","暫停"],["cancelled","已取消"]], true), note];
-    case "asset": return [title, select("type", "項目類型", [["asset","其他資產"],["liability","其他負債"]], true), currencyField(), moneyField("amount", "估值", unit),
+    case "asset": return [title, currencyField(), moneyField("amount", "估值", unit),
       field("date", "估值日期", "date", true), field("due", "到期日", "date"), note];
     case "goal": return [title, currencyField(existing), moneyField("amount", "目標金額", unit), field("due", "目標日期", "date"), field("icon", "圖示"), field("color", "顏色", "color"),
       select("account", "關聯帳戶（選填）", accountOptions, draft.progress === "balance"),
@@ -92,6 +97,7 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   if (row.kind === "preferences") throw Error("請由財務設定編輯偏好");
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
+  if (row.kind === "subscription") draft.participants = row.payload.participants?.join("、") ?? "";
   if (row.kind === "trade") draft.amount = tradeAmount(row.payload).toString();
   if (row.kind==="instrument"&&row.payload.prices) draft.priceDate=Object.keys(row.payload.prices).sort().at(-1)??draft.priceDate;
   for (const item of fieldsFor(row.kind, draft, records, categories, true)) {
@@ -119,7 +125,12 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
     anchorDay: offsets.previousNext === draft.next ? Number(draft.anchorDay) : Number(draft.next.slice(8, 10)),
     targetAmount: out.targetAmount ?? out.amount, trial: out.trial ?? "", url: out.url ?? "",
   });
-  if (kind === "asset") out.series = draft.series;
+  if (kind === "subscription") {
+    delete out.participants;
+    const participants = (draft.type === "transfer" ? "" : draft.participants).split(/[,，、]/).map(name => name.trim()).filter(Boolean);
+    if (participants.length) Object.assign(out, { participants, ...(out.state !== "active" ? { accrualPausedAt: localDateInput(new Date()) } : {}) });
+  }
+  if (kind === "asset") Object.assign(out, { type: "liability", series: draft.series });
   if (kind === "trade") out.quantity = out.quantity ?? "0";
   return out;
 }
