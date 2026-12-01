@@ -1,5 +1,5 @@
 import { civilAdvance } from "../civilPeriods";
-import { defaultPreferences, financeRows, isTransfer, type FinanceRecord, type FinancePayloads, type RecurringTerms } from "./model";
+import { defaultPreferences, financeRows, isTransfer, tradeAmount, type FinanceRecord, type FinancePayloads, type RecurringTerms } from "./model";
 import { exchange, roundRatio } from "./money";
 
 export function accountBalances(records: FinanceRecord[], through = "9999-12-31") {
@@ -17,9 +17,8 @@ export function accountBalances(records: FinanceRecord[], through = "9999-12-31"
   }
   for(const {payload:trade} of financeRows(records,"trade")){
     if(!trade.account||trade.date>through)continue;
-    const fee=BigInt(trade.fee),price=BigInt(trade.price);
-    const value=trade.type==="dividend"?price:roundRatio(price*BigInt(trade.quantity),BigInt(1000000));
-    add(trade.account,(trade.type==="buy"?-value:value)-fee);
+    const value=tradeAmount(trade);
+    add(trade.account,trade.type==="buy"?-value:value);
   }
   return balances;
 }
@@ -155,17 +154,16 @@ export function holdings(records: FinanceRecord[], through = "9999-12-31") {
     let quantity = BigInt(0), cost = BigInt(0), realized = BigInt(0), dividends = BigInt(0), invested = BigInt(0);
     for (const { payload: trade } of trades) {
       if (trade.instrument !== instrument.id) continue;
-      const units = BigInt(trade.quantity), price = BigInt(trade.price), fee = BigInt(trade.fee);
-      if (trade.type === "dividend") { dividends += price - fee; continue; }
-      const gross = roundRatio(price * units, BigInt(1000000));
+      const units = BigInt(trade.quantity), amount = tradeAmount(trade);
+      if (trade.type === "dividend") { dividends += amount; continue; }
       if (trade.type === "buy") {
         quantity += units;
-        cost += gross + fee;
-        invested += gross + fee;
+        cost += amount;
+        invested += amount;
       } else {
         if (units > quantity) throw Error("賣出數量超過該日期可用持倉");
         const released = roundRatio(cost * units, quantity);
-        realized += gross - fee - released;
+        realized += amount - released;
         cost -= released;
         quantity -= units;
       }
