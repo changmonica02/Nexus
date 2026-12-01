@@ -42,6 +42,8 @@ test("sensitive health and list templates use the existing workspace", { timeout
     const errors = [];
     page.setDefaultTimeout(6500);
     page.on("pageerror", error => errors.push(error.message));
+    // A completed range and an ongoing record must both fall in the past.
+    await page.clock.setFixedTime(new Date(2026, 10, 15, 12));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await navigateLife(page, "健康管理");
     const nav = name => page.getByRole("navigation",{name:"健康功能"}).getByRole("button",{name,exact:true}).click();
