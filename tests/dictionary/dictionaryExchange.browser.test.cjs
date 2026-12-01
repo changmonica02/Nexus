@@ -432,13 +432,15 @@ test(
       // entry points without repeating every desktop quota/reload fault.
       const mobileContext = await browser.newContext({
         viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
       });
       const mobilePage = await mobileContext.newPage();
       activePage = mobilePage;
       mobilePage.on("pageerror", (e) => errors.push(e.message));
       await mobilePage.goto(url + "/?embedded");
       await mobilePage.locator("[data-dictionary-list] li").first().waitFor();
-      await mobilePage.getByRole("button", { name: "匯出資料", exact: true }).click();
+      await mobilePage.getByRole("button", { name: "匯出資料", exact: true }).tap();
       const mobileExport = mobilePage.getByRole("dialog", { name: "匯出資料", exact: true });
       await mobileExport.waitFor({ timeout: 10000 }).catch(async error => {
         const diagnostics = await mobilePage.evaluate(() => ({
@@ -455,7 +457,7 @@ test(
       await mobileExport.getByRole("button", { name: "開始完整匯出", exact: true }).waitFor();
       await mobileExport.getByRole("button", { name: "關閉", exact: true }).click();
       await mobileExport.waitFor({ state: "detached" });
-      await mobilePage.getByRole("button", { name: "匯入資料", exact: true }).click();
+      await mobilePage.getByRole("button", { name: "匯入資料", exact: true }).tap();
       const mobileImport = mobilePage.getByRole("dialog", { name: "匯入資料", exact: true });
       await mobileImport.waitFor();
       await mobileImport.getByLabel("匯入檔案", { exact: true }).waitFor();
