@@ -31,6 +31,19 @@ test("weighted average retains exact remaining cost and omits missing market pri
  assert.equal(position.cost,150n);assert.equal(position.realized,47n);assert.equal(position.market,null);
  assert.throws(()=>holdings([...rows,trade("third","sell","2000000","200","0","2026-01-03")]),/持倉/);
 });
+test("net trade amounts preserve exact cash settlement and proportional cost",()=>{
+ const stock=financeRow(owner,"instrument",{...common,type:"etf",currency:"TWD",price:""},"stock");
+ const trade=(id,type,quantity,amount,date)=>financeRow(owner,"trade",{...common,instrument:"stock",type,quantity,amount,date,account:"bank"},id);
+ const rows=[account("bank","bank","TWD","10000000"),stock,
+ trade("buy","buy","3000000","10001","2026-01-01"),
+ trade("sell","sell","1000000","4000","2026-01-02"),
+ trade("div","dividend","0","25","2026-01-03")];
+ const [position]=holdings(rows);
+ assert.equal(position.cost,6667n);assert.equal(position.realized,666n);assert.equal(position.dividends,25n);
+ assert.equal(financeTotals(rows,"2026-01-01","2026-01-31").balances.get("bank"),9994024n);
+ const final=[...rows,trade("final","sell","2000000","8000","2026-01-04")];
+ assert.equal(holdings(final)[0].cost,0n);
+});
 test("confirming the same subscription period concurrently leaves one expense and keeps the month anchor",async()=>{
  const db=new IndexedDBAdapter();await db.init();db.setWorkspaceOwner(owner);
  try{
