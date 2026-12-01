@@ -33,12 +33,12 @@ export default function StudyReviewHistory({ events, snapshot }: { events: Study
   return <section className="mx-auto max-w-3xl">
     <div className="mb-3 flex flex-wrap items-end gap-3">
       <label className="grid min-w-32 gap-1 text-sm">{t("study.historySort")}
-        <select className={control} value={order} onChange={event => { setOrder(event.target.value as HistoryOrder); setLimit(pageSize); }}>
+        <select aria-label={t("study.historySort")} className={control} value={order} onChange={event => { setOrder(event.target.value as HistoryOrder); setLimit(pageSize); }}>
           {(["due", "newest", "oldest"] as const).map(value => <option key={value} value={value}>{t("study.historySort." + value)}</option>)}
         </select>
       </label>
       <label className="grid min-w-32 gap-1 text-sm">{t("study.historyMemory")}
-        <select className={control} value={memory} onChange={event => { setMemory(event.target.value as HistoryMemory); setLimit(pageSize); }}>
+        <select aria-label={t("study.historyMemory")} className={control} value={memory} onChange={event => { setMemory(event.target.value as HistoryMemory); setLimit(pageSize); }}>
           {(["all", "forgotten", "fuzzy", "general"] as const).map(value => <option key={value} value={value}>{memoryLabel(value)}</option>)}
         </select>
       </label>

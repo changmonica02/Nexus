@@ -21,7 +21,7 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
       await mode().waitFor(); assert.equal(await mode().inputValue(), 'classic');
       await page.getByLabel('搜尋項目', { exact: true }).waitFor();
       const choose=async title=>{await page.getByRole('button',{name:'切換學習組',exact:true}).click();await page.getByRole('dialog').getByRole('radio',{name:title,exact:true}).check();await page.getByRole('dialog').getByRole('button',{name:'關閉',exact:true}).click();};
-      await mode().selectOption('learning');await choose('English words');await page.getByText('新卡 1｜學習中 0｜待複習 0',{exact:true}).waitFor();
+      await mode().selectOption('learning');await choose('English words');await page.getByText('新卡 2｜學習中 0｜待複習 0',{exact:true}).waitFor();
       assert.equal(await page.evaluate(async()=>{const pages=await window.homeStorage.listPages();return(await window.homeStorage.getStudyRepository().readDeck(pages.find(p=>p.title==='English words').id,true)).events.length;}),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       const safeArea=await context.newCDPSession(page);let inset=0;
@@ -39,11 +39,14 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
       const selected=await panel.locator('div[aria-label="日曆與待辦"] button').last().getAttribute('aria-label');await panel.getByRole('button',{name:selected,exact:true}).click();const chosen=await panel.locator('h3').innerText();await page.mouse.click(3,3);await panel.waitFor({state:'detached'});assert.equal(await calendarTrigger.evaluate(el=>document.activeElement===el),true);await calendarTrigger.click();panel=page.getByRole('dialog');assert.equal(await panel.locator('h3').innerText(),chosen);await page.keyboard.press('Escape');await panel.waitFor({state:'detached'});assert.equal(await calendarTrigger.evaluate(el=>document.activeElement===el),true);
 
       await calendarTrigger.click();await page.getByRole('dialog').getByRole('button',{name:'生活',exact:true}).click();await page.getByRole('heading',{name:'生活',exact:true}).waitFor();assert.equal(await page.getByRole('tab',{name:'總覽',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');assert.equal(await page.evaluate(()=>new Date(window.openedHomeLifeDate).toLocaleDateString('zh-TW')),chosen);await page.getByRole('button',{name:'Nexus Home',exact:true}).click();
-      await page.reload();assert.equal(await mode().inputValue(),'learning');await page.getByText('新卡 1｜學習中 0｜待複習 0',{exact:true}).waitFor();
+      await page.reload();assert.equal(await mode().inputValue(),'learning');await page.getByText('新卡 2｜學習中 0｜待複習 0',{exact:true}).waitFor();
       await context.setOffline(true);await page.getByRole('button',{name:'開始學習',exact:true}).click();await page.getByRole('button',{name:'翻至答案',exact:true}).waitFor();
       const session=await page.evaluate(async()=>{const pages=await window.homeStorage.listPages();return window.homeStorage.getStudyRepository().readDeck(pages.find(p=>p.title==='English words').id,true);});
       assert.equal(session.sessions.length,1);assert.equal(session.events.filter(e=>e.kind==='introduce').length,1);
-      await page.getByRole('button',{name:'Nexus Home',exact:true}).click();await choose('Other words');
+      await page.getByRole('button',{name:'Nexus Home',exact:true}).click();
+      await page.getByText('新卡 1｜學習中 1｜待複習 0',{exact:true}).waitFor();
+      await choose('Other words');
+      await page.getByText('新卡 1｜學習中 0｜待複習 0',{exact:true}).waitFor();
       await page.getByRole('button',{name:'切換學習組',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'管理 Other words',exact:true}).click();await page.getByLabel('一般卡（新卡／複習卡） · 忘記',{exact:true}).waitFor();assert.equal(await page.getByRole('table',{name:'單字列表',exact:true}).count(),0);await page.getByRole('button',{name:/^查看字卡/}).click();await page.getByRole('table',{name:'單字列表',exact:true}).waitFor();
       await page.getByRole('button',{name:'Nexus Home',exact:true}).click();await choose('English words');await page.getByRole('button',{name:'開始學習',exact:true}).click();await page.getByRole('button',{name:'翻至答案',exact:true}).waitFor();
       const resumed=await page.evaluate(async()=>{const pages=await window.homeStorage.listPages();return window.homeStorage.getStudyRepository().readDeck(pages.find(p=>p.title==='English words').id,true);});
