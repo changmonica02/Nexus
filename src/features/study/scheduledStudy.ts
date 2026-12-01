@@ -74,16 +74,22 @@ export function planScheduled(snapshot: StudySnapshot, now: number, random = Mat
   }
   return { cards: planned, shortIds: new Set(short.slice(0,limit).map(c => c.id)), earlyIds, dueCount: reviews.length, limit };
 }
-/** Home counts use the same eligible batch and never introduce a card. */
-export function scheduledCounts(snapshot:StudySnapshot,now:number) {
-  const plan=planScheduled(snapshot,now),states=new Map(snapshot.states.map(s=>[s.id,s]));
-  return plan.cards.reduce((counts,card)=>{
-    const state=states.get(card.id)!;
-    if(isUnintroduced(state))counts.new++;
-    else if(isShortStep(state,now))counts.learning++;
-    else if(dueAt(state,now)<=now)counts.review++;
+/** A presented new card has consumed quota, but has no review schedule yet. */
+export function effectiveReviewDue(state: StudyState) {
+  const due = (activeFixed(state) ? state.fixed?.due : state.fsrs?.due) ?? state.legacy_due_at;
+  return !state.conflict && due != null && Number.isFinite(due) ? due : null;
+}
+
+export function scheduledCounts(snapshot: StudySnapshot, now: number) {
+  const states = new Map(snapshot.states.map(state => [state.id, state]));
+  return eligible(snapshot, states).reduce((counts, card) => {
+    const state = states.get(card.id)!;
+    const due = effectiveReviewDue(state);
+    if (due !== null && due <= now) counts.review++;
+    else if (isUnintroduced(state)) counts.new++;
+    else if (isShortStep(state, now) || (due === null && state.introduced_at != null && state.learned_at == null)) counts.learning++;
     return counts;
-  },{new:0,learning:0,review:0});
+  }, { new: 0, learning: 0, review: 0 });
 }
 export function makeScheduled(snapshot: StudySnapshot, now: number, id: string) {
   const plan = planScheduled(snapshot, now);

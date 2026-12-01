@@ -61,7 +61,7 @@ export default function HomeScreen({ owner, pages, repository, classic, onStudy,
   }, [deck, repository, now, preferences.mode, suspended]);
   const current = result?.deckId === deck?.id ? result : null;
   const snapshot = current?.snapshot;
-  const counts = snapshot ? scheduledCounts(snapshot, now) : null;
+  const counts = useMemo(() => snapshot ? scheduledCounts(snapshot, now) : null, [snapshot, now]);
   const cardCount = snapshot?.cards.filter(card => !card.deleted_at).length ?? 0;
   const today = new Date(now);
   const [month, setMonth] = useState(() => new Date());

@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {fixture,grade}=require('../fixtures/studyStyleRepository.cjs');
 const {defaultStudyStyle}=require('../../src/features/study/studyStyles.ts');
 const {StudyRepository}=require('../../src/features/study/StudyRepository.ts');
-const {scheduledCounts,planScheduled}=require('../../src/features/study/scheduledStudy.ts');
+const {scheduledCounts}=require('../../src/features/study/scheduledStudy.ts');
 test('per-deck copy-on-edit preserves legacy shared settings, active snapshots, history, daily quota, isolation and atomic failure',async()=>{
  const f=await fixture(3,'owner-a');try{
   await f.repo.ensureDeck({id:'other',workspace_owner_id:f.owner,study_items:[]});
@@ -22,6 +22,6 @@ test('per-deck copy-on-edit preserves legacy shared settings, active snapshots, 
   assert.deepEqual(await f.repo.exportData(),stable);assert.deepEqual(await f.repo.pending(),pending);
   const foreign=new StudyRepository(f.db,()=> 'owner-b','other-device');await assert.rejects(foreign.saveDeckStyle('deck',{new_limit:10}),/帳號/);
   assert.deepEqual(await f.repo.exportData(),stable);
-  const deck=await f.repo.readScheduledDeck('deck',now);const counts=scheduledCounts(deck,now);assert.ok(counts.new<=7);assert.equal(counts.new+counts.learning+counts.review,planScheduled(deck,now).cards.filter(c=>!planScheduled(deck,now).earlyIds.has(c.id)).length);
+  const deck=await f.repo.readScheduledDeck('deck',now);const counts=scheduledCounts(deck,now);assert.equal(counts.new+counts.learning+counts.review,2);
  }finally{await f.close();}
 });

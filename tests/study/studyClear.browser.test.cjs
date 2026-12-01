@@ -37,6 +37,11 @@ test('history-only clear entry retains named confirmation and real SQL; offline 
    await page.goto(`http://127.0.0.1:${server.address().port}/?lang=${lang}`);
    const en=lang==='en',manage=page.getByRole('button',{name:en?'Clear learning history':'清除學習紀錄',exact:true}),history=page.getByRole('button',{name:en?'Review history':'複習紀錄',exact:true});
    await history.waitFor();assert.equal(await manage.count(),0,'management has no clear action');assert.equal(await page.getByRole('dialog').count(),0);await history.click();const clearHistory=page.getByRole('button',{name:en?'Clear history':'清除紀錄',exact:true});
+   const sort=page.getByLabel(en?'Sort':'排序',{exact:true}),memory=page.getByLabel(en?'Memory state':'記憶狀態',{exact:true});
+   await sort.selectOption('oldest');await memory.selectOption('fuzzy');
+   await page.getByText(en?'No matching reviews':'沒有符合條件的複習紀錄',{exact:true}).waitFor();
+   await sort.selectOption('due');await memory.selectOption('all');
+   await page.getByText(en?'Answer result':'作答結果',{exact:true}).waitFor();
    await clearHistory.click();const dialog=page.getByRole('dialog'),confirm=dialog.getByRole('button',{name:en?'Permanently clear':'確認清除',exact:true});
    assert.equal(await confirm.isDisabled(),true);await dialog.getByRole('textbox').fill('wrong');assert.equal(await confirm.isDisabled(),true);
    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await clearHistory.evaluate(el=>el===document.activeElement),true);
