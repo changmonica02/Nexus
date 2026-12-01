@@ -1,10 +1,10 @@
 import type { TaskLink } from "../taskLink";
 import type { LifeSyncBase } from "../syncRecords";
-import { currencies, decimalUnits, isUnits } from "./money";
+import { currencies, decimalUnits, isUnits, roundRatio } from "./money";
 
 export const accountKinds = { cash: "現金", bank: "銀行帳戶", card: "信用卡", wallet: "電子錢包", broker: "投資帳戶", loan: "貸款", other: "其他" } as const;
 export const transactionKinds = { income: "收入", expense: "支出", transfer: "轉帳", cardPayment: "信用卡繳款", adjustment: "餘額調整", repayment: "清償貸款" } as const;
-export const optionalFinanceSections = { budget:"預算", subscription:"訂閱", asset:"資產負債", goal:"財務目標", instrument:"投資" } as const;
+export const optionalFinanceSections = { budget:"預算", subscription:"週期交易", asset:"負債", goal:"財務目標", instrument:"投資" } as const;
 export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
 export const defaultCategories = ["餐飲", "交通", "居住", "日用品", "娛樂", "訂閱", "醫療", "學習", "薪資", "其他"];
 export type FinanceCategory = {
@@ -24,19 +24,26 @@ export type FinancePayloads = {
   account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; icon: string; color: string; archived: boolean; opened?: string;
     limit: string; statementDay: number; paymentDay: number; due: string };
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
-    targetAmount: string; interest?: string; category: string; attachment: string; source: string } & Partial<TaskLink>;
+    targetAmount: string; interest?: string; category: string; attachment: string; source: string; settlement?: { originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & { month: string; category: string; amount: string; currency: string };
   subscription: RecurringTerms & { cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
     anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
-    trial: string; url: string; icon: string; until?: string; skipped?: string[]; overrides?: Record<string, RecurringTerms> };
+    trial: string; url: string; icon: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; overrides?: Record<string, RecurringTerms> };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; icon: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
   instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string> };
-  trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; price: string; fee: string; account?: string };
+  trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; amount?: string; price?: string; fee?: string; account?: string };
 };
+/** Exact net settlement in minor units; legacy records retain their original calculation. */
+export function tradeAmount(trade: FinancePayloads["trade"]): bigint {
+  if (trade.amount !== undefined) return BigInt(trade.amount);
+  const price = BigInt(trade.price!), fee = BigInt(trade.fee!);
+  const gross = trade.type === "dividend" ? price : roundRatio(price * BigInt(trade.quantity), BigInt(1000000));
+  return trade.type === "buy" ? gross + fee : gross - fee;
+}
 export type FinanceKind = keyof FinancePayloads;
 export type FinanceRecord<K extends FinanceKind = FinanceKind> = K extends FinanceKind
   ? LifeSyncBase & { kind: K; payload: FinancePayloads[K] } : never;
@@ -77,6 +84,12 @@ export function validateFinance(row: FinanceRecord) {
       valid = Object.hasOwn(transactionKinds, p.type) && financeDate(p.date) && !!p.account
         && (p.interest === undefined || p.type === "repayment" && units(p.interest))
         && units(p.amount, p.type === "adjustment") && BigInt(p.amount) !== BigInt(0)
+        && (!p.settlement || (p.type === "income" || p.type === "expense")
+          && typeof p.settlement.person === "string" && !!p.settlement.person.trim()
+          && Array.isArray(p.settlement.allocations) && p.settlement.allocations.length > 0
+          && p.settlement.allocations.every(item => financeDate(item.date) && item.date <= p.date && units(item.amount) && BigInt(item.amount) > BigInt(0))
+          && new Set(p.settlement.allocations.map(item => item.date)).size === p.settlement.allocations.length
+          && p.settlement.allocations.reduce((total, item) => total + BigInt(item.amount), BigInt(0)) === BigInt(p.amount))
         && (isTransfer(p.type) ? !!p.target && p.account !== p.target && units(p.targetAmount) && BigInt(p.targetAmount) > BigInt(0) : !p.target);
       break;
     }
@@ -108,6 +121,11 @@ export function validateFinance(row: FinanceRecord) {
         && (terms.type === undefined || ["expense", "income", "transfer"].includes(terms.type))
         && (terms.type !== "transfer" || !!terms.account && !!terms.target && terms.account !== terms.target
           && units(terms.targetAmount ?? "") && BigInt(terms.targetAmount!) > BigInt(0))))
+        && (!p.participants || (p.type === "income" || p.type === "expense") && !!p.account
+          && Array.isArray(p.participants) && p.participants.length > 0 && p.participants.length <= 30
+          && p.participants.every(name => typeof name === "string" && !!name.trim() && name.length <= 80)
+          && new Set(p.participants).size === p.participants.length)
+        && (!p.accrualPausedAt || financeDate(p.accrualPausedAt))
         && units(p.amount) && financeDate(p.next) && (!p.until || financeDate(p.until))
         && (p.type === undefined || ["expense", "income", "transfer"].includes(p.type))
         && (p.type !== "transfer" || !!p.account && !!p.target && p.account !== p.target && units(p.targetAmount ?? "") && BigInt(p.targetAmount!) > BigInt(0))
@@ -127,7 +145,8 @@ export function validateFinance(row: FinanceRecord) {
       && (row.payload.price === "" || units(row.payload.price))
       && (!row.payload.prices||Object.entries(row.payload.prices).every(([date,value])=>financeDate(date)&&units(value))); break;
     case "trade": valid = !!row.payload.instrument && ["buy", "sell", "dividend"].includes(row.payload.type)
-      && financeDate(row.payload.date) && units(row.payload.quantity) && units(row.payload.price) && units(row.payload.fee)
+      && financeDate(row.payload.date) && units(row.payload.quantity)
+      && (row.payload.amount !== undefined ? units(row.payload.amount) : units(row.payload.price ?? "") && units(row.payload.fee ?? ""))
       && (row.payload.type === "dividend" || BigInt(row.payload.quantity) > BigInt(0)); break;
   }
   if (!valid) throw Error("財務欄位格式或金額不符");

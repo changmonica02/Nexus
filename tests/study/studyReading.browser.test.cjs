@@ -54,7 +54,7 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
   await page.evaluate(()=>window.voiceMode='unavailable');await replay().click();await page.getByText('語音引擎無法提供英文，請啟用或安裝英文語音後重試。',{exact:true}).waitFor();await show().click();await assertLayout();await page.getByRole('button',{name:'翻回題目',exact:true}).click();await page.evaluate(()=>Object.defineProperty(window,'speechSynthesis',{value:undefined,configurable:true}));await replay().click();await page.getByText('此瀏覽器不支援語音，仍可正常學習。',{exact:true}).waitFor();await show().click();assert.equal(await page.getByRole('region',{name:'衍生與例句'}).count(),0);assert.equal(await page.getByRole('button',{name:/^記得/}).isEnabled(),true);await assertLayout();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await context.close();
  }
- for(const scenario of ['failed','empty','delayed','slow','front-examples','window','offline','chinese','unlinked','long-word','late-voices','poll-voices']){
+ for(const scenario of ['failed','empty','delayed','slow','front-examples','fuzzy-examples','window','offline','chinese','unlinked','long-word','late-voices','poll-voices']){
   const context=await browser.newContext(['long-word','front-examples'].includes(scenario)?{viewport:{width:320,height:660},colorScheme:'dark',isMobile:true,hasTouch:true}:{});await context.addInitScript(installReading);const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'?case='+scenario);
   const show=page.getByRole('button',{name:'翻至答案',exact:true});await show.waitFor();
   if(scenario==='window'){
@@ -77,6 +77,13 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
   if(scenario==='chinese'){await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.speechCalls.filter(c=>c.kind==='speak').length),0);}
 
   const card=page.locator('[data-study-card]');
+  if(scenario==='fuzzy-examples'){
+   await page.waitForFunction(()=>window.readingCalls===1);
+   assert.equal(await card.locator('[data-study-front-examples]').count(),0);
+   await show.click();
+   await card.getByText('預覽頁面。',{exact:true}).waitFor();
+   await context.close();continue;
+  }
   if(scenario==='front-examples'){
    await page.waitForFunction(()=>typeof window.releaseExamples==='function');
    const word=card.locator('p[lang=en]'),position=await word.boundingBox();

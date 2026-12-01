@@ -647,6 +647,11 @@ export class StudyRepository {
     const setting=await this.db.get('study_settings',deckId);this.owned(setting);
     const tx=this.db.transaction('study_events');const store=tx.store;
     const indexed=store.indexNames.contains('deck_at');
+    if (limit === Infinity) {
+      const entries: StudyEvent[] = await store.index('deck').getAll(deckId);
+      await tx.done;
+      return entries.filter(event => event.owner_id === this.owner() && event.kind === 'review');
+    }
     let cursor=await (indexed?store.index('deck_at'):store.index('deck')).openCursor(indexed?IDBKeyRange.bound([deckId,-Infinity],[deckId,Infinity]):IDBKeyRange.only(deckId),'prev');
     const events:StudyEvent[]=[];
     while(cursor&&events.length<limit){if(cursor.value.owner_id===this.owner()&&cursor.value.kind==='review')events.push(cursor.value);cursor=await cursor.continue();}

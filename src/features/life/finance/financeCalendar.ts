@@ -2,6 +2,7 @@ import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeCalendarEvent } from "../calendarSources";
 import { financeRows, type FinanceRecord } from "./model";
+import { settlementPeriods } from "./settlement";
 import { latestAssetValues, recurringTerms, subscriptionNext } from "./ledger";
 
 export function financeCalendarEvents(records: FinanceRecord[], days: Date[]): LifeCalendarEvent[] {
@@ -18,6 +19,12 @@ export function financeCalendarEvents(records: FinanceRecord[], days: Date[]): L
   };
   for (const row of hidden.includes("subscription")?[]:financeRows(records, "subscription")) {
     for (const date of row.payload.skipped ?? []) add(row, date, "已跳過 · " + row.payload.title, true);
+    if (row.payload.participants?.length) {
+      const periods = new Set(row.payload.participants.flatMap(person =>
+        settlementPeriods(row, records, localDateInput(new Date()), person).map(period => period.date)));
+      for (const date of periods) add(row, date, "待結算 · " + recurringTerms(row.payload, date).title);
+      continue;
+    }
     if (row.payload.state !== "active") continue;
     let next = row.payload.next;
     for (let count = 0; next <= last && (!row.payload.until || next <= row.payload.until) && count < 50000; count++) {
@@ -46,7 +53,7 @@ export function financeCalendarEvents(records: FinanceRecord[], days: Date[]): L
   for (const row of hidden.includes("asset")?[]:latestAssetValues(records, localDateInput(new Date()))) if (row.payload.type==="liability"&&row.payload.due) add(row,row.payload.due,"負債到期 · "+row.payload.title);
   for (const row of hidden.includes("goal")?[]:financeRows(records,"goal")) if (row.payload.due && row.payload.state !== "archived" && row.payload.state !== "completed") add(row,row.payload.due,"目標日期 · "+row.payload.title);
   for (const row of financeRows(records, "transaction")) {
-    const scheduledDate = row.payload.source.split("|")[1];
+    const scheduledDate = row.payload.settlement ? row.payload.date : row.payload.source.split("|")[1];
     if (scheduledDate && !hidden.includes("subscription")) add(row, scheduledDate, "已入帳 · " + row.payload.title, true);
     else if (preferences?.showCalendarTransactions) add(row, row.payload.date, "已入帳 · " + row.payload.title, true);
   }

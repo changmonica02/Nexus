@@ -45,15 +45,15 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await navigateLife(page, "財務");
     const tab = async name => {
       const parent = { 記帳: "收支", 訂閱: "收支", 帳戶: "資產", 資產負債: "資產", 投資: "資產", 預算: "規劃", 財務目標: "規劃" };
-      const child = { 記帳: "交易紀錄", 訂閱: "週期交易", 帳戶: "資金帳戶", 資產負債: "其他資產", 投資: "投資資產" };
+      const child = { 記帳: "交易紀錄", 訂閱: "週期交易", 帳戶: "資金帳戶", 資產負債: "負債", 投資: "投資" };
       const nav = page.getByRole("navigation", { name: "財務功能" });
       const button = nav.getByRole("button", { name: parent[name] ?? name, exact: true });
       if (await button.getAttribute("aria-pressed") !== "true") await button.click();
-      if (parent[name]) await page.getByRole("navigation", { name: parent[name] + "檢視" })
+      if (parent[name] && parent[name] !== "收支") await page.getByRole("navigation", { name: parent[name] + "檢視" })
         .getByRole("button", { name: child[name] ?? name, exact: true }).click();
     };
     const enter = async (entry, fill) => {
-      const direct = { 新增週期交易: "＋ 新增", 新增預算: "新增預算", 新增財務目標: "新增財務目標" }[entry];
+      const direct = { 新增預算: "新增預算", 新增財務目標: "新增財務目標" }[entry];
       await page.getByRole("button",{name:direct ?? "新增",exact:true}).first().click();
       if (!direct) await page.locator("[data-life-add-options]").getByRole("button",{name:entry === "新增交易" ? "記錄支出" : entry,exact:true}).click();
       const dialog=page.getByRole("dialog",{name:entry,exact:true});
@@ -70,6 +70,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await fill(dialog,"名稱","日常帳戶");
       await choose(dialog,"帳戶類型","bank");
       await fill(dialog,"期初餘額（負債請填負數）（TWD）","25000");
+      await fill(dialog,"期初日期","2026-01-01");
     });
     await enter("新增帳戶",async dialog=>{
       await fill(dialog,"名稱","生活信用卡");
@@ -111,7 +112,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await fill(dialog,"名稱","月度生活預算");
       await fill(dialog,"預算金額（TWD）","6000");
     });
-    await page.getByText(/剩餘.*5150/).waitFor();
+    await page.getByText(/剩餘.*5,150/).waitFor();
     await tab("訂閱");
     await enter("新增週期交易",async dialog=>{
       await fill(dialog,"名稱","閱讀服務");
@@ -119,11 +120,32 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await dialog.getByLabel("入帳帳戶",{exact:true}).selectOption({label:"日常帳戶 (TWD)"});
       await choose(dialog,"分類","訂閱");
     });
+    await enter("新增週期交易", async dialog => {
+      await fill(dialog, "名稱", "家庭方案分攤");
+      await choose(dialog, "交易類型", "income");
+      await fill(dialog, "每期金額（TWD）", "100");
+      await fill(dialog, "累計結算對象（以逗號分隔，每人適用同一每期金額）", "甲、乙");
+      await fill(dialog, "下次預定日期", "2026-01-01");
+      await dialog.getByLabel("入帳帳戶", { exact: true }).selectOption({ label: "日常帳戶 (TWD)" });
+    });
+    assert.equal(await page.getByRole("navigation", { name: "收支檢視" }).count(), 0);
+    await page.getByRole("button", { name: "結算", exact: true }).click();
+    const settlement = page.getByRole("dialog", { name: "結算週期交易" });
+    await settlement.getByLabel("實際結算日").fill("2026-02-28");
+    await settlement.getByLabel(/2026-01-01/).check();
+    await settlement.getByLabel(/2026-02-01/).check();
+    await settlement.getByLabel(/部分結算金額/).fill("150");
+    await settlement.getByRole("button", { name: "確認結算" }).click();
+    await settlement.waitFor({ state: "hidden", timeout: 6000 }).catch(async error => {
+      throw new Error(error.message + "\n" + await settlement.innerText());
+    });
+    await page.getByText("結算紀錄", { exact: true }).click();
+    await page.getByText(/2026-02-28 · 甲 · NT\$150/).waitFor();
     await tab("資產負債");
     await page.getByRole("button",{name:"新增",exact:true}).first().click();
-    await page.locator("[data-life-add-options]").getByRole("button",{name:"新增其他資產",exact:true}).click();
-    let dialog=page.getByRole("dialog",{name:"新增資產與負債"});
-    await fill(dialog,"名稱","自行車");
+    await page.locator("[data-life-add-options]").getByRole("button",{name:"新增其他負債",exact:true}).click();
+    let dialog=page.getByRole("dialog",{name:"新增其他負債"});
+    await fill(dialog,"名稱","其他負債測試");
     await fill(dialog,"估值（TWD）","4200");
     await dialog.getByRole("button",{name:"儲存",exact:true}).click();
     await dialog.waitFor({state:"hidden"});
@@ -146,10 +168,10 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await enter("新增投資交易",async dialog=>{
       await fill(dialog,"名稱","本月定期投入");
       await dialog.getByLabel("投資標的",{exact:true}).selectOption({label:"示範指數 ETF"});
-      await fill(dialog,"成交數量（最多六位小數）","10");
-      await fill(dialog,"成交單價（TWD）","100");
+      await fill(dialog,"交易數量","10");
+      await fill(dialog,"交易金額（含手續費及稅金）（TWD）","1000");
     });
-    await page.getByText(/未實現 TWD 250/).waitFor();
+    await page.getByText(/未實現損益 NT\$250/).waitFor();
 
     const out=process.env.FINANCE_SCREENSHOTS;
     if(out){
@@ -170,9 +192,9 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     }
     await tab("總覽");
     await page.getByRole("button", { name: "隱藏金額" }).click();
-    assert.equal(await page.getByText(/TWD [0-9]/).count(), 0);
+    assert.equal(await page.getByText(/NT\$[0-9]/).count(), 0);
     await tab("分析");
-    assert.equal(await page.getByText(/TWD [0-9]/).count(), 0);
+    assert.equal(await page.getByText(/NT\$[0-9]/).count(), 0);
     await page.goBack();
     await page.getByRole("heading", { name: "近期交易" }).waitFor();
     await page.getByRole("button", { name: "顯示金額" }).click();

@@ -291,7 +291,10 @@ export class WorkspacePersistence {
         if(!touched.length)continue;
         const ownerRows=(await tx.objectStore(type).getAll() as (HealthRecord|FinanceRecord)[])
           .filter(row=>row.workspace_owner_id===owner&&row.deleted_at==null);
-        const links=ownerRows.flatMap(row=>"data" in row?[row.data]:row.kind==="transaction"?[row.payload]:[]);
+        const links=ownerRows.flatMap(row=>{
+          const data = "data" in row ? row.data : row.kind === "transaction" ? row.payload : undefined;
+          return data ? [{ task: data.task, taskOccurrence: data.taskOccurrence, taskRunOnce: data.taskRunOnce }] : [];
+        });
         for(const link of touched){
           if(links.filter(row=>row.task===link.task&&row.taskOccurrence===link.taskOccurrence&&row.taskRunOnce===true).length>1){
             throw Error("本次任務已有正式紀錄，請編輯原紀錄");

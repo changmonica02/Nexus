@@ -4,14 +4,13 @@ import {useOfficialContent} from "../useOfficialContent";
 import ModalDialog from "../../../components/ModalDialog";
 import {isOfficialLinked,resolveOfficialContent} from "../officialContent";
 import ClearStudyHistoryDialog from './ClearStudyHistoryDialog';
-import {effectiveEvent} from '../studyReliability';
+import StudyReviewHistory from './StudyReviewHistory';
 import {prepareStudySpeech} from "../prepareStudySpeech";
 import {officialPrivateCardsAvailable,downloadOfficialPack,deleteOfficialPack,packDeleteMessage} from '../officialPacks';
 import {PageHeader} from "../../../components/WorkspaceNavigation";
 import {Pagination} from "../../../components/pagination/Pagination";
 import {validDataPage} from "../../../components/pagination/model";
 import {confirmDialog} from '../../../lib/confirmDialog';
-import {dueAt} from '../scheduledStudy';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudyRepository } from "../StudyRepository";
@@ -235,7 +234,7 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
     try{const client=getSupabase();if(!client)throw Error('請先登入並連線。');if(remove)await deleteOfficialPack(client,page.id);else await downloadOfficialPack(client,page.official_pack_id!);await onOfficialChanged?.();if(remove)await leave();}
     catch(e){setError(String(e));}finally{setOfficialBusy(false);}
   };
-  const [historyEvents,setHistoryEvents]=useState<import("../studyFSRS").StudyEvent[]>([]);
+  const [historyEvents,setHistoryEvents]=useState<import("../studyFSRS").StudyEvent[] | null>(null);
   const [snapshot,setSnapshot]=useState<StudySnapshot|null>(null);
   const [privateOfficialStatus,setPrivateOfficialStatus]=useState<{pack:string;available:boolean}|null>(null);
   const privateOfficialEditing=privateOfficialStatus?.pack===page.official_pack_id&&privateOfficialStatus?.available===true;
@@ -247,7 +246,6 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
   const [showCsvImport,setShowCsvImport]=useState(false);
   const [showLinkSuggestions,setShowLinkSuggestions]=useState(false);
   const [error,setError]=useState("");
-  const [historyLimit,setHistoryLimit]=useState(50);
   const [customizing,setCustomizing]=useState(false),customizingRef=useRef(false);
   const [editingCard,setEditingCard]=useState<(Pick<StudyCard,"front"|"back"> & {id?:string})|null>(null);
   const refresh=useRef(()=>{});
@@ -263,7 +261,7 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
     };window.addEventListener("nexus-study-changed",changed);
     return()=>{active=false;window.removeEventListener("nexus-study-changed",changed);};
   },[repository,page,t,mode]);
-  useEffect(()=>{let active=true;if(mode==='history')void repository.readHistory(page.id,historyLimit+1).then(events=>{if(active)setHistoryEvents(events);}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;};},[mode,historyLimit,page.id,repository,snapshot]);
+  useEffect(()=>{let active=true;if(mode==='history')void repository.readHistory(page.id,Infinity).then(events=>{if(active)setHistoryEvents(events);}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;};},[mode,page.id,repository,snapshot]);
   const act=async(action:()=>Promise<unknown>)=>{setError("");try{await action();refresh.current();}catch(e){setError(t(e instanceof Error?e.message:String(e)));}};
   const customize=async()=>{if(customizingRef.current||!editingCard?.id)return;customizingRef.current=true;setCustomizing(true);try{await act(async()=>{const [card]=await resolveOfficialContent([cards.find(c=>c.id===editingCard.id)!],getSupabase());await repository.updateCard(card.id,{front:card.front,back:card.back,official_custom:true});setEditingCard(null);});}finally{customizingRef.current=false;setCustomizing(false);}};
   const showingCards=mode==="manage"&&(!managementOnly||showCards);
@@ -305,10 +303,7 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
       </>}
       {managementOnly&&mode==="manage"&&!showCards&&<div className="max-w-3xl"><StudyPreferences repository={repository} deckId={page.id} registerFlush={registerSettingsFlush}/>{page.official_pack_id&&<section className="mt-6 border-t pt-4"><h2 className="mb-3 font-semibold">{t('ui.officialInfo')}</h2><p className="mb-3 text-sm">{t('ui.officialVersion',{n:page.official_pack_version??0})}</p><div className="flex flex-wrap gap-2"><a className="rounded border px-3 py-2 text-sm" href={`/study/official/${page.official_pack_id}`}>{t('ui.officialInfo')}</a><button disabled={officialBusy||!onOfficialChanged} className="rounded border px-3 py-2 text-sm" onClick={()=>void officialAction()}>{t('ui.syncOfficial')}</button><button disabled={officialBusy||!onOfficialChanged} className="rounded border px-3 py-2 text-sm" onClick={()=>void officialAction(true)}>{t('ui.delete')}</button></div></section>}</div>}
       {mode==="scheduled"&&<ScheduledStudySession registerExit={registerSessionExit} key="scheduled" repository={repository} deckId={page.id} onProgress={reportProgress} readingStyle={snapshot.settings.style} onExit={()=>setMode("manage")}/>}
-      {mode==="history"&&<div><h2 className="mb-3 text-lg font-semibold">{t("study.history")}</h2><p className="mb-3 text-xs opacity-60">{t("study.historyHint")}</p>
-        {historyEvents.slice(0,historyLimit).map(event=><div key={event.id} className="grid grid-cols-2 gap-2 border-b py-3 text-sm"><span>{event.question} → {event.answer}</span><span>{event.source==="daily_initialization"?"排程初始化 Again（每日學習 Easy）":((event.engine==="nexus-interval@1"||event.engine==="nexus-binary@2")?t("interval.response"+event.rating):["","忘記","困難","知道","熟記"][event.rating!])} · {(event.engine==="nexus-interval@1"||event.engine==="nexus-binary@2")?t("interval.method"):event.scheduling_method==="fixed"?t("styles.fixed"):"FSRS-6"}・{new Date(event.at).toLocaleString()}<br/>下次：{new Date(dueAt(effectiveEvent(event).after,event.at)).toLocaleString()}</span></div>)}
-        {historyEvents.length>historyLimit&&<button className="mt-3 underline" onClick={()=>setHistoryLimit(n=>n+50)}>顯示更多紀錄</button>}
-        {!snapshot.states.some(s=>s.cleared_at)&&<details className="mt-5"><summary>遷移前的學習摘要</summary>{cards.filter(card=>card.legacy).map(card=><p key={card.id} className="py-2 text-sm">{card.front}：舊複習次數 {card.legacy!.item.review_count}，原到期時間 {card.legacy!.item.daily_due_at?new Date(card.legacy!.item.daily_due_at).toLocaleString():"未排程"}</p>)}</details>}
+      {mode==="history"&&<div><StudyReviewHistory events={historyEvents} snapshot={snapshot}/>
       </div>}
     </div>
     {showClear&&<ClearStudyHistoryDialog repository={repository} deckId={page.id} title={page.title} owner={page.workspace_owner_id??null} beforeClear={()=>settingsFlush.current()} onClose={()=>setShowClear(false)} onCleared={()=>{setClearStatus(t('study.clearDone'));setHistoryEvents([]);setSessionProgress({done:0,total:0});refresh.current();}}/>}
