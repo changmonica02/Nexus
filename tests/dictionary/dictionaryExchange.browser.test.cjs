@@ -437,6 +437,7 @@ test(
       activePage = mobilePage;
       mobilePage.on("pageerror", (e) => errors.push(e.message));
       await mobilePage.goto(url + "/?embedded");
+      await mobilePage.locator("[data-dictionary-list] li").first().waitFor();
       await mobilePage.getByRole("button", { name: "匯出資料", exact: true }).click();
       const mobileExport = mobilePage.getByRole("dialog", { name: "匯出資料", exact: true });
       await mobileExport.waitFor({ timeout: 10000 }).catch(async error => {
