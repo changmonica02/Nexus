@@ -1,6 +1,6 @@
 import type { TaskLink } from "../taskLink";
 import type { LifeSyncBase } from "../syncRecords";
-import { currencies, decimalUnits, isUnits } from "./money";
+import { currencies, decimalUnits, isUnits, roundRatio } from "./money";
 
 export const accountKinds = { cash: "現金", bank: "銀行帳戶", card: "信用卡", wallet: "電子錢包", broker: "投資帳戶", loan: "貸款", other: "其他" } as const;
 export const transactionKinds = { income: "收入", expense: "支出", transfer: "轉帳", cardPayment: "信用卡繳款", adjustment: "餘額調整", repayment: "清償貸款" } as const;
@@ -35,8 +35,15 @@ export type FinancePayloads = {
   goal: Common & { currency: string; amount: string; due: string; icon: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
   instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string> };
-  trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; price: string; fee: string; account?: string };
+  trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; amount?: string; price?: string; fee?: string; account?: string };
 };
+/** Exact net settlement in minor units; legacy records retain their original calculation. */
+export function tradeAmount(trade: FinancePayloads["trade"]): bigint {
+  if (trade.amount !== undefined) return BigInt(trade.amount);
+  const price = BigInt(trade.price!), fee = BigInt(trade.fee!);
+  const gross = trade.type === "dividend" ? price : roundRatio(price * BigInt(trade.quantity), BigInt(1000000));
+  return trade.type === "buy" ? gross + fee : gross - fee;
+}
 export type FinanceKind = keyof FinancePayloads;
 export type FinanceRecord<K extends FinanceKind = FinanceKind> = K extends FinanceKind
   ? LifeSyncBase & { kind: K; payload: FinancePayloads[K] } : never;
@@ -127,7 +134,8 @@ export function validateFinance(row: FinanceRecord) {
       && (row.payload.price === "" || units(row.payload.price))
       && (!row.payload.prices||Object.entries(row.payload.prices).every(([date,value])=>financeDate(date)&&units(value))); break;
     case "trade": valid = !!row.payload.instrument && ["buy", "sell", "dividend"].includes(row.payload.type)
-      && financeDate(row.payload.date) && units(row.payload.quantity) && units(row.payload.price) && units(row.payload.fee)
+      && financeDate(row.payload.date) && units(row.payload.quantity)
+      && (row.payload.amount !== undefined ? units(row.payload.amount) : units(row.payload.price ?? "") && units(row.payload.fee ?? ""))
       && (row.payload.type === "dividend" || BigInt(row.payload.quantity) > BigInt(0)); break;
   }
   if (!valid) throw Error("財務欄位格式或金額不符");
