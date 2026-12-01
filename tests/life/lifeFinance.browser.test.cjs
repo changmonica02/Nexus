@@ -146,10 +146,10 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await enter("新增投資交易",async dialog=>{
       await fill(dialog,"名稱","本月定期投入");
       await dialog.getByLabel("投資標的",{exact:true}).selectOption({label:"示範指數 ETF"});
-      await fill(dialog,"成交數量（最多六位小數）","10");
-      await fill(dialog,"成交單價（TWD）","100");
+      await fill(dialog,"交易數量","10");
+      await fill(dialog,"交易金額（含手續費及稅金）（TWD）","1000");
     });
-    await page.getByText(/未實現 TWD 250/).waitFor();
+    await page.getByText(/未實現損益 TWD 250/).waitFor();
 
     const out=process.env.FINANCE_SCREENSHOTS;
     if(out){
