@@ -687,9 +687,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         const p=item.instrument.payload, profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;
         return <article className={surface} key={item.instrument.id}>
           <button type="button" className="min-h-11 font-semibold" onClick={()=>edit(item.instrument)}>{p.title}</button>
-          <p>持有 {decimalText(item.quantity,6)} ・成本 {write(item.cost,p.currency)}</p>
-          <p>市值 {item.market===null?"待填價格":write(item.market,p.currency)}</p>
-          <p>已實現 {write(item.realized,p.currency)} ・未實現 {item.unrealized===null?"待估值":write(item.unrealized,p.currency)}</p>
+          <p>持有 {decimalText(item.quantity,6).replace(/\.?0+$/, "")} ・購入成本 {write(item.cost,p.currency)}</p>
+          <p>目前市值 {item.market===null?"待填價格":write(item.market,p.currency)}</p>
+          <p>已實現損益 {write(item.realized,p.currency)} ・未實現損益 {item.unrealized===null?"待估值":write(item.unrealized,p.currency)}</p>
           <p>股息 {write(item.dividends,p.currency)} ・報酬率 {hide?"••••":profit===null||!item.invested?"待估值":decimalText(roundRatio(profit*BigInt(10000),item.invested),2)+"%"}</p>
           {!hide&&item.market!==null&&totals.assets>BigInt(0)&&<p className="text-sm opacity-75">占總資產 {decimalText(roundRatio((convertFinance(item.market,p.currency,prefs,last)??BigInt(0))*BigInt(10000),totals.assets),2)}%</p>}
         </article>;
