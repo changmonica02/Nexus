@@ -1,6 +1,6 @@
 import RecurringMemberDetails from "./RecurringMemberDetails";
 import SettlementDialog from "./SettlementDialog";
-import { linkedAdvanceSummary, pendingSettlementDates } from "./settlement";
+import { pendingSettlementDates } from "./settlement";
 import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories } from "./categories";
@@ -16,7 +16,7 @@ import { control, surface } from "../dashboard/styles";
 import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
 import { defaultPreferences, financeDate, financeRow, financeRows, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
-import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, subscriptionMonthly } from "./ledger";
+import { convertFinance, financeConverter, financeTotals, linkedAdvanceSummary, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, subscriptionMonthly } from "./ledger";
 import { currencies, displayDecimal, money, roundRatio } from "./money";
 
 const tabs = {
@@ -171,6 +171,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [localHide, setLocalHide] = useState(false);
   const hide=hideAmounts??localHide;
   const setHide=(next:boolean)=>{setLocalHide(next);onHideChange?.(next);};
+  const [reversing, setReversing] = useState("");
   const [recurringDetail, setRecurringDetail] = useState("");
   const [recurringQuery, setRecurringQuery] = useState("");
   const [recurringState, setRecurringState] = useState("");
@@ -277,7 +278,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const selectedRows = selectedTransactions?.length
     ? [...transactionGroups.values()].flat().filter(row => selectedTransactions.includes(row.id)) : [];
   const summarizeCashFlow = (rows: FinanceRecord<"transaction">[]) => {
-    const summary = { income: BigInt(0), expense: BigInt(0) };
+    const summary = { income: BigInt(0), expense: BigInt(0), reimbursements: BigInt(0) };
     let missingRates = false;
     for (const { payload } of rows) {
       const type = payload.type === "repayment" ? "expense" : payload.type;
@@ -287,10 +288,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       const converted = currency && amount !== BigInt(0) ? convert(amount, currency, payload.date) : BigInt(0);
       if (converted === null) missingRates = true;
       else if (payload.settlement?.originalExpense) {
-        if (type === "income") summary.expense -= converted;
+        if (type === "income") summary.reimbursements += converted;
+        else summary.expense += converted;
       } else summary[type] += converted;
     }
-    return <>收入 {write(summary.income)} ・支出 {write(summary.expense)}{missingRates && " ・部分交易缺少匯率"}</>;
+    return <>一般收入 {write(summary.income)} ・已入帳支出 {write(summary.expense)}
+      {summary.reimbursements>BigInt(0)&&<> ・已收返還 {write(summary.reimbursements)}</>}
+      {missingRates && " ・部分交易缺少匯率"}</>;
   };
   const batchType = selectedRows[0]?.payload.type;
   const batchAvailable = (batchType === "expense" || batchType === "income") &&
@@ -454,6 +458,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {([["收入", totals.income], ["支出", totals.expense], ["結餘", totals.income - totals.expense]] as const).map(([label, amount]) =>
           <div key={label} className="min-w-0 p-2 sm:p-3"><dt className="text-sm">{label}</dt><dd className="break-words font-semibold tabular-nums">{write(amount)}</dd></div>)}
       </dl>
+      {(totals.advanceOutflow>BigInt(0)||totals.reimbursements>BigInt(0))&&<p className="text-sm">
+        已確認代墊 {write(totals.advanceOutflow)} · 已收返還款 {write(totals.reimbursements)}
+      </p>}
       {totals.income > BigInt(0) && <p className="text-sm">所選月份儲蓄率 {hide ? "••••" :
         displayDecimal(roundRatio((totals.income - totals.expense) * BigInt(10000), totals.income), 2) + "%"}</p>}
       </>,
@@ -625,7 +632,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
                 checked={selectedTransactions.includes(row.id)} onChange={event => setSelectedTransactions(event.target.checked
                   ? [...selectedTransactions, row.id] : selectedTransactions.filter(id => id !== row.id))}/>}
               <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => edit(row)}>
-                <strong>{p.title}</strong><span className="block text-sm opacity-80">{transactionKinds[p.type]} ・{accountName(p.account)}{p.target && " → " + accountName(p.target)}
+                <strong>{p.title}</strong><span className="block text-sm opacity-80">{p.type==="income"&&p.settlement?.originalExpense?"返還款":transactionKinds[p.type]} ・{accountName(p.account)}{p.target && " → " + accountName(p.target)}
                 {p.category && " ・" + categoryLabel(p.category)} ・{write(BigInt(p.amount), account?.payload.currency)}
                 {p.interest && BigInt(p.interest) > BigInt(0) && " ・利息 " + write(BigInt(p.interest), account?.payload.currency)}</span>
               </button>
@@ -702,6 +709,16 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
             <ul>{actualRows.filter(item => item.payload.source.startsWith(row.id + "|settlement|")).map(item =>
               <li key={item.id}>{item.payload.date} · {item.payload.settlement?.person} · {write(BigInt(item.payload.amount), terms.currency)}
                 <ul>{item.payload.settlement?.allocations.map(part => <li key={part.date}>{part.date} · {write(BigInt(part.amount), terms.currency)}</li>)}</ul>
+                <button type="button" className={control} disabled={!!reversing} onClick={async()=>{
+                  if(reversing)return;
+                  setReversing(item.id);setProblem("");
+                  try {
+                    if(await confirmDialog({title:"撤銷結算",message:"撤銷這筆收付款，並恢復各期未結算金額？",confirmLabel:"撤銷結算",danger:true})){
+                      await repository.reverseRecurringSettlement(row,item);
+                    }
+                  } catch(error){setProblem(error instanceof Error?error.message:"無法撤銷結算");}
+                  finally{setReversing("");}
+                }}>撤銷結算</button>
               </li>)}</ul>
           </details>
         </> : row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until) && <>

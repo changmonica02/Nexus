@@ -35,34 +35,6 @@ export function pendingSettlementDates(row: FinanceRecord<"subscription">, recor
     settlementPeriods(row, records, through, person).map(period => period.date)) ?? [])].sort();
 }
 
-/** A legacy plan may link many periods to one expense. Only an explicitly
- * bounded, single-period plan identifies all shares of that specific expense.
- */
-export function linkedAdvanceSummary(row: FinanceRecord<"subscription">, records: FinanceRecord[], through: string) {
-  const {payload} = row;
-  if (payload.type !== "income" || !payload.originalExpense || !payload.participants?.length
-    || payload.until !== payload.next || payload.next > through || payload.skipped?.includes(payload.next)
-    || payload.accrualPausedAt && payload.accrualPausedAt < payload.next) return null;
-  const transactions = financeRows(records, "transaction");
-  const original = transactions.find(item => item.id === payload.originalExpense && item.payload.type === "expense"
-    && !item.payload.settlement && item.payload.date <= through);
-  if (!original || financeRows(records, "subscription").some(item => item.id !== row.id && item.payload.originalExpense === original.id)) return null;
-  const account = financeRows(records, "account").find(item => item.id === original.payload.account);
-  if (account?.payload.currency !== payload.currency) return null;
-
-  const total = BigInt(original.payload.amount);
-  const expected = BigInt(recurringTerms(payload, payload.next).amount) * BigInt(payload.participants.length);
-  let received = BigInt(0);
-  for (const {payload: transaction} of transactions) {
-    if (transaction.settlement?.originalExpense !== original.id || transaction.date > through) continue;
-    if (transaction.type !== "income" || !transaction.source.startsWith(row.id + "|settlement|")
-      || transaction.settlement.allocations.some(part => part.date !== payload.next)) return null;
-    received += BigInt(transaction.amount);
-  }
-  if (expected > total || received > expected) return null;
-  return { paid: total, netOutflow: total - received, personal: total - expected, received, outstanding: expected - received };
-}
-
 export function allocateSettlement(periods: ReturnType<typeof settlementPeriods>, selected: string[], amount: bigint) {
   const dates = new Set(selected);
   let remaining = amount;

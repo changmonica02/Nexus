@@ -485,6 +485,20 @@ export class LifeRepository {
     ], [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
   }
 
+  async reverseRecurringSettlement(series: FinanceRecord<"subscription">, receipt: FinanceRecord<"transaction">) {
+    const owner = this.owner();
+    if (series.workspace_owner_id !== owner || receipt.workspace_owner_id !== owner || !receipt.payload.settlement ||
+      !receipt.payload.source.startsWith(series.id + "|settlement|")) throw Error("找不到這筆週期結算");
+    const now = Date.now();
+    await new WorkspacePersistence(this.db).mutate(owner, [
+      { type: "life_finance_records", kind: "soft_delete", value: { ...receipt, updated_at: now } },
+      { type: "life_finance_records", kind: "save", value: { ...series, updated_at: now } },
+    ], [
+      { type: "life_finance_records", id: receipt.id, revision: receipt.revision },
+      { type: "life_finance_records", id: series.id, revision: series.revision },
+    ]);
+  }
+
   async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string) {
     if (row.payload.participants?.length) throw Error("請從待結算明細選取期數");
     return this.resolveRecurringFinance(row, paidDate);

@@ -352,6 +352,7 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
   return focusRow;
  });
  const [error,setError]=useState(""),[busy,setBusy]=useState(false),[trend,setTrend]=useState("weight");
+ const [recentTrends,setRecentTrends]=useState<string[]>([]);
  const [foodLibrary,setFoodLibrary]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("health")==="foods");
  const [requestedActivityView,setActivityView]=useState<"all"|"exercise"|"sleep">(()=>{
   const key=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("health"):null;
@@ -366,6 +367,17 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const overviewMeasurements=availableMeasurements.filter(item=>item.overview);
  const analysisGroups:Record<string,string>={body:"身體",nutrition:"營養",water:"飲水",activity:"活動",sleep:"睡眠",care:"照護",physiology:"生理紀錄"};
  const analysisMetrics:Record<string,string[]>={body:availableMeasurements.map(item=>item.id),nutrition:Object.keys(nutrition),water:["water"],activity:["steps","minutes","sessions","distance","lift","trainingVolume","activityDistance","activityKcal"],sleep:["sleep","quality"],care:["care"]};
+ const analysisLabel=(key:string)=>{
+  const measurement=measurements.find(item=>item.id===key);
+  return measurement?measurementLabel(measurement):metrics[key as keyof typeof metrics]??
+   ({distance:"運動距離（km）",lift:"運動重量（kg）",quality:"睡眠品質（1–5）",steps:"步數",trainingVolume:"訓練量（kg × 次）",
+    activityDistance:"活動距離（km）",activityKcal:"活動消耗（kcal）"}[key]??key);
+ };
+ const chooseMetric=(key:string)=>{
+  setTrend(key);
+  setAnalysisView(Object.keys(analysisMetrics).find(group=>analysisMetrics[group].includes(key))??"body");
+  setRecentTrends(current=>[key,...current.filter(item=>item!==key)].slice(0,5));
+ };
  const analysisGroup=(key:string):Group=>key==="nutrition"||key==="water"?"diet":key==="activity"?"exercise":key==="care"?"medication":key==="physiology"?"cycle":key as Group;
  const selectedAnalysis=enabled(analysisGroup(analysisView))?analysisView:Object.keys(analysisGroups).find(key=>enabled(analysisGroup(key)))??"";
  const analysisMetric=analysisMetrics[selectedAnalysis]?.includes(trend)?trend:analysisMetrics[selectedAnalysis]?.[0]??"";
@@ -676,8 +688,14 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
      })}
     </section>;
    })():<section className={surface+" space-y-3"}>
-    <label>趨勢指標<select className={control} value={analysisMetric} onChange={event=>{const key=event.target.value;setTrend(key);setAnalysisView(Object.keys(analysisMetrics).find(group=>analysisMetrics[group].includes(key))??"body");}}>
-     {Object.entries(analysisMetrics).filter(([group])=>enabled(analysisGroup(group))).map(([group,keys])=><optgroup key={group} label={analysisGroups[group]}>{keys.map(key=><option key={key} value={key}>{measurements.find(item=>item.id===key)?measurementLabel(measurements.find(item=>item.id===key)!):metrics[key as keyof typeof metrics]??({distance:"運動距離（km）",lift:"運動重量（kg）",quality:"睡眠品質（1–5）",steps:"步數",trainingVolume:"訓練量（kg × 次）",activityDistance:"活動距離（km）",activityKcal:"活動消耗（kcal）"}[key])}</option>)}</optgroup>)}
+    <label>趨勢指標<select className={control} value={analysisMetric} onChange={event=>chooseMetric(event.target.value)}>
+     {recentTrends.some(key=>Object.entries(analysisMetrics).some(([group,keys])=>enabled(analysisGroup(group))&&keys.includes(key)))&&
+      <optgroup label="近期選取">{recentTrends.filter(key=>Object.entries(analysisMetrics).some(([group,keys])=>
+       enabled(analysisGroup(group))&&keys.includes(key))).map(key=><option key={key} value={key}>{analysisLabel(key)}</option>)}</optgroup>}
+     {enabled("body")&&overviewMeasurements.length>0&&<optgroup label="常用身體指標">{overviewMeasurements.map(item=>
+      <option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}</optgroup>}
+     {Object.entries(analysisMetrics).filter(([group])=>enabled(analysisGroup(group))).map(([group,keys])=>
+      <optgroup key={group} label={analysisGroups[group]}>{keys.map(key=><option key={key} value={key}>{analysisLabel(key)}</option>)}</optgroup>)}
     </select></label>
     {selectedAnalysis==="sleep"&&<p>平均睡眠 {value(summary.sleep,"小時")}</p>}
     {selectedAnalysis==="care"&&careLogs.length>0&&(()=>{
@@ -732,7 +750,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
        })()}
        <div className="flex flex-wrap gap-1">{element("記錄"+item.name,()=>start("body",{}, {metric:item.id}))}
         {row&&element("紀錄",()=>{setMeasurementFilter(item.id);setBodyView("history");})}
-        {row&&element("趨勢",()=>{setTrend(item.id);setAnalysisView("body");setTab("analysis");})}
+        {row&&element("趨勢",()=>{chooseMetric(item.id);setTab("analysis");})}
         {enabled("goal")&&element("設定目標",()=>{manage("goal");start("goal",{metric:item.id,mode:"exact",baseline:undefined});})}</div>
       </div>;
      })}</div></section>;

@@ -74,6 +74,34 @@ export function goalProgress(records: FinanceRecord[], goal: FinanceRecord<"goal
   return manual + (balance > BigInt(0) ? balance : BigInt(0));
 }
 
+/** A legacy plan may link many periods to one expense. Only an explicitly
+ * bounded, single-period plan identifies all shares of that specific expense.
+ */
+export function linkedAdvanceSummary(row: FinanceRecord<"subscription">, records: FinanceRecord[], through: string) {
+  const {payload} = row;
+  if (payload.type !== "income" || !payload.originalExpense || !payload.participants?.length
+    || payload.until !== payload.next || payload.next > through || payload.skipped?.includes(payload.next)
+    || payload.accrualPausedAt && payload.accrualPausedAt < payload.next) return null;
+  const transactions = financeRows(records, "transaction");
+  const original = transactions.find(item => item.id === payload.originalExpense && item.payload.type === "expense"
+    && !item.payload.settlement && item.payload.date <= through);
+  if (!original || financeRows(records, "subscription").some(item => item.id !== row.id && item.payload.originalExpense === original.id)) return null;
+  const account = financeRows(records, "account").find(item => item.id === original.payload.account);
+  if (account?.payload.currency !== payload.currency) return null;
+
+  const total = BigInt(original.payload.amount);
+  const expected = BigInt(recurringTerms(payload, payload.next).amount) * BigInt(payload.participants.length);
+  let received = BigInt(0);
+  for (const {payload: transaction} of transactions) {
+    if (transaction.settlement?.originalExpense !== original.id || transaction.date > through) continue;
+    if (transaction.type !== "income" || !transaction.source.startsWith(row.id + "|settlement|")
+      || transaction.settlement.allocations.some(part => part.date !== payload.next)) return null;
+    received += BigInt(transaction.amount);
+  }
+  if (expected > total || received > expected) return null;
+  return { paid: total, netOutflow: total - received, personal: total - expected, received, outstanding: expected - received };
+}
+
 export function financeTotals(records: FinanceRecord[], start: string, end: string, recurringOnly = false) {
   const prefs = financeRows(records, "preferences")[0]?.payload ?? defaultPreferences;
   const accounts = financeRows(records, "account");
@@ -88,6 +116,7 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
     return converted ?? BigInt(0);
   };
   let income = BigInt(0), expense = BigInt(0), assets = BigInt(0), debts = BigInt(0);
+  let advanceOutflow = BigInt(0), reimbursements = BigInt(0);
   const categories = new Map<string, bigint>();
   const addValue = (value: bigint) => { if (value < BigInt(0)) debts -= value; else assets += value; };
   for (const account of accounts) addValue(convert(balances.get(account.id) ?? BigInt(0), account.payload.currency));
@@ -100,14 +129,29 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   }
   const transactions = financeRows(records, "transaction");
   const expensesById = new Map(transactions.filter(row => row.payload.type === "expense" && !row.payload.settlement).map(row => [row.id, row.payload]));
-  for (const { payload } of transactions) {
+  const knownShares = new Map<string, bigint>();
+  for (const plan of financeRows(records, "subscription")) {
+    const advance = linkedAdvanceSummary(plan, records, end);
+    if (advance && plan.payload.originalExpense) knownShares.set(plan.payload.originalExpense, advance.personal);
+  }
+  for (const { id, payload } of transactions) {
     if (recurringOnly && !payload.source || payload.date < start || payload.date > end || payload.type !== "income" && payload.type !== "expense" && !(payload.type === "repayment" && payload.interest)) continue;
     const account = accountById.get(payload.account);
     if (!account) continue;
     const value = convert(BigInt(payload.type === "repayment" ? payload.interest ?? "0" : payload.amount), account.currency,payload.date);
-    const originalExpense = payload.settlement?.originalExpense ? expensesById.get(payload.settlement.originalExpense) : undefined;
-    if (originalExpense) {
+    const originalId = payload.settlement?.originalExpense;
+    const originalExpense = originalId ? expensesById.get(originalId) : undefined;
+    const personal = knownShares.get(id);
+    if (personal !== undefined) {
+      advanceOutflow += value;
+      const cost = convert(personal, account.currency, payload.date);
+      expense += cost;
+      const category = payload.category || "未分類";
+      categories.set(category, (categories.get(category) ?? BigInt(0)) + cost);
+    } else if (originalExpense) {
       if (payload.type === "income") {
+        reimbursements += value;
+        if (originalId && knownShares.has(originalId)) continue;
         expense -= value;
         const category = originalExpense.category || "未分類";
         categories.set(category, (categories.get(category) ?? BigInt(0)) - value);
@@ -119,7 +163,7 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
       categories.set(category, (categories.get(category) ?? BigInt(0)) + value);
     }
   }
-  return { prefs, balances, income, expense, assets, debts, net: assets - debts, categories, missing: [...missing], portfolios };
+  return { prefs, balances, income, expense, advanceOutflow, reimbursements, assets, debts, net: assets - debts, categories, missing: [...missing], portfolios };
 }
 
 export function hasHistoricalNet(records: FinanceRecord[], through: string, totals = financeTotals(records, through, through)) {

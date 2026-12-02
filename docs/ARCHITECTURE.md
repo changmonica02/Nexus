@@ -195,6 +195,14 @@ Page 是共用容器；編輯結構以 `content_json` 及領域資料為準，`c
 
 健康由 HealthWorkspace、health/model.ts、health/summary.ts 操作 life_health_records；依紀錄種類保存身體、目標、飲水、餐點、運動、睡眠及照護資料，健康摘要與日曆事件由原始紀錄投影，跨模組顯示依隱私設定。飲水快捷預設 150／250／500 mL，設定允許最多十個正數容量。實際健康資料由 LifeRepository 寫入；提醒及運動自動化來源依顯示授權處理。
 
+#### 生活 V2 分支
+
+在 `feature/life-workflow-v2`，該分支的日曆表面只更新選取日期，月格保留目前月份，清單以 `calendarListStart` 維持所顯示期間。年檢視重用本地民用日期格及既有來源投影，週／日時間軸以明示操作進入新增或時間確認。日期詳情使用來源鍵展開事項，沿用各來源的編輯及保存流程。
+
+財務主入口為總覽、收支、週期款項、資產、規劃、分析。原 `finance=subscription` 入口指向週期款項，`finance=asset` 仍指向資金帳戶。既有多人方案仍以 `subscription.payload.participants` 保存每期同額的成員字串。日曆與儀表板共用 `pendingSettlementDates`，期別詳情由 `memberPeriods` 投影。結算以既有 `transaction.payload.settlement.allocations` 保存，確認與撤銷均在工作區批次校驗方案 revision。撤銷以交易軟刪除保留識別與同步刪除保護。個人負擔僅於單期條件、原支出及返還關聯均可核對時推算。此批不需資料庫遷移。
+
+健康 `overview`、`body`、`activity` 與 `medication` 等既有檢視鍵維持相容，介面使用今日及紀錄入口呈現。分析以指標群組和單位分別處理，近期選取是檢視狀態。健康與生活儀表板沿用既有隱私、停用與同步資料。
+
 自訂清單由 `features/life/LifeLists` 與 `LifeRepository` 提供。`life_lists` 保存欄位定義及 schema_version，`life_categories` 保存 parent_id，`life_items` 以固定 fieldId 保存 typed values、category_id 與 attachment_ids；三者獨立記錄／revision，不塞進 Page JSON。金額為十進位字串與幣別；圖片／附件只引用既有 Attachment，Blob 不放入項目。四種檢視共用項目；分類移動使用選擇操作。
 
 `LifeItemViews` 按需載入 TanStack Table 9.3.1，僅註冊欄位篩選／排序／分組／展開與欄位順序／顯示功能；Table 的內部 store 不取代 Nexus 狀態或儲存。清單、卡片、表格與分類樹使用同一 row model，沿用 Pagination，每頁最多 50 列（含分組標題）。分類選取以 ID 包含子分類，展開／收合只改介面；分類與項目移動仍使用原編輯器及 workspace CAS。自訂欄位 column ID 加上 `field:` 前綴，避免與名稱／分類欄位碰撞；封存欄位不參與檢視，過期篩選／分組忽略、過期排序回到名稱。數字按數值排序，金額先按幣別再以十進位字串精確比較，不換匯或改寫原值。

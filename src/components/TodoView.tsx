@@ -66,7 +66,6 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [financeFocus,setFinanceFocus]=useState<string>();
  const [financeDate,setFinanceDate]=useState<string>();
  const [calendarSettlement,setCalendarSettlement]=useState<{id:string;person:string;day:string}>();
- const settlementSeries=finances.find(row=>row.kind==='subscription'&&row.id===calendarSettlement?.id&&row.workspace_owner_id===owner);
  const [occurrence,setOccurrence]=useState<string>();
  const [events,setEvents]=useState<ScheduleEvent[]>([]);
  const [executions,setExecutions]=useState<TaskExecution[]>([]);
@@ -110,6 +109,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  },[]);
  const [sources,setSources]=useState({tasks:true,schedule:true,milestones:true,habits:true,finance:true,health:true});
  const owner=storage?.getWorkspaceOwner?.()??null;
+ const settlementSeries=finances.find(row=>row.kind==='subscription'&&row.id===calendarSettlement?.id&&row.workspace_owner_id===owner);
  const financePrivacyKey='nexus-life-finance-hide:'+JSON.stringify(owner);
  const [financeHide,setFinanceHide]=useState(()=>{
   try{return localStorage.getItem(financePrivacyKey)==='true';}catch{return false;}

@@ -223,11 +223,18 @@ test("cumulative settlement allocates across periods and rejects stale concurren
   assert.equal(totals.expense, 750n);
   assert.equal(totals.net, 250n);
   await assert.rejects(repo.settleRecurringFinance(latest, "甲", dates, "2026-03-31", 71n), /未結算金額/);
+  await repo.reverseRecurringSettlement(latest, entry);
+  const reversed=await repo.readFinance();
+  assert.equal(financeRows(reversed,"transaction").some(row=>row.id===entry.id),false);
+  assert.equal(financeTotals(reversed,dates[0],dates[1]).balances.get("settlement-wallet"),0n);
+  assert.deepEqual(settlementPeriods(latest,reversed,dates[1],"甲"),[{date:dates[0],remaining:120n},{date:dates[1],remaining:100n}]);
+  await assert.rejects(repo.reverseRecurringSettlement(latest,entry));
+
  } finally { await db.close(); }
 });
 
 test("linked single-period advance distinguishes cash flow, personal share and unpaid returns", () => {
- const {linkedAdvanceSummary}=require("../../src/features/life/finance/settlement.ts");
+ const {linkedAdvanceSummary}=require("../../src/features/life/finance/ledger.ts");
  const day="2026-01-31";
  const subscription=financeRow(owner,"subscription",{...common,type:"income",amount:"75",currency:"TWD",cycle:"month",
   interval:1,anchorDay:31,next:day,until:day,account:"bank",category:"",state:"active",trial:"",url:"",icon:"",
@@ -239,7 +246,11 @@ test("linked single-period advance distinguishes cash flow, personal share and u
  assert.deepEqual(linkedAdvanceSummary(subscription,records,day),{
   paid:300n,netOutflow:225n,personal:75n,received:75n,outstanding:150n,
  });
- assert.equal(financeTotals(records,day,day).income,0n);
- assert.equal(financeTotals(records,day,day).balances.get("bank"),775n);
+ const totals=financeTotals(records,day,day);
+ assert.equal(totals.income,0n);
+ assert.equal(totals.expense,75n);
+ assert.equal(totals.advanceOutflow,300n);
+ assert.equal(totals.reimbursements,75n);
+ assert.equal(totals.balances.get("bank"),775n);
  assert.equal(linkedAdvanceSummary({...subscription,payload:{...subscription.payload,until:undefined}},records,day),null);
 });

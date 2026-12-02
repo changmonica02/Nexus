@@ -1157,6 +1157,13 @@ test("cloud settles a recurring batch atomically and rejects stale revisions and
    await tx.exec("update life_finance_records set payload=jsonb_set(payload, '{amount}', '\"60\"') where kind='subscription'");
    await tx.query("select validate_life_finance($1)", [owner]);
   }), /overpaid/i);
+  const repo = a.getLifeRepository();
+  const finance = await repo.readFinance();
+  await repo.reverseRecurringSettlement(finance.find(row => row.id === "cloud-series"), finance.find(row => row.kind === "transaction"));
+  await flushWorkspace(client(pg), a.getWorkspacePersistence(), owner);
+  const reversed = await pg.query("select deleted_at from life_finance_records where kind='transaction'");
+  assert.equal(reversed.rows.length, 1);
+  assert.ok(reversed.rows[0].deleted_at);
  } finally {
   await a.close();
   await b.close();
