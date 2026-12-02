@@ -124,7 +124,7 @@ export function validateFinance(row: FinanceRecord) {
         && (!p.participants || (p.type === "income" || p.type === "expense") && !!p.account
           && Array.isArray(p.participants) && p.participants.length > 0 && p.participants.length <= 30
           && p.participants.every(name => typeof name === "string" && !!name.trim() && name.length <= 80)
-          && new Set(p.participants).size === p.participants.length)
+          && new Set(p.participants.map(name => name.trim())).size === p.participants.length)
         && (!p.accrualPausedAt || financeDate(p.accrualPausedAt))
         && units(p.amount) && financeDate(p.next) && (!p.until || financeDate(p.until))
         && (p.type === undefined || ["expense", "income", "transfer"].includes(p.type))

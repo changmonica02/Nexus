@@ -230,6 +230,17 @@ test("cumulative settlement allocates across periods and rejects stale concurren
   assert.deepEqual(settlementPeriods(latest,reversed,dates[1],"甲"),[{date:dates[0],remaining:120n},{date:dates[1],remaining:100n}]);
   await assert.rejects(repo.reverseRecurringSettlement(latest,entry));
 
+  const restored = financeRows(reversed, "subscription")[0];
+  const payments = ["甲","乙"].map(person => ({person, dates, amount: 220n}));
+  await assert.rejects(repo.settleRecurringBatch(restored, [payments[0], {...payments[1], amount: 221n}], dates[1]));
+  assert.equal(financeRows(await repo.readFinance(), "transaction").filter(row => row.payload.settlement).length, 0);
+  await repo.settleRecurringBatch(restored, payments, dates[1]);
+  await assert.rejects(repo.settleRecurringBatch(restored, payments, dates[1]));
+  const receipts = financeRows(await repo.readFinance(), "transaction").filter(row => row.payload.settlement);
+  assert.deepEqual(receipts.map(row => row.payload.settlement.person).sort(), ["乙","甲"].sort());
+  for (const receipt of receipts) assert.deepEqual(receipt.payload.settlement.allocations,
+    [{date: dates[0], amount: "120"}, {date: dates[1], amount: "100"}]);
+
  } finally { await db.close(); }
 });
 

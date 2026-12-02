@@ -462,9 +462,15 @@ export class LifeRepository {
 
   async settleRecurringFinance(row: FinanceRecord<"subscription">, person: string, dates: string[], paidDate: string, amount: bigint,
     { account = row.payload.account, notes = "" }: { account?: string; notes?: string } = {}) {
+    return this.settleRecurringBatch(row, [{ person, dates, amount }], paidDate, account, notes);
+  }
+
+  async settleRecurringBatch(row: FinanceRecord<"subscription">, payments: { person: string; dates: string[]; amount: bigint }[],
+    paidDate: string, account = row.payload.account, notes = "") {
     const owner = this.owner();
     const series = row.payload;
-    if (row.workspace_owner_id !== owner || !series.participants?.includes(person) || !account ||
+    if (row.workspace_owner_id !== owner || !payments.length || new Set(payments.map(payment => payment.person)).size !== payments.length ||
+      payments.some(payment => !series.participants?.includes(payment.person)) || !account ||
       (series.type !== "income" && series.type !== "expense") || paidDate > localDateInput(new Date())) {
       throw Error("請確認結算對象、帳戶及日期");
     }
@@ -472,15 +478,17 @@ export class LifeRepository {
     if (!financeRows(records, "account").some(candidate => candidate.id === account && !candidate.payload.archived && candidate.payload.currency === series.currency)) {
       throw Error("請選擇可使用且幣別相同的結算帳戶");
     }
-    const allocations = allocateSettlement(settlementPeriods(row, records, paidDate, person), dates, amount);
+    const transactions = payments.map(({ person, dates, amount }) => {
+      const allocations = allocateSettlement(settlementPeriods(row, records, paidDate, person), dates, amount);
     const source = row.id + "|settlement|" + crypto.randomUUID();
-    const transaction = financeRow(owner, "transaction", {
-      title: series.title + " · " + person, notes: notes.trim(), category: series.category, type: series.type, account,
+    return financeRow(owner, "transaction", {
+      title: series.title + " · " + person, notes: notes.trim(), category: series.category, type: series.type as "income" | "expense", account,
       date: paidDate, amount: amount.toString(), target: "", targetAmount: "0", attachment: "", source, settlement: { person, allocations, ...(series.originalExpense ? { originalExpense: series.originalExpense } : {}) },
     }, "subscription:" + source);
+    });
     if (this.owner() !== owner) throw Error("帳號已切換");
     await new WorkspacePersistence(this.db).mutate(owner, [
-      { type: "life_finance_records", kind: "save", value: transaction, createOnce: true },
+      ...transactions.map(value => ({ type: "life_finance_records" as const, kind: "save" as const, value, createOnce: true })),
       { type: "life_finance_records", kind: "save", value: { ...row, updated_at: Date.now() } },
     ], [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
   }
