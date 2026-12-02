@@ -10,6 +10,13 @@ import { financeRow, financeRows, type FinanceCategory, type FinanceRecord } fro
 
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
 
+const recurringGroups = [
+  ["基本資料", ["title", "type", "state", "icon", "url", "notes"]],
+  ["成員與分攤", ["participants", "amount"]],
+  ["週期規則", ["cycle", "interval", "next", "until", "trial"]],
+  ["帳務設定", ["currency", "account", "target", "targetAmount", "category", "originalExpense"]],
+] as const;
+
 export default function FinanceEditor({ editor, records, base, categories, categorySettings, date, repository, owner, close, upload, download, hideAmounts, saveLinked }: {
   editor: FinanceEdit; records: FinanceRecord[]; base: string; categories: string[]; categorySettings?: FinanceCategory[]; date: Date;
   repository: LifeRepository; owner: string | null; saveLinked?:(row:FinanceRecord)=>Promise<void>; close: () => void; hideAmounts?: boolean;
@@ -91,11 +98,21 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const dismiss = async () => {
     if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) close();
   };
-  return <ModalDialog dismissOnBackdrop aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
+  const isRecurring = kind === "subscription";
+  const visibleFields = displayFields.filter(item => !occurrence || scope !== "single" ||
+    !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "participants", "originalExpense"].includes(item.key));
+  const groups = isRecurring ? recurringGroups.map(([title, keys]) => ({
+    title, fields: visibleFields.filter(item => keys.some(key => key === item.key)),
+  })).filter(group => group.fields.length) : [{ title: "", fields: visibleFields }];
+
+  return <ModalDialog dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
+    className={(isRecurring
+      ? "fixed inset-y-0 inset-x-auto end-0 m-0 h-dvh max-h-none w-full max-w-[46rem] rounded-none sm:rounded-s-2xl "
+      : "m-auto max-h-[90dvh] w-[min(94vw,42rem)] rounded-2xl ") +
+      "overflow-auto border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40"}>
     <h2 className="mb-4 text-xl font-semibold">{title}</h2>
     <form onSubmit={event => { event.preventDefault(); void submit(); }} className="space-y-4">
-      <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <fieldset disabled={busy} className="grid min-w-0 gap-3">
         {row?.kind === "subscription" && occurrence && <label className="grid gap-1">套用範圍
           <select className={control} value={scope} onChange={event => {
             const value = event.target.value as typeof scope;
@@ -103,7 +120,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             setDraft(current => ({ ...current, next: value === "all" ? row.payload.next : occurrence }));
           }}><option value="single">僅本次</option><option value="future">本次及後續</option><option value="all">整個系列</option></select>
         </label>}
-        {displayFields.filter(item => !occurrence || scope !== "single" || !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "participants", "originalExpense"].includes(item.key)).map(item => {
+        {groups.map(group => <fieldset key={group.title} className={"grid min-w-0 gap-3 sm:grid-cols-2" + (isRecurring ? " rounded-xl border border-[var(--color-border)] p-3" : "")}>
+        {group.title && <legend className="px-2 font-semibold">{group.title}</legend>}
+        {group.fields.map(item => {
           const update = (value: string) => setDraft(current => ({
             ...current, [item.key]: value,
             ...(item.key === "type" && categorySettings?.some(category => category.id === current.category &&
@@ -140,6 +159,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             </>}
           </label>;
         })}
+        </fieldset>)}
         {kind === "transaction" && upload && <label className="grid min-w-0 gap-1">交易附件<input className={control} type="file" onChange={async event => {
           const file = event.target.files?.[0];
           if (!file) return;
@@ -157,7 +177,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         <button type="button" className={control} onClick={() => { setDraft(current => ({ ...current, attachment: "" })); }}>解除附件連結</button>
       </div>}
       {problem && <p role="alert">{problem}</p>}
-      <div className="flex flex-wrap gap-2">
+      <div className={"flex flex-wrap gap-2" + (isRecurring ? " sticky bottom-0 bg-[var(--color-bg)] py-2 pb-[max(.5rem,env(safe-area-inset-bottom))]" : "")}>
         <button className={control} disabled={busy}>儲存</button><button type="button" className={control} disabled={busy} onClick={() => void dismiss()}>取消</button>
         {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
           if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);

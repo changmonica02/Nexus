@@ -5,7 +5,7 @@ export const financeCards = {
   financeBudget: { module: "finance", title: "剩餘預算", period: "month" },
   financeSummary: { module: "finance", title: "財務摘要", period: "month" },
   financeNet: { module: "finance", title: "淨資產", period: "month" },
-  financeUpcoming: { module: "finance", title: "即將扣款", period: "week" },
+  financeUpcoming: { module: "finance", title: "待確認財務款項", period: "week" },
   financeRecurring: { module: "finance", title: "訂閱支出", period: "month" },
   financeGoals: { module: "finance", title: "財務目標", period: "all" },
   financeInvest: { module: "finance", title: "投資摘要", period: "all" },

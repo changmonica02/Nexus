@@ -44,10 +44,10 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await navigateLife(page, "財務");
     const tab = async name => {
-      const parent = { 記帳: "收支", 訂閱: "收支", 帳戶: "資產", 資產負債: "資產", 投資: "資產", 預算: "規劃", 財務目標: "規劃" };
-      const child = { 記帳: "交易紀錄", 訂閱: "週期交易", 帳戶: "資金帳戶", 資產負債: "負債", 投資: "投資" };
+      const parent = { 記帳: "收支", 帳戶: "資產", 資產負債: "資產", 投資: "資產", 預算: "規劃", 財務目標: "規劃" };
+      const child = { 記帳: "交易紀錄", 帳戶: "資金帳戶", 資產負債: "負債", 投資: "投資" };
       const nav = page.getByRole("navigation", { name: "財務功能" });
-      const button = nav.getByRole("button", { name: parent[name] ?? name, exact: true });
+      const button = nav.getByRole("button", { name: parent[name] ?? (name === "訂閱" ? "週期款項" : name), exact: true });
       if (await button.getAttribute("aria-pressed") !== "true") await button.click();
       if (parent[name] && parent[name] !== "收支") await page.getByRole("navigation", { name: parent[name] + "檢視" })
         .getByRole("button", { name: child[name] ?? name, exact: true }).click();
@@ -129,12 +129,15 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await dialog.getByLabel("入帳帳戶", { exact: true }).selectOption({ label: "日常帳戶 (TWD)" });
     });
     assert.equal(await page.getByRole("navigation", { name: "收支檢視" }).count(), 0);
+    await page.getByRole("searchbox",{name:"搜尋週期款項"}).fill("家庭方案");
+    await page.locator('section[aria-label="週期款項"] summary').filter({hasText:"家庭方案分攤"}).click();
     await page.getByRole("button", { name: "結算", exact: true }).click();
     const settlement = page.getByRole("dialog", { name: "結算週期交易" });
     await settlement.getByLabel("實際結算日").fill("2026-02-28");
     await settlement.getByLabel(/2026-01-01/).check();
     await settlement.getByLabel(/2026-02-01/).check();
     await settlement.getByLabel(/部分結算金額/).fill("150");
+    await settlement.getByLabel("備註").fill("跨月支付");
     await settlement.getByRole("button", { name: "確認結算" }).click();
     await settlement.waitFor({ state: "hidden", timeout: 6000 }).catch(async error => {
       throw new Error(error.message + "\n" + await settlement.innerText());
@@ -203,8 +206,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.locator(".life-all-day").getByRole("button",{name:/(預計扣款|待確認) · 閱讀服務/}).waitFor();
     await page.getByRole("button",{name:"週檢視",exact:true}).click();
     await page.locator(".life-all-day").getByRole("button",{name:/(預計扣款|待確認) · 閱讀服務/}).click();
+    assert.equal(await page.getByRole("dialog").count(),0);
+    const calendarDetails=page.getByRole("complementary",{name:"日期詳情"});
+    const recurringItem=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"閱讀服務"})});
+    await recurringItem.locator("summary").click();
+    await recurringItem.getByRole("button",{name:"開啟來源"}).click();
     await page.getByRole("dialog",{name:"編輯週期交易",exact:true}).getByRole("button",{name:"取消",exact:true}).click();
     await tab("訂閱");
+    await page.locator('section[aria-label="週期款項"] summary').filter({hasText:"閱讀服務"}).click();
     await page.getByRole("button",{name:"確認入帳"}).click();
     await page.getByRole("dialog",{name:"確認入帳"}).getByRole("button",{name:"確認",exact:true}).click();
     await tab("記帳");
@@ -226,6 +235,9 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByRole("button",{name:"週檢視",exact:true}).click();
     await page.getByRole("button",{name:"下一期間",exact:true}).click();
     await page.locator(".life-calendar-layout > div").getByRole("button",{name:/每週回顧/}).first().click();
+    const scheduleItem=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"每週回顧"})});
+    await scheduleItem.locator("summary").click();
+    await scheduleItem.getByRole("button",{name:"編輯",exact:true}).click();
     dialog=page.getByRole("dialog",{name:"編輯行程",exact:true});
     await choose(dialog,"套用範圍","single");
     await fill(dialog,"名稱","單次回顧");

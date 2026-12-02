@@ -201,14 +201,20 @@ test("cumulative settlement allocates across periods and rejects stale concurren
   const adjusted = financeRows(await repo.readFinance(), "subscription")[0];
   assert.equal(financeTotals(await repo.readFinance(), "2026-01-01", "2026-03-31").net, 100n);
   const dates = ["2026-01-31", "2026-02-28"];
+  await repo.saveFinance({ ...account("settlement-wallet", "wallet", "TWD", "0"), workspace_owner_id: settlementOwner });
+  await repo.saveFinance({ ...account("settlement-usd", "bank", "USD", "0"), workspace_owner_id: settlementOwner });
+  await assert.rejects(repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n, {account:"settlement-usd"}), /幣別相同/);
+  const options = {account:"settlement-wallet", notes:"兩期一起支付"};
   const outcomes = await Promise.allSettled([
-   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n),
-   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n),
+   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n, options),
+   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n, options),
   ]);
   assert.equal(outcomes.filter(outcome => outcome.status === "fulfilled").length, 1);
   const records = await repo.readFinance();
   const latest = financeRows(records, "subscription")[0];
   const entry = financeRows(records, "transaction").find(row => row.payload.settlement);
+  assert.equal(entry.payload.account, "settlement-wallet");
+  assert.equal(entry.payload.notes, options.notes);
   assert.deepEqual(entry.payload.settlement.allocations, [{ date: dates[0], amount: "120" }, { date: dates[1], amount: "30" }]);
   assert.deepEqual(settlementPeriods(latest, records, dates[1], "甲"), [{ date: dates[1], remaining: 70n }]);
   assert.equal(settlementPeriods(latest, records, dates[1], "乙")[0].remaining, 120n);
@@ -218,4 +224,22 @@ test("cumulative settlement allocates across periods and rejects stale concurren
   assert.equal(totals.net, 250n);
   await assert.rejects(repo.settleRecurringFinance(latest, "甲", dates, "2026-03-31", 71n), /未結算金額/);
  } finally { await db.close(); }
+});
+
+test("linked single-period advance distinguishes cash flow, personal share and unpaid returns", () => {
+ const {linkedAdvanceSummary}=require("../../src/features/life/finance/settlement.ts");
+ const day="2026-01-31";
+ const subscription=financeRow(owner,"subscription",{...common,type:"income",amount:"75",currency:"TWD",cycle:"month",
+  interval:1,anchorDay:31,next:day,until:day,account:"bank",category:"",state:"active",trial:"",url:"",icon:"",
+  originalExpense:"advance",participants:["甲","乙","丙"]},"shared");
+ const refund=transaction("refund","income","bank","75");
+ refund.payload.source="shared|settlement|refund";
+ refund.payload.settlement={person:"甲",originalExpense:"advance",allocations:[{date:day,amount:"75"}]};
+ const records=[account("bank","bank","TWD","1000"),transaction("advance","expense","bank","300"),subscription,refund];
+ assert.deepEqual(linkedAdvanceSummary(subscription,records,day),{
+  paid:300n,netOutflow:225n,personal:75n,received:75n,outstanding:150n,
+ });
+ assert.equal(financeTotals(records,day,day).income,0n);
+ assert.equal(financeTotals(records,day,day).balances.get("bank"),775n);
+ assert.equal(linkedAdvanceSummary({...subscription,payload:{...subscription.payload,until:undefined}},records,day),null);
 });

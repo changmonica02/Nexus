@@ -1,11 +1,10 @@
-import { localDateKey } from "../../lib/todoCalendar";
+import { calendarDaysForMonth, localDateKey } from "../../lib/todoCalendar";
 import { calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from "./calendarSources";
 import { CalendarItem } from "./CalendarPeriod";
 
-export default function CalendarMonth({ days, events, selected, today, month, locale, select, open, complete, more }: {
+export default function CalendarMonth({ days, events, selected, today, month, locale, select }: {
   days: Date[]; events: Map<string, LifeCalendarEvent[]>; selected: Date; today: Date; month: Date; locale: string;
-  select: (date: Date) => void; open: (event: LifeCalendarEvent) => void;
-  complete: (event: LifeCalendarEvent) => void; more: (date: Date) => void;
+  select: (date: Date) => void;
 }) {
   const selectedKey = localDateKey(selected), todayKey = localDateKey(today);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
@@ -17,17 +16,53 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
         const key = localDateKey(date);
         const items = sortCalendarEvents(events.get(key) ?? []);
         return <div key={key} className="life-month-cell" data-outside={date.getMonth() !== month.getMonth()}
-          data-selected={key === selectedKey} onClick={event => { if (event.target === event.currentTarget) select(date); }}>
+          data-selected={key === selectedKey} onClick={() => select(date)}>
           <button data-calendar-day type="button" className="life-month-date"
             aria-label={`${date.toLocaleDateString(locale)} · ${items.length} 筆事項`}
-            aria-pressed={key === selectedKey} aria-current={key === todayKey ? "date" : undefined} onClick={() => select(date)}>
+            aria-pressed={key === selectedKey} aria-current={key === todayKey ? "date" : undefined}>
             <span>{date.getDate()}</span>
           </button>
           {items.slice(0, 2).map(item =>
-            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} open={open} complete={complete} showTime/>)}
-          {items.length > 2 && <button type="button" className="life-month-more" onClick={() => more(date)}>＋{items.length - 2} 筆</button>}
+            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} showTime/>)}
+          {items.length > 2 && <button type="button" className="life-month-more">＋{items.length - 2} 筆</button>}
         </div>;
       })}
     </div>
+  </div>;
+}
+
+export function CalendarYear({ months, events, selected, today, locale, select }: {
+  months: Date[];
+  events: Map<string, LifeCalendarEvent[]>;
+  selected: Date;
+  today: Date;
+  locale: string;
+  select: (date: Date) => void;
+}) {
+  const selectedKey = localDateKey(selected), todayKey = localDateKey(today);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
+  const monthName = new Intl.DateTimeFormat(locale, { month: "long" });
+  return <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    {months.map(month => {
+      const days = calendarDaysForMonth(month);
+      return <section key={month.getTime()} className="rounded border border-[var(--color-border)] p-2">
+        <h3 className="mb-1 text-sm font-medium">{monthName.format(month)}</h3>
+        <div className="grid grid-cols-7 text-center text-xs">
+          {days.slice(0, 7).map(date => <span key={localDateKey(date)}>{weekday.format(date)}</span>)}
+          {days.map(date => {
+            const key = localDateKey(date);
+            if (date.getMonth() !== month.getMonth()) return <span key={key} />;
+            const count = events.get(key)?.length ?? 0;
+            return <button key={key} type="button" aria-label={`${date.toLocaleDateString(locale)} · ${count} 筆事項`}
+              aria-current={key === todayKey ? "date" : undefined} aria-pressed={key === selectedKey}
+              className="relative min-h-9 rounded tabular-nums aria-pressed:bg-[var(--color-sidebar-bg)] aria-pressed:ring-1 aria-pressed:ring-current"
+              onClick={() => select(date)}>
+              {date.getDate()}
+              {count > 0 && <span aria-hidden="true" className="absolute inset-x-0 bottom-0.5 mx-auto size-1 rounded-full bg-current" />}
+            </button>;
+          })}
+        </div>
+      </section>;
+    })}
   </div>;
 }
