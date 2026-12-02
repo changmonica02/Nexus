@@ -1,8 +1,5 @@
 # Nexus — 技術架構
 
-週期款項批次結算會為每位選取成員建立一筆交易，並將各期金額寫入既有 settlement.allocations。所有交易及方案版本在同一工作區操作內寫入。 提前結算由 settlement.advance 明示；SQL 依方案的週期、月底錨點、跳過及截止條件核對未來期別。
-每位成員的應結算金額來自該期 terms.memberAmounts；沒有該欄位時沿用舊版每人金額。讀取優先序為單期 overrides、最近生效的 versions、方案原始條件。結算分配維持方案來源、成員及日期。共同款項保存原始輸入及負擔分配，若由他人代墊，僅產生本人對代墊者的應付款。逐期原支出可經 expenseByPeriod 明確關聯，涉及不同原支出的結算分別建立交易並在同一次工作區操作內寫入。
-
 > 本文件以 main 的現行原始碼、資料結構、資料流及相容契約為準。產品目標見 SPEC 與各功能規格；規格差距、正式環境狀態與交接事項見 HANDOFF，歷史見 HISTORY。
 
 ## PWA Worker 版本固定於舊啟動參數的修正（2026-11-19；Refs #210）
@@ -202,7 +199,8 @@ Page 是共用容器；編輯結構以 `content_json` 及領域資料為準，`c
 
 在 `feature/life-workflow-v2`，該分支的日曆表面只更新選取日期，月格保留目前月份，清單以 `calendarListStart` 維持所顯示期間。年檢視重用本地民用日期格及既有來源投影，週／日時間軸以明示操作進入新增或時間確認。日期詳情使用來源鍵展開事項，沿用各來源的編輯及保存流程。
 
-財務主入口為總覽、收支、週期款項、資產、規劃、分析。原 `finance=subscription` 入口指向週期款項，`finance=asset` 仍指向資金帳戶。既有多人方案仍以 `subscription.payload.participants` 保存每期同額的成員字串。日曆與儀表板共用 `pendingSettlementDates`，期別詳情由 `memberPeriods` 投影。結算以既有 `transaction.payload.settlement.allocations` 保存，確認與撤銷均在工作區批次校驗方案 revision。撤銷以交易軟刪除保留識別與同步刪除保護。個人負擔僅於單期條件、原支出及返還關聯均可核對時推算。此批不需資料庫遷移。
+財務主入口為總覽、收支、週期款項、資產、規劃、分析。原 `finance=subscription` 入口指向週期款項，`finance=asset` 仍指向資金帳戶。週期款項批次結算會為每位選取成員依原支出關聯建立交易，並將各期金額寫入既有 settlement.allocations。所有交易及方案版本在同一工作區操作內寫入。 提前結算由 settlement.advance 明示；SQL 依方案的週期、月底錨點、跳過及截止條件核對未來期別。
+每位成員的應結算金額來自該期 terms.memberAmounts；沒有該欄位時沿用舊版每人金額。讀取優先序為單期 overrides、最近生效的 versions、方案原始條件。結算分配維持方案來源、成員及日期。共同款項保存原始輸入及負擔分配，若由他人代墊，僅產生本人對代墊者的應付款。逐期原支出可經 expenseByPeriod 明確關聯，涉及不同原支出的結算分別建立交易並在同一次工作區操作內寫入。
 
 健康 `overview`、`body`、`activity` 與 `medication` 等既有檢視鍵維持相容，介面使用今日及紀錄入口呈現。分析以指標群組和單位分別處理，近期選取是檢視狀態。健康與生活儀表板沿用既有隱私、停用與同步資料。
 

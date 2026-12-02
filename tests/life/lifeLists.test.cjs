@@ -1179,6 +1179,14 @@ test("cloud settles a recurring batch atomically and rejects stale revisions and
   const prepaid = await pg.query("select payload from life_finance_records where kind='transaction' and deleted_at is null");
   assert.equal(prepaid.rows[0].payload.date, "2026-01-15");
   assert.deepEqual(prepaid.rows[0].payload.settlement.allocations, [{date:"2026-02-01",amount:"125"}]);
+  const payerTerms={...current.payload,type:"expense",participants:["甲","乙"],memberAmounts:{"甲":"0","乙":"34"},
+    amount:"0",split:{method:"equal",total:"100",inputs:["1","1","1"],payer:"乙"}};
+  await repo.saveFinance(financeRow(owner,"subscription",payerTerms,"shared-other"));
+  await flushWorkspace(client(pg),a.getWorkspacePersistence(),owner);
+  await assert.rejects(pg.transaction(async tx => {
+    await tx.exec("update life_finance_records set payload=jsonb_set(payload,'{memberAmounts,乙}','\"35\"') where id='shared-other'");
+    await tx.query("select validate_life_finance($1)",[owner]);
+  }),/Invalid shared bill allocation/i);
   for (const migration of ["period_terms","advance"]) {
     await assert.rejects(pg.exec(fs.readFileSync("supabase/maintenance/rollback_life_finance_"+migration+".sql","utf8")),/require the newer validator/);
     await pg.exec("rollback");
