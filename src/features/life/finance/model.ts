@@ -24,7 +24,7 @@ export type FinancePayloads = {
   account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; icon: string; color: string; archived: boolean; opened?: string;
     limit: string; statementDay: number; paymentDay: number; due: string };
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
-    targetAmount: string; interest?: string; category: string; attachment: string; source: string; settlement?: { originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
+    targetAmount: string; interest?: string; category: string; attachment: string; source: string; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & { month: string; category: string; amount: string; currency: string };
@@ -87,7 +87,7 @@ export function validateFinance(row: FinanceRecord) {
         && (!p.settlement || (p.type === "income" || p.type === "expense")
           && typeof p.settlement.person === "string" && !!p.settlement.person.trim()
           && Array.isArray(p.settlement.allocations) && p.settlement.allocations.length > 0
-          && p.settlement.allocations.every(item => financeDate(item.date) && item.date <= p.date && units(item.amount) && BigInt(item.amount) > BigInt(0))
+          && p.settlement.allocations.every(item => financeDate(item.date) && (item.date <= p.date || p.settlement?.advance === true) && units(item.amount) && BigInt(item.amount) > BigInt(0))
           && new Set(p.settlement.allocations.map(item => item.date)).size === p.settlement.allocations.length
           && p.settlement.allocations.reduce((total, item) => total + BigInt(item.amount), BigInt(0)) === BigInt(p.amount))
         && (isTransfer(p.type) ? !!p.target && p.account !== p.target && units(p.targetAmount) && BigInt(p.targetAmount) > BigInt(0) : !p.target);

@@ -8,7 +8,7 @@ import { convertHabit, makeExecution, sameTaskData, type TaskExecution, type Tas
 import { automationRunId, automationScheduleId, validAutomationAction, type Reminder, type ReminderRule, type AutomationRun, type AutomationRunStatus } from "./reminderModel";
 import { previewFieldConversion } from "./listConfiguration";
 import type { HealthRecord } from "./health/model";
-import { financeRow, financeRows, type FinanceRecord } from "./finance/model";
+import { financeDate, financeRow, financeRows, type FinanceRecord } from "./finance/model";
 import { minorUnits } from "./finance/money";
 import { allocateSettlement, settlementPeriods } from "./finance/settlement";
 import { localDateInput } from "../../lib/todoCalendar";
@@ -461,12 +461,12 @@ export class LifeRepository {
   }
 
   async settleRecurringFinance(row: FinanceRecord<"subscription">, person: string, dates: string[], paidDate: string, amount: bigint,
-    { account = row.payload.account, notes = "" }: { account?: string; notes?: string } = {}) {
-    return this.settleRecurringBatch(row, [{ person, dates, amount }], paidDate, account, notes);
+    { account = row.payload.account, notes = "", advance = false }: { account?: string; notes?: string; advance?: boolean } = {}) {
+    return this.settleRecurringBatch(row, [{ person, dates, amount }], paidDate, account, notes, advance);
   }
 
   async settleRecurringBatch(row: FinanceRecord<"subscription">, payments: { person: string; dates: string[]; amount: bigint }[],
-    paidDate: string, account = row.payload.account, notes = "") {
+    paidDate: string, account = row.payload.account, notes = "", advance = false) {
     const owner = this.owner();
     const series = row.payload;
     if (row.workspace_owner_id !== owner || !payments.length || new Set(payments.map(payment => payment.person)).size !== payments.length ||
@@ -479,11 +479,15 @@ export class LifeRepository {
       throw Error("請選擇可使用且幣別相同的結算帳戶");
     }
     const transactions = payments.map(({ person, dates, amount }) => {
-      const allocations = allocateSettlement(settlementPeriods(row, records, paidDate, person), dates, amount);
+      if (!financeDate(paidDate) || !dates.length || !dates.every(financeDate)) throw Error("請指定有效的日期");
+      const through = advance ? dates.reduce((end, date) => date > end ? date : end, paidDate) : paidDate;
+      const periods = settlementPeriods(row, records, through, person);
+      if (dates.some(date => date > paidDate && !periods.some(period => period.date === date))) throw Error("請指定有效的提前結算期別");
+      const allocations = allocateSettlement(periods, dates, amount);
     const source = row.id + "|settlement|" + crypto.randomUUID();
     return financeRow(owner, "transaction", {
       title: series.title + " · " + person, notes: notes.trim(), category: series.category, type: series.type as "income" | "expense", account,
-      date: paidDate, amount: amount.toString(), target: "", targetAmount: "0", attachment: "", source, settlement: { person, allocations, ...(series.originalExpense ? { originalExpense: series.originalExpense } : {}) },
+      date: paidDate, amount: amount.toString(), target: "", targetAmount: "0", attachment: "", source, settlement: { person, allocations, ...(allocations.some(part => part.date > paidDate) ? {advance:true} : {}), ...(series.originalExpense ? { originalExpense: series.originalExpense } : {}) },
     }, "subscription:" + source);
     });
     if (this.owner() !== owner) throw Error("帳號已切換");

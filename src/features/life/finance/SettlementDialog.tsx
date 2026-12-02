@@ -14,6 +14,8 @@ export default function SettlementDialog({ row, records, repository, hide, close
   const today = localDateInput(new Date());
   const [date, setDate] = useState(today);
   const [person, setPerson] = useState(initialPerson ?? row.payload.participants?.[0] ?? "");
+  const [advanceThrough, setAdvanceThrough] = useState("");
+  const through = advanceThrough > date ? advanceThrough : date;
   const [batch, setBatch] = useState(false);
   const [batchDates, setBatchDates] = useState<Record<string, string[]>>({});
   const [selected, select] = useState<string[]>(initialPeriod ? [initialPeriod] : []);
@@ -26,11 +28,11 @@ export default function SettlementDialog({ row, records, repository, hide, close
   const { currency } = row.payload;
   const accounts = financeRows(records, "account").filter(row => !row.payload.archived && row.payload.currency === currency);
   const usableAccount = accounts.some(row => row.id === account);
-  const periods = settlementPeriods(row, records, date, person);
+  const periods = settlementPeriods(row, records, through, person);
   const amount = periods.reduce((sum, period) => selected.includes(period.date) ? sum + period.remaining : sum, BigInt(0));
 
   const members = (row.payload.participants ?? []).map(name => ({
-    name, periods: settlementPeriods(row, records, date, name),
+    name, periods: settlementPeriods(row, records, through, name),
   }));
   const payments = members.flatMap(({ name, periods }) => {
     const chosen = periods.filter(period => (Object.hasOwn(batchDates, name) ? batchDates[name] : []).includes(period.date));
@@ -47,8 +49,8 @@ export default function SettlementDialog({ row, records, repository, hide, close
       setBusy(true);
       setError("");
       try {
-        if (batch) await repository.settleRecurringBatch(row, payments, date, account, notes);
-        else await repository.settleRecurringFinance(row, person, selected, date, part.trim() ? minorUnits(part, currency) : amount, { account, notes });
+        if (batch) await repository.settleRecurringBatch(row, payments, date, account, notes, !!advanceThrough);
+        else await repository.settleRecurringFinance(row, person, selected, date, part.trim() ? minorUnits(part, currency) : amount, { account, notes, advance: !!advanceThrough });
         close();
       } catch (problem) {
         setError(problem instanceof Error ? problem.message : "結算失敗");
@@ -63,6 +65,10 @@ export default function SettlementDialog({ row, records, repository, hide, close
         <label className="grid gap-1">實際結算日<input type="date" required max={today} className={control} value={date} onChange={event => {
           setDate(event.target.value); setBatchDates({}); select([]); setPart("");
         }}/></label>
+        <label className="grid gap-1">提前結算至指定期別（選填）
+          <input type="date" min={date} className={control} value={advanceThrough} onChange={event => {
+            setAdvanceThrough(event.target.value); select([]); setBatchDates({}); setPart("");
+          }}/></label>
         <label className="grid gap-1">結算帳戶<select required className={control} value={usableAccount ? account : ""} onChange={event => setAccount(event.target.value)}>
           <option value="" disabled>請選擇帳戶</option>
           {accounts.map(row => <option key={row.id} value={row.id}>{row.payload.title} · {currency}</option>)}
