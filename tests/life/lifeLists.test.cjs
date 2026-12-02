@@ -1129,8 +1129,14 @@ test("cloud settles a recurring batch atomically and rejects stale revisions and
  const a = await device();
  const b = await device();
  try {
-  for (const name of ["20261201020000_life_finance_trade_amount.sql", "20261201030000_life_finance_cumulative_settlements.sql", ...Array(2).fill("20261202010000_life_finance_advance.sql")]) {
+  for (const name of ["20261201020000_life_finance_trade_amount.sql", "20261201030000_life_finance_cumulative_settlements.sql", "20261202010000_life_finance_advance.sql", ...Array(2).fill("20261202020000_life_finance_period_terms.sql")]) {
    await pg.exec(fs.readFileSync("supabase/migrations/" + name, "utf8"));
+  }
+  for (const name of ["period_terms","advance"]) {
+   await pg.exec(fs.readFileSync("supabase/maintenance/rollback_life_finance_" + name + ".sql","utf8"));
+  }
+  for (const name of ["20261202010000_life_finance_advance.sql","20261202020000_life_finance_period_terms.sql"]) {
+   await pg.exec(fs.readFileSync("supabase/migrations/" + name,"utf8"));
   }
   const common = { title: "結算", notes: "" };
   await a.getLifeRepository().saveFinance(financeRow(owner, "account", {
@@ -1165,12 +1171,19 @@ test("cloud settles a recurring batch atomically and rejects stale revisions and
   assert.equal(reversed.rows.length, 1);
   assert.ok(reversed.rows[0].deleted_at);
   const current = (await repo.readFinance()).find(row => row.id === "cloud-series");
-  await assert.rejects(repo.settleRecurringFinance(current, "甲", ["2026-02-01"], "2026-01-15", 85n));
-  await repo.settleRecurringFinance(current, "甲", ["2026-02-01"], "2026-01-15", 85n, {advance:true});
+  await repo.editRecurringFinance(current,{...current.payload,participants:["乙"],memberAmounts:{"乙":"150"}}, "2026-01-01","later");
+  const revised = (await repo.readFinance()).find(row => row.id === "cloud-series");
+  await assert.rejects(repo.settleRecurringFinance(revised, "乙", ["2026-02-01"], "2026-01-15", 125n));
+  await repo.settleRecurringFinance(revised, "乙", ["2026-02-01"], "2026-01-15", 125n, {advance:true});
   await flushWorkspace(client(pg), a.getWorkspacePersistence(), owner);
   const prepaid = await pg.query("select payload from life_finance_records where kind='transaction' and deleted_at is null");
   assert.equal(prepaid.rows[0].payload.date, "2026-01-15");
-  assert.deepEqual(prepaid.rows[0].payload.settlement.allocations, [{date:"2026-02-01",amount:"85"}]);
+  assert.deepEqual(prepaid.rows[0].payload.settlement.allocations, [{date:"2026-02-01",amount:"125"}]);
+  for (const migration of ["period_terms","advance"]) {
+    await assert.rejects(pg.exec(fs.readFileSync("supabase/maintenance/rollback_life_finance_"+migration+".sql","utf8")),/require the newer validator/);
+    await pg.exec("rollback");
+  }
+
 
  } finally {
   await a.close();

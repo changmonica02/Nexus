@@ -5,7 +5,7 @@ import type { LifeRepository } from "../LifeRepository";
 import { control } from "../dashboard/styles";
 import { currencyDigits, decimalText, minorUnits, money } from "./money";
 import { financeRows, type FinanceRecord } from "./model";
-import { settlementPeriods } from "./settlement";
+import { planPeople, settlementPeriods } from "./settlement";
 
 export default function SettlementDialog({ row, records, repository, hide, close, initialPerson, initialPeriod }: {
   row: FinanceRecord<"subscription">; records: FinanceRecord[]; repository: LifeRepository; hide: boolean; close: () => void;
@@ -31,7 +31,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
   const periods = settlementPeriods(row, records, through, person);
   const amount = periods.reduce((sum, period) => selected.includes(period.date) ? sum + period.remaining : sum, BigInt(0));
 
-  const members = (row.payload.participants ?? []).map(name => ({
+  const members = planPeople(row.payload).map(name => ({
     name, periods: settlementPeriods(row, records, through, name),
   }));
   const payments = members.flatMap(({ name, periods }) => {
@@ -61,7 +61,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
         <label><input type="checkbox" checked={batch} onChange={event => setBatch(event.target.checked)}/> 批次結算</label>
         {!batch && <label className="grid gap-1">結算對象<select className={control} value={person} onChange={event => {
           setPerson(event.target.value); select([]); setPart("");
-        }}>{row.payload.participants?.map(name => <option key={name}>{name}</option>)}</select></label>}
+        }}>{planPeople(row.payload).map(name => <option key={name}>{name}</option>)}</select></label>}
         <label className="grid gap-1">實際結算日<input type="date" required max={today} className={control} value={date} onChange={event => {
           setDate(event.target.value); setBatchDates({}); select([]); setPart("");
         }}/></label>
@@ -80,7 +80,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
               setBatchDates(current => ({ ...current, [name]: checked ? [...(Object.hasOwn(current, name) ? current[name] : []), period.date]
                 : (Object.hasOwn(current, name) ? current[name] : []).filter(day => day !== period.date) }));
             }}/>{period.date} · {hide ? "••••" : money(period.remaining, currency)}</label>)}</fieldset>)}
-          {payments.map(payment => <p key={payment.person}>{payment.person} · 一筆交易 · {hide ? "••••" : money(payment.amount, currency)}</p>)}
+          {payments.map(payment => <p key={payment.person}>{payment.person} · {new Set(payment.dates.map(day => row.payload.expenseByPeriod?.[day] ?? row.payload.originalExpense ?? "")).size} 筆交易 · {hide ? "••••" : money(payment.amount, currency)}</p>)}
         </div> : <><fieldset className="max-h-48 overflow-auto"><legend>未結算期數</legend>
           {periods.length === 0 && <p>目前沒有未結算期數。</p>}
           {periods.map(period => <label className="flex min-h-11 items-center gap-2" key={period.date}>

@@ -124,9 +124,25 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await fill(dialog, "名稱", "家庭方案分攤");
       await choose(dialog, "交易類型", "income");
       await fill(dialog, "每期金額（TWD）", "100");
-      await fill(dialog, "累計結算對象（以逗號分隔，每人適用同一每期金額）", "甲、乙");
+      await fill(dialog, "累計結算對象（以逗號分隔，可設定個別金額）", "甲、乙");
+      await choose(dialog, "分攤方式", "individual");
+      await fill(dialog, "甲 每期金額（TWD）", "100");
+      await fill(dialog, "乙 每期金額（TWD）", "150");
       await fill(dialog, "下次預定日期", "2026-01-01");
       await dialog.getByLabel("入帳帳戶", { exact: true }).selectOption({ label: "日常帳戶 (TWD)" });
+    });
+    await enter("新增週期交易", async dialog => {
+      await fill(dialog,"名稱","共同餐費");
+      await choose(dialog,"交易類型","income");
+      await fill(dialog,"累計結算對象（以逗號分隔，可設定個別金額）","甲、乙、丙");
+      await choose(dialog,"分攤方式","equal");
+      await fill(dialog,"共同總額（TWD）","300.01");
+      await dialog.getByLabel("入帳帳戶",{exact:true}).selectOption({label:"日常帳戶 (TWD)"});
+      await dialog.getByText(/本人 NT\$75.01.*甲 NT\$75/).waitFor();
+      if (process.env.FINANCE_SCREENSHOTS) {
+        fs.mkdirSync(process.env.FINANCE_SCREENSHOTS,{recursive:true});
+        await page.screenshot({path:path.join(process.env.FINANCE_SCREENSHOTS,"plan-shares.png")});
+      }
     });
     assert.equal(await page.getByRole("navigation", { name: "收支檢視" }).count(), 0);
     await page.getByRole("searchbox",{name:"搜尋週期款項"}).fill("家庭方案");
@@ -134,6 +150,11 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByRole("button", { name: "結算", exact: true }).click();
     const settlement = page.getByRole("dialog", { name: "結算週期交易" });
     await settlement.getByLabel("實際結算日").fill("2026-02-28");
+    await settlement.getByLabel("批次結算").check();
+    await settlement.getByRole("group",{name:"甲",exact:true}).getByLabel(/2026-01-01/).check();
+    await settlement.getByRole("group",{name:"乙",exact:true}).getByLabel(/2026-02-01/).check();
+    if (process.env.FINANCE_SCREENSHOTS) await page.screenshot({path:path.join(process.env.FINANCE_SCREENSHOTS,"batch-settlement.png")});
+    await settlement.getByLabel("批次結算").uncheck();
     await settlement.getByLabel(/2026-01-01/).check();
     await settlement.getByLabel(/2026-02-01/).check();
     await settlement.getByLabel(/部分結算金額/).fill("150");
@@ -142,7 +163,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await settlement.waitFor({ state: "hidden", timeout: 6000 }).catch(async error => {
       throw new Error(error.message + "\n" + await settlement.innerText());
     });
-    await page.getByText("結算紀錄", { exact: true }).click();
+    await page.locator("details[open]").getByText("結算紀錄", { exact: true }).filter({visible:true}).click();
     await page.getByText(/2026-02-28 · 甲 · NT\$150/).waitFor();
     await navigateLife(page,"日曆");
     await page.getByLabel("日曆日期",{exact:true}).fill("2026-02-01");
@@ -157,7 +178,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await navigateLife(page,"財務");
     await tab("訂閱");
     await page.locator('section[aria-label="週期款項"] summary').filter({hasText:"家庭方案分攤"}).click();
-    await page.getByText("結算紀錄",{exact:true}).click();
+    await page.locator("details[open]").getByText("結算紀錄",{exact:true}).filter({visible:true}).click();
     await page.getByRole("button",{name:"撤銷結算",exact:true}).click();
     await page.getByRole("dialog",{name:"撤銷結算"}).getByRole("button",{name:"撤銷結算",exact:true}).click();
     await page.getByText(/2026-02-28 · 甲 · NT\$150/).waitFor({state:"hidden"});

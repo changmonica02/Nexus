@@ -90,7 +90,7 @@ export function linkedAdvanceSummary(row: FinanceRecord<"subscription">, records
   if (account?.payload.currency !== payload.currency) return null;
 
   const total = BigInt(original.payload.amount);
-  const expected = BigInt(recurringTerms(payload, payload.next).amount) * BigInt(payload.participants.length);
+  const expected = recurringTotal(payload,payload.next);
   let received = BigInt(0);
   for (const {payload: transaction} of transactions) {
     if (transaction.settlement?.originalExpense !== original.id || transaction.date > through) continue;
@@ -116,6 +116,7 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
     return converted ?? BigInt(0);
   };
   let income = BigInt(0), expense = BigInt(0), assets = BigInt(0), debts = BigInt(0);
+  let cashIn = BigInt(0), cashOut = BigInt(0);
   let advanceOutflow = BigInt(0), reimbursements = BigInt(0);
   const categories = new Map<string, bigint>();
   const addValue = (value: bigint) => { if (value < BigInt(0)) debts -= value; else assets += value; };
@@ -130,15 +131,32 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   const transactions = financeRows(records, "transaction");
   const expensesById = new Map(transactions.filter(row => row.payload.type === "expense" && !row.payload.settlement).map(row => [row.id, row.payload]));
   const knownShares = new Map<string, bigint>();
+  const references = new Map<string,number>();
+  for (const {payload} of financeRows(records,"subscription")) {
+    for (const id of [payload.originalExpense,...Object.values(payload.expenseByPeriod ?? {})]) {
+      if (id) references.set(id,(references.get(id) ?? 0)+1);
+    }
+  }
   for (const plan of financeRows(records, "subscription")) {
     const advance = linkedAdvanceSummary(plan, records, end);
-    if (advance && plan.payload.originalExpense) knownShares.set(plan.payload.originalExpense, advance.personal);
+    for (const [day,id] of Object.entries(plan.payload.expenseByPeriod ?? {})) {
+      const original = expensesById.get(id);
+      const terms = recurringTerms(plan.payload,day);
+      if (!original || day > end || original.date > end || references.get(id) !== 1 || terms.type !== "income" ||
+        !terms.split || terms.split.payer || BigInt(terms.split.total) !== BigInt(original.amount) ||
+        accountById.get(original.account)?.currency !== terms.currency) continue;
+      knownShares.set(id,BigInt(original.amount)-recurringTotal(plan.payload,day));
+    }
+    if (advance && plan.payload.originalExpense && references.get(plan.payload.originalExpense) === 1) knownShares.set(plan.payload.originalExpense, advance.personal);
   }
+  const plans = new Map(financeRows(records,"subscription").map(row => [row.id,row.payload]));
   for (const { id, payload } of transactions) {
     if (recurringOnly && !payload.source || payload.date < start || payload.date > end || payload.type !== "income" && payload.type !== "expense" && !(payload.type === "repayment" && payload.interest)) continue;
     const account = accountById.get(payload.account);
     if (!account) continue;
     const value = convert(BigInt(payload.type === "repayment" ? payload.interest ?? "0" : payload.amount), account.currency,payload.date);
+    if (payload.type === "income") cashIn += value;
+    else cashOut += value;
     const originalId = payload.settlement?.originalExpense;
     const originalExpense = originalId ? expensesById.get(originalId) : undefined;
     const personal = knownShares.get(id);
@@ -156,14 +174,23 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
         const category = originalExpense.category || "未分類";
         categories.set(category, (categories.get(category) ?? BigInt(0)) - value);
       }
-    } else if (payload.type === "income") income += value;
+    } else if (payload.type === "income") {
+      const plan = plans.get(payload.source.split("|")[0]);
+      if (payload.settlement && plan) {
+        const shared = payload.settlement.allocations.reduce((sum,part) => recurringTerms(plan,part.date).split
+          ? sum + BigInt(part.amount) : sum,BigInt(0));
+        const returned = convert(shared,account.currency,payload.date);
+        reimbursements += returned;
+        income += value - returned;
+      } else income += value;
+    }
     else {
       expense += value;
       const category = payload.category || (payload.type === "repayment" ? "貸款利息" : "未分類");
       categories.set(category, (categories.get(category) ?? BigInt(0)) + value);
     }
   }
-  return { prefs, balances, income, expense, advanceOutflow, reimbursements, assets, debts, net: assets - debts, categories, missing: [...missing], portfolios };
+  return { prefs, balances, income, expense, cashIn, cashOut, advanceOutflow, reimbursements, assets, debts, net: assets - debts, categories, missing: [...missing], portfolios };
 }
 
 export function hasHistoricalNet(records: FinanceRecord[], through: string, totals = financeTotals(records, through, through)) {
@@ -185,7 +212,8 @@ export function hasHistoricalNet(records: FinanceRecord[], through: string, tota
 }
 
 export function recurringTerms(series: FinancePayloads["subscription"], date: string): RecurringTerms {
-  return series.overrides?.[date] ?? series;
+  const effective = Object.keys(series.versions ?? {}).filter(start => start <= date).sort().at(-1);
+  return series.overrides?.[date] ?? (effective ? series.versions?.[effective] : undefined) ?? series;
 }
 
 export function subscriptionNext(subscription: FinancePayloads["subscription"]) {
@@ -194,10 +222,27 @@ export function subscriptionNext(subscription: FinancePayloads["subscription"]) 
   return civilAdvance(next, "month", interval * (cycle === "quarter" ? 3 : cycle === "year" ? 12 : 1), anchorDay);
 }
 
+export function currentPlanPeriod(series: FinancePayloads["subscription"], today: string) {
+  let day = series.next;
+  const cutoff = [today,series.until,series.accrualPausedAt].filter((value): value is string => !!value).sort()[0];
+  while (day < cutoff) {
+    const next = subscriptionNext({...series,next:day});
+    if (next > cutoff || next <= day) break;
+    day = next;
+  }
+  return day;
+}
+
+export function recurringTotal(series: FinancePayloads["subscription"], date: string) {
+  const terms = recurringTerms(series,date);
+  return terms.memberAmounts ? Object.values(terms.memberAmounts).reduce((sum, value) => sum + BigInt(value), BigInt(0))
+    : BigInt(terms.amount) * BigInt((terms.participants ?? series.participants)?.length ?? 1);
+}
+
 export function subscriptionMonthly(subscription: FinancePayloads["subscription"]) {
   const months = { week: 0, custom: 0, month: 1, quarter: 3, year: 12 }[subscription.cycle];
-  return months ? roundRatio(BigInt(subscription.amount), BigInt(months * subscription.interval))
-    : roundRatio(BigInt(subscription.amount) * BigInt(365), BigInt((subscription.cycle === "week" ? 7 : 1) * subscription.interval * 12));
+  return months ? roundRatio(recurringTotal(subscription,subscription.next), BigInt(months * subscription.interval))
+    : roundRatio(recurringTotal(subscription,subscription.next) * BigInt(365), BigInt((subscription.cycle === "week" ? 7 : 1) * subscription.interval * 12));
 }
 
 /** Moving weighted-average cost. A partial sale allocates rounded cost, the final sale releases the remainder. */
@@ -236,6 +281,8 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
   const instruments = new Map(financeRows(records, "instrument").map(row => [row.id,row.payload]));
   const subscriptionRows = financeRows(records, "subscription");
   const subscriptions = new Set(subscriptionRows.map(row => row.id));
+  const seriesById = new Map(subscriptionRows.map(row => [row.id,row.payload]));
+  const allocated = new Map<string,bigint>();
   const transactions = financeRows(records, "transaction");
   const expenses = new Map(transactions.filter(row => row.payload.type === "expense" && !row.payload.settlement).map(row => [row.id, row]));
   const recovered = new Map<string, bigint>();
@@ -247,6 +294,23 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
     if (target && account.currency === target.currency && BigInt(payload.amount) !== BigInt(payload.targetAmount)) throw Error("同幣別轉帳兩端金額須一致");
     if (payload.type === "cardPayment" && (target?.type !== "card" || account.type === "card")) throw Error("請選擇付款帳戶及信用卡");
     if (payload.type === "repayment" && target?.type !== "loan") throw Error("請選擇貸款帳戶");
+    if (payload.settlement) {
+      const id = payload.source.split("|")[0];
+      const series = seriesById.get(id);
+      if (!series || !payload.source.startsWith(id+"|settlement|") || series.type !== payload.type ||
+        series.currency !== account.currency) throw Error("結算交易與週期方案不符");
+      const {person,allocations} = payload.settlement;
+      for (const part of allocations) {
+        const terms = recurringTerms(series,part.date);
+        if (!(terms.participants ?? series.participants)?.includes(person)) throw Error("結算對象不屬於指定期別");
+        if (part.date > payload.date && (!payload.settlement.advance || part.date < series.next ||
+          currentPlanPeriod(series,part.date) !== part.date || series.skipped?.includes(part.date))) throw Error("提前結算期別無效");
+        const key = JSON.stringify([id,person,part.date]);
+        const sum = (allocated.get(key) ?? BigInt(0)) + BigInt(part.amount);
+        if (sum > BigInt(terms.memberAmounts?.[person] ?? terms.amount)) throw Error("金額超過未結算金額");
+        allocated.set(key,sum);
+      }
+    }
     if (payload.settlement?.originalExpense) {
       const original = expenses.get(payload.settlement.originalExpense);
       if (!original || accounts.get(original.payload.account)?.currency !== account.currency || original.payload.date > payload.date) {
@@ -264,11 +328,16 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
     }
   }
   for (const { payload: series } of subscriptionRows) {
+    for (const id of Object.values(series.expenseByPeriod ?? {})) {
+      if (!id) continue;
+      const original = expenses.get(id);
+      if (!original || accounts.get(original.payload.account)?.currency !== series.currency) throw Error("請確認該期原始支出與幣別");
+    }
     if (series.originalExpense) {
       const original = expenses.get(series.originalExpense);
       if (!original || accounts.get(original.payload.account)?.currency !== series.currency) throw Error("請確認關聯的原始支出");
     }
-    for (const payload of [series, ...Object.values(series.overrides ?? {})]) {
+    for (const payload of [series, ...Object.values(series.overrides ?? {}), ...Object.values(series.versions ?? {})]) {
       if (payload.account && accounts.get(payload.account)?.currency !== payload.currency) throw Error("週期交易與帳戶幣別須一致");
       if (payload.type === "transfer") {
         const target = accounts.get(payload.target ?? "");

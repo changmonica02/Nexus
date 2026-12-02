@@ -1,3 +1,5 @@
+import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
+import { money } from "./money";
 import { useRef, useState } from "react";
 import ModalDialog from "../../../components/ModalDialog";
 import { confirmDialog } from "../../../lib/confirmDialog";
@@ -5,14 +7,14 @@ import type { LifeRepository } from "../LifeRepository";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { control } from "../dashboard/styles";
 import { encodeDraft, fieldsFor, initialDraft, kindLabels, populateDraft, type EditableKind } from "./financeFields";
-import { recurringTerms } from "./ledger";
+import { recurringTerms, subscriptionNext } from "./ledger";
 import { financeRow, financeRows, type FinanceCategory, type FinanceRecord } from "./model";
 
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
 
 const recurringGroups = [
   ["基本資料", ["title", "type", "state", "icon", "url", "notes"]],
-  ["成員與分攤", ["participants", "amount"]],
+  ["成員與分攤", ["participants", "amount", "allocation", "sharedTotal", "selfShare", "payer"]],
   ["週期規則", ["cycle", "interval", "next", "until", "trial"]],
   ["帳務設定", ["currency", "account", "target", "targetAmount", "category", "originalExpense"]],
 ] as const;
@@ -23,10 +25,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>;
 }) {
   const { kind, row, preset, occurrence, quick } = editor;
-  const [scope, setScope] = useState<"single" | "future" | "all">(occurrence ? "single" : "all");
+  const [scope, setScope] = useState<"single" | "future" | "later" | "all">(occurrence ? "single" : "all");
   const [recentTransactions] = useState(() => financeRows(records, "transaction")
     .sort((a, b) => b.created_at - a.created_at).slice(0, 50));
-  const [baseline] = useState(() => row ? populateDraft(row.kind === "subscription" && occurrence ? { ...row, payload: { ...row.payload, ...recurringTerms(row.payload, occurrence), next: occurrence } } : row, base, date, records, categories)
+  const [baseline] = useState(() => row ? populateDraft(row.kind === "subscription" && occurrence ? { ...row, payload: { ...row.payload, memberAmounts: undefined, split: undefined, ...recurringTerms(row.payload, occurrence), originalExpense: row.payload.expenseByPeriod?.[occurrence] ?? row.payload.originalExpense, next: occurrence } } : row, base, date, records, categories)
     : { ...initialDraft(kind, base, date),
       ...(quick && { account: recentTransactions.find(item => financeRows(records, "account").some(account =>
         account.id === item.payload.account && !account.payload.archived))?.payload.account ?? "" }),
@@ -99,12 +101,46 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) close();
   };
   const isRecurring = kind === "subscription";
-  const visibleFields = displayFields.filter(item => !occurrence || scope !== "single" ||
-    !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "participants", "originalExpense"].includes(item.key));
+  const visibleFields = displayFields.filter(item => !occurrence || (row?.kind === "subscription" && row.payload.participants?.length ?
+    !(item.key === "originalExpense" && scope !== "single") && !["cycle","interval","next","until","trial","url","state","icon","account","type","currency"].includes(item.key) : scope !== "single" ||
+    !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "originalExpense"].includes(item.key)));
   const groups = isRecurring ? recurringGroups.map(([title, keys]) => ({
-    title, fields: visibleFields.filter(item => keys.some(key => key === item.key)),
+    title, fields: visibleFields.filter(item => keys.some(key => key === item.key || key === "allocation" && item.key.startsWith("member:"))),
   })).filter(group => group.fields.length) : [{ title: "", fields: visibleFields }];
 
+  let sharePreview = "";
+  if (isRecurring && draft.allocation && draft.type !== "transfer" && draft.participants.trim()) {
+    try {
+      const result = encodeDraft(kind,draft,fields) as unknown as {memberAmounts:Record<string,string>;split?:{total:string;method:SplitMethod;inputs:string[]}};
+      let rows = Object.entries(result.memberAmounts);
+      if (result.split) {
+        const amounts = sharedAmounts(BigInt(result.split.total),result.split.method,result.split.inputs.map(BigInt));
+        rows = ["本人", ...draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean)].map((name,index) => [name,String(amounts[index])]);
+      }
+      sharePreview = rows.map(([name,value]) => name + " " + (hideAmounts ? "••••" : money(BigInt(value),draft.currency))).join(" ・ ");
+    } catch { sharePreview = "請確認各人負擔及金額合計"; }
+  }
+  let impact = "";
+  if (occurrence && row?.kind === "subscription" && row.payload.participants?.length) {
+    const start = scope === "later" ? subscriptionNext({...row.payload,next:occurrence}) : occurrence;
+    const old = recurringTerms(row.payload,start);
+    const names = draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean);
+    const oldNames = old.participants ?? row.payload.participants;
+    const removed = oldNames.filter(name => !names.includes(name));
+    const added = names.filter(name => !oldNames.includes(name));
+    impact = (scope === "single" ? "僅套用至 " : "自此期起套用 ") + start + "。";
+    if (removed.length) impact += "移除 " + removed.join("、") + "。";
+    if (added.length) impact += "新增 " + added.join("、") + "。";
+    if (!hideAmounts) {
+      const before = old.memberAmounts ? Object.values(old.memberAmounts).reduce((sum, v) => sum+BigInt(v),BigInt(0)) : BigInt(old.amount)*BigInt(oldNames.length);
+      try {
+        const proposed = encodeDraft(kind,draft,fields) as unknown as {memberAmounts?:Record<string,string>;amount:string};
+        const after = proposed.memberAmounts ? Object.values(proposed.memberAmounts).reduce((sum,v) => sum+BigInt(v),BigInt(0)) : BigInt(proposed.amount)*BigInt(names.length);
+        impact += "期別應結算合計 " + money(before,old.currency) + " → " + money(after,draft.currency) + "。";
+      } catch { impact += "請填妥金額以預覽影響。"; }
+    }
+    impact += "已有結算紀錄的期別保留原條件。";
+  }
   return <ModalDialog dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
     className={(isRecurring
       ? "fixed inset-y-0 inset-x-auto end-0 m-0 h-dvh max-h-none w-full max-w-[46rem] rounded-none sm:rounded-s-2xl "
@@ -118,8 +154,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             const value = event.target.value as typeof scope;
             setScope(value);
             setDraft(current => ({ ...current, next: value === "all" ? row.payload.next : occurrence }));
-          }}><option value="single">僅本次</option><option value="future">本次及後續</option><option value="all">整個系列</option></select>
+          }}><option value="single">僅本次</option><option value="future">本次及後續</option>{row.payload.participants?.length ? <option value="later">僅未來期別</option> : <option value="all">整個系列</option>}</select>
         </label>}
+        {impact && <p aria-live="polite">{impact}</p>}
         {groups.map(group => <fieldset key={group.title} className={"grid min-w-0 gap-3 sm:grid-cols-2" + (isRecurring ? " rounded-xl border border-[var(--color-border)] p-3" : "")}>
         {group.title && <legend className="px-2 font-semibold">{group.title}</legend>}
         {group.fields.map(item => {
@@ -159,6 +196,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             </>}
           </label>;
         })}
+        {group.title === "成員與分攤" && sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
         </fieldset>)}
         {kind === "transaction" && upload && <label className="grid min-w-0 gap-1">交易附件<input className={control} type="file" onChange={async event => {
           const file = event.target.files?.[0];

@@ -56,10 +56,10 @@ export default function FinanceCard({ card, records, anchor, hideAmounts }: { ca
       let sum=BigInt(0);
       const expenses = subscriptions.filter(row => !row.payload.type || row.payload.type === "expense");
       for(const {payload} of expenses){
-        const converted=convertFinance(subscriptionMonthly(payload)*BigInt(payload.participants?.length??1),payload.currency,stats.prefs);
+        const converted=convertFinance(subscriptionMonthly(payload),payload.currency,stats.prefs);
         if(converted===null)missing.add(payload.currency);else sum+=converted;
       }
-      title=actual(sum)+" / 月";items=expenses.map(({payload:p})=>p.title+" ・"+actual(subscriptionMonthly(p)*BigInt(p.participants?.length??1),p.currency)+"/月");break;
+      title=actual(sum)+" / 月";items=expenses.map(({payload:p})=>p.title+" ・"+actual(subscriptionMonthly(p),p.currency)+"/月");break;
     }
     case "financeGoals": {
       const goals=financeRows(records,"goal").filter(row=>card.period==="all"||row.payload.due>=start&&row.payload.due<=end);

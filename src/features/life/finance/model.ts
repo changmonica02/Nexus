@@ -1,3 +1,4 @@
+import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import type { TaskLink } from "../taskLink";
 import type { LifeSyncBase } from "../syncRecords";
 import { currencies, decimalUnits, isUnits, roundRatio } from "./money";
@@ -17,6 +18,9 @@ export const overviewSections = {
 export type OverviewSection = keyof typeof overviewSections;
 type Common = { title: string; notes: string };
 export type RecurringTerms = Common & {
+  participants?: string[];
+  memberAmounts?: Record<string,string>;
+  split?: {payer?: string; method: SplitMethod; total: string; inputs: string[]};
   amount: string; currency: string; account: string; category: string;
   type?: "expense" | "income" | "transfer"; target?: string; targetAmount?: string;
 };
@@ -30,7 +34,7 @@ export type FinancePayloads = {
   budget: Common & { month: string; category: string; amount: string; currency: string };
   subscription: RecurringTerms & { cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
     anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
-    trial: string; url: string; icon: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; overrides?: Record<string, RecurringTerms> };
+    trial: string; url: string; icon: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; icon: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
@@ -115,8 +119,25 @@ export function validateFinance(row: FinanceRecord) {
     case "budget": valid = financeDate(row.payload.month + "-01") && units(row.payload.amount); break;
     case "subscription": {
       const p = row.payload;
-      valid = (p.overrides === undefined || Object.entries(p.overrides).every(([date, terms]) =>
-        financeDate(date) && !!terms.title.trim() && terms.title.length <= 160 && terms.notes.length <= 4000
+      const validShares = (terms: RecurringTerms) => {
+        const names = terms.participants ?? p.participants;
+        if (names && (!Array.isArray(names) || !names.length || names.length > 30 ||
+          names.some(name => typeof name !== "string" || !name.trim() || name.length > 80) ||
+          new Set(names.map(name => name.trim())).size !== names.length)) return false;
+        const amounts = terms.memberAmounts;
+        if (amounts !== undefined && (!names || !amounts || Array.isArray(amounts) ||
+          Object.keys(amounts).length !== names.length || names.some(name => !Object.hasOwn(amounts,name) || !units(amounts[name])))) return false;
+        if (!terms.split) return true;
+        const {method,total,inputs} = terms.split;
+        if (!names || !amounts || !["equal","fixed","ratio","custom"].includes(method) || !units(total) ||
+          !Array.isArray(inputs) || inputs.length !== names.length+1 || !inputs.every(value => units(value))) return false;
+        const shares = sharedAmounts(BigInt(total),method,inputs.map(BigInt));
+        const payer = terms.split.payer;
+        if (payer && (!names.includes(payer) || terms.type !== "expense") || !payer && terms.type !== "income") return false;
+        return names.every((name,index) => amounts[name] === (payer ? (payer === name ? shares[0] : BigInt(0)) : shares[index+1]).toString());
+      };
+      valid = (!p.expenseByPeriod || Object.entries(p.expenseByPeriod).every(([day,id]) => financeDate(day) && typeof id === "string" && id.length <= 200)) && validShares(p) && ([...Object.entries(p.overrides ?? {}), ...Object.entries(p.versions ?? {})].every(([date, terms]) =>
+        financeDate(date) && validShares(terms) && !!terms.title.trim() && terms.title.length <= 160 && terms.notes.length <= 4000
         && currencies.includes(terms.currency) && units(terms.amount)
         && (terms.type === undefined || ["expense", "income", "transfer"].includes(terms.type))
         && (terms.type !== "transfer" || !!terms.account && !!terms.target && terms.account !== terms.target

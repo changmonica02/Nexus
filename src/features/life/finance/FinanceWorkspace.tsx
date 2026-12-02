@@ -1,6 +1,6 @@
 import RecurringMemberDetails from "./RecurringMemberDetails";
 import SettlementDialog from "./SettlementDialog";
-import { pendingSettlementDates } from "./settlement";
+import { planSettlementSummary, planPeople, pendingSettlementDates } from "./settlement";
 import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories } from "./categories";
@@ -16,7 +16,7 @@ import { control, surface } from "../dashboard/styles";
 import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
 import { defaultPreferences, financeDate, financeRow, financeRows, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
-import { convertFinance, financeConverter, financeTotals, linkedAdvanceSummary, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, subscriptionMonthly } from "./ledger";
+import { currentPlanPeriod, convertFinance, financeConverter, financeTotals, linkedAdvanceSummary, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, subscriptionMonthly } from "./ledger";
 import { currencies, displayDecimal, money, roundRatio } from "./money";
 
 const tabs = {
@@ -227,7 +227,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) =>
     (!recurringState || payload.state === recurringState)
     && (!recurringDirection || (payload.type ?? "expense") === recurringDirection)
-    && [payload.title, ...(payload.participants ?? [])].some(value => value.toLocaleLowerCase().includes(recurringQuery.trim().toLocaleLowerCase()))) : [];
+    && [payload.title, ...planPeople(payload)].some(value => value.toLocaleLowerCase().includes(recurringQuery.trim().toLocaleLowerCase()))) : [];
   const settlement = subscriptions.find(row => row.id === settlementId);
   const budgets = financeRows(records, "budget").filter(row => row.payload.month === month);
   const goals = financeRows(records, "goal");
@@ -329,7 +329,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   let planned = BigInt(0);
   const withheld = new Set([...totals.missing, ...(isCurrentMonth || tab === "account" || tab === "debt" ? current.missing : [])]);
   for (const {payload} of upcoming.filter(row => (!row.payload.type || row.payload.type === "expense"))) {
-    const converted = convertFinance(subscriptionMonthly(payload) * BigInt(payload.participants?.length ?? 1), payload.currency, prefs);
+    const converted = convertFinance(subscriptionMonthly(payload), payload.currency, prefs);
     if (converted === null) withheld.add(payload.currency); else planned += converted;
   }
   const analysisMonth = today.slice(0, 7) + "-01";
@@ -459,7 +459,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <div key={label} className="min-w-0 p-2 sm:p-3"><dt className="text-sm">{label}</dt><dd className="break-words font-semibold tabular-nums">{write(amount)}</dd></div>)}
       </dl>
       {(totals.advanceOutflow>BigInt(0)||totals.reimbursements>BigInt(0))&&<p className="text-sm">
-        已確認代墊 {write(totals.advanceOutflow)} · 已收返還款 {write(totals.reimbursements)}
+        已入帳收支淨額 {write(totals.cashIn-totals.cashOut)} · 已確認代墊 {write(totals.advanceOutflow)} · 已收返還款 {write(totals.reimbursements)}
       </p>}
       {totals.income > BigInt(0) && <p className="text-sm">所選月份儲蓄率 {hide ? "••••" :
         displayDecimal(roundRatio((totals.income - totals.expense) * BigInt(10000), totals.income), 2) + "%"}</p>}
@@ -682,8 +682,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </select>
       </div>
       {recurringMatches.length ? <ul className="space-y-2">{recurringMatches.map(row=>{
-       const {payload}=row, terms=recurringTerms(payload,payload.next);
+       const {payload}=row, terms=recurringTerms(payload,payload.participants?.length ? today : payload.next);
        const advance=linkedAdvanceSummary(row,records,today);
+       const summary=recurringDetail===row.id && payload.participants?.length ? planSettlementSummary(row,records,today) : undefined;
        return <li key={row.id} className={surface}>
         <details className="space-y-2" open={recurringDetail===row.id} onToggle={event=>{
           if(event.target!==event.currentTarget)return;
@@ -691,16 +692,24 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           else setRecurringDetail(current=>current===row.id?"":current);
         }}>
         <summary className="min-h-11 cursor-pointer break-words"><strong>{payload.icon} {terms.title}</strong>
-          <span className="block text-sm">{status[payload.state]} ・{recurringType[terms.type??"expense"]} ・{recurringCycle[payload.cycle]} ・{write(BigInt(terms.amount),terms.currency)}{payload.participants?.length ? "／人 ・起始日 " + payload.next : payload.state==="active" ? " ・下次 " + payload.next : ""}</span></summary>
+          <span className="block text-sm">{status[payload.state]} ・{recurringType[terms.type??"expense"]} ・{recurringCycle[payload.cycle]} ・{write(terms.memberAmounts ? Object.values(terms.memberAmounts).reduce((sum, value) => sum + BigInt(value), BigInt(0)) : BigInt(terms.amount),terms.currency)}{payload.participants?.length ? (terms.memberAmounts ? " 合計 ・起始日 " : "／人 ・起始日 ") + payload.next : payload.state==="active" ? " ・下次 " + payload.next : ""}</span></summary>
         <button type="button" className={control} onClick={()=>edit(row)}>編輯方案</button>
         {advance ? <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {([["實際淨流出",advance.netOutflow],["方案個人負擔",advance.personal],["已收返還款",advance.received],["待收款",advance.outstanding]] as const)
             .map(([label,amount]) => <div key={label}><dt>{label}</dt><dd>{write(amount,payload.currency)}</dd></div>)}
-        </dl> : payload.originalExpense && <p className="text-sm opacity-75">原始支出與個人負擔的期別對應待確認。</p>}
+        </dl> : (payload.originalExpense || terms.split && !terms.split.payer && !Object.values(payload.expenseByPeriod ?? {}).some(Boolean)) && <p className="text-sm opacity-75">原始支出與個人負擔的期別對應待確認。</p>}
         {row.payload.participants?.length ? <>
+          {summary && <dl className="grid grid-cols-2 gap-2">
+            {([[payload.type==="income" ? "實際收款" : "實際付款",summary.cash],
+              [payload.type==="income" ? "到期應收餘額" : "到期應付餘額",summary.outstanding],
+              ["其中提前結算未到期款項",summary.prepaid],["共同款項本人累計負擔",summary.ownCost]] as const)
+              .map(([label,value]) => value === undefined ? null : <div key={label}><dt>{label}</dt><dd>{write(value,payload.currency)}</dd></div>)}
+          </dl>}
           <h4 className="font-semibold">待結算{terms.type === "income" ? "應收" : "應付"}</h4>
           {recurringDetail===row.id && <RecurringMemberDetails row={row} records={records} today={today} hide={hide}/>}
           <button type="button" className={control} onClick={() => setSettlementId(row.id)}>結算</button>
+          <button type="button" className={control} onClick={() => setEditor({kind:"subscription",row,occurrence:currentPlanPeriod(payload,today)})}>
+            調整當期或未來條件</button>
           <details><summary>調整尚未結算的期數</summary>
             {pendingSettlementDates(row, records, today).map(date =>
               <button key={date} type="button" className={control} onClick={() => setEditor({ kind: "subscription", row, occurrence: date })}>{date}</button>)}

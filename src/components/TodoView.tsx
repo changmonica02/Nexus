@@ -9,7 +9,7 @@ import {exerciseAutomationSources,shared,type HealthRecord} from "../features/li
 import {taskHealthProgress,type TaskHealthKind} from "../features/life/health/taskProgress";
 import {healthEvents} from "../features/life/health/summary";
 import SettlementDialog from "../features/life/finance/SettlementDialog";
-import { settlementPeriods } from "../features/life/finance/settlement";
+import { planPeople, settlementPeriods } from "../features/life/finance/settlement";
 import { money } from "../features/life/finance/money";
 import { recurringTerms } from "../features/life/finance/ledger";
 import FinanceWorkspace,{type FinanceTab} from '../features/life/finance/FinanceWorkspace';
@@ -344,7 +344,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   const day=localDateInput(new Date(item.date));
   if(series?.kind!=='subscription')return null;
   if(series.payload.participants?.length){
-   const participants=series.payload.participants.flatMap(person=>{
+   const participants=planPeople(series.payload).flatMap(person=>{
     const period=settlementPeriods(series,finances,todayInput,person).find(period=>period.date===day);
     return period?[{person,remaining:period.remaining}]:[];
    });

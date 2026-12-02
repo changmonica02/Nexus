@@ -1,11 +1,17 @@
+import { sharedAmounts } from "./sharedAmounts";
 import { recurringTerms, subscriptionNext } from "./ledger";
 import { financeDate, financeRows, type FinanceRecord } from "./model";
+
+export function planPeople(series: FinanceRecord<"subscription">["payload"]) {
+  return [...new Set([...(series.participants ?? []), ...Object.values(series.versions ?? {}).flatMap(terms => terms.participants ?? []),
+    ...Object.values(series.overrides ?? {}).flatMap(terms => terms.participants ?? [])])];
+}
 
 export function memberPeriods(
   row: FinanceRecord<"subscription">, records: FinanceRecord[], through: string, person: string,
 ) {
   const series = row.payload;
-  if (!series.participants?.includes(person)) return [];
+
   const paid = new Map<string, bigint>();
   for (const { payload } of financeRows(records, "transaction")) {
     if (!payload.source.startsWith(row.id + "|settlement|") || payload.settlement?.person !== person) continue;
@@ -18,7 +24,9 @@ export function memberPeriods(
   const periods = [];
   for (let date = series.next; financeDate(date) && date <= cutoff && (!series.until || date <= series.until); date = subscriptionNext({ ...series, next: date })) {
     if (skipped.has(date)) continue;
-    const amount = BigInt(recurringTerms(series, date).amount);
+    const terms = recurringTerms(series,date);
+    if (!(terms.participants ?? series.participants)?.includes(person)) continue;
+    const amount = BigInt(terms.memberAmounts?.[person] ?? terms.amount);
     const settled = paid.get(date) ?? BigInt(0);
     periods.push({ date, amount, settled, remaining: amount > settled ? amount - settled : BigInt(0) });
   }
@@ -31,7 +39,7 @@ export function settlementPeriods(row: FinanceRecord<"subscription">, records: F
 }
 
 export function pendingSettlementDates(row: FinanceRecord<"subscription">, records: FinanceRecord[], through: string) {
-  return [...new Set(row.payload.participants?.flatMap(person =>
+  return [...new Set(planPeople(row.payload).flatMap(person =>
     settlementPeriods(row, records, through, person).map(period => period.date)) ?? [])].sort();
 }
 
@@ -47,4 +55,29 @@ export function allocateSettlement(periods: ReturnType<typeof settlementPeriods>
   }
   if (!allocations.length || remaining !== BigInt(0)) throw Error("結算金額須大於零，且不得超過所選期數的未結算金額");
   return allocations;
+}
+
+// All totals are in the plan currency. Cash follows the payment date and debt follows the due date.
+export function planSettlementSummary(row: FinanceRecord<"subscription">, records: FinanceRecord[], asOf: string) {
+  const series = row.payload;
+  const receipts = financeRows(records,"transaction").filter(item => item.payload.settlement &&
+    item.payload.date <= asOf && item.payload.source.startsWith(row.id + "|settlement|"));
+  let cash = BigInt(0), prepaid = BigInt(0), outstanding = BigInt(0), ownCost = BigInt(0);
+  for (const {payload} of receipts) {
+    cash += BigInt(payload.amount);
+    for (const part of payload.settlement!.allocations) if (part.date > asOf) prepaid += BigInt(part.amount);
+  }
+  const dates = new Set<string>();
+  for (const person of planPeople(series)) for (const period of memberPeriods(row,receipts,asOf,person)) {
+    outstanding += period.remaining;
+    dates.add(period.date);
+  }
+  let shared = false;
+  for (const date of dates) {
+    const {split} = recurringTerms(series,date);
+    if (!split) continue;
+    shared = true;
+    ownCost += sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt))[0];
+  }
+  return {cash,prepaid,outstanding,ownCost:shared ? ownCost : undefined};
 }
