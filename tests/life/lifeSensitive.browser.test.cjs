@@ -46,7 +46,13 @@ test("sensitive health and list templates use the existing workspace", { timeout
     await page.clock.setFixedTime(new Date(2026, 10, 15, 12));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await navigateLife(page, "健康管理");
-    const nav = name => page.getByRole("navigation",{name:"健康功能"}).getByRole("button",{name,exact:true}).click();
+    const nav = async name => {
+      const main=page.getByRole("navigation",{name:"健康功能"});
+      if(["身體","活動與休息","照護"].includes(name)){
+        await main.getByRole("button",{name:"紀錄",exact:true}).click();
+        await page.getByRole("navigation",{name:"健康紀錄分類"}).getByRole("button",{name,exact:true}).click();
+      }else await main.getByRole("button",{name:name==="總覽"?"今日":name,exact:true}).click();
+    };
     const enter = async (name, fill) => {
       if(name!=="新增服用紀錄")await page.getByRole("button",{name:"新增",exact:true}).click();
       await page.getByRole("button",{name,exact:true}).first().click();

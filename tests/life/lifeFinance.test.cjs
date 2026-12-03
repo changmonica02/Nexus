@@ -201,14 +201,20 @@ test("cumulative settlement allocates across periods and rejects stale concurren
   const adjusted = financeRows(await repo.readFinance(), "subscription")[0];
   assert.equal(financeTotals(await repo.readFinance(), "2026-01-01", "2026-03-31").net, 100n);
   const dates = ["2026-01-31", "2026-02-28"];
+  await repo.saveFinance({ ...account("settlement-wallet", "wallet", "TWD", "0"), workspace_owner_id: settlementOwner });
+  await repo.saveFinance({ ...account("settlement-usd", "bank", "USD", "0"), workspace_owner_id: settlementOwner });
+  await assert.rejects(repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n, {account:"settlement-usd"}), /幣別相同/);
+  const options = {account:"settlement-wallet", notes:"兩期一起支付"};
   const outcomes = await Promise.allSettled([
-   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n),
-   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n),
+   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n, options),
+   repo.settleRecurringFinance(adjusted, "甲", dates, "2026-03-31", 150n, options),
   ]);
   assert.equal(outcomes.filter(outcome => outcome.status === "fulfilled").length, 1);
   const records = await repo.readFinance();
   const latest = financeRows(records, "subscription")[0];
   const entry = financeRows(records, "transaction").find(row => row.payload.settlement);
+  assert.equal(entry.payload.account, "settlement-wallet");
+  assert.equal(entry.payload.notes, options.notes);
   assert.deepEqual(entry.payload.settlement.allocations, [{ date: dates[0], amount: "120" }, { date: dates[1], amount: "30" }]);
   assert.deepEqual(settlementPeriods(latest, records, dates[1], "甲"), [{ date: dates[1], remaining: 70n }]);
   assert.equal(settlementPeriods(latest, records, dates[1], "乙")[0].remaining, 120n);
@@ -217,5 +223,95 @@ test("cumulative settlement allocates across periods and rejects stale concurren
   assert.equal(totals.expense, 750n);
   assert.equal(totals.net, 250n);
   await assert.rejects(repo.settleRecurringFinance(latest, "甲", dates, "2026-03-31", 71n), /未結算金額/);
+  await repo.reverseRecurringSettlement(latest, entry);
+  const reversed=await repo.readFinance();
+  assert.equal(financeRows(reversed,"transaction").some(row=>row.id===entry.id),false);
+  assert.equal(financeTotals(reversed,dates[0],dates[1]).balances.get("settlement-wallet"),0n);
+  assert.deepEqual(settlementPeriods(latest,reversed,dates[1],"甲"),[{date:dates[0],remaining:120n},{date:dates[1],remaining:100n}]);
+  await assert.rejects(repo.reverseRecurringSettlement(latest,entry));
+
+  const restored = financeRows(reversed, "subscription")[0];
+  const payments = ["甲","乙"].map(person => ({person, dates, amount: 220n}));
+  await assert.rejects(repo.settleRecurringBatch(restored, [payments[0], {...payments[1], amount: 221n}], dates[1]));
+  assert.equal(financeRows(await repo.readFinance(), "transaction").filter(row => row.payload.settlement).length, 0);
+  await repo.settleRecurringBatch(restored, payments, dates[1]);
+  await assert.rejects(repo.settleRecurringBatch(restored, payments, dates[1]));
+  const receipts = financeRows(await repo.readFinance(), "transaction").filter(row => row.payload.settlement);
+  assert.deepEqual(receipts.map(row => row.payload.settlement.person).sort(), ["乙","甲"].sort());
+  for (const receipt of receipts) assert.deepEqual(receipt.payload.settlement.allocations,
+    [{date: dates[0], amount: "120"}, {date: dates[1], amount: "100"}]);
+
  } finally { await db.close(); }
+});
+
+test("linked single-period advance distinguishes cash flow, personal share and unpaid returns", () => {
+ const {linkedAdvanceSummary}=require("../../src/features/life/finance/ledger.ts");
+ const day="2026-01-31";
+ const subscription=financeRow(owner,"subscription",{...common,type:"income",amount:"75",currency:"TWD",cycle:"month",
+  interval:1,anchorDay:31,next:day,until:day,account:"bank",category:"",state:"active",trial:"",url:"",icon:"",
+  originalExpense:"advance",participants:["甲","乙","丙"]},"shared");
+ const refund=transaction("refund","income","bank","75");
+ refund.payload.source="shared|settlement|refund";
+ refund.payload.settlement={person:"甲",originalExpense:"advance",allocations:[{date:day,amount:"75"}]};
+ const records=[account("bank","bank","TWD","1000"),transaction("advance","expense","bank","300"),subscription,refund];
+ assert.deepEqual(linkedAdvanceSummary(subscription,records,day),{
+  paid:300n,netOutflow:225n,personal:75n,received:75n,outstanding:150n,
+ });
+ const totals=financeTotals(records,day,day);
+ assert.equal(totals.income,0n);
+ assert.equal(totals.expense,75n);
+ assert.equal(totals.advanceOutflow,300n);
+ assert.equal(totals.reimbursements,75n);
+ assert.equal(totals.balances.get("bank"),775n);
+ assert.equal(linkedAdvanceSummary({...subscription,payload:{...subscription.payload,until:undefined}},records,day),null);
+});
+
+test("shared splits conserve minor units and use persisted order for tied remainders", () => {
+ const {sharedAmounts} = require("../../src/features/life/finance/sharedAmounts.ts");
+ assert.deepEqual(sharedAmounts(301n,"equal",[1n,1n,1n,1n]),[76n,75n,75n,75n]);
+ assert.deepEqual(sharedAmounts(10n,"ratio",[1n,2n,3n]),[2n,3n,5n]);
+ for (const method of ["fixed","custom"]) {
+  assert.deepEqual(sharedAmounts(450n,method,[100n,150n,200n]),[100n,150n,200n]);
+  assert.throws(() => sharedAmounts(449n,method,[100n,150n,200n]));
+ }
+});
+
+test("renames, exits and later rejoining retain amounts and allocations by period inside each plan", () => {
+ const {memberPeriods}=require("../../src/features/life/finance/settlement.ts");
+ const {validateFinance}=require("../../src/features/life/finance/model.ts");
+ const base={...common,account:"bank",currency:"JPY",category:"",amount:"100",type:"income",participants:["甲"]};
+ const payload={...base,next:"2026-01-01",cycle:"month",anchorDay:1,interval:1,state:"active",trial:"",icon:"",url:"",
+  versions:{"2026-02-01":{...base,participants:["乙"],memberAmounts:{"乙":"150"}},
+            "2026-03-01":{...base,participants:["甲"],memberAmounts:{"甲":"200"}}}};
+ const row=financeRow(owner,"subscription",payload,"local-plan");
+ const paid=transaction("receipt","income","bank","30");
+ paid.payload.source="local-plan|settlement|receipt"; paid.payload.settlement={person:"甲",allocations:[{date:"2026-01-01",amount:"30"}]};
+ const through="2026-03-01";
+ assert.deepEqual(memberPeriods(row,[paid],through,"甲").map(p=>p.remaining),[70n,200n]);
+ assert.deepEqual(memberPeriods(row,[paid],through,"乙").map(p=>p.remaining),[150n]);
+ assert.deepEqual(memberPeriods({...row,id:"other-plan"},[paid],through,"甲").map(p=>p.remaining),[100n,200n]);
+ assert.throws(()=>validateFinance({...row,payload:{...payload,participants:["甲"," 甲"]}}));
+});
+
+test("dated common bills distinguish original payments, receipts, obligations and personal shares", () => {
+ const {planSettlementSummary}=require("../../src/features/life/finance/settlement.ts");
+ const base={...common,type:"income",currency:"JPY",category:"",amount:"0",account:"bank",participants:["甲","乙","丙"],
+  memberAmounts:{"甲":"75","乙":"75","丙":"75"},split:{method:"equal",total:"300",inputs:["1","1","1","1"]}};
+ const plan=financeRow(owner,"subscription",{...base,next:"2026-01-01",cycle:"month",anchorDay:1,interval:1,state:"active",trial:"",icon:"",url:"",
+  expenseByPeriod:{"2026-01-01":"dinner","2026-02-01":"lunch"},
+  versions:{"2026-02-01":{...base,split:{method:"fixed",total:"400",inputs:["90","100","110","100"]},memberAmounts:{"甲":"100","乙":"110","丙":"100"}}}},"plan");
+ const one=transaction("dinner","expense","bank","300"), two=transaction("lunch","expense","bank","400");
+ one.payload.date="2026-01-01"; two.payload.date="2026-02-01";
+ const receipt=transaction("receipt","income","bank","75");
+ receipt.payload.source="plan|settlement|r"; receipt.payload.settlement={person:"甲",originalExpense:"dinner",allocations:[{date:"2026-01-01",amount:"75"}]};
+ const rows=[account("bank","bank","JPY","1000"),financeRow(owner,"preferences",{currency:"JPY",rates:{},categories:[]},preferencesId(owner)),plan,one,two,receipt];
+ const jan=financeTotals(rows,"2026-01-01","2026-01-31");
+ assert.deepEqual([jan.cashOut-jan.cashIn,jan.expense,jan.income,jan.reimbursements],[225n,75n,0n,75n]);
+ assert.deepEqual(planSettlementSummary(plan,rows,"2026-01-31"),{outstanding:150n,ownCost:75n,cash:75n,prepaid:0n});
+ const feb=financeTotals(rows,"2026-02-01","2026-02-28");
+ assert.equal(feb.expense,90n);
+ assert.equal(planSettlementSummary(plan,rows,"2026-02-28").outstanding,460n);
+ const unlinked={...receipt,payload:{...receipt.payload,settlement:{person:"甲",allocations:receipt.payload.settlement.allocations}}};
+ const unverified=financeTotals([rows[0],rows[1],plan,unlinked],"2026-01-01","2026-01-31");
+ assert.deepEqual([unverified.income,unverified.advanceOutflow,unverified.reimbursements],[0n,0n,75n]);
 });

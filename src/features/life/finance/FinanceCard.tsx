@@ -2,8 +2,9 @@ import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { Card } from "../dashboard/model";
 import { financeRows, type FinanceRecord } from "./model";
-import { convertFinance, financeTotals, goalProgress, hasHistoricalNet, subscriptionMonthly } from "./ledger";
+import { convertFinance, financeTotals, goalProgress, hasHistoricalNet, recurringTerms, subscriptionMonthly } from "./ledger";
 import { money } from "./money";
+import { pendingSettlementDates } from "./settlement";
 
 export default function FinanceCard({ card, records, anchor, hideAmounts }: { card: Card; records: FinanceRecord[]; anchor: Date; hideAmounts?: boolean }) {
   const date=localDateInput(anchor), month=date.slice(0,7);
@@ -37,9 +38,19 @@ export default function FinanceCard({ card, records, anchor, hideAmounts }: { ca
       title=budgets.length?budgets.length+" 項預算":"尚無預算";break;
     }
     case "financeUpcoming": {
-      const upcoming=subscriptions.filter(row=>card.period==="all"||row.payload.next>=start&&row.payload.next<=end);
-      title=upcoming.length+" 項預定交易";
-      items=upcoming.map(({payload:p})=>p.next+" ・"+p.title+" ・"+actual(BigInt(p.amount),p.currency));break;
+      const today=localDateInput(new Date());
+      const pending=financeRows(records,"subscription").flatMap(row=>{
+        const { payload }=row;
+        const dates=payload.participants?.length ? pendingSettlementDates(row,records,today)
+          : payload.state==="active"&&(!payload.until||payload.next<=payload.until)?[payload.next]:[];
+        return dates.filter(day=>card.period==="all"||day>=start&&day<=end).map(day=>{
+          const terms=recurringTerms(payload,day);
+          const status=payload.participants?.length?"待結算":day<=today?"待確認":"預計";
+          return {day,label:day+" ・"+status+" ・"+terms.title};
+        });
+      }).sort((a,b)=>a.day.localeCompare(b.day));
+      title=pending.length?pending.length+" 筆週期款項":"這段期間沒有待處理款項";
+      items=pending.map(row=>row.label);break;
     }
     case "financeRecurring": {
       let sum=BigInt(0);

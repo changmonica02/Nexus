@@ -1,3 +1,4 @@
+import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { accountKinds, financeRows, isTransfer, tradeAmount, transactionKinds, type FinanceKind, type FinanceRecord } from "./model";
 import { currencies, currencyDigits, decimalText, decimalUnits, minorUnits } from "./money";
@@ -26,7 +27,7 @@ export function initialDraft(kind: EditableKind, base: string, anchor: Date): Dr
     type: { account: "cash", transaction: "expense", subscription: "expense", asset: "liability", instrument: "stock", trade: "buy" }[kind as "account"] ?? "",
     account: "", target: "", targetAmount: "", interest: "0", category: "", attachment: "", source: "",
     cycle: "month", interval: "1", anchorDay: date.slice(8, 10), next: date, state: "active", trial: "", url: "", until: "",
-    participants: "", originalExpense: "", series: "", progress: "manual", opened: date, priceDate: date, goal: "", instrument: "", quantity: "", price: "", fee: "0",
+    participants: "", allocation: "", originalExpense: "", series: "", progress: "manual", opened: date, priceDate: date, goal: "", instrument: "", quantity: "", price: "", fee: "0",
   };
 }
 
@@ -56,8 +57,14 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
     case "estimate": return [title,field("date","預估日期","date",true),currencyField(),moneyField("amount","預估金額",unit),classification,note];
     case "budget": return [title, field("month", "預算月份", "month", true), classification, currencyField(), moneyField("amount", "預算金額", unit), note];
     case "subscription": return [title, select("type", "交易類型", Object.entries(transactionKinds).filter(([key]) => ["expense", "income", "transfer"].includes(key)), true),
-      field("icon", "圖示"), currencyField(), moneyField("amount", "每期金額", unit),
-      ...(draft.type !== "transfer" ? [field("participants", "累計結算對象（以逗號分隔，每人適用同一每期金額）")] : []), select("account", "入帳帳戶", accountOptions, draft.type === "transfer"),
+      field("icon", "圖示"), currencyField(), ...(draft.allocation && draft.participants.trim() && draft.type !== "transfer" ? [] : [moneyField("amount", "每期金額", unit)]),
+      ...(draft.type !== "transfer" ? [field("participants", "累計結算對象（以逗號分隔，可設定個別金額）"),
+        ...(draft.participants.trim() ? [select("allocation","分攤方式",[["","各人相同金額"],["individual","各人獨立金額"],["equal","共同款項・平均"],["ratio","共同款項・比例"],["fixed","共同款項・固定金額"],["custom","共同款項・自訂金額"]])] : []),
+        ...(draft.participants.trim() && draft.allocation && draft.allocation !== "individual" ? [moneyField("sharedTotal","共同總額",unit),
+          ...(draft.type === "expense" ? [select("payer","代墊成員",[["","請選擇"],...draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean).map((name):[string,string] => [name,name])],true)] : []),
+          ...(draft.allocation === "equal" ? [] : [draft.allocation === "ratio" ? field("selfShare","本人比例",undefined,true) : moneyField("selfShare","本人負擔",unit)])] : []),
+        ...(draft.allocation && draft.allocation !== "equal" ? [...new Set(draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean))]
+          .map(name => draft.allocation === "ratio" ? field("member:" + name,name + " 比例",undefined,true) : moneyField("member:" + name,name + " 每期金額",unit)) : [])] : []), select("account", "入帳帳戶", accountOptions, draft.type === "transfer"),
       ...(draft.type === "transfer" ? [select("target", "轉入帳戶", accountOptions, true),
         ...(unit === target?.currency ? [] : [moneyField("targetAmount", "轉入金額", target?.currency ?? unit)])] : []),
       ...(draft.participants.trim() && draft.type !== "transfer" ? [select("originalExpense", "關聯原始支出（選填）", [none,
@@ -98,6 +105,12 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
   if (row.kind === "subscription") draft.participants = row.payload.participants?.join("、") ?? "";
+  if (row.kind === "subscription" && row.payload.memberAmounts) {
+    const split = row.payload.split;
+    draft.allocation = split?.method ?? "individual";
+    if (split) {draft.sharedTotal = split.total; draft.payer = split.payer ?? ""; draft.selfShare = split.inputs[0];}
+    row.payload.participants?.forEach((name,index) => {draft["member:" + name] = split?.inputs[index+1] ?? row.payload.memberAmounts![name];});
+  }
   if (row.kind === "trade") draft.amount = tradeAmount(row.payload).toString();
   if (row.kind==="instrument"&&row.payload.prices) draft.priceDate=Object.keys(row.payload.prices).sort().at(-1)??draft.priceDate;
   for (const item of fieldsFor(row.kind, draft, records, categories, true)) {
@@ -128,6 +141,27 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
   if (kind === "subscription") {
     delete out.participants;
     const participants = (draft.type === "transfer" ? "" : draft.participants).split(/[,，、]/).map(name => name.trim()).filter(Boolean);
+    delete out.allocation;
+    if (participants.length && draft.allocation) {
+      let shares = participants.map(name => String(out["member:" + name]));
+      if (draft.allocation !== "individual") {
+        const method = draft.allocation as SplitMethod;
+        const inputs = method === "equal" ? participants.map(() => "1").concat("1") : [String(out.selfShare), ...shares];
+        if (!inputs.every(value => /^[0-9]{1,24}$/.test(value))) throw Error("請確認整數比例及金額");
+        const total = String(out.sharedTotal);
+        const amounts = sharedAmounts(BigInt(total),method,inputs.map(BigInt));
+        const payer = draft.type === "expense" ? draft.payer : "";
+        if (draft.type === "expense" && !participants.includes(payer)) throw Error("請選擇代墊成員");
+        shares = participants.map((name,index) => String(payer ? (payer === name ? amounts[0] : BigInt(0)) : amounts[index+1]));
+        Object.assign(out,{split:{method,total,inputs,...(payer ? {payer} : {})}});
+
+      }
+      Object.assign(out,{memberAmounts:Object.fromEntries(participants.map((name,i) => [name,shares[i]])),amount:"0"});
+      for (const name of participants) delete out["member:" + name];
+    }
+    delete out.payer;
+    delete out.selfShare;
+    delete out.sharedTotal;
     if (participants.length) Object.assign(out, { participants, ...(out.state !== "active" ? { accrualPausedAt: localDateInput(new Date()) } : {}) });
   }
   if (kind === "asset") Object.assign(out, { type: "liability", series: draft.series });

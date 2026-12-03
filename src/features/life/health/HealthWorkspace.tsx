@@ -22,9 +22,10 @@ const overviewLabels={body:"身體",meal:"飲食",water:"飲水",exercise:"運�
 type OverviewBlock=keyof typeof overviewLabels;
 const localDay=(day:string)=>new Date(day+"T12:00:00").toLocaleDateString("zh-TW",{year:"numeric",month:"numeric",day:"numeric",weekday:"short"});
 const sections = {
- overview:"總覽", body:"身體", diet:"飲食", activity:"活動與休息", medication:"照護", analysis:"分析",
+ overview:"今日", body:"身體", diet:"飲食", activity:"活動與休息", medication:"照護", analysis:"分析",
 } as const;
 type HealthSection = keyof typeof sections;
+const recordSections = ["body","activity","medication"] as const;
 const legacySections = {
  cycle:"body", foods:"diet", exercise:"activity", sleep:"activity", care:"medication", goal:"analysis", goals:"analysis", settings:"privacy",
 } as const;
@@ -351,6 +352,7 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
   return focusRow;
  });
  const [error,setError]=useState(""),[busy,setBusy]=useState(false),[trend,setTrend]=useState("weight");
+ const [recentTrends,setRecentTrends]=useState<string[]>([]);
  const [foodLibrary,setFoodLibrary]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("health")==="foods");
  const [requestedActivityView,setActivityView]=useState<"all"|"exercise"|"sleep">(()=>{
   const key=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("health"):null;
@@ -364,11 +366,25 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const availableMeasurements=measurements.filter(selectable);
  const overviewMeasurements=availableMeasurements.filter(item=>item.overview);
  const analysisGroups:Record<string,string>={body:"身體",nutrition:"營養",water:"飲水",activity:"活動",sleep:"睡眠",care:"照護",physiology:"生理紀錄"};
- const analysisMetrics:Record<string,string[]>={body:measurements.map(item=>item.id),nutrition:Object.keys(nutrition),water:["water"],activity:["steps","minutes","sessions","distance","lift","trainingVolume","activityDistance","activityKcal"],sleep:["sleep","quality"],care:["care"]};
+ const analysisMetrics:Record<string,string[]>={body:availableMeasurements.map(item=>item.id),nutrition:Object.keys(nutrition),water:["water"],activity:["steps","minutes","sessions","distance","lift","trainingVolume","activityDistance","activityKcal"],sleep:["sleep","quality"],care:["care"]};
+ const analysisLabel=(key:string)=>{
+  const measurement=measurements.find(item=>item.id===key);
+  return measurement?measurementLabel(measurement):metrics[key as keyof typeof metrics]??
+   ({distance:"運動距離（km）",lift:"運動重量（kg）",quality:"睡眠品質（1–5）",steps:"步數",trainingVolume:"訓練量（kg × 次）",
+    activityDistance:"活動距離（km）",activityKcal:"活動消耗（kcal）"}[key]??key);
+ };
+ const chooseMetric=(key:string)=>{
+  setTrend(key);
+  setAnalysisView(Object.keys(analysisMetrics).find(group=>analysisMetrics[group].includes(key))??"body");
+  setRecentTrends(current=>[key,...current.filter(item=>item!==key)].slice(0,5));
+ };
  const analysisGroup=(key:string):Group=>key==="nutrition"||key==="water"?"diet":key==="activity"?"exercise":key==="care"?"medication":key==="physiology"?"cycle":key as Group;
  const selectedAnalysis=enabled(analysisGroup(analysisView))?analysisView:Object.keys(analysisGroups).find(key=>enabled(analysisGroup(key)))??"";
  const analysisMetric=analysisMetrics[selectedAnalysis]?.includes(trend)?trend:analysisMetrics[selectedAnalysis]?.[0]??"";
  const active=tab==="privacy"||!sectionGroups[tab]||sectionGroups[tab].some(enabled)?tab:"overview";
+ const availableRecords=recordSections.filter(key=>sectionGroups[key]?.some(enabled));
+ const isRecordSection=availableRecords.some(key=>key===active);
+ const [lastRecord,setLastRecord]=useState<HealthSection>("body");
  const bodyView=requestedBodyView==="physiology"?(enabled("cycle")?"physiology":"metrics"):enabled("body")?requestedBodyView:"physiology";
  const activityView=requestedActivityView==="exercise"&&!enabled("exercise")||requestedActivityView==="sleep"&&!enabled("sleep")?"all":requestedActivityView;
  useEffect(()=>{
@@ -553,6 +569,10 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
   active==="activity"?activityView==="sleep"?["sleep"]:activityView==="exercise"?["exercise"]:["exercise","sleep"]:
   active==="medication"?careView==="history"?[]:["medication"]:[];
  const showDay=active==="overview"||active==="diet"&&!foodLibrary||active==="activity"||active==="medication"&&careView==="today"||active==="body"&&bodyView==="history"||active==="analysis";
+ const chooseSection=(key:HealthSection)=>{
+  if(recordSections.some(section=>section===key))setLastRecord(key);
+  setQuery("");setFoodLibrary(false);setMealHistory(false);setHistoryLimit(30);setTab(key);
+ };
  const pickerDay=active==="analysis"?analysisDay:day;
  const pickDay=active==="analysis"?setAnalysisDay:setDay;
  return <section className="min-w-0 space-y-3" aria-label="健康管理">
@@ -581,9 +601,17 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
     onClick={()=>active==="privacy"?setTab(settingsReturn):manage("privacy")}><Settings size={17}/></button>
   </header>
   <nav ref={navigation} aria-label="健康功能" className="flex gap-1 overflow-x-auto rounded-xl bg-[var(--color-panel-bg)] p-1">
-   {(Object.keys(sections) as HealthSection[]).filter(key=>!sectionGroups[key]||sectionGroups[key].some(enabled)).map(key=>
-    <button key={key} type="button" aria-pressed={active===key} className={"min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm "+(active===key?"bg-zinc-500/15 font-semibold":"")}
-     onClick={()=>{setQuery("");setFoodLibrary(false);setMealHistory(false);setHistoryLimit(30);setTab(key);}}>{sections[key]}</button>)}</nav>
+   {(["overview","diet","records","analysis"] as const).map(key=>{
+    const target=key==="records"?availableRecords.find(section=>section===lastRecord)??availableRecords[0]:key;
+    if(!target||sectionGroups[target]&&!sectionGroups[target].some(enabled))return null;
+    const selected=key==="records"?isRecordSection:active===key;
+    return <button key={key} type="button" aria-pressed={selected} className={"min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm "+(selected?"bg-zinc-500/15 font-semibold":"")}
+     onClick={()=>chooseSection(target)}>{key==="records"?"紀錄":sections[key]}</button>;
+   })}</nav>
+  {isRecordSection&&<nav aria-label="健康紀錄分類" className="flex flex-wrap gap-1">
+   {availableRecords.map(key=><button key={key} type="button" className={control} aria-pressed={active===key}
+    onClick={()=>chooseSection(key)}>{sections[key]}</button>)}
+  </nav>}
   {error&&<p role="alert">{error}</p>}
   {active==="overview"&&<>
    <div className="grid items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -660,8 +688,14 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
      })}
     </section>;
    })():<section className={surface+" space-y-3"}>
-    <label>趨勢指標<select className={control} value={analysisMetric} onChange={event=>{const key=event.target.value;setTrend(key);setAnalysisView(Object.keys(analysisMetrics).find(group=>analysisMetrics[group].includes(key))??"body");}}>
-     {Object.entries(analysisMetrics).filter(([group])=>enabled(analysisGroup(group))).map(([group,keys])=><optgroup key={group} label={analysisGroups[group]}>{keys.map(key=><option key={key} value={key}>{measurements.find(item=>item.id===key)?measurementLabel(measurements.find(item=>item.id===key)!):metrics[key as keyof typeof metrics]??({distance:"運動距離（km）",lift:"運動重量（kg）",quality:"睡眠品質（1–5）",steps:"步數",trainingVolume:"訓練量（kg × 次）",activityDistance:"活動距離（km）",activityKcal:"活動消耗（kcal）"}[key])}</option>)}</optgroup>)}
+    <label>趨勢指標<select className={control} value={analysisMetric} onChange={event=>chooseMetric(event.target.value)}>
+     {recentTrends.some(key=>Object.entries(analysisMetrics).some(([group,keys])=>enabled(analysisGroup(group))&&keys.includes(key)))&&
+      <optgroup label="近期選取">{recentTrends.filter(key=>Object.entries(analysisMetrics).some(([group,keys])=>
+       enabled(analysisGroup(group))&&keys.includes(key))).map(key=><option key={key} value={key}>{analysisLabel(key)}</option>)}</optgroup>}
+     {enabled("body")&&overviewMeasurements.length>0&&<optgroup label="常用身體指標">{overviewMeasurements.map(item=>
+      <option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}</optgroup>}
+     {Object.entries(analysisMetrics).filter(([group])=>enabled(analysisGroup(group))).map(([group,keys])=>
+      <optgroup key={group} label={analysisGroups[group]}>{keys.map(key=><option key={key} value={key}>{analysisLabel(key)}</option>)}</optgroup>)}
     </select></label>
     {selectedAnalysis==="sleep"&&<p>平均睡眠 {value(summary.sleep,"小時")}</p>}
     {selectedAnalysis==="care"&&careLogs.length>0&&(()=>{
@@ -681,9 +715,9 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
     {renderSeries(analysisPoints)}
     {selectedAnalysis==="body"&&<div className="space-y-2 border-t border-[var(--color-border)] pt-2">
      <label>比較指標<select className={control} value={comparisonMetric===analysisMetric?"":comparisonMetric} onChange={event=>setComparisonMetric(event.target.value)}>
-      <option value="">選擇比較指標</option>{measurements.filter(item=>item.id!==analysisMetric).map(item=><option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}
+      <option value="">選擇比較指標</option>{availableMeasurements.filter(item=>item.id!==analysisMetric).map(item=><option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}
      </select></label>
-     {comparisonMetric&&comparisonMetric!==analysisMetric&&renderSeries(series(comparisonMetric),measurementLabel(measurements.find(item=>item.id===comparisonMetric)!))}
+     {comparisonMetric&&comparisonMetric!==analysisMetric&&availableMeasurements.some(item=>item.id===comparisonMetric)&&renderSeries(series(comparisonMetric),measurementLabel(availableMeasurements.find(item=>item.id===comparisonMetric)!))}
     </div>}
    </section>)}
    {enabled("goal")&&<section className="space-y-2"><h3 className="font-semibold">健康目標</h3>
@@ -704,8 +738,9 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
       const row=latestMeasurement(safe,item.id,today);
       const amount=row?num(row.data,item.id):null;
       const unit=row?measurementUnit(row,item):item.unit;
+      if(amount===null)return <div key={item.id}>{element("記錄"+item.name,()=>start("body",{}, {metric:item.id}))}</div>;
       return <div key={item.id} className="min-w-0"><p><span style={{color:item.color}} aria-hidden>{item.icon}</span> {item.name}</p>
-       <p className="font-semibold">{amount===null?"尚無紀錄":amount.toFixed(item.precision??2)+" "+unit}</p>
+       <p className="font-semibold">{amount.toFixed(item.precision??2)+" "+unit}</p>
        {row&&<p className="text-sm">{dayOf(row)} {str(row,"time")}</p>}
        {row&&(()=>{
         const prior=latestMeasurement(safe.filter(record=>record.id!==row.id&&
@@ -715,7 +750,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
        })()}
        <div className="flex flex-wrap gap-1">{element("記錄"+item.name,()=>start("body",{}, {metric:item.id}))}
         {row&&element("紀錄",()=>{setMeasurementFilter(item.id);setBodyView("history");})}
-        {row&&element("趨勢",()=>{setTrend(item.id);setAnalysisView("body");setTab("analysis");})}
+        {row&&element("趨勢",()=>{chooseMetric(item.id);setTab("analysis");})}
         {enabled("goal")&&element("設定目標",()=>{manage("goal");start("goal",{metric:item.id,mode:"exact",baseline:undefined});})}</div>
       </div>;
      })}</div></section>;

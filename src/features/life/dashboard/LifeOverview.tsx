@@ -31,7 +31,7 @@ const iconByModule = { finance: Wallet, health: HeartPulse, calendar: CalendarDa
 const cardWidths = { small: "", medium: "@3xl/life:col-span-2", large: "col-span-full" };
 const itemLimits = { small: 2, medium: 5, large: 10 };
 
-export default function LifeOverview({ dashboard, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openTask, toggleTask }: {
+export default function LifeOverview({ dashboard, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openRecurring, openTask, toggleTask }: {
   dashboard: ReturnType<typeof useLifeDashboard>;
   todos: Page[];
   anchor: Date;
@@ -51,6 +51,7 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
   selectedId?: string;
   onSelectBoard: (id: string) => void;
   openModule: (module: LifeModule, quick?: boolean) => void;
+  openRecurring: () => void;
   openTask: (id: string) => void;
   toggleTask: (id: string, completed: boolean) => void;
 }) {
@@ -193,7 +194,9 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
           if (isFinanceCard(card.type)) return <article key={card.id} className={surface + " " + cardWidths[card.size]} data-size={card.size}>
             <h3 className="mb-2 flex items-center gap-2 font-semibold"><Wallet size={18} aria-hidden="true"/>{card.title.trim() || cardRegistry[card.type].title}</h3>
             <FinanceCard card={card} records={finances} anchor={anchor} hideAmounts={financeHide}/>
-            <button className={control+" mt-3"} type="button" onClick={()=>openModule("finance")}>開啟財務</button>
+            <button className={control+" mt-3"} type="button" onClick={card.type==="financeUpcoming"?openRecurring:()=>openModule("finance")}>
+              {card.type==="financeUpcoming"?"開啟週期款項":"開啟財務"}
+            </button>
           </article>;
           const tasks = card.type === "lists" || card.type === "schedule" || card.type === "milestones" || card.type === "habits" || config.hiddenModules.includes("tasks") ? [] : selectTasks(todos.filter(task=>!task.task_plan), card, anchor, today);
           const schedule = card.type === "schedule" || card.type === "calendar" && card.status === "all"

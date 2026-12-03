@@ -134,7 +134,10 @@ test("life overview edits, persists and restores real-data cards across viewport
     await tracked.getByLabel("名稱", { exact: true }).fill("每日閱讀");
     await tracked.getByRole("button", { name: "儲存任務" }).click();
     await page.getByRole("button",{name:"月檢視",exact:true}).click();
-    await page.locator(".life-day-details").getByRole("button",{name:/每日閱讀/}).click();
+    const dayDetails=page.locator(".life-day-details");
+    const reading=dayDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"每日閱讀"})});
+    await reading.locator("summary").click();
+    await reading.getByRole("button",{name:"編輯",exact:true}).click();
     const execution=page.getByRole("dialog",{name:"週期任務"});
     await execution.getByRole("button", { name: "標記完成", exact: true }).click();
     await execution.getByText(/已完成/).waitFor();
@@ -144,9 +147,9 @@ test("life overview edits, persists and restores real-data cards across viewport
     const calendarTab = page.getByRole("tab", { name: "日曆", exact: true }).count().then(n => n > 0 ? "日曆" : "月曆");
     await selectTab(await calendarTab);
     const calendarPanel = page.locator("#life-content");
-    await page.locator(".life-day-details").getByRole("button", { name: /課程討論會/ }).waitFor();
-    await page.locator(".life-day-details").getByRole("button", { name: /報告日/ }).waitFor();
-    await page.locator(".life-day-details").getByRole("button", { name: /每日閱讀/ }).first().waitFor();
+    await dayDetails.locator("summary").filter({hasText:"課程討論會"}).waitFor();
+    await dayDetails.locator("summary").filter({hasText:"報告日"}).waitFor();
+    await dayDetails.locator("summary").filter({hasText:"每日閱讀"}).first().waitFor();
     await page.getByText("篩選",{exact:true}).click();
     await calendarPanel.getByRole("checkbox", { name: "行程", exact: true }).uncheck();
     await page.keyboard.press("Escape");

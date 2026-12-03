@@ -1129,8 +1129,14 @@ test("cloud settles a recurring batch atomically and rejects stale revisions and
  const a = await device();
  const b = await device();
  try {
-  for (const name of ["20261201020000_life_finance_trade_amount.sql", "20261201030000_life_finance_cumulative_settlements.sql"]) {
+  for (const name of ["20261201020000_life_finance_trade_amount.sql", "20261201030000_life_finance_cumulative_settlements.sql", "20261202010000_life_finance_advance.sql", ...Array(2).fill("20261202020000_life_finance_period_terms.sql")]) {
    await pg.exec(fs.readFileSync("supabase/migrations/" + name, "utf8"));
+  }
+  for (const name of ["period_terms","advance"]) {
+   await pg.exec(fs.readFileSync("supabase/maintenance/rollback_life_finance_" + name + ".sql","utf8"));
+  }
+  for (const name of ["20261202010000_life_finance_advance.sql","20261202020000_life_finance_period_terms.sql"]) {
+   await pg.exec(fs.readFileSync("supabase/migrations/" + name,"utf8"));
   }
   const common = { title: "結算", notes: "" };
   await a.getLifeRepository().saveFinance(financeRow(owner, "account", {
@@ -1157,6 +1163,45 @@ test("cloud settles a recurring batch atomically and rejects stale revisions and
    await tx.exec("update life_finance_records set payload=jsonb_set(payload, '{amount}', '\"60\"') where kind='subscription'");
    await tx.query("select validate_life_finance($1)", [owner]);
   }), /overpaid/i);
+  const repo = a.getLifeRepository();
+  const finance = await repo.readFinance();
+  await repo.reverseRecurringSettlement(finance.find(row => row.id === "cloud-series"), finance.find(row => row.kind === "transaction"));
+  await flushWorkspace(client(pg), a.getWorkspacePersistence(), owner);
+  const reversed = await pg.query("select deleted_at from life_finance_records where kind='transaction'");
+  assert.equal(reversed.rows.length, 1);
+  assert.ok(reversed.rows[0].deleted_at);
+  const current = (await repo.readFinance()).find(row => row.id === "cloud-series");
+  await repo.editRecurringFinance(current,{...current.payload,participants:["乙"],memberAmounts:{"乙":"150"}}, "2026-01-01","later");
+  const revised = (await repo.readFinance()).find(row => row.id === "cloud-series");
+  await assert.rejects(repo.settleRecurringFinance(revised, "乙", ["2026-02-01"], "2026-01-15", 125n));
+  await repo.settleRecurringFinance(revised, "乙", ["2026-02-01"], "2026-01-15", 125n, {advance:true});
+  await flushWorkspace(client(pg), a.getWorkspacePersistence(), owner);
+  const prepaid = await pg.query("select payload from life_finance_records where kind='transaction' and deleted_at is null");
+  assert.equal(prepaid.rows[0].payload.date, "2026-01-15");
+  assert.deepEqual(prepaid.rows[0].payload.settlement.allocations, [{date:"2026-02-01",amount:"125"}]);
+  for (const [path, replacement, expected] of [
+    ["{settlement,person}", "null", /Invalid recurring settlement/i],
+    ["{settlement,allocations,0,date}", JSON.stringify("2026-01-03"), /Invalid recurring settlement period/i],
+  ]) {
+    await assert.rejects(pg.transaction(async tx => {
+      await tx.query("update life_finance_records set payload=jsonb_set(payload,$1::text[],$2::jsonb) where kind='transaction' and deleted_at is null",[path,replacement]);
+      await tx.query("select validate_life_finance($1)",[owner]);
+    }),expected);
+  }
+  const payerTerms={...current.payload,type:"expense",participants:["甲","乙"],memberAmounts:{"甲":"0","乙":"34"},
+    amount:"0",split:{method:"equal",total:"100",inputs:["1","1","1"],payer:"乙"}};
+  await repo.saveFinance(financeRow(owner,"subscription",payerTerms,"shared-other"));
+  await flushWorkspace(client(pg),a.getWorkspacePersistence(),owner);
+  await assert.rejects(pg.transaction(async tx => {
+    await tx.exec("update life_finance_records set payload=jsonb_set(payload,'{memberAmounts,乙}','\"35\"') where id='shared-other'");
+    await tx.query("select validate_life_finance($1)",[owner]);
+  }),/Invalid shared bill allocation/i);
+  for (const migration of ["period_terms","advance"]) {
+    await assert.rejects(pg.exec(fs.readFileSync("supabase/maintenance/rollback_life_finance_"+migration+".sql","utf8")),/require the newer validator/);
+    await pg.exec("rollback");
+  }
+
+
  } finally {
   await a.close();
   await b.close();

@@ -8,9 +8,9 @@ import { convertHabit, makeExecution, sameTaskData, type TaskExecution, type Tas
 import { automationRunId, automationScheduleId, validAutomationAction, type Reminder, type ReminderRule, type AutomationRun, type AutomationRunStatus } from "./reminderModel";
 import { previewFieldConversion } from "./listConfiguration";
 import type { HealthRecord } from "./health/model";
-import { financeRow, financeRows, type FinanceRecord } from "./finance/model";
+import { financeDate, financeRow, financeRows, type FinanceRecord } from "./finance/model";
 import { minorUnits } from "./finance/money";
-import { allocateSettlement, settlementPeriods } from "./finance/settlement";
+import { planPeople, allocateSettlement, settlementPeriods } from "./finance/settlement";
 import { localDateInput } from "../../lib/todoCalendar";
 import { recurringTerms, subscriptionNext } from "./finance/ledger";
 import type { IDBPDatabase } from "idb";
@@ -405,7 +405,7 @@ export class LifeRepository {
   }
 
   async editRecurringFinance(series: FinanceRecord<"subscription">, payload: FinanceRecord<"subscription">["payload"],
-    date: string, scope: "single" | "future" | "all") {
+    date: string, scope: "single" | "future" | "later" | "all") {
     const owner = this.owner();
     if (series.workspace_owner_id !== owner || date < series.payload.next || series.payload.until && date > series.payload.until) {
       throw Error("此期週期交易已處理或超出系列");
@@ -416,9 +416,40 @@ export class LifeRepository {
     if (scope === "single" && settlements.some(row => row.payload.settlement?.allocations.some(part => part.date === date))) {
       throw Error("已有結算的期數無法調整");
     }
+    if (series.payload.participants?.length && scope !== "all") {
+      const base = series.payload;
+      if (!payload.participants?.length || base.currency !== payload.currency || base.type !== payload.type ||
+        base.account !== payload.account || scope !== "single" && (base.originalExpense ?? "") !== (payload.originalExpense ?? "") ||
+        base.cycle !== payload.cycle || base.interval !== payload.interval) throw Error("期別調整須保留幣別、帳戶、收付方向與週期");
+      const start = scope === "later" ? subscriptionNext({...base,next:date}) : date;
+      const {title,notes,amount,currency,category,type,account,participants,memberAmounts,split} = payload;
+      const terms = {title,notes,amount,currency,category,type,account,participants,memberAmounts,split};
+      const overrides = {...base.overrides};
+      if (scope === "single") overrides[start] = terms;
+      else {
+        const versions = Object.fromEntries(Object.entries(base.versions ?? {}).filter(([key]) => key < start));
+        for (const receipt of settlements) for (const part of receipt.payload.settlement?.allocations ?? []) {
+          if (part.date >= start && !overrides[part.date]) {
+            const prior = recurringTerms(base,part.date);
+            overrides[part.date] = {title:prior.title,notes:prior.notes,amount:prior.amount,currency:prior.currency,category:prior.category,
+              type:prior.type,account:prior.account,participants:prior.participants ?? base.participants,memberAmounts:prior.memberAmounts,split:prior.split};
+          }
+        }
+        versions[start] = terms;
+        await this.saveFinance({...series,payload:{...base,versions,overrides}});
+        return;
+      }
+      const expenseByPeriod = {...base.expenseByPeriod};
+      if ((payload.originalExpense ?? "") !== (base.originalExpense ?? "")) expenseByPeriod[start] = payload.originalExpense ?? "";
+      else delete expenseByPeriod[start];
+      await this.saveFinance({...series,payload:{...base,overrides,expenseByPeriod}});
+      return;
+    }
     if (series.payload.participants?.length && scope !== "single") {
       const current = series.payload;
-      if (scope === "future") throw Error("請逐期調整，或結束系列後新增週期交易");
+      if (current.next < localDateInput(new Date()) && (current.amount !== payload.amount ||
+        JSON.stringify(current.memberAmounts) !== JSON.stringify(payload.memberAmounts) ||
+        JSON.stringify(current.split) !== JSON.stringify(payload.split))) throw Error("請選擇期別與修改範圍");
       if (current.next !== payload.next || current.currency !== payload.currency || current.type !== payload.type ||
         current.cycle !== payload.cycle || current.interval !== payload.interval ||
         JSON.stringify(current.participants) !== JSON.stringify(payload.participants)) {
@@ -428,6 +459,11 @@ export class LifeRepository {
         throw Error("已有結算紀錄，請逐期調整尚未結算的金額");
       }
       const until = payload.until;
+      if (until && (!current.until || until < current.until) && until < localDateInput(new Date())) {
+        const accrued = planPeople(current).some(person => settlementPeriods(series, [], localDateInput(new Date()), person)
+          .some(period => period.date > until));
+        if (accrued) throw Error("結束日期不得移除已發生的期別");
+      }
       if (until && settlements.some(row => row.payload.settlement?.allocations.some(part => part.date > until))) {
         throw Error("結束日期不得早於已結算的期數");
       }
@@ -443,7 +479,7 @@ export class LifeRepository {
       const accrualPausedAt = payload.participants?.length && payload.state !== "active"
         ? series.payload.accrualPausedAt ?? localDateInput(new Date())
         : undefined;
-      await this.saveFinance({ ...series, payload: { ...payload, accrualPausedAt, skipped: series.payload.skipped, overrides: series.payload.overrides } });
+      await this.saveFinance({ ...series, payload: { ...payload, expenseByPeriod: series.payload.expenseByPeriod, versions: series.payload.versions, accrualPausedAt, skipped: series.payload.skipped, overrides: series.payload.overrides } });
       return;
     }
     const earlier = Object.entries(series.payload.overrides ?? {}).filter(([key]) => key < date);
@@ -460,28 +496,65 @@ export class LifeRepository {
     ], [{ type: "life_finance_records", id: series.id, revision: series.revision }]);
   }
 
-  async settleRecurringFinance(row: FinanceRecord<"subscription">, person: string, dates: string[], paidDate: string, amount: bigint) {
+  async settleRecurringFinance(row: FinanceRecord<"subscription">, person: string, dates: string[], paidDate: string, amount: bigint,
+    { account = row.payload.account, notes = "", advance = false }: { account?: string; notes?: string; advance?: boolean } = {}) {
+    return this.settleRecurringBatch(row, [{ person, dates, amount }], paidDate, account, notes, advance);
+  }
+
+  async settleRecurringBatch(row: FinanceRecord<"subscription">, payments: { person: string; dates: string[]; amount: bigint }[],
+    paidDate: string, account = row.payload.account, notes = "", advance = false) {
     const owner = this.owner();
     const series = row.payload;
-    if (row.workspace_owner_id !== owner || !series.participants?.includes(person) || !series.account ||
+    if (row.workspace_owner_id !== owner || !payments.length || new Set(payments.map(payment => payment.person)).size !== payments.length ||
+      payments.some(payment => !planPeople(series).includes(payment.person)) || !account ||
       (series.type !== "income" && series.type !== "expense") || paidDate > localDateInput(new Date())) {
       throw Error("請確認結算對象、帳戶及日期");
     }
     const records = await this.readFinance();
-    if (!financeRows(records, "account").some(account => account.id === series.account && !account.payload.archived)) {
-      throw Error("請選擇可使用的結算帳戶");
+    if (!financeRows(records, "account").some(candidate => candidate.id === account && !candidate.payload.archived && candidate.payload.currency === series.currency)) {
+      throw Error("請選擇可使用且幣別相同的結算帳戶");
     }
-    const allocations = allocateSettlement(settlementPeriods(row, records, paidDate, person), dates, amount);
-    const source = row.id + "|settlement|" + crypto.randomUUID();
-    const transaction = financeRow(owner, "transaction", {
-      title: series.title + " · " + person, notes: "", category: series.category, type: series.type, account: series.account,
-      date: paidDate, amount: amount.toString(), target: "", targetAmount: "0", attachment: "", source, settlement: { person, allocations, ...(series.originalExpense ? { originalExpense: series.originalExpense } : {}) },
-    }, "subscription:" + source);
+    const transactions = payments.flatMap(({ person, dates, amount }) => {
+      if (!financeDate(paidDate) || !dates.length || !dates.every(financeDate)) throw Error("請指定有效的日期");
+      const through = advance ? dates.reduce((end, date) => date > end ? date : end, paidDate) : paidDate;
+      const periods = settlementPeriods(row, records, through, person);
+      if (dates.some(date => date > paidDate && !periods.some(period => period.date === date))) throw Error("請指定有效的提前結算期別");
+      const allocations = allocateSettlement(periods, dates, amount);
+      const byExpense = new Map<string,typeof allocations>();
+      for (const part of allocations) {
+        const id = series.expenseByPeriod?.[part.date] ?? series.originalExpense ?? "";
+        const group = byExpense.get(id) ?? [];
+        group.push(part);
+        byExpense.set(id,group);
+      }
+      return [...byExpense].map(([originalExpense,parts]) => {
+        const source = row.id + "|settlement|" + crypto.randomUUID();
+        return financeRow(owner,"transaction",{
+          title:series.title + " · " + person, notes:notes.trim(), category:series.category, type:series.type as "income" | "expense", account,
+          date:paidDate,amount:parts.reduce((sum,part) => sum+BigInt(part.amount),BigInt(0)).toString(),target:"",targetAmount:"0",attachment:"",source,
+          settlement:{person,allocations:parts,...(parts.some(part => part.date > paidDate) ? {advance:true} : {}),...(originalExpense ? {originalExpense} : {})},
+        },"subscription:" + source);
+      });
+    });
     if (this.owner() !== owner) throw Error("帳號已切換");
     await new WorkspacePersistence(this.db).mutate(owner, [
-      { type: "life_finance_records", kind: "save", value: transaction, createOnce: true },
+      ...transactions.map(value => ({ type: "life_finance_records" as const, kind: "save" as const, value, createOnce: true })),
       { type: "life_finance_records", kind: "save", value: { ...row, updated_at: Date.now() } },
     ], [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
+  }
+
+  async reverseRecurringSettlement(series: FinanceRecord<"subscription">, receipt: FinanceRecord<"transaction">) {
+    const owner = this.owner();
+    if (series.workspace_owner_id !== owner || receipt.workspace_owner_id !== owner || !receipt.payload.settlement ||
+      !receipt.payload.source.startsWith(series.id + "|settlement|")) throw Error("找不到這筆週期結算");
+    const now = Date.now();
+    await new WorkspacePersistence(this.db).mutate(owner, [
+      { type: "life_finance_records", kind: "soft_delete", value: { ...receipt, updated_at: now } },
+      { type: "life_finance_records", kind: "save", value: { ...series, updated_at: now } },
+    ], [
+      { type: "life_finance_records", id: receipt.id, revision: receipt.revision },
+      { type: "life_finance_records", id: series.id, revision: series.revision },
+    ]);
   }
 
   async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string) {

@@ -43,7 +43,13 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await navigateLife(page, "健康管理");
-    const nav = name => page.getByRole("navigation",{name:"健康功能"}).getByRole("button",{name,exact:true}).click();
+    const nav = async name => {
+      const main=page.getByRole("navigation",{name:"健康功能"});
+      if(["身體","活動與休息","照護"].includes(name)){
+        await main.getByRole("button",{name:"紀錄",exact:true}).click();
+        await page.getByRole("navigation",{name:"健康紀錄分類"}).getByRole("button",{name,exact:true}).click();
+      }else await main.getByRole("button",{name:name==="總覽"?"今日":name,exact:true}).click();
+    };
     const enter = async (name, fill) => {
       const direct=page.getByRole("button",{name,exact:true});
       if(!await direct.count())await page.getByRole("button",{name:"新增",exact:true}).click();
@@ -129,7 +135,7 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await manager.getByRole("button",{name:"關閉",exact:true}).click();
     await page.getByRole("button",{name:"設定飲水快捷 2",exact:true}).waitFor();
     assert.deepEqual(await page.getByRole("navigation",{name:"健康功能"}).getByRole("button").allTextContents(),
-      ["總覽","身體","飲食","活動與休息","照護","分析"]);
+      ["今日","飲食","紀錄","分析"]);
     await nav("分析");
     await page.getByRole("combobox",{name:"統計期間"}).selectOption("90");
     await page.getByLabel("趨勢指標").selectOption("sleep");
@@ -226,8 +232,13 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await task.getByLabel("預設運動分鐘").fill("30");
     await shot("task-health-settings");
     await task.getByRole("button",{name:"儲存任務",exact:true}).click();
-    const taskItem = page.getByRole("complementary",{name:"日期詳情"}).getByRole("button",{name:/運動測試任務/});
-    await taskItem.click();
+    const calendarDetails=page.getByRole("complementary",{name:"日期詳情"});
+    const editCalendarTask=async title=>{
+      const row=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:title})});
+      await row.locator("summary").click();
+      await row.getByRole("button",{name:"編輯",exact:true}).click();
+    };
+    await editCalendarTask("運動測試任務");
     const occurrence = page.getByRole("dialog",{name:"週期任務",exact:true});
     await occurrence.getByRole("button",{name:"記錄運動",exact:true}).click();
     const workout = page.getByRole("dialog",{name:"新增運動紀錄",exact:true});
@@ -260,7 +271,7 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await task.getByLabel("預設金額").fill("99");
     await shot("task-finance-settings");
     await task.getByRole("button",{name:"儲存任務",exact:true}).click();
-    await page.getByRole("complementary",{name:"日期詳情"}).getByRole("button",{name:/測試交易任務/}).click();
+    await editCalendarTask("測試交易任務");
     await occurrence.getByRole("button",{name:"記錄支出",exact:true}).click();
     const financeAction=page.getByRole("dialog",{name:"記錄支出",exact:true});
     await financeAction.getByRole("button",{name:"繼續確認",exact:true}).click();

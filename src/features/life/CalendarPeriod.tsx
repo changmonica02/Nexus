@@ -1,11 +1,10 @@
-import { actionNames } from "./taskLink";
 import { useEffect, useRef, useState } from "react";
 import { addDays, localDateKey } from "../../lib/todoCalendar";
 import { calendarEventClass, calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from "./calendarSources";
 import { statusLabels } from "./taskPlan";
 import { layoutTimeline, minutesOnDay } from "./calendarTimeline";
 
-export type CalendarView = "month" | "week" | "day" | "list";
+export type CalendarView = "year" | "month" | "week" | "day" | "list";
 
 export function calendarWeek(date: Date) {
   const first = addDays(date, -date.getDay());
@@ -16,24 +15,17 @@ type PeriodProps = {
   days: Date[];
   events: Map<string, LifeCalendarEvent[]>;
   locale: string;
-  open: (event: LifeCalendarEvent) => void;
   select: (date: Date) => void;
-  complete: (event: LifeCalendarEvent) => void;
 };
 
-export function CalendarItem({ item, locale, open, complete, showTime = false }: {
+export function CalendarItem({ item, locale, activate, showTime = false }: {
   item: LifeCalendarEvent;
   locale: string;
-  open: PeriodProps["open"];
-  complete?: PeriodProps["complete"];
+  activate?: React.MouseEventHandler<HTMLButtonElement>;
   showTime?: boolean;
 }) {
   return <div className={"life-calendar-item " + calendarEventClass(item)}>
-    {complete && (item.source === "tasks" || item.source === "taskStart") &&
-      (item.taskSlot?.settings.action?
-       <button type="button" className="shrink-0 rounded px-1 text-xs underline" onClick={()=>complete(item)}>{actionNames[item.taskSlot.settings.action.kind]}</button>:
-       <input type="checkbox" aria-label={`完成 ${item.title}`} checked={item.completed} onChange={() => complete(item)}/>)}
-    <button type="button" title={item.title} onClick={() => open(item)}>
+    <button type="button" title={item.title} onClick={activate}>
       {showTime && !item.allDay && item.startsAt != null && <time>
         {new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(item.startsAt)}{" "}
       </time>}
@@ -43,9 +35,7 @@ export function CalendarItem({ item, locale, open, complete, showTime = false }:
   </div>;
 }
 
-export function CalendarList({ days, events, locale, open, complete, actions }: PeriodProps & {
-  actions?: (event: LifeCalendarEvent) => React.ReactNode;
-}) {
+export function CalendarList({ days, events, locale, select }: PeriodProps) {
   const populated = days.filter(day => events.get(localDateKey(day))?.length);
   return <div className="life-calendar-list">
     {populated.length === 0 && <p className="p-3 text-sm opacity-75">這段期間沒有事項</p>}
@@ -53,8 +43,7 @@ export function CalendarList({ days, events, locale, open, complete, actions }: 
       <h3>{day.toLocaleDateString(locale, { weekday: "short", month: "numeric", day: "numeric" })}</h3>
       <div className="grid min-w-0 gap-1">{sortCalendarEvents(events.get(localDateKey(day))!).map(item =>
         <div key={calendarEventKey(item)}>
-          <CalendarItem item={item} locale={locale} open={open} complete={complete} showTime/>
-          {actions?.(item)}
+          <CalendarItem item={item} locale={locale} activate={() => select(day)} showTime/>
         </div>)}</div>
     </section>)}
   </div>;
@@ -64,7 +53,7 @@ type Adjust = (item: LifeCalendarEvent, start: number, end: number) => void;
 type Gesture = { x: number; y: number; item: LifeCalendarEvent; day: Date; resize: boolean };
 const hourHeight = 48;
 
-export function CalendarPeriod({ days, events, locale, open, select, complete, selected, create, adjust }: PeriodProps & {
+export function CalendarPeriod({ days, events, locale, select, selected, create, adjust }: PeriodProps & {
   selected: Date;
   create?: (date: Date) => void;
   adjust?: Adjust;
@@ -95,7 +84,7 @@ export function CalendarPeriod({ days, events, locale, open, select, complete, s
             {day.toLocaleDateString(locale, { weekday: "short", day: "numeric" })}
           </button>
           <div className="life-all-day">{allDay.map(item =>
-            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} open={open} complete={complete}/>)}</div>
+            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} activate={() => select(day)}/>)}</div>
         </div>)}
       </div>
       <div className="life-timeline-grid">
@@ -137,15 +126,17 @@ export function CalendarPeriod({ days, events, locale, open, select, complete, s
                 const daysApart = calendarDayDifference(drag.day, targetDay);
                 const startAt = item.startsAt!;
                 const endAt = item.endsAt!;
-                if (drag.resize) adjust?.(item, startAt, Math.max(startAt + 15 * 60_000, endAt + delta));
+                if (drag.resize) {
+                  if (delta) adjust?.(item, startAt, Math.max(startAt + 15 * 60_000, endAt + delta));
+                }
                 else {
                   const next = new Date(startAt);
                   next.setDate(next.getDate() + daysApart);
                   next.setMinutes(next.getMinutes() + delta / 60_000);
-                  adjust?.(item, next.getTime(), next.getTime() + endAt - startAt);
+                  if (next.getTime() !== startAt) adjust?.(item, next.getTime(), next.getTime() + endAt - startAt);
                 }
               }}>
-              <CalendarItem item={item} locale={locale} open={row => { if (!suppressClick.current) open(row); suppressClick.current = false; }} complete={complete} showTime/>
+              <CalendarItem item={item} locale={locale} activate={event => { if (!suppressClick.current || !event.detail) select(day); suppressClick.current = false; }} showTime/>
               {movable && <><span data-move aria-hidden="true" className="life-timeline-move">⠿</span>
                 <span data-resize aria-hidden="true" className="life-timeline-resize"/></>}
             </div>;
