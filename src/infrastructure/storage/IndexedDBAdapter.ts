@@ -1,3 +1,4 @@
+import { withoutCustomIcons } from "../../features/life/withoutCustomIcons";
 import { validateTaskPlan, type TaskExecution } from "../../features/life/taskPlan";
 import { LIFE_SYNC_STORES, validateLifeSyncRecord, type ScheduleEvent, type Habit } from "../../features/life/syncRecords";
 import { dashboardSettingsKey, isDashboardConfig, isDashboardSettingsKey } from "../../features/life/dashboard/model";
@@ -571,7 +572,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       }
       const meta = await tx.objectStore("workspace_sync_meta").get(JSON.stringify([owner,type,record.id]));
       if (meta?.hard_deleted || meta?.revision) continue;
-      const row = { ...record, revision: 1 };
+      const row = withoutCustomIcons(type, { ...record, revision: 1 });
       await store.put(row);
       lifeRestore.push({ id: crypto.randomUUID(), entity_type: type, entity_id: row.id,
         kind: "save", expected_revision: 0, value: row });
@@ -589,11 +590,12 @@ export class IndexedDBAdapter implements StorageAdapter {
           if(entry.binary_base64!=null)lifeRestore.push({id:crypto.randomUUID(),entity_type:'attachments',entity_id:a.id,kind:'binary',expected_revision:revision+1,data:entry.binary_base64});
         }
       }
-      for(const store of LIFE_STORES)for(const row of backup.life[store]){
+      for(const store of LIFE_STORES)for(const record of backup.life[store]){
+        const row = withoutCustomIcons(store, record);
         const existing=await tx.objectStore(store).get(row.id);
         const meta=await tx.objectStore('workspace_sync_meta').get(JSON.stringify([owner,store,row.id]));
         if(meta?.hard_deleted)throw Error('備份含已永久刪除的清單資料');
-        if(existing&&!sameStudyRecord(existing,row))throw Error('清單備份與本機版本衝突，還原已停止');
+        if(existing&&!sameStudyRecord(withoutCustomIcons(store, existing),row))throw Error('清單備份與本機版本衝突，還原已停止');
         if(!existing){
           await tx.objectStore(store).put(row);
           const revision=meta?.revision??0;

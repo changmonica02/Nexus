@@ -1,6 +1,5 @@
 import type { FinanceCategory, FinancePayloads, FinanceRecord } from "./model";
 
-export const categoryIcons = ["●", "◆", "★", "♥", "🛒", "🚆", "🏠", "🍽", "💼", "🎓", "🎵", "💳"];
 export const categoryColor = "#668377";
 
 export function categoryReferences(row: FinanceRecord): string[] {
@@ -24,7 +23,7 @@ export function financeCategories(prefs: FinancePayloads["preferences"], records
   const legacy = new Set([...prefs.categories, ...records.flatMap(categoryReferences)]);
   return [...saved, ...Array.from(legacy).filter(id => id && !known.has(id)).map((id): FinanceCategory => ({
     id, name: id, type: income.has(id) ? "income" : "expense",
-    icon: categoryIcons[0], color: categoryColor, archived: !prefs.categories.includes(id),
+    color: categoryColor, archived: !prefs.categories.includes(id),
   }))];
 }
 

@@ -35,7 +35,7 @@ export interface ScheduleEvent extends LifeSyncBase {
   category: string;
   notes: string;
   repeat_rule?: ScheduleRule | null;
-  milestone?: { yearly: boolean; mode: "remaining" | "elapsed"; icon: string; style: "green" | "sand" | "plain"; image: string | null } | null;
+  milestone?: { yearly: boolean; mode: "remaining" | "elapsed"; style: "green" | "sand" | "plain"; image: string | null } | null;
 }
 
 export interface TimerResult extends LifeSyncBase {
@@ -121,7 +121,7 @@ export function validateLifeSyncRecord(type: LifeSyncStore, value: LifeSyncBase)
   const milestone = event.milestone;
   if (milestone != null && (!event.all_day || event.starts_at !== event.ends_at
     || typeof milestone.yearly !== "boolean" || !["remaining", "elapsed"].includes(milestone.mode)
-    || typeof milestone.icon !== "string" || milestone.icon.length > 8 || !["green", "sand", "plain"].includes(milestone.style)
+    || !["green", "sand", "plain"].includes(milestone.style)
     || milestone.image !== null && (typeof milestone.image !== "string" || milestone.image.length > 180000
       || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(milestone.image)))) throw Error("重要日期設定格式無效");
 }

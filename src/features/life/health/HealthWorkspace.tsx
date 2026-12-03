@@ -739,7 +739,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
       const amount=row?num(row.data,item.id):null;
       const unit=row?measurementUnit(row,item):item.unit;
       if(amount===null)return <div key={item.id}>{element("記錄"+item.name,()=>start("body",{}, {metric:item.id}))}</div>;
-      return <div key={item.id} className="min-w-0"><p><span style={{color:item.color}} aria-hidden>{item.icon}</span> {item.name}</p>
+      return <div key={item.id} className="min-w-0"><p><span style={{color:item.color}} aria-hidden>●</span> {item.name}</p>
        <p className="font-semibold">{amount.toFixed(item.precision??2)+" "+unit}</p>
        {row&&<p className="text-sm">{dayOf(row)} {str(row,"time")}</p>}
        {row&&(()=>{

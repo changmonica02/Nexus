@@ -1,22 +1,23 @@
+import {estimateRecurring,planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
-import { money } from "./money";
-import { useRef, useState } from "react";
+import {currencyDigits, decimalText, minorUnits, money} from "./money";
+import { useId, useRef, useState } from "react";
 import ModalDialog from "../../../components/ModalDialog";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import type { LifeRepository } from "../LifeRepository";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { control } from "../dashboard/styles";
-import { encodeDraft, fieldsFor, initialDraft, kindLabels, populateDraft, type EditableKind } from "./financeFields";
+import { draftPeople, encodeDraft, fieldsFor, initialDraft, kindLabels, populateDraft, type EditableKind } from "./financeFields";
 import { recurringTerms, subscriptionNext } from "./ledger";
-import { financeRow, financeRows, type FinanceCategory, type FinanceRecord } from "./model";
+import { financeRow, financeRows, type FinanceCategory, type FinanceRecord, type FinancePayloads } from "./model";
 
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
 
-const recurringGroups = [
-  ["基本資料", ["title", "type", "state", "icon", "url", "notes"]],
-  ["成員與分攤", ["participants", "amount", "allocation", "sharedTotal", "selfShare", "payer"]],
-  ["週期規則", ["cycle", "interval", "next", "until", "trial"]],
-  ["帳務設定", ["currency", "account", "target", "targetAmount", "category", "originalExpense"]],
+const scenarios = [
+  ["subscription","個人訂閱","影音、軟體、會員服務"],
+  ["expense","固定支出","房租、電信、保險"],
+  ["shared","共同分攤","家庭方案、共同費用"],
+  ["income","固定收入","薪資、津貼、租金"],
 ] as const;
 
 export default function FinanceEditor({ editor, records, base, categories, categorySettings, date, repository, owner, close, upload, download, hideAmounts, saveLinked }: {
@@ -33,12 +34,50 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       ...(quick && { account: recentTransactions.find(item => financeRows(records, "account").some(account =>
         account.id === item.payload.account && !account.payload.archived))?.payload.account ?? "" }),
       ...preset });
-  const [draft, setDraft] = useState(baseline);
+  const isRecurring = kind==="subscription";
+  const formId = useId();
+  const [scenario,setScenario] = useState(() => row?.kind==="subscription" ? row.payload.scenario ??
+    (row.payload.participants?.length?"shared":row.payload.trial||row.payload.url?"subscription":row.payload.type??"expense")
+    : preset?.scenario??preset?.type??"");
+  const [draft, setDraft] = useState(() => {
+    if (row?.kind!=="subscription" || !occurrence || !row.payload.participants?.length) return baseline;
+    const terms=recurringTerms(row.payload,occurrence);
+    const names=terms.participants??row.payload.participants;
+    const format=(amount:bigint)=>decimalText(amount,currencyDigits(terms.currency));
+    const split=terms.split;
+    const shares=split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt)) : undefined;
+    return {...baseline,allocation:shares?"fixed":"individual",
+      ...(split && shares ? {sharedTotal:format(BigInt(split.total)),selfShare:format(shares[0])}:{}),
+      ...Object.fromEntries(names.map((name,index)=>["member:"+name,format(shares?.[index+1]??BigInt(terms.memberAmounts?.[name]??terms.amount))]))};
+  });
+  const [initial]=useState(draft);
+  const [frequency,setFrequency]=useState(()=>draft.interval!=="1" || draft.cycle==="quarter" ? "custom" :
+    draft.cycle==="custom" ? "day" : draft.cycle);
+  const [review,setReview]=useState<FinancePayloads["subscription"]>();
+  const names=draftPeople(draft.participants);
+  function chooseScenario(value: string) {
+    setScenario(value);
+    const accounts=financeRows(records,"account").filter(item=>!item.payload.archived && item.payload.currency===base);
+    setDraft(current=>({...current,scenario:value,type:value==="income"||value==="shared"?"income":"expense",
+      participants:value==="shared"?'[""]':"",allocation:value==="shared"?"fixed":"",
+      account:current.account || (accounts.length===1?accounts[0].id:"")}));
+  }
+  function updateMember(index:number, name:string|null) {
+    setDraft(current=>{
+      const members=draftPeople(current.participants);
+      const old=members[index];
+      if (name===null) members.splice(index,1);
+      else members[index]=name;
+      return {...current,participants:JSON.stringify(members),
+        ...(name!==null ? {["member:"+name.trim()]:current["member:"+old?.trim()]??""}:{}),
+        ...(old && current.payer===old ? {payer:name?.trim()??""}:{})};
+    });
+  }
   const [newId] = useState(() => row ? row.id : crypto.randomUUID());
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const dirty = scope !== (occurrence ? "single" : "all") || JSON.stringify(baseline) !== JSON.stringify(draft);
+  const dirty = scope !== (occurrence ? "single" : "all") || JSON.stringify(initial) !== JSON.stringify(draft);
   useUnsavedDraft(dirty, busy);
   const categoryType = draft.type === "income" ? "income" : "expense";
   const options = categorySettings?.filter(item => (!item.archived && item.type === categoryType) || item.id === draft.category);
@@ -51,7 +90,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const fields = fieldsFor(kind, draft, records, options?.map(item => item.id) ?? categories, !!row)
     .map(field => field.key === "category" && options ? { ...field, options: field.options?.map(([id, label]): [string, string] => {
       const item = options.find(option => option.id === id);
-      return [id, item ? item.icon + " " + item.name : label];
+      return [id, item ? item.name : label];
     }) } : field);
 
   const displayFields = quick ? [
@@ -100,31 +139,38 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const dismiss = async () => {
     if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) close();
   };
-  const isRecurring = kind === "subscription";
   const visibleFields = displayFields.filter(item => !occurrence || (row?.kind === "subscription" && row.payload.participants?.length ?
     !(item.key === "originalExpense" && scope !== "single") && !["cycle","interval","next","until","trial","url","state","icon","account","type","currency"].includes(item.key) : scope !== "single" ||
     !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "originalExpense"].includes(item.key)));
-  const groups = isRecurring ? recurringGroups.map(([title, keys]) => ({
-    title, fields: visibleFields.filter(item => keys.some(key => key === item.key || key === "allocation" && item.key.startsWith("member:"))),
-  })).filter(group => group.fields.length) : [{ title: "", fields: visibleFields }];
-
+  const basicKeys=["title","amount","cycle","interval","next"];
+  const shareKeys=["participants","sharedTotal","selfShare","payer"];
+  const groups = isRecurring ? [
+    {title:"基本資料",fields:visibleFields.filter(field=>basicKeys.includes(field.key))},
+    {title:"成員與分攤",fields:visibleFields.filter(field=>shareKeys.includes(field.key))},
+    {title:"其他設定",fields:visibleFields.filter(field=>!basicKeys.includes(field.key) && !shareKeys.includes(field.key)
+      && !field.key.startsWith("member:") && !["type","allocation","state"].includes(field.key)
+      && (scenario==="subscription" || !["trial","url"].includes(field.key)))},
+  ].filter(group=>group.fields.length && (group.title!=="成員與分攤" || scenario==="shared" && (!row||!!occurrence))) : [{title:"",fields:visibleFields}];
+  const datePreview = isRecurring ? scheduledDates({next:draft.next,cycle:draft.cycle as FinancePayloads["subscription"]["cycle"],
+    interval:Number(draft.interval),until:draft.until,anchorDay:row?.kind==="subscription" && draft.next===(occurrence??row.payload.next)
+      ? row.payload.anchorDay : Number(draft.next.slice(8,10))},3) : [];
   let sharePreview = "";
-  if (isRecurring && draft.allocation && draft.type !== "transfer" && draft.participants.trim()) {
+  if (isRecurring && draft.allocation && draft.type !== "transfer" && names.some(name=>name.trim())) {
     try {
       const result = encodeDraft(kind,draft,fields) as unknown as {memberAmounts:Record<string,string>;split?:{total:string;method:SplitMethod;inputs:string[]}};
       let rows = Object.entries(result.memberAmounts);
       if (result.split) {
         const amounts = sharedAmounts(BigInt(result.split.total),result.split.method,result.split.inputs.map(BigInt));
-        rows = ["本人", ...draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean)].map((name,index) => [name,String(amounts[index])]);
+        rows = ["本人", ...draftPeople(draft.participants).map(name=>name.trim()).filter(Boolean)].map((name,index) => [name,String(amounts[index])]);
       }
-      sharePreview = rows.map(([name,value]) => name + " " + (hideAmounts ? "••••" : money(BigInt(value),draft.currency))).join(" ・ ");
+      sharePreview = rows.map(([name,value]) => name + " " + money(BigInt(value),draft.currency)).join(" ・ ");
     } catch { sharePreview = "請確認各人負擔及金額合計"; }
   }
   let impact = "";
   if (occurrence && row?.kind === "subscription" && row.payload.participants?.length) {
     const start = scope === "later" ? subscriptionNext({...row.payload,next:occurrence}) : occurrence;
     const old = recurringTerms(row.payload,start);
-    const names = draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean);
+    const names = draftPeople(draft.participants).map(name=>name.trim()).filter(Boolean);
     const oldNames = old.participants ?? row.payload.participants;
     const removed = oldNames.filter(name => !names.includes(name));
     const added = names.filter(name => !oldNames.includes(name));
@@ -145,9 +191,36 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     className={(isRecurring
       ? "fixed inset-y-0 inset-x-auto end-0 m-0 h-dvh max-h-none w-full max-w-[46rem] rounded-none sm:rounded-s-2xl "
       : "m-auto max-h-[90dvh] w-[min(94vw,42rem)] rounded-2xl ") +
-      "overflow-auto border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40"}>
-    <h2 className="mb-4 text-xl font-semibold">{title}</h2>
-    <form onSubmit={event => { event.preventDefault(); void submit(); }} className="space-y-4">
+      "open:flex open:flex-col overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <h2 className="text-xl font-semibold">{review?"確認方案":title}</h2>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={control} disabled={busy} onClick={()=>review?setReview(undefined):void dismiss()}>{review?"返回修改":"取消"}</button>
+        {(!isRecurring || scenario) && <button className={control} form={formId} disabled={busy}>{isRecurring&&!row&&!review?"預覽並繼續":"儲存"}</button>}
+      </div>
+    </header>
+    <form id={formId} onSubmit={event=>{
+      event.preventDefault();
+      if (!isRecurring || row || review) {void submit();return;}
+      try {
+        const payload=encodeDraft(kind,draft,fields) as unknown as FinancePayloads["subscription"];
+        if (!payload.title || !datePreview.length || planAmount(payload,payload.next)<=BigInt(0)) throw Error("請確認名稱、金額及預定日期");
+        setProblem("");setReview(payload);
+      } catch(error) {setProblem(error instanceof Error?error.message:"請確認方案資料");}
+    }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    {isRecurring && !scenario && <fieldset className="grid gap-2 sm:grid-cols-2">
+      <legend className="mb-3 font-semibold">要建立哪一種週期款項？</legend>
+      {scenarios.map(([id,label,hint])=><button type="button" key={id} className={control+" min-h-16 text-left"} onClick={()=>chooseScenario(id)}>
+        <strong>{label}</strong><span className="block">{hint}</span></button>)}
+    </fieldset>}
+    {review && <div className="space-y-2 break-words">
+      <h3 className="font-semibold">{review.title}</h3>
+      <p>每期 {money(planAmount(review,review.next),review.currency)}</p>
+      <p>年度{scenario==="income"?"收入":"支出"}預估 {money(estimateRecurring(review,review.next,scenario==="income"?"income":"expense",true),review.currency)}</p>
+      <p>首次預定日期 {review.next}</p>
+      {sharePreview && <p>{sharePreview}</p>}
+    </div>}
+    {(!isRecurring || scenario && !review) &&
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
         {row?.kind === "subscription" && occurrence && <label className="grid gap-1">套用範圍
           <select className={control} value={scope} onChange={event => {
@@ -157,22 +230,51 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           }}><option value="single">僅本次</option><option value="future">本次及後續</option>{row.payload.participants?.length ? <option value="later">僅未來期別</option> : <option value="all">整個系列</option>}</select>
         </label>}
         {impact && <p aria-live="polite">{impact}</p>}
-        {groups.map(group => <fieldset key={group.title} className={"grid min-w-0 gap-3 sm:grid-cols-2" + (isRecurring ? " rounded-xl border border-[var(--color-border)] p-3" : "")}>
-        {group.title && <legend className="px-2 font-semibold">{group.title}</legend>}
+        {groups.map(group=>{
+          const content=<div className="grid min-w-0 gap-3 sm:grid-cols-2">
         {group.fields.map(item => {
           const update = (value: string) => setDraft(current => ({
             ...current, [item.key]: value,
+            ...(isRecurring && item.key==="currency" && current.currency!==value?{account:"",target:"",originalExpense:""}:{}),
             ...(item.key === "type" && categorySettings?.some(category => category.id === current.category &&
               category.type !== (value === "income" ? "income" : "expense")) ? { category: "" } : {}),
           }));
-          const label=item.label+(item.currency?`（${item.currency}）`:"");
+          const action=scenario==="income"?"收款":"付款";
+          const fieldLabel=isRecurring && item.key==="amount"?"每次"+action+"金額":isRecurring && item.key==="next"?
+            row?"預定日期":"首次預定"+action+"日期":item.label;
+          const label=fieldLabel+(item.currency?`（${item.currency}）`:"");
+          if (item.key==="cycle") return <label key={item.key} className="grid gap-1">頻率
+            <select className={control} value={frequency} onChange={event=>{
+              const value=event.target.value;
+              setFrequency(value);
+              if (value!=="custom") setDraft({...draft,cycle:value==="day"?"custom":value,interval:"1"});
+            }}><option value="day">每日</option><option value="week">每週</option><option value="month">每月</option>
+              <option value="year">每年</option><option value="custom">自訂</option></select>
+          </label>;
+          if (item.key==="interval") return frequency==="custom" ? <div key={item.key} className="grid min-w-0 grid-cols-2 gap-2">
+            <label className="grid min-w-0 gap-1">每隔<input className={control+" w-full"} type="number" min="1" max="3650" required
+              value={draft.interval} onChange={event=>update(event.target.value)}/></label>
+            <label className="grid gap-1">單位<select className={control} value={draft.cycle} onChange={event=>setDraft({...draft,cycle:event.target.value})}>
+              <option value="custom">天</option><option value="week">週</option><option value="month">個月</option>
+              {draft.cycle==="quarter" && <option value="quarter">季</option>}<option value="year">年</option></select></label>
+          </div> : null;
+          if (item.key==="participants") return <div key={item.key} className="grid min-w-0 gap-2 sm:col-span-2">
+            {names.map((name,index)=><div key={index} className="flex flex-wrap items-end gap-2">
+              <label className="grid min-w-0 flex-1 gap-1">成員 {index+1}<input className={control+" w-full"} required maxLength={80} value={name}
+                onChange={event=>updateMember(index,event.target.value)}/></label>
+              <label className="grid min-w-0 flex-1 gap-1">各期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
+                value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></label>
+              <button className={control} type="button" onClick={()=>updateMember(index,null)}>移除</button>
+            </div>)}
+            <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>新增成員</button>
+          </div>;
           if (quick && item.key === "category" && options?.length) return <fieldset key={item.key} className="grid gap-2 sm:col-span-2">
             <legend className="mb-1">分類</legend>
             <div className="flex max-h-40 flex-wrap gap-1 overflow-auto">
               <button className={control} type="button" aria-pressed={!draft.category} onClick={() => update("")}>未指定</button>
               {options.map(category => <button key={category.id} className={control} type="button"
                 aria-pressed={draft.category === category.id} onClick={() => update(category.id)}>
-                <span aria-hidden="true" style={{ color: category.color }}>{category.icon}</span> {category.name}
+                <span aria-hidden="true" style={{ color: category.color }}>●</span> {category.name}
               </button>)}
             </div>
           </fieldset>;
@@ -183,21 +285,38 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           </details>;
           return <label key={item.key} className={item.type === "check" ? "flex min-h-11 items-center gap-2" : "grid min-w-0 gap-1"}>
             {item.type === "check" ? <><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</> : <>
-              {item.label}{item.currency && <span className="sr-only">（{item.currency}）</span>}
+              {fieldLabel}{item.currency && <span className="sr-only">（{item.currency}）</span>}
               {item.options ? <select aria-label={label} className={control} value={draft[item.key]} required={item.required} disabled={item.lock}
                 onChange={event => update(event.target.value)}>{item.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
                 : item.type === "textarea" ? <textarea aria-label={label} className={control} autoCorrect="on" spellCheck rows={2} maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
-                  : <input aria-label={label} className={control} type={item.type === "money" || item.type === "quantity" ? hideAmounts ? "password" : "text" : item.type ?? "text"}
+                  : <input aria-label={label} className={control} type={item.type === "money" || item.type === "quantity" ? hideAmounts && !isRecurring ? "password" : "text" : item.type ?? "text"}
                     inputMode={item.type === "money" || item.type === "quantity" ? "decimal" : item.type === "number" ? "numeric" : undefined}
                     autoCorrect={item.type === undefined ? "on" : "off"}
                     spellCheck={item.type === undefined}
-                    placeholder={item.type === "money" ? "例如 500" : item.type === "quantity" ? "例如 1.25" : item.key === "participants" ? "例如 小安、小宇，留空則逐期結算" : undefined}
+                    placeholder={item.type === "money" ? "例如 500" : item.type === "quantity" ? "例如 1.25" : undefined}
                     required={item.required && !(quick && item.key === "title")} autoFocus={quick && item.key === "amount"} value={draft[item.key]} onChange={event => update(event.target.value)}/>}
             </>}
           </label>;
         })}
-        {group.title === "成員與分攤" && sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
-        </fieldset>)}
+        {group.title==="基本資料" && !!datePreview.length && <p className="sm:col-span-2">接下來三期 {datePreview.join("、")}</p>}
+        {group.title==="成員與分攤" && <>
+          {sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
+          {draft.allocation==="fixed" && <p className="sm:col-span-2">{(()=>{
+            if (!draft.sharedTotal) return "請輸入每期方案總額";
+            try {
+              const distributed=[draft.selfShare,...names.map(name=>draft["member:"+name.trim()])]
+                .reduce((sum,value)=>sum+(value?minorUnits(value,draft.currency):BigInt(0)),BigInt(0));
+              return "尚未分配 "+money(minorUnits(draft.sharedTotal,draft.currency)-distributed,draft.currency);
+            } catch {return "請確認金額格式";}
+          })()}</p>}
+        </>}
+          </div>;
+          return group.title==="其他設定" ? <details key={group.title}>
+            <summary className="min-h-11 cursor-pointer font-semibold">{group.title}</summary>{content}
+          </details> : <fieldset key={group.title} className="min-w-0">
+            {group.title && <legend className="mb-2 font-semibold">{group.title}</legend>}{content}
+          </fieldset>;
+        })}
         {kind === "transaction" && upload && <label className="grid min-w-0 gap-1">交易附件<input className={control} type="file" onChange={async event => {
           const file = event.target.files?.[0];
           if (!file) return;
@@ -209,18 +328,15 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           } catch (error) { setProblem(error instanceof Error ? error.message : "附件上傳失敗"); }
           finally { setBusy(false); }
         }}/></label>}
-      </fieldset>
+      </fieldset>}
       {kind === "transaction" && draft.attachment && <div className="flex gap-2">
         {download && <button type="button" className={control} onClick={() => void download(draft.attachment).catch(error => setProblem(String(error.message)))}>下載附件</button>}
         <button type="button" className={control} onClick={() => { setDraft(current => ({ ...current, attachment: "" })); }}>解除附件連結</button>
       </div>}
       {problem && <p role="alert">{problem}</p>}
-      <div className={"flex flex-wrap gap-2" + (isRecurring ? " sticky bottom-0 bg-[var(--color-bg)] py-2 pb-[max(.5rem,env(safe-area-inset-bottom))]" : "")}>
-        <button className={control} disabled={busy}>儲存</button><button type="button" className={control} disabled={busy} onClick={() => void dismiss()}>取消</button>
         {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
           if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
         }}>刪除</button>}
-      </div>
     </form>
   </ModalDialog>;
 }

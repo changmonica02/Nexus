@@ -562,7 +562,7 @@ export default function LifeItemViews({
                 data-life-item={row.original.id}
                 className="min-w-0 space-y-2 rounded-lg border border-[var(--color-border)] p-3"
               >
-                {prefs.view==="cards"&&(()=>{const image=visibleFields.find(field=>field.type==="image"&&row.original.values[field.id]);return image?<div className="overflow-hidden rounded-lg">{renderValue(image,row.original)}</div>:<div aria-hidden="true" className="grid aspect-[3/1] place-items-center rounded-lg bg-emerald-500/10 text-xl">{list.configuration?.icon||"◇"}</div>;})()}
+                {prefs.view==="cards"&&(()=>{const image=visibleFields.find(field=>field.type==="image"&&row.original.values[field.id]);return image?<div className="overflow-hidden rounded-lg">{renderValue(image,row.original)}</div>:<div aria-hidden="true" className="grid aspect-[3/1] place-items-center rounded-lg bg-emerald-500/10 text-xl">◇</div>;})()}
                 <h3 className="break-words font-medium">{row.original.title}</h3>
                 {visibility.category && (
                   <p className="break-words text-xs opacity-60">

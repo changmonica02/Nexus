@@ -2,7 +2,7 @@ import type { ViewPreferences } from "./listViewModel";
 export type Formula = { left:string; right:string; operation:"+"|"-"|"*"|"/" };
 export type StatisticPreset = { id:string; title:string; field:string; start:string; end:string; group:string; chart:string };
 export type SavedListView={id:string;name:string;view:ViewPreferences};
-export type ListConfiguration = { icon?:string; cover?:string; statistics?:StatisticPreset[]; view?:ViewPreferences; inventory?:boolean; pinned?:boolean; archived?:boolean; template?:boolean; folder?:string; description?:string; savedViews?:SavedListView[]; expiryDays?:number; lowStock?:number };
+export type ListConfiguration = { cover?:string; statistics?:StatisticPreset[]; view?:ViewPreferences; inventory?:boolean; pinned?:boolean; archived?:boolean; template?:boolean; folder?:string; description?:string; savedViews?:SavedListView[]; expiryDays?:number; lowStock?:number };
 
 export function evaluateFormula(formula:Formula, values:Record<string,unknown>) {
   const a=Object.hasOwn(values,formula.left)?values[formula.left]:null;
@@ -14,7 +14,7 @@ export function evaluateFormula(formula:Formula, values:Record<string,unknown>) 
 
 export function isListConfiguration(value:unknown):value is ListConfiguration {
   if(!value||typeof value!=="object"||Array.isArray(value))return false;
-  const {icon,cover,statistics,view,inventory,pinned,archived,template,folder,description,savedViews,expiryDays,lowStock}=value as ListConfiguration;
+  const {cover,statistics,view,inventory,pinned,archived,template,folder,description,savedViews,expiryDays,lowStock}=value as ListConfiguration;
   return (expiryDays===undefined||Number.isInteger(expiryDays)&&expiryDays>=0&&expiryDays<=365)
     && (lowStock===undefined||Number.isInteger(lowStock)&&lowStock>=0&&lowStock<=1000000)
     && (savedViews===undefined||Array.isArray(savedViews)&&savedViews.length<=12&&JSON.stringify(savedViews).length<=16000
@@ -23,7 +23,6 @@ export function isListConfiguration(value:unknown):value is ListConfiguration {
     && [inventory,pinned,archived,template].every(flag=>flag===undefined||typeof flag==="boolean")
     && [folder,description].every(value=>value===undefined||typeof value==="string"&&value.length<=500)
     && (view===undefined||view&&view.version===1&&JSON.stringify(view).length<=8000)
-    && (icon===undefined||typeof icon==="string"&&icon.length<=12)
     &&(cover===undefined||["sage","sand","sky","plum"].includes(cover))
     &&(statistics===undefined||Array.isArray(statistics)&&statistics.length<=12&&new Set(statistics.map(row=>row?.id)).size===statistics.length
       &&statistics.every(row=>row&&typeof row.id==="string"&&row.id.length<=80&&typeof row.title==="string"&&row.title.trim()&&row.title.length<=100

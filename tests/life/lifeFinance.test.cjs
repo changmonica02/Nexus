@@ -315,3 +315,30 @@ test("dated common bills distinguish original payments, receipts, obligations an
  const unverified=financeTotals([rows[0],rows[1],plan,unlinked],"2026-01-01","2026-01-31");
  assert.deepEqual([unverified.income,unverified.advanceOutflow,unverified.reimbursements],[0n,0n,75n]);
 });
+
+test("recurring workbench keeps overdue dates separate from future previews and paid history", () => {
+ const {dueStatus,scheduledDates,recurringPeriods,estimateRecurring}=require("../../src/features/life/finance/recurringWorkspace.ts");
+ const row=financeRow(owner,"subscription",{...common,currency:"TWD",account:"bank",category:"",amount:"4500",
+  cycle:"month",interval:1,anchorDay:31,next:"2028-01-31",state:"active",trial:"",url:""},"workbench");
+ assert.deepEqual(scheduledDates(row.payload,3),["2028-01-31","2028-02-29","2028-03-31"]);
+ assert.deepEqual(scheduledDates({...row.payload,cycle:"week",interval:2},3),["2028-01-31","2028-02-14","2028-02-28"]);
+ assert.equal(estimateRecurring(row.payload,"2028-02-01","expense",true),54000n);
+ assert.equal(estimateRecurring(row.payload,"2028-02-01","income"),0n);
+ assert.equal(dueStatus(row.payload.next,"2028-02-01"),"已逾期");
+ assert.equal(recurringPeriods(row,[],"2028-02-01")[0].pending,true);
+ const receipt=transaction("receipt","expense","bank","4500");
+ receipt.payload.source="workbench|2028-01-31";
+ assert.equal(recurringPeriods(row,[receipt],"2028-02-01")[0].pending,false);
+ assert.equal(recurringPeriods(row,[receipt],"2028-02-01")[0].paid,4500n);
+});
+
+test("retired lifestyle icons are ignored without dropping colors, attachments or unrelated fields", () => {
+ const {withoutCustomIcons}=require("../../src/features/life/withoutCustomIcons.ts");
+ const prefs={payload:{categorySettings:[{id:"a",icon:"●",color:"#ffffff"}],rates:{}}};
+ assert.deepEqual(withoutCustomIcons("life_finance_records",prefs),{payload:{categorySettings:[{id:"a",color:"#ffffff"}],rates:{}}});
+ assert.equal(prefs.payload.categorySettings[0].icon,"●");
+ assert.deepEqual(withoutCustomIcons("life_schedule_events",{milestone:{icon:"◆",image:"image"}}),{milestone:{image:"image"}});
+ assert.deepEqual(withoutCustomIcons("life_lists",{configuration:{icon:"★",cover:"sage"}}),{configuration:{cover:"sage"}});
+ assert.deepEqual(withoutCustomIcons("life_health_records",{kind:"privacy",data:{workouts:'[{"name":"運動","icon":"●"}]'}}),
+  {kind:"privacy",data:{workouts:'[{"name":"運動"}]'}});
+});

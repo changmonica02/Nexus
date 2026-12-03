@@ -1,3 +1,4 @@
+import { withoutCustomIcons } from "./withoutCustomIcons";
 import { categoryReferences, moveCategoryReference } from "./finance/categories";
 import {prepareListMove} from "./listMove";
 import { purchasedCount, validateReplenishment, type Replenishment, type PurchaseReceipt } from "./replenishment";
@@ -86,7 +87,7 @@ export class LifeRepository {
     const owner = this.owner();
     const rows = await this.db.getAll("life_schedule_events") as ScheduleEvent[];
     if (this.owner() !== owner) throw Error("帳號已切換");
-    return rows.filter(row => row.workspace_owner_id === owner && row.deleted_at == null)
+    return rows.map(row => withoutCustomIcons("life_schedule_events", row)).filter(row => row.workspace_owner_id === owner && row.deleted_at == null)
       .sort((a, b) => a.starts_at - b.starts_at || a.title.localeCompare(b.title));
   }
 
@@ -323,7 +324,7 @@ export class LifeRepository {
     const owner=this.owner();
     const records=await this.db.getAll("life_health_records") as HealthRecord[];
     if(this.owner()!==owner)throw Error("帳號已切換");
-    return records.filter(row=>row.workspace_owner_id===owner&&row.deleted_at==null);
+    return records.map(row => withoutCustomIcons("life_health_records", row)).filter(row=>row.workspace_owner_id===owner&&row.deleted_at==null);
   }
 
   async saveHealth(row:HealthRecord,remove=false) {
@@ -351,7 +352,7 @@ export class LifeRepository {
     const owner = this.owner();
     const rows = await this.db.getAll("life_finance_records") as FinanceRecord[];
     if (this.owner() !== owner) throw Error("帳號已切換");
-    return rows.filter(row => row.workspace_owner_id === owner && row.deleted_at == null);
+    return rows.map(row => withoutCustomIcons("life_finance_records", row)).filter(row => row.workspace_owner_id === owner && row.deleted_at == null);
   }
 
   async saveFinanceCategories(preferences: FinanceRecord<"preferences">, previous: FinanceRecord<"preferences"> | undefined,
@@ -557,9 +558,9 @@ export class LifeRepository {
     ]);
   }
 
-  async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string) {
+  async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
     if (row.payload.participants?.length) throw Error("請從待結算明細選取期數");
-    return this.resolveRecurringFinance(row, paidDate);
+    return this.resolveRecurringFinance(row, paidDate, undefined, details);
   }
 
   async skipRecurringFinance(row: FinanceRecord<"subscription">, date: string) {
@@ -570,7 +571,7 @@ export class LifeRepository {
     await this.saveFinance({ ...row, payload: { ...row.payload, skipped: [...new Set([...(row.payload.skipped ?? []), date])] } });
   }
 
-  async resolveRecurringFinance(row: FinanceRecord<"subscription">, paidDate?: string, taskLink?:TaskLink) {
+  async resolveRecurringFinance(row: FinanceRecord<"subscription">, paidDate?: string, taskLink?:TaskLink, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
     const owner = this.owner();
     if (row.workspace_owner_id !== owner || row.payload.state !== "active" || row.payload.until && row.payload.next > row.payload.until) {
       throw Error("這筆週期交易目前無法處理");
@@ -597,7 +598,7 @@ export class LifeRepository {
     const terms = recurringTerms(p, p.next);
     const transaction = financeRow(owner, "transaction", {
       title: terms.title, notes: terms.notes, type: terms.type ?? "expense", date: paidDate, amount: terms.amount, account: terms.account,
-      target: terms.target ?? "", targetAmount: terms.targetAmount ?? "0", category: terms.category, source, attachment: "", ...taskLink,
+      target: terms.target ?? "", targetAmount: terms.targetAmount ?? "0", category: terms.category, source, attachment: "", ...taskLink, ...details,
     }, txId);
     await persistence.mutate(owner, [
       { type: "life_finance_records", kind: "save", value: transaction, createOnce: true },
@@ -640,7 +641,7 @@ export class LifeRepository {
       data = emptyLife();
     await Promise.all(
       LIFE_STORES.map(async (s) => {
-        (data[s] as LifeRecord[]) = (await tx.objectStore(s).getAll()).filter(
+        (data[s] as LifeRecord[]) = (await tx.objectStore(s).getAll()).map(row => withoutCustomIcons(s, row)).filter(
           (r: LifeRecord) => r.workspace_owner_id === owner,
         );
       }),

@@ -7,6 +7,16 @@ export type EditableKind = Exclude<FinanceKind, "preferences">;
 type Field = { key: string; label: string; type?: "date" | "month" | "check" | "money" | "quantity" | "number" | "textarea" | "url" | "color";
   options?: [string, string][]; required?: boolean; currency?: string; lock?: boolean };
 export type Draft = Record<string, string>;
+export function draftPeople(value: string): string[] {
+  if (value.startsWith("[")) {
+    try {
+      const names: unknown = JSON.parse(value);
+      if (Array.isArray(names) && names.every(name=>typeof name==="string")) return names;
+    } catch { /* Accept drafts from earlier versions. */ }
+  }
+  return value.split(/[,，、]/).map(name=>name.trim()).filter(Boolean);
+}
+const people = (value:string) => draftPeople(value).map(name=>name.trim()).filter(Boolean);
 const field = (key: string, label: string, type?: Field["type"], required = false): Field => ({ key, label, type, required });
 const select = (key: string, label: string, options: [string, string][], required = false): Field => ({ key, label, options, required });
 const currencyField = (lock = false): Field => ({ ...select("currency", "幣別", currencies.map(code => [code, code]), true), lock });
@@ -22,7 +32,7 @@ export const kindLabels: Record<EditableKind, string> = {
 
 export function initialDraft(kind: EditableKind, base: string, anchor: Date): Draft {
   const date = localDateInput(anchor);
-  return { title: "", notes: "", currency: base, date, month: date.slice(0, 7), due: "", amount: "", icon: "", color: "#668377",
+  return { title: "", notes: "", currency: base, date, month: date.slice(0, 7), due: "", amount: "", color: "#668377",
     opening: "0", limit: "0", statementDay: "1", paymentDay: "1", archived: "",
     type: { account: "cash", transaction: "expense", subscription: "expense", asset: "liability", instrument: "stock", trade: "buy" }[kind as "account"] ?? "",
     account: "", target: "", targetAmount: "", interest: "0", category: "", attachment: "", source: "",
@@ -44,7 +54,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
   switch (kind) {
     case "account":
       return [title, select("type", "帳戶類型", Object.entries(accountKinds)), currencyField(existing),
-        moneyField("opening", "期初餘額（負債請填負數）", unit), field("opened","期初日期","date",true), field("icon", "圖示"), field("color", "顏色", "color"), note,
+        moneyField("opening", "期初餘額（負債請填負數）", unit), field("opened","期初日期","date",true), field("color", "顏色", "color"), note,
         ...(draft.type === "card" ? [moneyField("limit", "信用額度", unit), field("statementDay", "結帳日", "number", true), field("paymentDay", "繳款日", "number", true)]
           : draft.type === "loan" ? [field("due", "貸款到期日", "date")] : []), field("archived", "封存帳戶", "check")];
     case "transaction": {
@@ -57,14 +67,14 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
     case "estimate": return [title,field("date","預估日期","date",true),currencyField(),moneyField("amount","預估金額",unit),classification,note];
     case "budget": return [title, field("month", "預算月份", "month", true), classification, currencyField(), moneyField("amount", "預算金額", unit), note];
     case "subscription": return [title, select("type", "交易類型", Object.entries(transactionKinds).filter(([key]) => ["expense", "income", "transfer"].includes(key)), true),
-      field("icon", "圖示"), currencyField(), ...(draft.allocation && draft.participants.trim() && draft.type !== "transfer" ? [] : [moneyField("amount", "每期金額", unit)]),
-      ...(draft.type !== "transfer" ? [field("participants", "累計結算對象（以逗號分隔，可設定個別金額）"),
+      currencyField(), ...(draft.allocation && draft.participants.trim() && draft.type !== "transfer" ? [] : [moneyField("amount", "每期金額", unit)]),
+      ...(draft.type !== "transfer" ? [field("participants", "成員"),
         ...(draft.participants.trim() ? [select("allocation","分攤方式",[["","各人相同金額"],["individual","各人獨立金額"],["equal","共同款項・平均"],["ratio","共同款項・比例"],["fixed","共同款項・固定金額"],["custom","共同款項・自訂金額"]])] : []),
-        ...(draft.participants.trim() && draft.allocation && draft.allocation !== "individual" ? [moneyField("sharedTotal","共同總額",unit),
-          ...(draft.type === "expense" ? [select("payer","代墊成員",[["","請選擇"],...draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean).map((name):[string,string] => [name,name])],true)] : []),
+        ...(draft.participants.trim() && draft.allocation && draft.allocation !== "individual" ? [moneyField("sharedTotal","每期方案總額",unit),
+          ...(draft.type === "expense" ? [select("payer","代墊成員",[["","請選擇"],...people(draft.participants).map((name):[string,string] => [name,name])],true)] : []),
           ...(draft.allocation === "equal" ? [] : [draft.allocation === "ratio" ? field("selfShare","本人比例",undefined,true) : moneyField("selfShare","本人負擔",unit)])] : []),
-        ...(draft.allocation && draft.allocation !== "equal" ? [...new Set(draft.participants.split(/[,，、]/).map(name => name.trim()).filter(Boolean))]
-          .map(name => draft.allocation === "ratio" ? field("member:" + name,name + " 比例",undefined,true) : moneyField("member:" + name,name + " 每期金額",unit)) : [])] : []), select("account", "入帳帳戶", accountOptions, draft.type === "transfer"),
+        ...(draft.allocation && draft.allocation !== "equal" ? [...new Set(people(draft.participants))]
+          .map(name => draft.allocation === "ratio" ? field("member:" + name,name + " 比例",undefined,true) : moneyField("member:" + name,name + " 每期金額",unit)) : [])] : []), select("account", "入帳帳戶", accountOptions.filter(([id])=>!id || accounts.some(row=>row.id===id && row.payload.currency===unit)), draft.type === "transfer"),
       ...(draft.type === "transfer" ? [select("target", "轉入帳戶", accountOptions, true),
         ...(unit === target?.currency ? [] : [moneyField("targetAmount", "轉入金額", target?.currency ?? unit)])] : []),
       ...(draft.participants.trim() && draft.type !== "transfer" ? [select("originalExpense", "關聯原始支出（選填）", [none,
@@ -77,7 +87,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
       select("state", "狀態", [["active","使用中"],["paused","暫停"],["cancelled","已取消"]], true), note];
     case "asset": return [title, currencyField(), moneyField("amount", "估值", unit),
       field("date", "估值日期", "date", true), field("due", "到期日", "date"), note];
-    case "goal": return [title, currencyField(existing), moneyField("amount", "目標金額", unit), field("due", "目標日期", "date"), field("icon", "圖示"), field("color", "顏色", "color"),
+    case "goal": return [title, currencyField(existing), moneyField("amount", "目標金額", unit), field("due", "目標日期", "date"), field("color", "顏色", "color"),
       select("account", "關聯帳戶（選填）", accountOptions, draft.progress === "balance"),
       select("progress", "進度來源", [["manual","資金異動紀錄"],["balance","關聯帳戶餘額"]]),
       select("state", "目標狀態", [["active","進行中"],["paused","暫停"],["completed","已完成"],["archived","封存"]]), note];
@@ -104,7 +114,7 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   if (row.kind === "preferences") throw Error("請由財務設定編輯偏好");
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
-  if (row.kind === "subscription") draft.participants = row.payload.participants?.join("、") ?? "";
+  if (row.kind === "subscription") draft.participants = row.payload.participants ? JSON.stringify(row.payload.participants) : "";
   if (row.kind === "subscription" && row.payload.memberAmounts) {
     const split = row.payload.split;
     draft.allocation = split?.method ?? "individual";
@@ -140,8 +150,14 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
   });
   if (kind === "subscription") {
     delete out.participants;
-    const participants = (draft.type === "transfer" ? "" : draft.participants).split(/[,，、]/).map(name => name.trim()).filter(Boolean);
+    const participants = people(draft.type === "transfer" ? "" : draft.participants);
     delete out.allocation;
+    if (draft.scenario) out.scenario=draft.scenario;
+    if (draft.scenario && !participants.length && BigInt(out.amount)<=BigInt(0)) throw Error("金額須大於零");
+    if (draft.scenario==="shared" && (!participants.length || draftPeople(draft.participants).some(name=>!name.trim()))) throw Error("請填寫每位成員的名稱");
+    if (draft.scenario==="shared" && !draft.account) throw Error("請在其他設定選擇入帳帳戶");
+    if (new Set(participants).size!==participants.length) throw Error("成員名稱不可重複");
+    if (draft.until && draft.until<draft.next && offsets.previousNext!==draft.next) throw Error("結束日期須在預定日期當日或之後");
     if (participants.length && draft.allocation) {
       let shares = participants.map(name => String(out["member:" + name]));
       if (draft.allocation !== "individual") {
