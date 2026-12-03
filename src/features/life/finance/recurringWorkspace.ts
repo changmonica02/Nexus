@@ -31,10 +31,15 @@ export function planAmount(series: Series, date: string) {
   return terms.split ? BigInt(terms.split.total) : recurringTotal(series,date);
 }
 
+export function personalShare(series: Series, date: string) {
+  const {split}=recurringTerms(series,date);
+  return split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt))[0] : undefined;
+}
+
 export function estimateRecurring(series: Series, date: string, direction: "expense" | "income", annual = false) {
   const terms = recurringTerms(series,date);
-  const split = terms.split;
-  const value = split ? direction==="expense" ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt))[0] : zero :
+  const personal = personalShare(series,date);
+  const value = personal!==undefined ? direction==="expense" ? personal : zero :
     (terms.type??"expense")===direction ? (terms.memberAmounts ? recurringTotal(series,date) : BigInt(terms.amount)) : zero;
   const months={week:0,custom:0,month:1,quarter:3,year:12}[series.cycle];
   return months ? roundRatio(value*BigInt(annual?12:1),BigInt(months*series.interval)) :

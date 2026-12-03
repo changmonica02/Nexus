@@ -222,6 +222,19 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     });
     await page.getByText(/未實現損益 NT\$250/).waitFor();
 
+    await tab("訂閱");
+    for (const [width,height,dark] of [[390,844,true],[820,1180,false],[1180,820,true],[507,1180,false]]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
+      for (const view of ["待處理","所有方案","付款紀錄"]) {
+        await recurringView(view).click();
+        assert.ok(await page.locator("#life-content").evaluate(node=>node.scrollWidth<=node.clientWidth));
+      }
+    }
+    await recurringView("待處理").click();
+    await page.setViewportSize({width:360,height:700});
+    await page.evaluate(()=>document.documentElement.classList.remove("dark"));
+
     const out=process.env.FINANCE_SCREENSHOTS;
     if(out){
       fs.mkdirSync(out,{recursive:true});

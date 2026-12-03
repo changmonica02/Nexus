@@ -1,4 +1,4 @@
-import { dueStatus, estimateRecurring, planAmount, recurringPeriods, scheduledDates } from "./recurringWorkspace";
+import { dueStatus, estimateRecurring, personalShare, planAmount, recurringPeriods, scheduledDates } from "./recurringWorkspace";
 import RecurringPaymentDialog from "./RecurringPaymentDialog";
 import RecurringMemberDetails from "./RecurringMemberDetails";
 import SettlementDialog from "./SettlementDialog";
@@ -357,16 +357,22 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     for (const {currency,amount} of values) if (amount) groups.set(currency,(groups.get(currency)??BigInt(0))+amount);
     return [...groups].map(([currency,amount])=>write(amount,currency)).join(" · ") || write(BigInt(0));
   };
-  const forecast = (direction:"expense"|"income", annual = false) => byCurrency(upcoming.map(({payload})=>({
-    currency:payload.currency,amount:estimateRecurring(payload,today,direction,annual)
-  })));
+  const forecast = (direction:"expense"|"income", annual = false) => byCurrency(upcoming.flatMap(({payload})=>{
+    const next=scheduledDates(payload,1,today)[0];
+    if (!next) return [];
+    return [{currency:recurringTerms(payload,next).currency,amount:estimateRecurring(payload,next,direction,annual)}];
+  }));
   const dueAmount = (direction:"expense"|"income") => byCurrency(pendingPeriods.filter(item=>item.date<=today && (item.terms.type??"expense")===direction)
     .map(item=>({currency:item.terms.currency,amount:item.remaining})));
   const paymentLabel = (type?: string) => type==="income" ? "確認收款" : type==="transfer" ? "確認轉帳" : "確認付款";
   const historyEntry = (item: typeof recurringHistory[number]) => <details key={item.row.id+item.date}>
     <summary className="min-h-11 cursor-pointer break-words">{item.receipts[0]?.payload.title ?? item.terms.title} · {item.date} · {
       item.skipped ? "已跳過" : item.remaining>BigInt(0) ? "部分結算" : item.terms.type==="income" ? "已收款" : "已付款"}</summary>
-    <p>應結算 {write(item.amount,item.terms.currency)} · 已結算 {write(item.paid,item.terms.currency)} · 未結算 {write(item.remaining,item.terms.currency)}</p>
+    {!item.skipped && (() => {
+      const currency = !item.row.payload.participants?.length && item.receipts[0] ?
+        accountsById.get(item.receipts[0].payload.account)?.payload.currency ?? item.terms.currency : item.terms.currency;
+      return <p>應結算 {write(item.amount,currency)} · 已結算 {write(item.paid,currency)} · 未結算 {write(item.remaining,currency)}</p>;
+    })()}
     {item.receipts.some(receipt=>receipt.payload.settlement) && recurringDetail!==item.row.id &&
       <button type="button" className={control} onClick={()=>setRecurringDetail(item.row.id)}>查看方案與結算紀錄</button>}
     <ul>{item.receipts.map(receipt=><li key={receipt.id}>{receipt.payload.date} · {receipt.payload.settlement?.person ?? accountName(receipt.payload.account)} · {
@@ -727,7 +733,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         return group.length ? <section key={label} className={surface}><h3 className={label==="已逾期"?"font-semibold text-red-700 dark:text-red-300":"font-semibold"}>{label}</h3>
           <ul className="divide-y divide-[var(--color-border)]">{group.map(item=><li key={item.row.id+item.date} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0 break-words"><strong>{item.terms.title}</strong>
-              <p>{item.date} · {item.terms.type==="income"?"待收款":"待付款"} · {write(item.remaining,item.terms.currency)}</p></div>
+              <p>{item.date} · {item.terms.type==="income"?"待收款":item.terms.type==="transfer"?"待轉帳":"待付款"} · {write(item.remaining,item.terms.currency)}</p></div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={control} onClick={()=>item.row.payload.participants?.length ? (setSettlementPeriod(item.date),setSettlementId(item.row.id)):setPayment(item.row)}>
                 {item.row.payload.participants?.length?"結算成員":paymentLabel(item.terms.type)}</button>
@@ -772,6 +778,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <h3 className="text-xl font-semibold">{terms.title}</h3>
         <p>{status[payload.state]} · {cycleText(payload)} · 每期 {write(planAmount(payload,date),terms.currency)}</p>
         <p>年度預估 {write(estimateRecurring(payload,date,!payload.participants?.length && terms.type==="income"?"income":"expense",true),terms.currency)}</p>
+        {terms.split && <p>每期本人負擔 {write(personalShare(payload,date) ?? BigInt(0),terms.currency)}</p>}
         {next && <p>下一個預定日期 {next}</p>}
         <details><summary className="min-h-11 cursor-pointer">方案設定</summary>
           <div className="flex flex-wrap gap-2">
@@ -786,7 +793,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {advance ? <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {([["實際淨流出",advance.netOutflow],["方案個人負擔",advance.personal],["已收返還款",advance.received],["待收款",advance.outstanding]] as const)
             .map(([label,amount]) => <div key={label}><dt>{label}</dt><dd>{write(amount,payload.currency)}</dd></div>)}
-        </dl> : (payload.originalExpense || terms.split && !terms.split.payer && !Object.values(payload.expenseByPeriod ?? {}).some(Boolean)) && <p className="text-sm opacity-75">原始支出與個人負擔的期別對應待確認。</p>}
+        </dl> : (payload.originalExpense || !payload.scenario && terms.split && !terms.split.payer && !Object.values(payload.expenseByPeriod ?? {}).some(Boolean)) && <p className="text-sm opacity-75">原始支出與個人負擔的期別對應待確認。</p>}
         {row.payload.participants?.length ? <>
           {summary && <dl className="grid grid-cols-2 gap-2">
             {([[payload.type==="income" ? "實際收款" : "實際付款",summary.cash],
