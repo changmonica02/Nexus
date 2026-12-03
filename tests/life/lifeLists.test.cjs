@@ -1179,6 +1179,15 @@ test("cloud settles a recurring batch atomically and rejects stale revisions and
   const prepaid = await pg.query("select payload from life_finance_records where kind='transaction' and deleted_at is null");
   assert.equal(prepaid.rows[0].payload.date, "2026-01-15");
   assert.deepEqual(prepaid.rows[0].payload.settlement.allocations, [{date:"2026-02-01",amount:"125"}]);
+  for (const [path, replacement, expected] of [
+    ["{settlement,person}", "null", /Invalid recurring settlement/i],
+    ["{settlement,allocations,0,date}", JSON.stringify("2026-01-03"), /Invalid recurring settlement period/i],
+  ]) {
+    await assert.rejects(pg.transaction(async tx => {
+      await tx.query("update life_finance_records set payload=jsonb_set(payload,$1::text[],$2::jsonb) where kind='transaction' and deleted_at is null",[path,replacement]);
+      await tx.query("select validate_life_finance($1)",[owner]);
+    }),expected);
+  }
   const payerTerms={...current.payload,type:"expense",participants:["甲","乙"],memberAmounts:{"甲":"0","乙":"34"},
     amount:"0",split:{method:"equal",total:"100",inputs:["1","1","1"],payer:"乙"}};
   await repo.saveFinance(financeRow(owner,"subscription",payerTerms,"shared-other"));

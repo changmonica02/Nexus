@@ -78,6 +78,8 @@ begin
         or t.payload->>'type' not in ('income','expense')
         or t.payload->>'type' is distinct from s.payload->>'type'
         or a.payload->>'currency' is distinct from s.payload->>'currency'
+        or jsonb_typeof(t.payload#>'{settlement,person}') is distinct from 'string'
+        or coalesce(trim(t.payload#>>'{settlement,person}'),'')=''
         or jsonb_typeof(t.payload#>'{settlement,allocations}') is distinct from 'array'
       )
   ) then raise exception 'Invalid recurring settlement'; end if;
@@ -97,7 +99,7 @@ begin
     cross join lateral jsonb_array_elements(t.payload#>'{settlement,allocations}') part
     cross join lateral (select (part->>'date')::date as due, (s.payload->>'next')::date as first_day,
       (s.payload->>'interval')::integer as frequency) period
-    where t.owner_id=actor and t.kind='transaction' and t.deleted_at is null and part->>'date' > t.payload->>'date'
+    where t.owner_id=actor and t.kind='transaction' and t.deleted_at is null and t.payload ? 'settlement'
       and (due < first_day or part->>'date' > s.payload->>'until' or part->>'date' > s.payload->>'accrualPausedAt'
         or (s.payload->'skipped') ? (part->>'date')
         or case when s.payload->>'cycle' in ('week','custom') then
@@ -108,7 +110,7 @@ begin
           or date_trunc('month',due) = date_trunc('month',first_day)
           or extract(day from due) <> least((s.payload->>'anchorDay')::integer,
             extract(day from date_trunc('month',due) + interval '1 month - 1 day'))) end)
-  ) then raise exception 'Invalid advance settlement period'; end if;
+  ) then raise exception 'Invalid recurring settlement period'; end if;
 
   if exists (
     select 1

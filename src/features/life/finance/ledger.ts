@@ -303,8 +303,8 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
       for (const part of allocations) {
         const terms = recurringTerms(series,part.date);
         if (!(terms.participants ?? series.participants)?.includes(person)) throw Error("結算對象不屬於指定期別");
-        if (part.date > payload.date && (!payload.settlement.advance || part.date < series.next ||
-          currentPlanPeriod(series,part.date) !== part.date || series.skipped?.includes(part.date))) throw Error("提前結算期別無效");
+        if ((part.date > payload.date && !payload.settlement.advance) || part.date < series.next ||
+          currentPlanPeriod(series,part.date) !== part.date || series.skipped?.includes(part.date)) throw Error("結算期別無效");
         const key = JSON.stringify([id,person,part.date]);
         const sum = (allocated.get(key) ?? BigInt(0)) + BigInt(part.amount);
         if (sum > BigInt(terms.memberAmounts?.[person] ?? terms.amount)) throw Error("金額超過未結算金額");
