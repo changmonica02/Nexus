@@ -44,7 +44,13 @@ export default function LifeNavigation({ enabled, active, title, label, open }: 
       })}
     </div>
   ;
+  const mobileChoices=<nav className="life-mobile-nav" aria-label="生活主要導覽">
+    {entries.map(item=><button key={item} type="button" aria-current={active===item?"page":undefined}
+      aria-label={item==="overview"?"今日":item==="calendar"?"行事曆":item==="finance"?"財務":"生活紀錄"}
+      onClick={()=>open(item)}><span aria-hidden="true">{item==="overview"?"今日":item==="calendar"?"行事曆":item==="finance"?"財務":"紀錄"}</span></button>)}
+  </nav>;
   return <>
+    {mobileChoices}
     {header ? createPortal(<div className="life-header-menu">{toggle}
       {expanded&&<div className="life-header-options">{choices}</div>}
     </div>,header) : null}
