@@ -120,12 +120,19 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   if (row.kind === "preferences") throw Error("請由財務設定編輯偏好");
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
-  if (row.kind === "subscription") draft.participants = row.payload.participants ? JSON.stringify(row.payload.participants) : "";
+  if (row.kind === "subscription") {
+    draft.participants = row.payload.participants ? JSON.stringify(row.payload.participants) : "";
+    draft.participantIds = JSON.stringify(Object.fromEntries((row.payload.participants??[]).map(name=>[name,row.payload.participantIds?.[name]??crypto.randomUUID()])));
+  }
   if (row.kind === "subscription" && row.payload.memberAmounts) {
     const split = row.payload.split;
-    draft.allocation = split?.method ?? "individual";
-    if (split) {draft.sharedTotal = split.total; draft.payer = split.payer ?? ""; draft.selfShare = split.inputs[0];}
-    row.payload.participants?.forEach((name,index) => {draft["member:" + name] = split?.inputs[index+1] ?? row.payload.memberAmounts![name];});
+    const shared=row.payload.scenario==="shared" || !!row.payload.participants?.length;
+    const amounts=split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt)) : undefined;
+    draft.allocation = shared ? "fixed" : split?.method ?? "individual";
+    if (split) {draft.sharedTotal = split.total; draft.payer = split.payer ?? ""; draft.selfShare = (amounts?.[0]??BigInt(split.inputs[0])).toString();}
+    row.payload.participants?.forEach((name,index) => {
+      draft["member:"+name] = (amounts?.[index+1]??BigInt(row.payload.memberAmounts![name])).toString();
+    });
   }
   if (row.kind === "trade") draft.amount = tradeAmount(row.payload).toString();
   if (row.kind==="instrument"&&row.payload.prices) draft.priceDate=Object.keys(row.payload.prices).sort().at(-1)??draft.priceDate;
@@ -163,7 +170,7 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
     if (draft.scenario === "shared") {
       draft.allocation = "fixed";
       const amounts=[String(out.selfShare ?? "0"),...participants.map(name=>String(out["member:"+name] ?? "0"))];
-      if (!amounts.every(value=>/^\\d{1,24}$/.test(value))) throw Error("請確認每位成員的金額");
+      if (!amounts.every(value=>/^\d{1,24}$/.test(value))) throw Error("請確認每位成員的金額");
       out.sharedTotal=amounts.reduce((sum,value)=>sum+BigInt(value),BigInt(0)).toString();
     }
     if (draft.scenario==="shared" && (!participants.length || draftPeople(draft.participants).some(name=>!name.trim()))) throw Error("請填寫每位成員的名稱");
@@ -187,6 +194,11 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
 
       }
       Object.assign(out,{memberAmounts:Object.fromEntries(participants.map((name,i) => [name,shares[i]])),amount:"0"});
+      if (draft.scenario === "shared") {
+        let ids:Record<string,string>={};
+        try { ids=JSON.parse(draft.participantIds||"{}") as Record<string,string>; } catch {}
+        out.participantIds=Object.fromEntries(participants.map(name=>[name,ids[name]??crypto.randomUUID()]));
+      }
       for (const name of participants) delete out["member:" + name];
     }
     delete out.payer;
