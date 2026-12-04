@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import FeatureIcon from "./FeatureIcon";
 import {useLanguage} from "../lib/LanguageContext";
 import { useState } from "react";
@@ -110,8 +111,8 @@ export default function AccountSettingsRow({
                   <button onClick={() => setAuthMode("signIn")} className="flex-1 rounded-md py-1.5 text-sm" style={{ backgroundColor: authMode === "signIn" ? "var(--color-border)" : "transparent" }}>{t("auth.signIn")}</button>
                   <button onClick={() => setAuthMode("signUp")} className="flex-1 rounded-md py-1.5 text-sm" style={{ backgroundColor: authMode === "signUp" ? "var(--color-border)" : "transparent" }}>{t("auth.signUp")}</button>
                 </div>
-                <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t("auth.emailPlaceholder")} className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--color-border)" }} />
-                <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t("auth.passwordPlaceholder")} className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--color-border)" }} />
+                <OutlinedField label={t("auth.emailPlaceholder")}><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t("auth.emailPlaceholder")} className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--color-border)" }} /></OutlinedField>
+                <OutlinedField label={t("auth.passwordPlaceholder")}><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t("auth.passwordPlaceholder")} className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none" style={{ borderColor: "var(--color-border)" }} /></OutlinedField>
                 <button disabled={isAuthenticating || !email || password.length < 6} onClick={handleAuth} className="w-full rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-45 hover:bg-blue-700 transition-colors">
                   {isAuthenticating ? t("common.loading") : authMode === "signIn" ? t("auth.signIn") : t("auth.signUp")}
                 </button>

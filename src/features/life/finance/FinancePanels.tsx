@@ -9,6 +9,6 @@ export function FinancePanel({ variant = "center", className = "", ...props }:
   return <ModalDialog {...props} className={surface + " " + (variant === "drawer" ? drawer : "") + " " + className}/>;
 }
 
-export function FinancePanelActions({ children }: { children: ReactNode }) {
-  return <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{children}</footer>;
+export function FinancePanelActions({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <footer className={"flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] " + className}>{children}</footer>;
 }

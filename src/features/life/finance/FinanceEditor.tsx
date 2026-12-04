@@ -395,11 +395,11 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         <button type="button" className={control} onClick={() => { setDraft(current => ({ ...current, attachment: "" })); }}>解除附件連結</button>
       </div>}
       {problem && <p role="alert">{problem}</p>}
-        {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
-          if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
-        }}>刪除</button>}
     </form>
     <FinancePanelActions>
+      {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
+        if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
+      }}>刪除</button>}
       <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
       {dirty && stashDraft && <button type="button" className={control} disabled={busy} onClick={()=>{
         stashDraft();

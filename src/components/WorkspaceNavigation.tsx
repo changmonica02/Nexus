@@ -62,7 +62,7 @@ export function EditableWorkspaceTitle({ title, placeholder, renameLabel, onChan
 }) {
   const [editing, setEditing] = useState(false);
   const rename = useRef<HTMLButtonElement>(null);
-  return <div className={"flex min-w-0 items-center gap-1 " + className}>
+  return <span className={"flex min-w-0 items-center gap-1 " + className}>
     {editing ? <OutlinedField label={placeholder} className="w-full">
       <input autoFocus value={title} onChange={event => onChange(event.target.value)} onBlur={() => setEditing(false)}
         onKeyDown={event => {
@@ -80,7 +80,7 @@ export function EditableWorkspaceTitle({ title, placeholder, renameLabel, onChan
         <Pencil size={16} aria-hidden="true"/>
       </button>
     </>}
-  </div>;
+  </span>;
 }
 
 export function TitleSwitchButton({ children, label, expanded, onToggle, className = "" }: {

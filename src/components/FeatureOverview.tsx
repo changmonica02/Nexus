@@ -1,11 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
+import { useWorkspaceScroll } from "../features/life/useLifeViewPreference";
 import FeatureIcon from "./FeatureIcon";
 import type { Page } from "../lib/types";
 import PageCollection, { type PageActions } from "./PageCollection";
 import { useLanguage } from "../lib/LanguageContext";
 export default function FeatureOverview({
   title,
+  owner = null,
   description,
   feature="notes",
   actionLabel,
@@ -17,6 +19,7 @@ export default function FeatureOverview({
 }: PageActions & {
   beforeList?: ReactNode; children?: ReactNode; viewStorageKey?: string;
   title: string;
+  owner?: string | null;
   description: string;
   icon?: string;
   feature?:string;
@@ -27,8 +30,10 @@ export default function FeatureOverview({
   relatedLink?: { href: string; label: string };
 }) {
   const { t } = useLanguage();
+  const scroll = useWorkspaceScroll<HTMLElement>(owner, viewStorageKey ?? feature);
   return (
     <main
+      {...scroll}
       data-pull-refresh
       className="flex min-w-0 flex-1 overflow-y-auto bg-[var(--color-editor-bg)] text-[var(--color-text)]"
     >

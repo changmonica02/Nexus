@@ -6,6 +6,7 @@ import CreationTemplateLibraryView from "./CreationTemplateLibrary";
 import type { CreationDownload } from "../features/creation/templateLibrary";
 import FeatureIcon from "./FeatureIcon";
 import { useState } from "react";
+import { useWorkspaceScroll } from "../features/life/useLifeViewPreference";
 import {isCreativeCharacterPage,type Page } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
 import CharacterTemplateManager from "./CharacterTemplateManager";
@@ -13,6 +14,7 @@ import CreationChoiceDialog from "./CreationChoiceDialog";
 import PageCollection, { type PageActions } from "./PageCollection";
 export default function CreativeView({
   pages,
+  owner = null,
   templates = [],
   onCreateCharacter,
   onCreateWorld,
@@ -25,6 +27,7 @@ export default function CreativeView({
   ...actions
 }: PageActions & {
   pages: Page[];
+  owner?: string | null;
   templates?: Page[];
   onCreateCharacter: (id?: string) => void;
   onCreateWorld: (templateId?:string) => void;
@@ -36,6 +39,7 @@ export default function CreativeView({
   onDownloadTemplate: (data: CreationDownload) => Promise<void>;
 }) {
   const { t,language } = useLanguage();
+  const scroll = useWorkspaceScroll<HTMLElement>(owner, "creative");
   const [choice, setChoice] = useState(false),
     [character, setCharacter] = useState(false),
     [world,setWorld]=useState(false),
@@ -59,6 +63,7 @@ export default function CreativeView({
     <>{secondary}<main
       data-pull-refresh
       style={{display:secondary?"none":undefined}}
+      {...scroll}
       className="min-w-0 flex-1 overflow-y-auto bg-[var(--color-editor-bg)] text-[var(--color-text)]"
     >
       <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">

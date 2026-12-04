@@ -156,7 +156,8 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
     <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft.showCalendarTransactions}
       onChange={event => setDraft({ ...draft, showCalendarTransactions: event.target.checked })}/>在日曆顯示一般已入帳交易</label>
     </details>
-    <button className={control} disabled={busy}>儲存設定</button>{message && <p role="status">{message}</p>}
+    {message && <p role="status">{message}</p>}
+    <FinancePanelActions className="sticky bottom-0 z-10 bg-[var(--color-bg)] sm:static"><button className={control} disabled={busy}>儲存設定</button></FinancePanelActions>
   </form>;
 }
 
@@ -831,7 +832,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
       <nav className="flex flex-wrap gap-2" aria-label="週期款項檢視">
         {([["pending","待處理"],["plans","所有方案"],["history","付款及結算紀錄"]] as const).map(([id,label])=>
-          <button type="button" key={id} className={control} aria-pressed={!recurringDetail && recurringView===id}
+          <button type="button" key={id} className={control} aria-pressed={recurringView===id}
             onClick={()=>{setRecurringView(id);setRecurringDetail("");}}>{label}</button>)}
       </nav>
       {!recurringDetail && <dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-3"}>
@@ -842,7 +843,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <div><dt>待收款</dt><dd>{dueAmount("income")}</dd></div>
         <div><dt>逾期款項</dt><dd>{pendingPeriods.filter(item=>item.date<today).length} 筆</dd></div>
       </dl>}
-      {!recurringDetail && recurringView==="pending" && (pendingPeriods.length ? ["已逾期","今日到期","即將到期","其他待處理"].map(label=>{
+      {recurringView==="pending" && (pendingPeriods.length ? ["已逾期","今日到期","即將到期","其他待處理"].map(label=>{
         const group=pendingPeriods.filter(item=>dueStatus(item.date,today)===label);
         return group.length ? <section key={label} className={surface}><h3 className={label==="已逾期"?"font-semibold text-red-700 dark:text-red-300":"font-semibold"}>{label}</h3>
           <ul className="divide-y divide-[var(--color-border)]">{group.map(item=><li key={item.row.id+item.date} className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -856,8 +857,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </li>)}</ul>
         </section> : null;
       }) : empty("待處理款項"))}
-      {!recurringDetail && recurringView==="history" && (recurringHistory.length ? <section className={surface}>{recurringHistory.map(historyEntry)}</section> : empty("付款紀錄"))}
-      {!recurringDetail && recurringView==="plans" && <>
+      {recurringView==="history" && (recurringHistory.length ? <section className={surface}>{recurringHistory.map(historyEntry)}</section> : empty("付款紀錄"))}
+      {recurringView==="plans" && <>
       <div className="flex flex-wrap gap-2">
         <OutlinedField label="搜尋週期款項"><input type="search" className={control} placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/></OutlinedField>
         <OutlinedField label="方案狀態"><select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
@@ -882,15 +883,15 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </button></li>;
       })}</ul> : subscriptions.length ? <p>沒有符合條件的方案。</p> : empty("週期款項")}
       </>}
-      {subscriptions.filter(row=>row.id===recurringDetail).map(row=>{
+      {!editor && !payment && !settlement && subscriptions.filter(row=>row.id===recurringDetail).map(row=>{
         const {payload}=row, date=payload.participants?.length?today:payload.next, terms=recurringTerms(payload,date);
         const deletableDate=payload.participants?.length?pendingSettlementDates(row,records,today)[0]:payload.state==="active"&&(!payload.until||payload.next<=payload.until)?payload.next:undefined;
         const advance=linkedAdvanceSummary(row,records,today);
         const summary=payload.participants?.length ? planSettlementSummary(row,records,today) : undefined;
         const next=payload.state==="active"?scheduledDates(payload,1,today)[0]:undefined;
-        return <article key={row.id} className={surface+" space-y-3 break-words"}>
-        <button type="button" className={control} onClick={()=>setRecurringDetail("")}>返回{({pending:"待處理",plans:"所有方案",history:"付款紀錄"})[recurringView]}</button>
-        <h3 className="text-xl font-semibold">{terms.title}</h3>
+        return <FinancePanel key={row.id} variant="drawer" aria-label={terms.title} busy={busy || !!reversing} onDismiss={()=>setRecurringDetail("")}>
+        <header className="shrink-0 border-b border-[var(--color-border)] p-4"><h3 className="break-words text-xl font-semibold">{terms.title}</h3></header>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto break-words p-4">
         <p>{status[payload.state]} · {cycleText(payload)} · 每期 {write(planAmount(payload,date),terms.currency)}</p>
         <p>年度預估 {write(estimateRecurring(payload,date,!payload.participants?.length && terms.type==="income"?"income":"expense",true),terms.currency)}</p>
         {terms.split && <p>每期本人負擔 {write(personalShare(payload,date) ?? BigInt(0),terms.currency)}</p>}
@@ -972,7 +973,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </>}
         <h4 className="font-semibold">歷史期別</h4>
         {recurringHistory.filter(item=>item.row.id===row.id).map(historyEntry)}
-      </article>;})}
+        {problem && <p role="alert">{problem}</p>}
+        </div>
+        <FinancePanelActions><button type="button" className={control} disabled={busy || !!reversing} onClick={()=>setRecurringDetail("")}>返回{({pending:"待處理",plans:"所有方案",history:"付款紀錄"})[recurringView]}</button></FinancePanelActions>
+      </FinancePanel>;})}
     </section>}
     {tab === "debt" && (() => {
         const type = "liability";

@@ -2045,7 +2045,7 @@ function NexusAppInner({
         activePage?.kind === utilityMode ? (
           <UtilityView page={activePage} onBack={() => { if(utilityMode==='counter'||utilityMode==='draw')handleShowTools();else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
         ) : (
-          <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+          <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
             title={t("ui.feature."+utilityMode)}
             description={t("ui.description."+utilityMode)}
             feature={utilityMode}
@@ -2056,12 +2056,12 @@ function NexusAppInner({
           />
         )
       ) : isStudySetMode ? (
-        <StudyHomeOverview suspended={!!managementActive} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(p=>p.kind==='study_set'&&!p.deleted_at)} repository={storageRef.current!.getStudyRepository()}
+        <StudyHomeOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} suspended={!!managementActive} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(p=>p.kind==='study_set'&&!p.deleted_at)} repository={storageRef.current!.getStudyRepository()}
           onCreate={()=>void createManagedStudySet()} onManage={id=>void openDeckManagement(id)} onSelectPage={handleSelectPage}
           onChanged={async()=>{await syncEngineRef.current?.fullSync();if(storageRef.current)setPages(await storageRef.current.listPages());}}/>
 
       ) : isNovelMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.novels")}
           description={t("ui.description.novels")}
           feature="novels"
@@ -2071,7 +2071,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isDocumentMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.documents")}
           description={t("ui.description.documents")}
           feature="documents"
@@ -2081,7 +2081,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isNoteMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.notes")}
           description={t("ui.description.notes")}
           feature="notes"
@@ -2091,7 +2091,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isPresentationMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.presentations")}
           description={t("ui.description.presentations")}
           feature="presentations"
@@ -2101,7 +2101,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isCreativeMode && (!activePage || activePage.kind !== "creative") ? (
-        <CreativeView onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <CreativeView owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)}
           templates={pages.filter((page) => page.character_data?.isTemplate && !page.deleted_at)}
           initialLibraryPost={creationTemplateTarget}
