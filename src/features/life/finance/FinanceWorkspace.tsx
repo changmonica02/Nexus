@@ -746,11 +746,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         })}
       </div>
       {filtersOpen && <ModalDialog aria-label="篩選交易" dismissOnBackdrop onDismiss={() => setFiltersOpen(false)}
-        className={surface + " m-auto w-[min(94vw,28rem)] space-y-3 bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
-        <div className="flex flex-wrap gap-2"><select aria-label="交易帳戶" className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
-          <option value="">所有帳戶</option>{accounts.map(row=><option key={row.id} value={row.id}>{row.payload.title}</option>)}</select>
-        <select aria-label="交易分類" className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
-          <option value="">所有分類</option>{categories.map(category=><option key={category.id} value={category.id}>{categoryLabel(category.id)}</option>)}</select>
+        className="life-finance-editor m-auto w-[min(94vw,28rem)] open:flex open:flex-col overflow-hidden rounded-xl bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+        <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">篩選交易</header>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="grid gap-3 sm:grid-cols-2"><OutlinedField label="交易帳戶"><select className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
+          <option value="">所有帳戶</option>{accounts.map(row=><option key={row.id} value={row.id}>{row.payload.title}</option>)}</select></OutlinedField>
+        <OutlinedField label="交易分類"><select className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
+          <option value="">所有分類</option>{categories.map(category=><option key={category.id} value={category.id}>{categoryLabel(category.id)}</option>)}</select></OutlinedField>
         </div>
         <OutlinedField className="grid gap-1" label={"日期排序"}><select value={dateOrder} className={control} onChange={event => setDateOrder(event.target.value)}>
           <option value="new">最新優先</option><option value="old">最早優先</option>
@@ -758,7 +760,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <OutlinedField className="grid gap-1" label={"同日金額排序"}><select value={amountOrder} className={control} onChange={event => setAmountOrder(event.target.value)}>
           <option value="none">依紀錄順序</option><option value="asc">金額由低至高</option><option value="desc">金額由高至低</option>
         </select></OutlinedField>
-        {button("完成", () => setFiltersOpen(false))}
+        </div>
+        <footer className="flex shrink-0 justify-end border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          {button("完成", () => setFiltersOpen(false))}
+        </footer>
       </ModalDialog>}
       {transactionPeriod === "custom" && <div className="flex flex-wrap gap-2">
        <OutlinedField className="grid gap-1" label={"交易起日"}><input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></OutlinedField>
