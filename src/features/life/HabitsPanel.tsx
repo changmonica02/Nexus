@@ -95,8 +95,8 @@ export function HabitHistory({ habit, date, today, repository, selectDate }: {
       })}
     </div>
     {canLog && <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void save(quantity); }}>
-      <label className="grid gap-1">{dayKey} 的數量<input className={control + " w-32"} type="number" min="0" max="1000000" step="any"
-        value={Number.isFinite(quantity) ? quantity : ""} required onChange={event => setQuantity(event.target.valueAsNumber)}/></label>
+      <OutlinedField className="grid gap-1" label={<>{dayKey} 的數量</>}><input className={control + " w-32"} type="number" min="0" max="1000000" step="any"
+        value={Number.isFinite(quantity) ? quantity : ""} required onChange={event => setQuantity(event.target.valueAsNumber)}/></OutlinedField>
       <button className={control} disabled={busy}>儲存數量</button>
       {habit.cadence === "daily" && <button type="button" className={control} disabled={busy}
         onClick={() => void save(amount >= habit.goal ? 0 : habit.goal)}>{amount >= habit.goal ? "清除該日完成" : "標記完成"}</button>}
