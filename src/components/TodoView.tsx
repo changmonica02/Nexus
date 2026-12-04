@@ -1,4 +1,5 @@
 "use client";
+import { useLifeViewPreference } from "../features/life/useLifeViewPreference";
 import { confirmDialog } from "../lib/confirmDialog";
 import { budgetAlerts } from "../features/life/finance/budgetAlerts";
 import { emptyLife } from "../features/life/lists";
@@ -46,7 +47,7 @@ import HabitsPanel,{HabitForm,HabitTrackingDialog} from '../features/life/Habits
 import type {Habit,ScheduleEvent} from '../features/life/syncRecords';
 import {addDays,calendarDaysForMonth,localDateKey,localDateInput} from '../lib/todoCalendar';
 
-export type LifeViewState={tab:'overview'|'records'|LifeModule;date:number;month:number;filter:'all'|'today'|'upcoming'|'completed'|'undated'|'overdue';query:string;scroll:number;boardId?:string;calendarView?:CalendarView;calendarListStart?:number;financeMonth?:string;calendarManager?:'schedule'|'milestones'|'tasks'|'habits'};
+export type LifeViewState={tab:'overview'|'records'|LifeModule;date:number;month:number;filter:'all'|'today'|'upcoming'|'completed'|'undated'|'overdue';query:string;scroll:number;scrollByTab?:Partial<Record<LifeViewState['tab'],number>>;boardId?:string;calendarView?:CalendarView;calendarListStart?:number;financeMonth?:string;calendarManager?:'schedule'|'milestones'|'tasks'|'habits'};
 export function initialLifeView():LifeViewState{const today=new Date();today.setHours(0,0,0,0);return{tab:'overview',date:today.getTime(),month:new Date(today.getFullYear(),today.getMonth(),1).getTime(),filter:'all',query:'',scroll:0};}
 /** Calendar/tasks share todo Pages; custom lists use their own workspace records. */
 export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,onRenamePage,onDuplicatePage,onAdoptTask,state:controlled,onStateChange,storage,headerIntegrated=false}:PageActions&{
@@ -92,7 +93,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   try { localStorage.setItem(preferenceKey,JSON.stringify(preferences)); }
   catch { /* Keep the preference for this visit. */ }
  };
- const [calendarFilter,setCalendarFilter]=useState('all');
+
  const filterPopover=useRef<HTMLDetailsElement>(null);
  useEffect(()=>{
   const outside=(event:PointerEvent)=>{
@@ -107,8 +108,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   document.addEventListener('keydown',escape);
   return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
  },[]);
- const [sources,setSources]=useState({tasks:true,schedule:true,milestones:true,habits:true,finance:true,health:true});
  const owner=storage?.getWorkspaceOwner?.()??null;
+ const [calendarFilter,setCalendarFilter]=useLifeViewPreference(owner,'calendar.filter','all');
+ const [sources,setSources]=useLifeViewPreference(owner,'calendar.sources',{tasks:true,schedule:true,milestones:true,habits:true,finance:true,health:true});
  const settlementSeries=finances.find(row=>row.kind==='subscription'&&row.id===calendarSettlement?.id&&row.workspace_owner_id===owner);
  const financePrivacyKey='nexus-life-finance-hide:'+JSON.stringify(owner);
  const [financeHide,setFinanceHide]=useState(()=>{
@@ -144,11 +146,11 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const original=controlled??local;
  const legacy=['schedule','milestones','tasks','habits'].includes(original.tab)?original.tab as 'schedule'|'milestones'|'tasks'|'habits':undefined;
  const stored=legacy?{...original,tab:'calendar' as const,calendarView:'list' as const,calendarManager:legacy}:original.tab==='timer'?{...original,tab:'overview' as const}:original;
- const state=stored.tab==='overview'||stored.tab==='records'||enabled.includes(stored.tab)||stored.tab==='calendar'&&enabled.some(id=>['schedule','milestones','tasks','habits'].includes(id))?stored:{...stored,tab:'overview' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(onStateChange)onStateChange(next);else setLocal(next);};
+ const state=stored.tab==='overview'||stored.tab==='records'||enabled.includes(stored.tab)||stored.tab==='calendar'&&enabled.some(id=>['schedule','milestones','tasks','habits'].includes(id))?stored:{...stored,tab:'overview' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(onStateChange)onStateChange(next);else setLocal(next);};
  const manager=state.calendarManager??(!dashboard.config.hiddenModules.includes('tasks')?'tasks':!dashboard.config.hiddenModules.includes('schedule')?'schedule':'milestones');
  const setManager=(calendarManager:LifeViewState['calendarManager'])=>change({calendarManager});
  const scroller=useRef<HTMLDivElement>(null);
- useEffect(()=>{if(scroller.current)scroller.current.scrollTop=state.scroll;},[state.scroll]);
+ useEffect(()=>{if(scroller.current)scroller.current.scrollTop=state.scroll;},[state.tab,state.scroll]);
  const [,refreshCivilDay]=useState(0);
  useEffect(()=>{
   let timer: number;
@@ -254,7 +256,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  ].filter(passedFilter):[],gridDays);
  const todayKey=localDateKey(today),dayKey=localDateKey(selected);
  const dailyItems=sortCalendarEvents(dates.get(dayKey)??[]);
- const sectionLabel=(tab:LifeModule|'overview'|'records')=>tab==='overview'?'今日':tab==='records'?'生活紀錄':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
+ const sectionLabel=(tab:LifeModule|'overview'|'records')=>tab==='overview'?'今日':tab==='records'?'生活紀錄':tab==='calendar'?'行事曆':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
  const filtered=state.tab==='calendar'&&view==='list'&&(manager==='tasks'||manager==='habits')?todos.filter(p=>{
   if(p.task_plan) {
    if(!(p.title+" "+p.task_plan.segments.at(-1)?.settings.notes).toLocaleLowerCase().includes(state.query.toLocaleLowerCase().trim()))return false;
