@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import { EditableWorkspaceTitle, SidebarToggle} from "./WorkspaceNavigation";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import type { Page, Slide, PresentationData, PresentationBlock, SlideLayout } from "../lib/types";
@@ -1003,7 +1004,7 @@ export default function PresentationView({
               <div className="flex gap-1 mb-1 text-[10px] opacity-50 font-semibold"><span className="flex-1">標籤</span><span className="w-20 text-center">數值</span><span className="w-8"></span></div>
               {(c.data || []).map((d, i) => (
                 <div key={i} className="flex gap-1 mb-1">
-                  <input value={d.label} onChange={(e) => { const nd = [...(c.data || [])]; nd[i] = { ...nd[i], label: e.target.value }; upd({ data: nd }); }} className="flex-1 border rounded px-2 py-1 text-xs" placeholder="標籤" />
+                  <OutlinedField className="min-w-0" label="標籤"><input value={d.label} onChange={(e) => { const nd = [...(c.data || [])]; nd[i] = { ...nd[i], label: e.target.value }; upd({ data: nd }); }} className="flex-1 border rounded px-2 py-1 text-xs" placeholder="標籤" /></OutlinedField>
                   <input type="number" value={d.value} onChange={(e) => { const nd = [...(c.data || [])]; nd[i] = { ...nd[i], value: Number(e.target.value) }; upd({ data: nd }); }} className="w-20 border rounded px-1 py-1 text-xs text-center" />
                   <button onClick={() => upd({ data: (c.data || []).filter((_, idx) => idx !== i) })} className="w-8 text-xs text-red-500 hover:bg-red-50 rounded">✕</button>
                 </div>

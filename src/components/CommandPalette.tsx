@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import FeatureIcon from "./FeatureIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Page } from "../lib/types";
@@ -56,7 +57,7 @@ export default function CommandPalette({ isOpen, onClose, pages, actions, onSele
       <div className="w-full max-w-lg rounded-xl overflow-hidden shadow-2xl" style={{ backgroundColor: "var(--color-bg)", border: "1px solid var(--color-border)" }}>
         <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: "var(--color-border)" }}>
           <FeatureIcon feature="search"/>
-          <input ref={inputRef} type="text" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={handleKeyDown} placeholder={t("commandPalette.placeholder")} className="w-full bg-transparent outline-none text-sm" style={{ color: "var(--color-text)" }} />
+          <OutlinedField className="flex-1" label={t("commandPalette.placeholder")}><input ref={inputRef} type="text" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={handleKeyDown} placeholder={t("commandPalette.placeholder")} className="w-full bg-transparent outline-none text-sm" style={{ color: "var(--color-text)" }} /></OutlinedField>
           <button onClick={onClose} className="text-xs opacity-40 hover:opacity-100 px-1.5 py-0.5 rounded" style={{ border: "1px solid var(--color-border)" }}>{t("commandPalette.esc")}</button>
         </div>
         <div className="max-h-[360px] overflow-y-auto p-1.5">

@@ -1,7 +1,7 @@
 "use client";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { useLifeViewPreference } from "./useLifeViewPreference";
-import { OutlinedField } from "../../components/OutlinedField";
+import { OutlinedField, OutlinedFieldGroup } from "../../components/OutlinedField";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
 import { ListMovePanel } from "./ListMovePanel";
 import { AddReplenishment, PurchaseItem } from "./ListPurchases";
@@ -828,22 +828,20 @@ function LifeEditor({
                     </select>
                 </OutlinedField>
               );
+              const name = f.name + (f.unit ? "（" + f.unit + "）" : "") + (f.required ? " *" : "");
+              if (f.type === "checkbox") return <label key={f.id} className="flex min-h-11 items-center gap-2">
+                <input className="size-5" type="checkbox" checked={v === true} onChange={event => value(f.id, event.target.checked)}/>
+                {name}
+              </label>;
+              const Frame = f.type === "money" || f.type === "image" || f.type === "attachment" ? OutlinedFieldGroup : OutlinedField;
               return (
-                <label key={f.id} className="block min-w-0">
-                  {f.name}{f.unit?"（"+f.unit+"）":""}{f.required?" *":""}
+                <Frame key={f.id} label={name} className="min-w-0">
                   {f.relation?<select className={input} value={String(v??"")} onChange={event=>value(f.id,event.target.value)}>
                     <option value="">未設定</option>
                     {typeof v==="string"&&v&&!relations.some(row=>row.kind===f.relation&&row.id===v)&&<option value={String(v)}>保留目前來源</option>}
                     {relations.filter(row=>row.kind===f.relation).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
                   </select>:f.type === "longtext" ? (
                     <textarea className={input} value={String(v ?? "")} onChange={(e) => value(f.id, e.target.value)} />
-                  ) : f.type === "checkbox" ? (
-                    <input
-                      className="ml-3 h-5 w-5"
-                      type="checkbox"
-                      checked={v === true}
-                      onChange={(e) => value(f.id, e.target.checked)}
-                    />
                   ) : f.type === "select" ? (
                     <select className={input} value={String(v ?? "")} onChange={(e) => value(f.id, e.target.value)}>
                       <option value="">—</option>
@@ -853,7 +851,7 @@ function LifeEditor({
                     </select>
                   ) : f.type === "image" || f.type === "attachment" ? (
                     <>
-                      <select
+                      <OutlinedField label={label("既有附件", "Existing attachments")}><select
                         multiple
                         aria-label={f.name + label("：既有附件", ": existing attachments")}
                         className={input}
@@ -872,7 +870,7 @@ function LifeEditor({
                               {a.name}
                             </option>
                           ))}
-                      </select>
+                      </select></OutlinedField>
                       <input
                         aria-label={f.name + label("：上傳", ": upload")}
                         type="file"
@@ -910,7 +908,7 @@ function LifeEditor({
                     </>
                   ) : f.type === "money" ? (
                     <div className="grid grid-cols-[1fr_5rem] gap-2">
-                      <input
+                      <OutlinedField label={label("金額", "Amount")}><input
                         aria-label={f.name + label("金額", " amount")}
                         className={input}
                         inputMode="decimal"
@@ -926,8 +924,8 @@ function LifeEditor({
                               : null,
                           )
                         }
-                      />
-                      <input
+                      /></OutlinedField>
+                      <OutlinedField label={label("幣別", "Currency")}><input
                         aria-label={f.name + label("幣別", " currency")}
                         className={input}
                         maxLength={3}
@@ -938,7 +936,7 @@ function LifeEditor({
                             currency: e.target.value.toUpperCase(),
                           })
                         }
-                      />
+                      /></OutlinedField>
                     </div>
                   ) : (
                     <input
@@ -959,7 +957,7 @@ function LifeEditor({
                       }
                     />
                   )}
-                </label>
+                </Frame>
               );
             })}
         {error && (
