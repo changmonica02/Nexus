@@ -6,8 +6,8 @@ import type { LifeModule } from "./dashboard/model";
 
 const entries = ["overview", "calendar", "finance", "records"] as const;
 const icons = { overview: LayoutDashboard, calendar: CalendarDays, finance: Wallet, records: ListTree };
-export default function LifeNavigation({ enabled, active, title, navigationLabel = title, label, open }: {
-  enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string; navigationLabel?: string;
+export default function LifeNavigation({ enabled, active, title, navigationLabel = title, mobileLabel = '生活主要導覽', label, open }: {
+  enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string; navigationLabel?: string; mobileLabel?: string;
   label: (tab: LifeModule | "overview" | "records") => string; open: (tab: LifeModule | "overview" | "records") => void;
 }) {
   const primaryActive = entries.some(item => item === active) ? active : "records";
@@ -42,17 +42,17 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
       next?.focus(); next?.click();
     }}>
       {entries.filter(item => item === "overview" || item === "records" || enabled.includes(item) || item === "calendar" && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id))).map(item => {
-        const Icon = icons[item], name = item === "overview" ? "今日" : item === "calendar" ? "行事曆" : item === "finance" ? "財務" : "生活紀錄";
+        const Icon = icons[item], name = label(item);
         return <button key={item} type="button" role="tab" title={name} aria-label={name} aria-controls="life-content" aria-selected={primaryActive === item}
           className={"flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-zinc-500/10 " + (primaryActive === item ? "bg-zinc-500/15 font-semibold" : "")}
           onClick={() => { open(item); setExpanded(false); }}><Icon size={18} className="shrink-0" aria-hidden="true"/><span className="life-nav-label">{name}</span></button>;
       })}
     </div>
   ;
-  const mobileChoices=<nav className="life-mobile-nav" aria-label="生活主要導覽">
+  const mobileChoices=<nav className="life-mobile-nav" aria-label={mobileLabel}>
     {entries.map(item=><button key={item} type="button" aria-current={primaryActive===item?"page":undefined}
-      aria-label={item==="overview"?"今日":item==="calendar"?"行事曆":item==="finance"?"財務":"生活紀錄"}
-      onClick={()=>open(item)}><span aria-hidden="true">{item==="overview"?"今日":item==="calendar"?"行事曆":item==="finance"?"財務":"紀錄"}</span></button>)}
+      aria-label={label(item)}
+      onClick={()=>open(item)}><span aria-hidden="true">{label(item)==="生活紀錄"?"紀錄":label(item)}</span></button>)}
   </nav>;
   return <>
     {mobileChoices}
