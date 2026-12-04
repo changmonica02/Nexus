@@ -85,6 +85,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
       key.startsWith('nexus.workspace.v1.draft.') && key.includes('"life.task"')));
     assert.ok(recoveryKeys.some(key => key.includes('"life-browser-a"')));
     await taskEditor.getByRole('button',{name:'儲存',exact:true}).click();
+    await taskEditor.waitFor({state:'hidden'});
     await summary('當日報告修訂').waitFor();
     assert.equal(await page.evaluate(keys => keys.some(key => sessionStorage.getItem(key) !== null), recoveryKeys), false);
     await details.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).click();
