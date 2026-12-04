@@ -24,7 +24,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     for (const section of ['今日', '行事曆', '健康管理', '財務', '我的清單']) {
       await navigateLife(page, section);
       const title = page.locator('[data-workspace-header]').getByRole('heading', {level:1});
-      assert.deepEqual(await title.locator('span:not([aria-hidden])').allTextContents(), ['生活', section]);
+      assert.equal(await title.getAttribute('aria-label'), '生活 '+section);
       assert.equal(await page.locator('#life-content').getByRole('heading', {name:section, exact:true}).count(), 0);
     }
     await navigateLife(page, '總覽');
