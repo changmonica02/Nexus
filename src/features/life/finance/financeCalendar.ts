@@ -19,6 +19,7 @@ export function financeCalendarEvents(records: FinanceRecord[], days: Date[]): L
     if (time !== undefined) events.push({ source: "finance", sourceId: row.id, date: time, title, completed, allDay: true });
   };
   for (const row of hidden.includes("subscription")?[]:financeRows(records, "subscription")) {
+    if (row.payload.deleted) continue;
     for (const date of row.payload.skipped ?? []) add(row, date, "已跳過 · " + row.payload.title, true);
     if (row.payload.participants?.length) {
       for (const date of pendingSettlementDates(row, records, today)) add(row, date, "待結算 · " + recurringTerms(row.payload, date).title);
