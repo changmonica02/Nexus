@@ -1,3 +1,4 @@
+import { useLifeViewPreference } from "../useLifeViewPreference";
 import { dueStatus, estimateRecurring, personalShare, planAmount, recurringPeriods, scheduledDates } from "./recurringWorkspace";
 import RecurringPaymentDialog from "./RecurringPaymentDialog";
 import RecurringMemberDetails from "./RecurringMemberDetails";
@@ -182,28 +183,28 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const hide=hideAmounts??localHide;
   const setHide=(next:boolean)=>{setLocalHide(next);onHideChange?.(next);};
   const [reversing, setReversing] = useState("");
-  const [recurringView, setRecurringView] = useState<"pending"|"plans"|"history">("pending");
+  const [recurringView, setRecurringView] = useLifeViewPreference<"pending"|"plans"|"history">(owner, "finance.recurringView", "pending");
   const [payment, setPayment] = useState<FinanceRecord<"subscription">>();
-  const [recurringDetail, setRecurringDetail] = useState("");
-  const [recurringQuery, setRecurringQuery] = useState("");
-  const [recurringState, setRecurringState] = useState("");
-  const [recurringDirection, setRecurringDirection] = useState("");
-  const [transactionType, setTransactionType] = useState("all");
-  const [analysisRange, setAnalysisRange] = useState("6");
-  const [analysisFrom, setAnalysisFrom] = useState("");
-  const [analysisTo, setAnalysisTo] = useState("");
-  const [transactionPeriod, setTransactionPeriod] = useState("current");
+  const [recurringDetail, setRecurringDetail] = useLifeViewPreference(owner, "finance.recurringDetail", "");
+  const [recurringQuery, setRecurringQuery] = useLifeViewPreference(owner, "finance.recurringQuery", "");
+  const [recurringState, setRecurringState] = useLifeViewPreference(owner, "finance.recurringState", "");
+  const [recurringDirection, setRecurringDirection] = useLifeViewPreference(owner, "finance.recurringDirection", "");
+  const [transactionType, setTransactionType] = useLifeViewPreference(owner, "finance.transactionType", "all");
+  const [analysisRange, setAnalysisRange] = useLifeViewPreference(owner, "finance.analysisRange", "6");
+  const [analysisFrom, setAnalysisFrom] = useLifeViewPreference(owner, "finance.analysisFrom", "");
+  const [analysisTo, setAnalysisTo] = useLifeViewPreference(owner, "finance.analysisTo", "");
+  const [transactionPeriod, setTransactionPeriod] = useLifeViewPreference(owner, "finance.transactionPeriod", "current");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [dateOrder, setDateOrder] = useState("new");
-  const [amountOrder, setAmountOrder] = useState("none");
-  const [visibleDays, setVisibleDays] = useState(30);
+  const [dateOrder, setDateOrder] = useLifeViewPreference(owner, "finance.dateOrder", "new");
+  const [amountOrder, setAmountOrder] = useLifeViewPreference(owner, "finance.amountOrder", "none");
+  const [visibleDays, setVisibleDays] = useLifeViewPreference(owner, "finance.visibleDays", 30);
   const [selectedTransactions, setSelectedTransactions] = useState<string[] | undefined>();
   const [batchCategory, setBatchCategory] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useLifeViewPreference(owner, "finance.query", "");
   const [fromDate,setFromDate]=useState("");
   const [toDate,setToDate]=useState("");
-  const [accountFilter, setAccountFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
+  const [accountFilter, setAccountFilter] = useLifeViewPreference(owner, "finance.accountFilter", "");
+  const [categoryFilter, setCategoryFilter] = useLifeViewPreference(owner, "finance.categoryFilter", "");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
     return row&&row.kind!=="preferences"&&!(row.kind==="transaction"&&row.payload.settlement)&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: row.kind === "subscription" && row.payload.state === "active" ? focusDate : undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
@@ -225,6 +226,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const shown = (key:FinanceTab)=>!hidden.some(section=>(key === "debt" ? "asset" : key)===section);
   const tab=shown(selectedTab)?selectedTab:"overview";
   const activeGroup = navigation.find(group => group.views.some(view => view === tab));
+  const [lastGroupView, rememberGroupView] = useLifeViewPreference<Partial<Record<string, FinanceTab>>>(owner, "finance.groupView", {});
   const today = localDateInput(new Date());
   const first = month + "-01";
   const last = civilAdvance(civilAdvance(first, "month", 1), "day", -1);
@@ -519,7 +521,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </header>
     <nav aria-label="財務功能" className="grid grid-cols-3 gap-1 sm:grid-cols-6 rounded-xl bg-[var(--color-panel-bg)] p-1">
       {navigation.map(group => {
-        const firstView = group.views.find(shown);
+        const previous = lastGroupView[group.title];
+        const firstView = previous && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
           className={`min-h-11 min-w-0 rounded-lg text-sm ${activeGroup === group ? "bg-zinc-500/15 font-semibold" : ""}`}
           onClick={() => { navigate(firstView); setProblem(""); }}>{group.title}</button>;
@@ -527,7 +530,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </nav>
     {activeGroup && activeGroup.views.length > 1 && <nav aria-label={activeGroup.title + "檢視"} className="flex flex-wrap gap-1">
       {activeGroup.views.filter(shown).map(view => <button key={view} type="button" aria-pressed={tab === view}
-        className={control + (tab === view ? " bg-zinc-500/15 font-semibold" : "")} onClick={() => navigate(view)}>{tabs[view]}</button>)}
+        className={control + (tab === view ? " bg-zinc-500/15 font-semibold" : "")} onClick={() => { rememberGroupView({...lastGroupView, [activeGroup.title]: view}); navigate(view); }}>{tabs[view]}</button>)}
     </nav>}
     {withheld.size > 0 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm" role="status">尚缺 {Array.from(withheld).join("、")} 匯率，合計暫未納入這些金額。</p>}
     {(tab === "overview" || tab === "instrument" || tab === "analysis") && totals.portfolios.some(item => item.market === null) && <p className="text-sm opacity-75">未填目前價格的持倉暫不納入淨資產。</p>}
