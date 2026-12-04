@@ -113,25 +113,25 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
     </fieldset>
     </details>
     <details className="space-y-2"><summary className="font-semibold">幣別與匯率</summary>
-    <label className="grid gap-1">基準幣別<select className={control} value={draft.currency}
+    <OutlinedField className="grid gap-1" label={"基準幣別"}><select className={control} value={draft.currency}
       onChange={event => setDraft({ ...draft, currency: event.target.value, rates: {} })}>
-      {currencies.map(code => <option key={code}>{code}</option>)}</select></label>
+      {currencies.map(code => <option key={code}>{code}</option>)}</select></OutlinedField>
     <p className="text-sm opacity-75">每 1 單位外幣可換算的 {draft.currency} 金額。切換基準幣別後，請重新填寫所需匯率。</p>
-    <label className="grid gap-1">新增匯率幣別<select className={control} value="" onChange={event => {
+    <OutlinedField className="grid gap-1" label={"新增匯率幣別"}><select className={control} value="" onChange={event => {
       if (event.target.value) setExtraCurrencies([...extraCurrencies, event.target.value]);
     }}><option value="">選擇幣別</option>{currencies.filter(code => code !== draft.currency && !visibleCurrencies.includes(code))
-      .map(code => <option key={code}>{code}</option>)}</select></label>
+      .map(code => <option key={code}>{code}</option>)}</select></OutlinedField>
     <div className="grid gap-2 sm:grid-cols-3">{visibleCurrencies.map(code =>
       <label className="grid gap-1" key={code}>{code} 匯率<input className={control} inputMode="decimal" placeholder="未設定" value={draft.rates[code] ?? ""}
         onChange={event => setDraft({ ...draft, rates: { ...draft.rates, [code]: event.target.value } })}/></label>)}</div>
     <details><summary>歷史匯率</summary>
       <p className="my-2 text-sm">同一幣別有歷史匯率時，報表依交易日或結算日採用當日以前最近的一筆。</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1">生效日期<input className={control} type="date" value={historyDate} onChange={event=>setHistoryDate(event.target.value)}/></label>
-        <label className="grid gap-1">外幣<select className={control} value={historyCurrency} onChange={event=>setHistoryCurrency(event.target.value)}>
+        <OutlinedField className="grid gap-1" label={"生效日期"}><input className={control} type="date" value={historyDate} onChange={event=>setHistoryDate(event.target.value)}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"外幣"}><select className={control} value={historyCurrency} onChange={event=>setHistoryCurrency(event.target.value)}>
           <option value="">請選擇</option>{currencies.filter(code=>code!==draft.currency).map(code=><option key={code}>{code}</option>)}
-        </select></label>
-        <label className="grid gap-1">歷史匯率<input className={control} inputMode="decimal" value={historyRate} onChange={event=>setHistoryRate(event.target.value)}/></label>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"歷史匯率"}><input className={control} inputMode="decimal" value={historyRate} onChange={event=>setHistoryRate(event.target.value)}/></OutlinedField>
         <button type="button" className={control} disabled={!historyDate||!historyCurrency||historyCurrency===draft.currency||!historyRate.trim()} onClick={()=>{
           const next={base:draft.currency,currency:historyCurrency,date:historyDate,rate:historyRate.trim()};
           const history=(draft.rateHistory??[]).filter(rate=>rate.base!==next.base||rate.currency!==next.currency||rate.date!==next.date);
@@ -752,17 +752,17 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <select aria-label="交易分類" className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
           <option value="">所有分類</option>{categories.map(category=><option key={category.id} value={category.id}>{categoryLabel(category.id)}</option>)}</select>
         </div>
-        <label className="grid gap-1">日期排序<select value={dateOrder} className={control} onChange={event => setDateOrder(event.target.value)}>
+        <OutlinedField className="grid gap-1" label={"日期排序"}><select value={dateOrder} className={control} onChange={event => setDateOrder(event.target.value)}>
           <option value="new">最新優先</option><option value="old">最早優先</option>
-        </select></label>
-        <label className="grid gap-1">同日金額排序<select value={amountOrder} className={control} onChange={event => setAmountOrder(event.target.value)}>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"同日金額排序"}><select value={amountOrder} className={control} onChange={event => setAmountOrder(event.target.value)}>
           <option value="none">依紀錄順序</option><option value="asc">金額由低至高</option><option value="desc">金額由高至低</option>
-        </select></label>
+        </select></OutlinedField>
         {button("完成", () => setFiltersOpen(false))}
       </ModalDialog>}
       {transactionPeriod === "custom" && <div className="flex flex-wrap gap-2">
-       <label className="grid gap-1">交易起日<input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></label>
-       <label className="grid gap-1">交易迄日<input className={control} type="date" value={toDate} onChange={event=>setToDate(event.target.value)}/></label>
+       <OutlinedField className="grid gap-1" label={"交易起日"}><input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></OutlinedField>
+       <OutlinedField className="grid gap-1" label={"交易迄日"}><input className={control} type="date" value={toDate} onChange={event=>setToDate(event.target.value)}/></OutlinedField>
       </div>}
       {selectedTransactions && <div className="flex flex-wrap items-center gap-2">
         <span>已選 {selectedRows.length} 筆</span>

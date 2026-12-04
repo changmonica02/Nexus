@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import { useLifeViewPreference } from "../features/life/useLifeViewPreference";
 import { confirmDialog } from "../lib/confirmDialog";
 import { budgetAlerts } from "../features/life/finance/budgetAlerts";
@@ -506,9 +507,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
          {{year:'年檢視',month:'月檢視',week:'週檢視',day:'日檢視',list:'清單檢視'}[item]}</button>)}
        </div>
        <details ref={filterPopover} className="life-calendar-filter"><summary>篩選</summary><div className="life-calendar-filter-panel" aria-label="事件來源">
-        <label className="flex items-center gap-2">重複類型<select value={calendarFilter} onChange={event=>setCalendarFilter(event.target.value)}>
+        <OutlinedField className="flex items-center gap-2" label={"重複類型"}><select value={calendarFilter} onChange={event=>setCalendarFilter(event.target.value)}>
          <option value="all">全部</option><option value="once">單次</option><option value="recurring">週期性</option><option value="tracked">習慣追蹤</option>
-        </select></label>
+        </select></OutlinedField>
         {([
          ['tasks','任務',!tasksHidden],['schedule','行程',!scheduleHidden&&repository],['milestones','重要日期',!milestonesHidden&&repository],
          ['health','健康事項',!healthHidden&&repository&&(healthSettings?.calendar||healthSettings?.calendarCycle||healthSettings?.calendarMedication||healthSettings?.calendar_body||healthSettings?.calendar_diet||healthSettings?.calendar_sleep)],

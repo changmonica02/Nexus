@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import DictionaryCatalogNavigation from './DictionaryCatalogNavigation';
 import {catalogScope,type CatalogFilter} from './catalog';
 import {ReviewApproval,reviewFailure,reviewFailureText,type ReviewFailure} from './reviewApproval';
@@ -208,12 +209,11 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
             <Field label={table==='dictionary_examples'?tr('英文例句'):title} multiline value={row.body} onChange={v=>change(table,i,'body',v)}/>
             {table==='dictionary_examples'&&extensionsLoaded&&<>
               <Field label={tr('中文翻譯')} multiline value={row.translation_zh_tw} onChange={v=>change(table,i,'translation_zh_tw',v)}/>
-              <label className="block min-w-0 text-sm">{tr('對應衍生意思')}
-                <select className={control} value={String(row.derivation_id??'')} onChange={e=>change(table,i,'derivation_id',e.target.value||null)}>
+              <OutlinedField className="block min-w-0 text-sm" label={tr('對應衍生意思')}><select className={control} value={String(row.derivation_id??'')} onChange={e=>change(table,i,'derivation_id',e.target.value||null)}>
                   <option value="">{tr('不指定衍生意思')}</option>
                   {(bundle.dictionary_sense_derivations??[]).filter(x=>x.sense_id===row.sense_id).map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.gloss_zh_tw)}</option>)}
                 </select>
-              </label>
+              </OutlinedField>
             </>}
             {table==='dictionary_etymologies'&&<Field label={tr('資料來源')} multiline value={row.data_source} onChange={v=>change(table,i,'data_source',v)}/>}
           </div>
@@ -246,7 +246,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       <EditorSection title={detail.entry.kind==='word'?tr("構詞英中與其連結"):tr("基本資料")} collapsible={false}>
         {detail.entry.kind==='word'?<WordSegmentsEditor entryId={detail.entry.id} segments={bundle.dictionary_entries[0].word_segments as WordSegment[]} relations={bundle.dictionary_relations} senses={bundle.dictionary_senses} onChange={(segments,relations)=>setBundle(b=>({...b,dictionary_entries:b.dictionary_entries.map(e=>({...e,word_segments:segments,headword:wordSpelling(segments)})),dictionary_relations:relations}))}/>:<>
           <Field label={tr('構詞名稱')} value={bundle.dictionary_entries[0].headword} onChange={v=>change('dictionary_entries',0,'headword',v)}/>
-          <label className="block text-sm">{tr('構詞分類')}<select aria-label={tr('構詞分類')} className={control} value={String(bundle.dictionary_entries[0].kind)} onChange={e=>change('dictionary_entries',0,'kind',e.target.value)}>{(['prefix','root','suffix'] as const).map(k=><option key={k} value={k}>{tr(labels[k])}</option>)}</select></label>
+          <OutlinedField className="block text-sm" label={tr('構詞分類')}><select aria-label={tr('構詞分類')} className={control} value={String(bundle.dictionary_entries[0].kind)} onChange={e=>change('dictionary_entries',0,'kind',e.target.value)}>{(['prefix','root','suffix'] as const).map(k=><option key={k} value={k}>{tr(labels[k])}</option>)}</select></OutlinedField>
         </>}
       </EditorSection>
       {detail.entry.kind==='word'?<>
@@ -351,7 +351,7 @@ export function PublishedWorkspace({detail,entries,senses,refresh,onCommitted,ne
     {!!activeReviews.length&&<div role="tablist" aria-label={tr("詞條版本")} className="flex gap-2">{(['latest','draft'] as const).map(tab=><button type="button" role="tab" tabIndex={view===tab?0:-1} onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?'latest':e.key==='End'?'draft':view==='latest'?'draft':'latest';setView(next);const tabs=e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');tabs?.[next==='latest'?0:1]?.focus();}} aria-selected={view===tab} key={tab} onClick={()=>setView(tab)} className="min-h-11 rounded px-4 text-sm" style={{background:view===tab?'var(--color-border)':undefined}}>{tab==='latest'?tr('最新版本'):tr('草稿')}</button>)}</div>}
     {!!activeReviews.length&&view==='latest'&&<section aria-label={tr("最新版本")}><h2 className="text-xl">{detail.entry.headword} · {tr(labels[detail.entry.kind])} {tr("· 已發布")}</h2><DictionaryPreview bundle={latestBundle} technical={false}/></section>}
     <div hidden={!!activeReviews.length&&view==='latest'}>
-    {activeReviews.length>1&&<label className="block text-sm">{tr("選擇草稿")}<select aria-label={tr("選擇草稿")} className={control} value={chosen?.id??''} onChange={e=>{const reviewId=e.currentTarget.value;navigateDictionary(()=>{setChosen(activeReviews.find(r=>r.id===reviewId)??null);setEditorEpoch(n=>n+1);});}}><option value="">{tr("請選擇")}</option>{activeReviews.map((r,i)=><option key={r.id} value={r.id}>{tr("草稿")}{i+1} · {r.source}</option>)}</select></label>}
+    {activeReviews.length>1&&<OutlinedField className="block text-sm" label={tr("選擇草稿")}><select aria-label={tr("選擇草稿")} className={control} value={chosen?.id??''} onChange={e=>{const reviewId=e.currentTarget.value;navigateDictionary(()=>{setChosen(activeReviews.find(r=>r.id===reviewId)??null);setEditorEpoch(n=>n+1);});}}><option value="">{tr("請選擇")}</option>{activeReviews.map((r,i)=><option key={r.id} value={r.id}>{tr("草稿")}{i+1} · {r.source}</option>)}</select></OutlinedField>}
     {activeReviews.length>1&&!chosen?<p role="alert">{tr("有多筆既有草稿，請選擇要續編的草稿；不會新增或覆蓋。")}</p>:<DictionaryEditor key={`${detail.entry.id}:${editorEpoch}`} detail={snapshot.detail} entries={entries} senses={senses} onSaved={async()=>{}} deletionEntry={detail.entry} onDeleted={()=>window.location.assign('/dictionary/admin?deleted=1')} saveReview={saveCurrent} neighbours={neighbours} onPublish={publish} canPublish={!!chosen&&!stale&&!approval.blocked} publicationBusy={busy}/>}
     {stale&&<p role="alert">{tr("最新版本已變更，這份草稿不能發布。請保留輸入並重新開啟詞條確認最新內容。")}</p>}
 
@@ -424,7 +424,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted}
 
 
     {modal==='export'&&<DictionaryModal title={t("exchange.export")} onClose={closeModal} busy={busy}><DictionaryExchangeExport onBusy={setBusy}/></DictionaryModal>}
-    {modal==='new'&&<DictionaryModal title={t('dictionary.text.新增詞條')} onClose={closeModal}><label className="block text-sm">{t('dictionary.text.詞條類別')}<select className={control} value={createKind} onChange={e=>setCreateKind(e.target.value as DictionaryEntry['kind'])}><option value="word">{t('ui.word')}</option><option value="root">{t('ui.morpheme')}</option></select></label><Link className={`${button} inline-block`} href={`/dictionary/admin?new=${createKind}`}>{t('dictionary.text.開始新增')}</Link></DictionaryModal>}
+    {modal==='new'&&<DictionaryModal title={t('dictionary.text.新增詞條')} onClose={closeModal}><OutlinedField className="block text-sm" label={t('dictionary.text.詞條類別')}><select className={control} value={createKind} onChange={e=>setCreateKind(e.target.value as DictionaryEntry['kind'])}><option value="word">{t('ui.word')}</option><option value="root">{t('ui.morpheme')}</option></select></OutlinedField><Link className={`${button} inline-block`} href={`/dictionary/admin?new=${createKind}`}>{t('dictionary.text.開始新增')}</Link></DictionaryModal>}
     <DictionaryCatalogNavigation filter={{scope,query,kinds:scope==='morpheme'?kinds:['prefix','root','suffix'],domain,subdomain}} onChange={next=>{setScope(next.scope);setKinds(next.scope==='word'?['word']:next.scope==='morpheme'?next.kinds:[]);setQuery(next.query);setDomain(next.domain);setSubdomain(next.subdomain);setPage(0);}}/>
     <div data-dictionary-filters className="flex min-w-0 flex-wrap items-start gap-x-6 gap-y-3">
     {listing.data?.workAvailable&&<fieldset className="flex flex-wrap gap-3 text-sm"><legend className="sr-only">{t('persistent.workFilter')}</legend>{(['red','yellow','green'] as const).map(color=><label key={color} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={work.includes(color)} onChange={e=>{setWork(e.target.checked?[...work,color]:work.filter(v=>v!==color));setPage(0);}}/>{t('persistent.'+color)}</label>)}</fieldset>}
@@ -439,9 +439,9 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted}
       <details><summary>{t("transfer.formatHelp")}</summary><div className="space-y-2 text-sm"><p>僅接受最新版 Nexus JSON Exchange v2、符合目前字典資料欄位的 JSON Bundle，以及目前版本 AI Dictionary JSON。</p><p>Word 的每筆例句必須指定 sense_id 與 derivation_id；同一衍生義最多一組英文例句，中文翻譯可留空。未連結例句、獨立詞形、過時或未知欄位及 CSV／Markdown 舊格式一律拒絕。</p></div></details>
       <fieldset disabled={busy} className="space-y-3">
 
-      <label>{t("exchange.inputFormat")}<select aria-label={t("exchange.inputFormat")} className={control} value={format} onChange={e=>setFormat(e.target.value as 'json'|'ai')}><option value="json">Nexus JSON Exchange v2／新版 JSON Bundle</option><option value="ai">AI Dictionary JSON（既有 Diff 流程）</option></select></label>
+      <OutlinedField label={t("exchange.inputFormat")}><select aria-label={t("exchange.inputFormat")} className={control} value={format} onChange={e=>setFormat(e.target.value as 'json'|'ai')}><option value="json">Nexus JSON Exchange v2／新版 JSON Bundle</option><option value="ai">AI Dictionary JSON（既有 Diff 流程）</option></select></OutlinedField>
       <input aria-label={t("exchange.file")} type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void action(async()=>{if(file.size>64*1024*1024)throw Error("File exceeds 64 MiB");const text=await file.text();setSourceName(file.name);if(!file.name.toLowerCase().endsWith(".json"))throw Error("只接受新版 JSON 檔案");let nextFormat:typeof format="json";if(nextFormat==="json"){try{if(JSON.parse(text.replace(/^\uFEFF/,'')).format==="nexus-dictionary-ai")nextFormat="ai";}catch{}}setFormat(nextFormat);setFileText(text);});}}/>
-      <label className="block space-y-1 text-sm">{t("exchange.pasteFile")}<textarea aria-label={t("exchange.pasteFile")} className={control+" max-h-64 resize-y font-mono text-xs"} rows={8} value={fileText} onChange={e=>setFileText(e.target.value)}/></label>
+      <OutlinedField className="block space-y-1 text-sm" label={t("exchange.pasteFile")}><textarea aria-label={t("exchange.pasteFile")} className={control+" max-h-64 resize-y font-mono text-xs"} rows={8} value={fileText} onChange={e=>setFileText(e.target.value)}/></OutlinedField>
       </fieldset>
       {format==='ai'?<AIImport key={fileText} raw={fileText} onBusy={setBusy} onSaved={()=>refresh()}/>:<DictionaryImportReview sourceName={sourceName} raw={fileText} format={format} onBusy={setBusy} onSaved={()=>refresh()}/>}
     </section>{message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}</DictionaryModal>}</>

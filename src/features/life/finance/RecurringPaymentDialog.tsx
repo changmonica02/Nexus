@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../../components/OutlinedField";
 import {useRef,useState} from "react";
 import ModalDialog from "../../../components/ModalDialog";
 import {confirmDialog} from "../../../lib/confirmDialog";
@@ -55,14 +56,14 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
         <p className="break-words">{terms.title} · {row.payload.next} 期</p>
         <label className="grid gap-1">金額（{terms.currency}）<input className={control} required inputMode="decimal" readOnly={transfer}
           value={draft.amount} onChange={event=>setDraft({...draft,amount:event.target.value})}/></label>
-        <label className="grid gap-1">實際日期<input className={control} required type="date" value={draft.date}
-          onChange={event=>setDraft({...draft,date:event.target.value})}/></label>
-        <label className="grid gap-1">帳戶<select className={control} required value={draft.account} disabled={transfer}
+        <OutlinedField className="grid gap-1" label={"實際日期"}><input className={control} required type="date" value={draft.date}
+          onChange={event=>setDraft({...draft,date:event.target.value})}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"帳戶"}><select className={control} required value={draft.account} disabled={transfer}
           onChange={event=>setDraft({...draft,account:event.target.value})}>
-          <option value="">選擇帳戶</option>{accounts.map(item=><option key={item.id} value={item.id}>{item.payload.title}</option>)}</select></label>
-        {!transfer && <label className="grid gap-1">分類<select className={control} value={draft.category}
+          <option value="">選擇帳戶</option>{accounts.map(item=><option key={item.id} value={item.id}>{item.payload.title}</option>)}</select></OutlinedField>
+        {!transfer && <OutlinedField className="grid gap-1" label={"分類"}><select className={control} value={draft.category}
           onChange={event=>setDraft({...draft,category:event.target.value})}>
-          <option value="">未指定</option>{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+          <option value="">未指定</option>{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>}
         {problem && <p role="alert">{problem}</p>}
       </fieldset>
     </form>

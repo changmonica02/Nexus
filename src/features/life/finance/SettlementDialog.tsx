@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../../components/OutlinedField";
 import { useId, useRef, useState } from "react";
 import {confirmDialog} from "../../../lib/confirmDialog";
 import ModalDialog from "../../../components/ModalDialog";
@@ -77,20 +78,19 @@ export default function SettlementDialog({ row, records, repository, hide, close
     }}>
       <fieldset disabled={busy} className="space-y-3">
         <label><input type="checkbox" checked={batch} onChange={event => setBatch(event.target.checked)}/> 批次結算</label>
-        {!batch && <label className="grid gap-1">結算對象<select className={control} value={person} onChange={event => {
+        {!batch && <OutlinedField className="grid gap-1" label={"結算對象"}><select className={control} value={person} onChange={event => {
           setPerson(event.target.value); select([]); setPart("");
-        }}>{planPeople(row.payload).map(name => <option key={name}>{name}</option>)}</select></label>}
-        <label className="grid gap-1">實際結算日<input type="date" required max={today} className={control} value={date} onChange={event => {
+        }}>{planPeople(row.payload).map(name => <option key={name}>{name}</option>)}</select></OutlinedField>}
+        <OutlinedField className="grid gap-1" label={"實際結算日"}><input type="date" required max={today} className={control} value={date} onChange={event => {
           setDate(event.target.value); setBatchDates({}); setBatchAmounts({}); select([]); setPart("");
-        }}/></label>
-        <label className="grid gap-1">提前結算至指定期別（選填）
-          <input type="date" min={date} className={control} value={advanceThrough} onChange={event => {
+        }}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"提前結算至指定期別（選填）"}><input type="date" min={date} className={control} value={advanceThrough} onChange={event => {
             setAdvanceThrough(event.target.value); select([]); setBatchDates({}); setBatchAmounts({}); setPart("");
-          }}/></label>
-        <label className="grid gap-1">結算帳戶<select required className={control} value={usableAccount ? account : ""} onChange={event => setAccount(event.target.value)}>
+          }}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"結算帳戶"}><select required className={control} value={usableAccount ? account : ""} onChange={event => setAccount(event.target.value)}>
           <option value="" disabled>請選擇帳戶</option>
           {accounts.map(row => <option key={row.id} value={row.id}>{row.payload.title} · {currency}</option>)}
-        </select></label>
+        </select></OutlinedField>
         {batch ? <div className="max-h-64 overflow-auto">{members.map(({ name, periods }) => <fieldset key={name}>
           <legend>{name}</legend>{periods.map(period => <label className="flex min-h-11 gap-2" key={period.date}>
             <input type="checkbox" checked={(Object.hasOwn(batchDates, name) ? batchDates[name] : []).includes(period.date) ?? false} onChange={event => {
@@ -117,7 +117,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
             placeholder={decimalText(amount, currencyDigits(currency))} onChange={event => setPart(event.target.value)}/>
         </label>
         </>}
-        <label className="grid gap-1">備註<textarea className={control} maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)}/></label>
+        <OutlinedField className="grid gap-1" label={"備註"}><textarea className={control} maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)}/></OutlinedField>
         <p className="text-sm">留空時結清所選期數。部分結算時，依期數日期由早至晚抵扣。</p>
       </fieldset>
       {error && <p role="alert">{error}</p>}

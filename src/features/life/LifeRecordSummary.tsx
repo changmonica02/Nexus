@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { localDateInput } from "../../lib/todoCalendar";
 import { useState } from "react";
 import type { Formula, StatisticPreset } from "./listConfiguration";
@@ -60,24 +61,24 @@ export default function LifeRecordSummary({fields,items,categories,open,presets,
   }):[];
   return <details className={surface}><summary className="cursor-pointer font-medium">日期檢視與統計</summary>
     <div className="mt-3 flex flex-wrap gap-2">
-      <label className="grid gap-1">檢視<select className={control} value={mode} onChange={event=>setMode(event.target.value)}>
+      <OutlinedField className="grid gap-1" label={"檢視"}><select className={control} value={mode} onChange={event=>setMode(event.target.value)}>
         <option value="stats">統計</option><option value="timeline">時間軸</option><option value="calendar">月曆</option>
-      </select></label>
-      <label className="grid gap-1">起始日期<input className={control} type="date" value={start} onChange={event=>setStart(event.target.value)}/></label>
-      <label className="grid gap-1">結束日期<input className={control} type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label>
-      {mode==="calendar"&&<label className="grid gap-1">月份<input className={control} type="month" value={month} onChange={event=>event.target.value&&setMonth(event.target.value)}/></label>}
-      {mode==="stats"&&<label className="grid gap-1">統計欄位<select className={control} value={fieldId} onChange={event=>setField(event.target.value)}>
+      </select></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"起始日期"}><input className={control} type="date" value={start} onChange={event=>setStart(event.target.value)}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"結束日期"}><input className={control} type="date" value={end} onChange={event=>setEnd(event.target.value)}/></OutlinedField>
+      {mode==="calendar"&&<OutlinedField className="grid gap-1" label={"月份"}><input className={control} type="month" value={month} onChange={event=>event.target.value&&setMonth(event.target.value)}/></OutlinedField>}
+      {mode==="stats"&&<OutlinedField className="grid gap-1" label={"統計欄位"}><select className={control} value={fieldId} onChange={event=>setField(event.target.value)}>
         <option value="">僅統計筆數</option>{active.filter(field=>["number","rating","duration","checkbox"].includes(field.type)).map(field=><option key={field.id} value={field.id}>{field.name}</option>)}
-      </select></label>}
+      </select></OutlinedField>}
     </div>
     {mode==="stats"&&<div className="mt-3 flex flex-wrap gap-2">
-      <label className="grid gap-1">統計設定<select className={control} value={activePreset} onChange={event=>{
+      <OutlinedField className="grid gap-1" label={"統計設定"}><select className={control} value={activePreset} onChange={event=>{
         const id=event.target.value;setActivePreset(id);
         const selected=presets.find(row=>row.id===id);
         if(selected){setPresetName(selected.title);setField(selected.field);setStart(selected.start);setEnd(selected.end);setGroup(selected.group);setChart(selected.chart);}
         else setPresetName("");
-      }}><option value="">新設定</option>{presets.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></label>
-      <label className="grid gap-1">設定名稱<input className={control} maxLength={100} value={presetName} onChange={event=>setPresetName(event.target.value)}/></label>
+      }}><option value="">新設定</option>{presets.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"設定名稱"}><input className={control} maxLength={100} value={presetName} onChange={event=>setPresetName(event.target.value)}/></OutlinedField>
       <button className={control+" self-end"} disabled={saving||!presetName.trim()||(!activePreset&&presets.length>=12)} type="button" onClick={async()=>{
         setSaving(true);setError("");
         const id=activePreset||crypto.randomUUID();
@@ -98,12 +99,12 @@ export default function LifeRecordSummary({fields,items,categories,open,presets,
       {numbers.length>0&&<p>加總 {sum.toLocaleString()} · 平均 {(sum/numbers.length).toLocaleString()} · 最小 {numbers.reduce((a,b)=>Math.min(a,b))} · 最大 {numbers.reduce((a,b)=>Math.max(a,b))}</p>}
       {represented>0&&<p>完成 {checked} / {represented} · {Math.round(checked/represented*100)}% <progress value={checked} max={represented} aria-label="完成比例"/></p>}
       <div className="my-2 flex flex-wrap gap-2">
-        <label>分組 <select className={control} value={group} onChange={event=>setGroup(event.target.value)}>
+        <OutlinedField label={"分組"}><select className={control} value={group} onChange={event=>setGroup(event.target.value)}>
           <option value="day">日</option><option value="week">週</option><option value="month">月</option><option value="year">年</option><option value="category">分類</option>
-        </select></label>
-        <label>呈現方式 <select className={control} value={chart} onChange={event=>setChart(event.target.value)}>
+        </select></OutlinedField>
+        <OutlinedField label={"呈現方式"}><select className={control} value={chart} onChange={event=>setChart(event.target.value)}>
           <option value="bar">長條</option><option value="numbers">數值</option><option value="donut">環形</option>
-        </select></label>
+        </select></OutlinedField>
       </div>
       {segments.length>0&&<div role="img" aria-label={`分組環形圖，共 ${chartTotal} 筆，明細如下`} className="relative my-3 size-28 rounded-full" style={{backgroundImage:`conic-gradient(${segments.join(",")})`}}>
         <div className="absolute inset-5 rounded-full bg-[var(--color-editor-bg)]"/>

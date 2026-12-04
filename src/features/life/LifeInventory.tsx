@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import { confirmDialog } from "../../lib/confirmDialog";
 
 import { StockQuickActions } from "./StockQuickActions";
@@ -77,15 +78,15 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
   {error&&<p role="alert" className="text-red-500">{error}</p>}
   <button className={control} onClick={()=>{receipt.current=crypto.randomUUID();setReceiving(true);}}>新增庫存</button>
   {receiving&&<form onSubmit={receive} className="grid gap-2 sm:grid-cols-2">
-   <label className="grid">容器數<input name="count" className={control} type="number" min="1" max="100" defaultValue="1" required/></label>
-   <label className="grid">每個容器容量<input name="capacity" className={control} type="number" min="0.000001" step="0.000001" defaultValue="1" required/></label>
-   <label className="grid">計量單位<input name="unit" className={control} list="stock-unit" defaultValue="件" maxLength={20} required/></label>
+   <OutlinedField className="grid" label={"容器數"}><input name="count" className={control} type="number" min="1" max="100" defaultValue="1" required/></OutlinedField>
+   <OutlinedField className="grid" label={"每個容器容量"}><input name="capacity" className={control} type="number" min="0.000001" step="0.000001" defaultValue="1" required/></OutlinedField>
+   <OutlinedField className="grid" label={"計量單位"}><input name="unit" className={control} list="stock-unit" defaultValue="件" maxLength={20} required/></OutlinedField>
    <datalist id="stock-unit">{stockUnits.map(unit=><option key={unit} value={unit}/>)}</datalist>
-   <label className="grid">購入日<input name="date" className={control} type="date" defaultValue={today()} required/></label>
-   <label className="grid">保存期限<input name="expiry" className={control} type="date"/></label>
+   <OutlinedField className="grid" label={"購入日"}><input name="date" className={control} type="date" defaultValue={today()} required/></OutlinedField>
+   <OutlinedField className="grid" label={"保存期限"}><input name="expiry" className={control} type="date"/></OutlinedField>
    <label className="grid">位置<PositionSelect positions={positions}/></label>
-   <label className="grid">單件購入價格<input name="price" className={control} type="number" min="0" step="0.0001"/></label>
-   <label className="grid">幣別<input name="currency" className={control} defaultValue="TWD" maxLength={3}/></label>
+   <OutlinedField className="grid" label={"單件購入價格"}><input name="price" className={control} type="number" min="0" step="0.0001"/></OutlinedField>
+   <OutlinedField className="grid" label={"幣別"}><input name="currency" className={control} defaultValue="TWD" maxLength={3}/></OutlinedField>
    <div className="flex flex-wrap gap-2"><button className={control} disabled={busy}>確認入庫</button><button className={control} type="button" onClick={()=>setReceiving(false)}>取消</button></div>
   </form>}
   <section className="space-y-2">

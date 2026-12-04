@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../../components/OutlinedField";
 import { useRef, useState } from "react";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import ModalDialog from "../../../components/ModalDialog";
@@ -104,8 +105,8 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         void save(categories.some(category => category.id === draft.id) ? update(item) : [...categories, item]);
       }}>
         <h4 className="font-semibold">編輯分類</h4>
-        <label className="grid gap-1">名稱<input className={control} required maxLength={160} value={draft.name} disabled={busy}
-          onChange={event => setDraft({ ...draft, name: event.target.value })}/></label>
+        <OutlinedField className="grid gap-1" label={"名稱"}><input className={control} required maxLength={160} value={draft.name} disabled={busy}
+          onChange={event => setDraft({ ...draft, name: event.target.value })}/></OutlinedField>
         <CategoryAppearanceFields color={draft.color} disabled={busy} onChange={patch=>setDraft({ ...draft, ...patch })}/>
         {problem && <p role="alert">{problem}</p>}
         <div className="flex gap-2">
@@ -117,10 +118,10 @@ export default function CategoryManager({ categories, records, prefs, row, owner
     {transfer && <ModalDialog className={dialogClass} aria-label="轉移分類引用" busy={busy} onDismiss={() => setTransfer(undefined)}>
       <h4 className="font-semibold">轉移「{transfer.name}」</h4>
       <p>將更新 {references(transfer.id).length} 筆交易、週期交易、預算或預估支出紀錄。</p>
-      <label className="grid gap-1">目的分類<select className={control} value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>
+      <OutlinedField className="grid gap-1" label={"目的分類"}><select className={control} value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>
         <option value="">請選擇分類</option>
         {visible.filter(item => !item.archived && item.id !== transfer.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>
+      </select></OutlinedField>
       {problem && <p role="alert">{problem}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={control} disabled={busy || !target}

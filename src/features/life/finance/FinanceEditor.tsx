@@ -279,11 +279,11 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if (scenario==="shared" && item.key==="selfShare") return null;
           if (scenario==="shared" && item.key==="sharedTotal") return null;
           if (item.key==="interval") return frequency==="custom" ? <div key={item.key} className="grid min-w-0 grid-cols-2 gap-2">
-            <label className="grid min-w-0 gap-1">每隔<input className={control+" w-full"} type="number" min="1" max="3650" required
-              value={draft.interval} onChange={event=>update(event.target.value)}/></label>
-            <label className="grid gap-1">單位<select className={control} value={draft.cycle} onChange={event=>setDraft({...draft,cycle:event.target.value})}>
+            <OutlinedField className="grid min-w-0 gap-1" label={"每隔"}><input className={control+" w-full"} type="number" min="1" max="3650" required
+              value={draft.interval} onChange={event=>update(event.target.value)}/></OutlinedField>
+            <OutlinedField className="grid gap-1" label={"單位"}><select className={control} value={draft.cycle} onChange={event=>setDraft({...draft,cycle:event.target.value})}>
               <option value="custom">天</option><option value="week">週</option><option value="month">個月</option>
-              {draft.cycle==="quarter" && <option value="quarter">季</option>}<option value="year">年</option></select></label>
+              {draft.cycle==="quarter" && <option value="quarter">季</option>}<option value="year">年</option></select></OutlinedField>
           </div> : null;
           if (item.key==="participants") return <div key={item.key} className="grid min-w-0 gap-2 sm:col-span-2">
             {scenario==="shared" && <div className="flex min-w-0 items-end gap-2 rounded-lg border border-[var(--color-border)] p-2">
@@ -292,8 +292,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                 value={draft.selfShare??""} onChange={event=>setDraft({...draft,selfShare:event.target.value})}/></label>
             </div>}
             {names.map((name,index)=><div key={index} className="flex min-w-0 items-end gap-2">
-              <label className="grid min-w-0 flex-1 gap-1">成員名稱<input className={control+" w-full"} required maxLength={80} value={name}
-                onChange={event=>updateMember(index,event.target.value)}/></label>
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={"成員名稱"}><input className={control+" w-full"} required maxLength={80} value={name}
+                onChange={event=>updateMember(index,event.target.value)}/></OutlinedField>
               <label className="grid min-w-0 flex-1 gap-1">每期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
                 value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></label>
               <button className={control} type="button" aria-label={"刪除成員 "+(name||index+1)} onClick={()=>updateMember(index,null)}>刪除</button>
@@ -301,13 +301,12 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>＋ 新增成員</button>
             {reusableMembers.filter(member => !names.some(name => name.trim() === member.name.trim())).length > 0 &&
               <div className="grid min-w-0 gap-2 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                <label className="grid min-w-0 gap-1">從既有方案加入成員
-                  <select className={control+" w-full"} value={reuseMember} onChange={event=>setReuseMember(event.target.value)}>
+                <OutlinedField className="grid min-w-0 gap-1" label={"從既有方案加入成員"}><select className={control+" w-full"} value={reuseMember} onChange={event=>setReuseMember(event.target.value)}>
                     <option value="">選擇成員</option>
                     {reusableMembers.filter(member => !names.some(name => name.trim() === member.name.trim())).map(member=>
                       <option key={member.key} value={member.key}>{member.name} · {member.source}{hideAmounts ? "" : ` · ${member.amount} ${member.currency}`}</option>)}
                   </select>
-                </label>
+                </OutlinedField>
                 <button className={control} type="button" disabled={!reuseMember || names.length>=30} onClick={()=>{
                   const member=reusableMembers.find(item=>item.key===reuseMember);
                   if(!member)return;

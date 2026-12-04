@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import CollectionControls from "./CollectionControls";
 import EditedTime from "./EditedTime";
 import FeatureIcon, { featureForPage } from "./FeatureIcon";
@@ -118,9 +119,7 @@ export function CollectionItemMenu({
           }}
           className="space-y-4"
         >
-          <label className="block">
-            {t("ui.rename")}
-            <input
+          <OutlinedField className="block" label={t("ui.rename")}><input
               ref={input}
               autoFocus
               aria-label={t("ui.name")}
@@ -128,7 +127,7 @@ export function CollectionItemMenu({
               onChange={(e) => setName(e.target.value)}
               className="mt-2 w-full rounded border bg-transparent p-2"
             />
-          </label>
+          </OutlinedField>
           <button
             type="submit"
             disabled={!name.trim() || saving}

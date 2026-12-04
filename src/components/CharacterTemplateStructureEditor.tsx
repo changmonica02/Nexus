@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import type { CharacterSection, CharacterComponentType } from "../lib/types";
 import {
   CHARACTER_COMPONENT_TYPES,
@@ -46,17 +47,13 @@ export default function CharacterTemplateStructureEditor({
       <p className="text-sm opacity-60">
         僅編輯結構；不儲存角色內容、數值或圖片。
       </p>
-      <label className="block">
-        組件名稱
-        <input
+      <OutlinedField className="block" label={"組件名稱"}><input
           className="block w-full border rounded p-2"
           value={value.title}
           onChange={(e) => onChange({ ...value, title: e.target.value })}
         />
-      </label>
-      <label className="block">
-        組件類型
-        <select
+      </OutlinedField>
+      <OutlinedField className="block" label={"組件類型"}><select
           className="block w-full rounded border p-2"
           value={value.type}
           onChange={(e) =>
@@ -76,7 +73,7 @@ export default function CharacterTemplateStructureEditor({
             </option>
           ))}
         </select>
-      </label>
+      </OutlinedField>
       {value.statisticHeaders && (
         <div>
           {(["label", "description", "value", "unit"] as const).map(
@@ -106,9 +103,7 @@ export default function CharacterTemplateStructureEditor({
           {value.tendency.map((item, i) => (
             <div className="flex flex-wrap gap-2" key={i}>
               {(["left", "right"] as const).map((key) => (
-                <label key={key}>
-                  {key === "left" ? "左端名稱" : "右端名稱"}
-                  <input
+                <OutlinedField key={key} label={key === "left" ? "左端名稱" : "右端名稱"}><input
                     value={item[key]}
                     className="block min-w-0 rounded border p-2"
                     onChange={(e) =>
@@ -120,7 +115,7 @@ export default function CharacterTemplateStructureEditor({
                       })
                     }
                   />
-                </label>
+                </OutlinedField>
               ))}
               <button
                 aria-label={`刪除偏向 ${i + 1}`}

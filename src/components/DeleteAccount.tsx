@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import {notifyDialog} from '../lib/confirmDialog';
 
 
@@ -45,9 +46,8 @@ export default function DeleteAccount({ email }: { email: string }) {
   return <section aria-label="刪除帳號確認" className="mt-4 space-y-3 rounded-lg border border-red-500/40 p-3">
     <p className="text-sm font-semibold text-red-600">永久刪除帳號</p>
     <p className="text-xs leading-5">將永久刪除 {email} 與其雲端筆記、附件、字卡、學習紀錄及百科資料，並清除此裝置的帳號快取。此操作無法復原。需要保留資料時，請先取消並匯出備份。其他裝置已下載的離線副本不會遠端抹除。</p>
-    <label className="block text-xs">請輸入「刪除帳號」確認
-      <input disabled={busy} value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" className="mt-2 w-full rounded border bg-transparent px-3 py-2" />
-    </label>
+    <OutlinedField className="block text-xs" label={"請輸入「刪除帳號」確認"}><input disabled={busy} value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" className="mt-2 w-full rounded border bg-transparent px-3 py-2" />
+    </OutlinedField>
     <div className="flex gap-2">
       <button type="button" disabled={busy} onClick={() => { setExpanded(false); setConfirmation(""); setMessage(""); }} className="flex-1 rounded border px-3 py-2 text-sm disabled:opacity-40">取消</button>
       <button type="button" disabled={busy || confirmation !== "刪除帳號"} onClick={remove} className="flex-1 rounded bg-red-600 px-3 py-2 text-sm text-white disabled:opacity-40">{busy ? "刪除中…" : "永久刪除"}</button>

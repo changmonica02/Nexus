@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { useEffect, useState } from "react";
 import type { TimerResult } from "./syncRecords";
 import { control, surface } from "./dashboard/styles";
@@ -59,13 +60,13 @@ export default function LifeTimer({ state, change, history = [], tasks = [], ses
       {(Object.keys(timerModes) as Mode[]).map(item => <button key={item} type="button" className={control} aria-pressed={mode === item}
         onClick={() => change({ mode: item, duration: item === "pomodoro" ? 1500 : 300, elapsed: 0, startedAt: null })}>{timerModes[item]}</button>)}
     </fieldset>
-    {mode !== "stopwatch" && <label className="grid max-w-xs gap-1">分鐘<input className={control} type="number" min="1" max="720"
+    {mode !== "stopwatch" && <OutlinedField className="grid max-w-xs gap-1" label={"分鐘"}><input className={control} type="number" min="1" max="720"
       disabled={running} value={duration / 60} onChange={event => {
         const minutes = event.target.valueAsNumber;
         if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 720) {
           change({ ...state, duration: minutes * 60, startedAt: null, elapsed: 0, runId: undefined });
         }
-      }}/></label>}
+      }}/></OutlinedField>}
     {mode === "pomodoro" && <div className="flex gap-2">{[25, 5].map((minutes, index) =>
       <button key={minutes} className={control} disabled={running} onClick={() =>
         change({ ...state, duration: minutes * 60, startedAt: null, elapsed: 0, runId: undefined })}>{index === 0 ? "專注 25 分鐘" : "休息 5 分鐘"}</button>)}</div>}
@@ -81,12 +82,12 @@ export default function LifeTimer({ state, change, history = [], tasks = [], ses
       <button className={control} onClick={() => change({ ...state, elapsed: 0, startedAt: null, runId: undefined })}>重設</button>
     </div>
     {canSave&&<div className="grid gap-2 sm:grid-cols-2">
-      <label className="grid gap-1">關聯任務<select className={control} value={task} onChange={event=>setTask(event.target.value)}>
+      <OutlinedField className="grid gap-1" label={"關聯任務"}><select className={control} value={task} onChange={event=>setTask(event.target.value)}>
         <option value="">未關聯</option>{tasks.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
-      </select></label>
-      <label className="grid gap-1">關聯學習紀錄<select className={control} value={session} onChange={event=>setSession(event.target.value)}>
+      </select></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"關聯學習紀錄"}><select className={control} value={session} onChange={event=>setSession(event.target.value)}>
         <option value="">未關聯</option>{sessions.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
-      </select></label>
+      </select></OutlinedField>
       <button className={control} disabled={saving} type="button" onClick={async()=>{
         if (!save||!state.runId||saving) return;
         setSaving(true);setProblem("");

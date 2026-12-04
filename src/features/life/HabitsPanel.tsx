@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import ModalDialog from "../../components/ModalDialog";
 import { useState, type ReactNode } from "react";
 import { useUnsavedDraft } from "../dictionary/useUnsavedDraft";
@@ -26,16 +27,16 @@ export function HabitForm({ habit, repository, close, modal = false, modeControl
     <h3 className="font-semibold">{habit.revision ? "編輯追蹤任務" : "新增追蹤任務"}</h3>
     {modeControl}
     <div className="grid gap-2 sm:grid-cols-3">
-      <label className="grid gap-1">名稱<input className={control} required maxLength={160} value={draft.title}
-        onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
-      <label className="grid gap-1">頻率<select className={control} value={draft.cadence}
+      <OutlinedField className="grid gap-1" label={"名稱"}><input className={control} required maxLength={160} value={draft.title}
+        onChange={event => setDraft({ ...draft, title: event.target.value })}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"頻率"}><select className={control} value={draft.cadence}
         onChange={event => setDraft({ ...draft, cadence: event.target.value as Habit["cadence"] })}>
         <option value="daily">每日</option><option value="weekly">每週累計</option><option value="monthly">每月累計</option>
-      </select></label>
-      {!habit.revision && <label className="grid gap-1">開始日期<input required type="date" className={control}
-        value={draft.started_on} onChange={event => setDraft({ ...draft, started_on: event.target.value })}/></label>}
-      <label className="grid gap-1">目標數量<input className={control} type="number" required min="0.01" max="1000000" step="any" defaultValue={habit.goal}
-        onChange={event => setDraft({ ...draft, goal: event.target.valueAsNumber })}/></label>
+      </select></OutlinedField>
+      {!habit.revision && <OutlinedField className="grid gap-1" label={"開始日期"}><input required type="date" className={control}
+        value={draft.started_on} onChange={event => setDraft({ ...draft, started_on: event.target.value })}/></OutlinedField>}
+      <OutlinedField className="grid gap-1" label={"目標數量"}><input className={control} type="number" required min="0.01" max="1000000" step="any" defaultValue={habit.goal}
+        onChange={event => setDraft({ ...draft, goal: event.target.valueAsNumber })}/></OutlinedField>
     </div>
     {problem && <p role="alert">{problem}</p>}
     <div className="flex flex-wrap gap-2">
@@ -113,8 +114,8 @@ export function HabitTrackingDialog({ habit, selected, today, repository, edit, 
   return <ModalDialog dismissOnBackdrop aria-label="任務追蹤紀錄" busy={adopting} onDismiss={close}
     className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] space-y-3 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="text-lg font-semibold">{habit.title}</h2>
-    <label className="flex flex-wrap items-center gap-2">紀錄日期<input type="date" className={control}
-      value={localDateInput(date)} onChange={event => { if (event.target.value) setDate(new Date(event.target.value + "T00:00:00")); }}/></label>
+    <OutlinedField className="flex flex-wrap items-center gap-2" label={"紀錄日期"}><input type="date" className={control}
+      value={localDateInput(date)} onChange={event => { if (event.target.value) setDate(new Date(event.target.value + "T00:00:00")); }}/></OutlinedField>
     <HabitHistory key={localDateInput(date) + ":" + habit.revision} habit={habit} date={date} today={today} repository={repository} selectDate={setDate}/>
     <div className="flex gap-2">
       <button type="button" className={control} disabled={adopting} onClick={edit}>編輯任務</button>
@@ -139,9 +140,9 @@ export default function HabitsPanel({ habits, date, today, selectDate, repositor
     <h3 className="font-semibold">習慣追蹤</h3>
     <div className="flex flex-wrap items-end gap-2">
       <button type="button" className={control} onClick={() => changeMonth(-1)}>上個月</button>
-      <label className="grid gap-1">紀錄日期<input type="date" className={control} value={localDateInput(date)} onChange={event => {
+      <OutlinedField className="grid gap-1" label={"紀錄日期"}><input type="date" className={control} value={localDateInput(date)} onChange={event => {
         if (event.target.value) selectDate(new Date(event.target.value + "T00:00:00"));
-      }}/></label>
+      }}/></OutlinedField>
       <button type="button" className={control} onClick={() => changeMonth(1)}>下個月</button>
     </div>
     {editor && <HabitForm key={editor.id} modal habit={editor} repository={repository} close={() => setEditor(undefined)}/>}

@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { useState } from "react";
 import type { Page, TaskSchedulingFields } from "../../lib/types";
 import { localDateTimeInput } from "../../lib/todoCalendar";
@@ -30,8 +31,8 @@ export default function CalendarTaskEditor({ page, update, remove, open, close }
   return <ModalDialog dismissOnBackdrop aria-label="編輯任務" busy={busy} onDismiss={()=>void dismiss()} className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="mb-4 text-xl font-semibold">編輯任務</h2>
     <fieldset disabled={busy} className="grid min-w-0 gap-3">
-      <label className="grid gap-1">名稱<input required maxLength={500} className={control} value={draft.title} onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
-      <label className="grid gap-1">截止日期<input type="datetime-local" className={control} value={localDateTimeInput(draft.due_date)} onChange={event=>setDraft({...draft,due_date:event.target.value?new Date(event.target.value).getTime():null})}/></label>
+      <OutlinedField className="grid gap-1" label={"名稱"}><input required maxLength={500} className={control} value={draft.title} onChange={event=>setDraft({...draft,title:event.target.value})}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"截止日期"}><input type="datetime-local" className={control} value={localDateTimeInput(draft.due_date)} onChange={event=>setDraft({...draft,due_date:event.target.value?new Date(event.target.value).getTime():null})}/></OutlinedField>
       <TaskDetails page={draft} apply={patch=>setDraft({...draft,...patch})}/>
       {error&&<p role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
@@ -89,7 +90,7 @@ export function NewCalendarTask({ date, create, close, startTracking = false, so
       catch (error) { setError(error instanceof Error?error.message:"儲存失敗"); }
       finally { setBusy(false); }
     }}>
-      <label className="grid gap-1">名稱<input autoFocus className={control} maxLength={500} required value={title} onChange={event => setTitle(event.target.value)}/></label>
+      <OutlinedField className="grid gap-1" label={"名稱"}><input autoFocus className={control} maxLength={500} required value={title} onChange={event => setTitle(event.target.value)}/></OutlinedField>
       <TaskPlanFields value={settings} change={setSettings} sources={sources}/>
       <TaskDetails page={{...details} as Page} legacyScheduling={false} apply={patch=>setDetails(current=>({...current,...patch}))}/>
       {error && <p role="alert">{error}</p>}

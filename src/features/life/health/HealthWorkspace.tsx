@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../../components/OutlinedField";
 import { useEffect, useRef, useState } from "react";
 import { Activity, CalendarDays, ChevronLeft, ChevronRight, Droplets, Moon, Pencil, Plus, Scale, Settings, Utensils } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
@@ -191,9 +192,9 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
      {training.map((item,index)=>{
       const update=(patch:Partial<TrainingSet>)=>write("training",training.map((entry,i)=>i===index?{...entry,...patch}:entry));
       return <div className="flex flex-wrap gap-2" key={index}>
-       <label>動作<input className={control} value={item.movement} required onChange={event=>update({movement:event.target.value})}/></label>
-       <label>重量（kg）<input className={control+" w-24"} type="number" min="0" step="any" required value={Number.isFinite(item.weight)?item.weight:""} onChange={event=>update({weight:event.target.valueAsNumber})}/></label>
-       <label>次數<input className={control+" w-20"} type="number" min="1" required value={Number.isFinite(item.reps)?item.reps:""} onChange={event=>update({reps:event.target.valueAsNumber})}/></label>
+       <OutlinedField label={"動作"}><input className={control} value={item.movement} required onChange={event=>update({movement:event.target.value})}/></OutlinedField>
+       <OutlinedField label={"重量（kg）"}><input className={control+" w-24"} type="number" min="0" step="any" required value={Number.isFinite(item.weight)?item.weight:""} onChange={event=>update({weight:event.target.valueAsNumber})}/></OutlinedField>
+       <OutlinedField label={"次數"}><input className={control+" w-20"} type="number" min="1" required value={Number.isFinite(item.reps)?item.reps:""} onChange={event=>update({reps:event.target.valueAsNumber})}/></OutlinedField>
        {element("移除組別",()=>write("training",training.filter((_,i)=>i!==index)))}
       </div>;
      })}
@@ -206,16 +207,16 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
    {(kind==="meal"||kind==="recipe")&&<fieldset className="space-y-3 rounded-xl border border-[var(--color-border)] p-3">
     <legend>食品與份量</legend>
     <ul>{items.map((item,index)=><li className="flex flex-wrap items-center justify-between gap-2" key={index}>{item.title} · {item.amount} {item.unit} · {value(item.values.kcal??null,"kcal")}
-     <label className="inline-flex items-center gap-1">調整份量<input className={control+" w-24"} type="number" min="0.001" step="any" defaultValue={item.amount}
+     <OutlinedField className="inline-flex items-center gap-1" label={"調整份量"}><input className={control+" w-24"} type="number" min="0.001" step="any" defaultValue={item.amount}
       key={item.amount} onBlur={event=>{
        const next=event.target.valueAsNumber;
        if(!(next>0)){event.target.value=String(item.amount);return;}
        if(next!==item.amount)write("items",items.map((entry,i)=>i===index?{...entry,amount:next,values:Object.fromEntries(Object.entries(entry.values).map(([nutrient,value])=>[nutrient,value*next/entry.amount]))}:entry));
-      }}/></label>
+      }}/></OutlinedField>
      {element("移除",()=>write("items",items.filter((_,i)=>i!==index)))}</li>)}</ul>
     <div className="flex flex-wrap items-end gap-2">
-     <label className="grid gap-1">搜尋常用食品<input type="search" className={control} value={foodQuery} onChange={event=>setFoodQuery(event.target.value)}/></label>
-     <label className="grid gap-1">常用食品<select aria-label="常用食品" className={control} value={food} onChange={event=>{
+     <OutlinedField className="grid gap-1" label={"搜尋常用食品"}><input type="search" className={control} value={foodQuery} onChange={event=>setFoodQuery(event.target.value)}/></OutlinedField>
+     <OutlinedField className="grid gap-1" label={"常用食品"}><select aria-label="常用食品" className={control} value={food} onChange={event=>{
       const id=event.target.value;
       setFood(id);
       const selected=rows.find(item=>item.id===id);
@@ -225,18 +226,18 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
       if(snapshot){setAmount(String(snapshot.amount));setUnit(snapshot.unit);}
       else if(selected){setAmount(String(selected.data.usual??selected.data.basis??(selected.data.unit==="份"?1:100)));setUnit(str(selected,"unit"));}
      }}><option value="">選擇食品</option>
-      {rows.filter(item=>item.kind==="food"&&!item.data.archived&&(str(item,"title")+" "+str(item,"brand")).toLowerCase().includes(foodQuery.toLowerCase())).map(item=><option key={item.id} value={item.id}>{str(item,"title")}{item.data.brand?" · "+str(item,"brand"):""}</option>)}</select></label>
-     <label className="grid gap-1">份量<input className={control+" w-24"} type="number" step="any" min="0.001" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
-     <label className="grid gap-1">單位<select className={control} value={unit} onChange={event=>setUnit(event.target.value)}>{["份","g","ml"].map(key=><option key={key}>{key}</option>)}</select></label>
+      {rows.filter(item=>item.kind==="food"&&!item.data.archived&&(str(item,"title")+" "+str(item,"brand")).toLowerCase().includes(foodQuery.toLowerCase())).map(item=><option key={item.id} value={item.id}>{str(item,"title")}{item.data.brand?" · "+str(item,"brand"):""}</option>)}</select></OutlinedField>
+     <OutlinedField className="grid gap-1" label={"份量"}><input className={control+" w-24"} type="number" step="any" min="0.001" value={amount} onChange={event=>setAmount(event.target.value)}/></OutlinedField>
+     <OutlinedField className="grid gap-1" label={"單位"}><select className={control} value={unit} onChange={event=>setUnit(event.target.value)}>{["份","g","ml"].map(key=><option key={key}>{key}</option>)}</select></OutlinedField>
      {element("加入食品",()=>{const item=rows.find(item=>item.id===food);if(item)try{write("items",[...items,toItem(item,Number(amount),unit)]);setError("");}catch(error){report(error);}})}
     </div>
-    {kind==="meal"&&<div className="flex flex-wrap items-end gap-2"><label className="grid gap-1">常用餐點<select className={control} value={recipe} onChange={event=>setRecipe(event.target.value)}>
-     <option value="">選擇餐點</option>{rows.filter(item=>item.kind==="recipe"&&!item.data.archived).map(item=><option key={item.id} value={item.id}>{str(item,"title")}</option>)}</select></label>
+    {kind==="meal"&&<div className="flex flex-wrap items-end gap-2"><OutlinedField className="grid gap-1" label={"常用餐點"}><select className={control} value={recipe} onChange={event=>setRecipe(event.target.value)}>
+     <option value="">選擇餐點</option>{rows.filter(item=>item.kind==="recipe"&&!item.data.archived).map(item=><option key={item.id} value={item.id}>{str(item,"title")}</option>)}</select></OutlinedField>
      {element("帶入餐點",()=>{const item=rows.find(item=>item.kind==="recipe"&&item.id===recipe);if(item)write("items",[...items,...(item.data.items??[])]);})}</div>}
     <details><summary>手動輸入食品</summary><div className="my-2 grid gap-2 sm:grid-cols-2">
-     <label className="grid gap-1">食品名稱<input className={control} value={String(manual.title??"")} onChange={event=>setManual({...manual,title:event.target.value})}/></label>
-     {Object.entries(nutrition).map(([key,label])=><label key={key} className="grid gap-1">{label}<input className={control} type="number" min="0" step="any"
-      value={String(manual[key]??"")} onChange={event=>setManual({...manual,[key]:event.target.value===""?undefined:event.target.valueAsNumber})}/></label>)}</div>
+     <OutlinedField className="grid gap-1" label={"食品名稱"}><input className={control} value={String(manual.title??"")} onChange={event=>setManual({...manual,title:event.target.value})}/></OutlinedField>
+     {Object.entries(nutrition).map(([key,label])=><OutlinedField key={key} className="grid gap-1" label={label}><input className={control} type="number" min="0" step="any"
+      value={String(manual[key]??"")} onChange={event=>setManual({...manual,[key]:event.target.value===""?undefined:event.target.valueAsNumber})}/></OutlinedField>)}</div>
      {element("加入手動食品",()=>{if(manual.title&&Number(amount)>0){const item:Item={title:String(manual.title),amount:Number(amount),unit,values:Object.fromEntries(Object.keys(nutrition).flatMap(key=>num(manual,key)===null?[]:[[key,num(manual,key)!]]))};
        write("items",[...items,item]);setManual({});}})} {element("清除手動輸入",()=>setManual({}))}</details>
    </fieldset>}
@@ -246,16 +247,15 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
     reader.readAsDataURL(file);
    }}/></label>}
    {draft.image&&element("移除餐點圖片",()=>write("image",undefined))}
-   <label className="grid gap-1">備註<textarea className={control} readOnly={options?.readOnly} value={String(draft.notes??"")} onChange={event=>write("notes",event.target.value)}/></label>
+   <OutlinedField className="grid gap-1" label={"備註"}><textarea className={control} readOnly={options?.readOnly} value={String(draft.notes??"")} onChange={event=>write("notes",event.target.value)}/></OutlinedField>
    {kind==="sleep"&&<details open={Boolean(draft.startOffset||draft.endOffset)||undefined}><summary>跨時區時間</summary>
-    <div className="flex flex-wrap gap-2">{[["startOffset","入睡地時差"],["endOffset","起床地時差"]].map(([key,title])=><label key={key}>{title}
-     <input className={control} placeholder="+08:00" value={String(draft[key]??"")} onChange={event=>write(key,event.target.value)}/>
-    </label>)}</div>
+    <div className="flex flex-wrap gap-2">{[["startOffset","入睡地時差"],["endOffset","起床地時差"]].map(([key,title])=><OutlinedField key={key} label={title}><input className={control} placeholder="+08:00" value={String(draft[key]??"")} onChange={event=>write(key,event.target.value)}/>
+    </OutlinedField>)}</div>
    </details>}
    {kind==="medication"&&<details><summary>照護提醒與關聯</summary>
-    <label>關聯週期任務<select className={control} disabled={options?.readOnly} value={String(draft.task??"")} onChange={event=>write("task",event.target.value)}>
+    <OutlinedField label={"關聯週期任務"}><select className={control} disabled={options?.readOnly} value={String(draft.task??"")} onChange={event=>write("task",event.target.value)}>
      {Object.entries(choices(tasks)).map(([id,title])=><option value={id} key={id}>{title}</option>)}
-    </select></label>
+    </select></OutlinedField>
     <p>提醒與執行期別可在關聯的生活任務設定。</p>
    </details>}
    {kind==="goal"&&draft.history?.length?<details><summary>目標修改歷史</summary>{draft.history.map((line,index)=><p key={index}>{line}</p>)}</details>:null}
@@ -291,11 +291,10 @@ function RestingEnergyEstimate({height,weight}:{height:number|null;weight:number
   ? Math.round(10*weight+6.25*height-5*years+Number(coefficient)):null;
  return <details className={surface}><summary>選用估算 · 靜息能量消耗</summary>
   <p className="my-2 text-sm">Mifflin–St Jeor 公式使用最新身高與體重。估算結果以 kcal／日顯示，與手動基礎代謝率紀錄分開。</p>
-  <div className="flex flex-wrap gap-2"><label className="grid gap-1">年齡（19–78 歲）
-   <input className={control} type="number" min={19} max={78} value={age} onChange={event=>setAge(event.target.value)}/></label>
-   <label className="grid gap-1">公式係數<select className={control} value={coefficient} onChange={event=>setCoefficient(event.target.value)}>
+  <div className="flex flex-wrap gap-2"><OutlinedField className="grid gap-1" label={"年齡（19–78 歲）"}><input className={control} type="number" min={19} max={78} value={age} onChange={event=>setAge(event.target.value)}/></OutlinedField>
+   <OutlinedField className="grid gap-1" label={"公式係數"}><select className={control} value={coefficient} onChange={event=>setCoefficient(event.target.value)}>
     <option value="">請選擇</option><option value="5">男性公式</option><option value="-161">女性公式</option>
-   </select></label></div>
+   </select></OutlinedField></div>
   <p className="my-2">{estimate===null?"請確認身高、體重、年齡及公式選項。":estimate+" kcal／日（估算）"}</p>
   <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noreferrer" className="underline">公式來源</a>
  </details>;
@@ -671,8 +670,8 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
      <button key={key} type="button" className={control} aria-pressed={selectedAnalysis===key} onClick={()=>setAnalysisView(key)}>{label}</button>)}
    </nav>
    {period===0&&<div className="flex flex-wrap gap-2">
-    <label>開始日期<input type="date" className={control} value={custom.from} onChange={event=>setCustom({...custom,from:event.target.value})}/></label>
-    <label>結束日期<input type="date" className={control} value={custom.to} onChange={event=>setCustom({...custom,to:event.target.value})}/></label>
+    <OutlinedField label={"開始日期"}><input type="date" className={control} value={custom.from} onChange={event=>setCustom({...custom,from:event.target.value})}/></OutlinedField>
+    <OutlinedField label={"結束日期"}><input type="date" className={control} value={custom.to} onChange={event=>setCustom({...custom,to:event.target.value})}/></OutlinedField>
    </div>}
    <p className="text-sm">{period===0&&!customValid?"請選擇有效起訖日期":localDay(from)+" 至 "+localDay(rangeEnd)}</p>
    {(period!==0||customValid)&&(selectedAnalysis==="physiology"?(()=>{
@@ -688,7 +687,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
      })}
     </section>;
    })():<section className={surface+" space-y-3"}>
-    <label>趨勢指標<select className={control} value={analysisMetric} onChange={event=>chooseMetric(event.target.value)}>
+    <OutlinedField label={"趨勢指標"}><select className={control} value={analysisMetric} onChange={event=>chooseMetric(event.target.value)}>
      {recentTrends.some(key=>Object.entries(analysisMetrics).some(([group,keys])=>enabled(analysisGroup(group))&&keys.includes(key)))&&
       <optgroup label="近期選取">{recentTrends.filter(key=>Object.entries(analysisMetrics).some(([group,keys])=>
        enabled(analysisGroup(group))&&keys.includes(key))).map(key=><option key={key} value={key}>{analysisLabel(key)}</option>)}</optgroup>}
@@ -696,7 +695,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
       <option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}</optgroup>}
      {Object.entries(analysisMetrics).filter(([group])=>enabled(analysisGroup(group))).map(([group,keys])=>
       <optgroup key={group} label={analysisGroups[group]}>{keys.map(key=><option key={key} value={key}>{analysisLabel(key)}</option>)}</optgroup>)}
-    </select></label>
+    </select></OutlinedField>
     {selectedAnalysis==="sleep"&&<p>平均睡眠 {value(summary.sleep,"小時")}</p>}
     {selectedAnalysis==="care"&&careLogs.length>0&&(()=>{
      const assessable=careLogs.filter(row=>row.data.status!=="cancelled");
@@ -714,9 +713,9 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
     })()}
     {renderSeries(analysisPoints)}
     {selectedAnalysis==="body"&&<div className="space-y-2 border-t border-[var(--color-border)] pt-2">
-     <label>比較指標<select className={control} value={comparisonMetric===analysisMetric?"":comparisonMetric} onChange={event=>setComparisonMetric(event.target.value)}>
+     <OutlinedField label={"比較指標"}><select className={control} value={comparisonMetric===analysisMetric?"":comparisonMetric} onChange={event=>setComparisonMetric(event.target.value)}>
       <option value="">選擇比較指標</option>{availableMeasurements.filter(item=>item.id!==analysisMetric).map(item=><option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}
-     </select></label>
+     </select></OutlinedField>
      {comparisonMetric&&comparisonMetric!==analysisMetric&&availableMeasurements.some(item=>item.id===comparisonMetric)&&renderSeries(series(comparisonMetric),measurementLabel(availableMeasurements.find(item=>item.id===comparisonMetric)!))}
     </div>}
    </section>)}
@@ -798,7 +797,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
   {active==="diet"&&foodLibrary&&<>
    <nav aria-label="食品庫檢視" className="flex flex-wrap gap-1">{Object.entries({all:"全部食品",favorite:"常用食品",recent:"最近使用",recipe:"餐點範本"}).map(([key,label])=>
     <button key={key} type="button" className={control} aria-pressed={foodView===key} onClick={()=>{setFoodView(key);setHistoryLimit(30);}}>{label}</button>)}</nav>
-   <label>搜尋名稱或品牌 <input type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></label>
+   <OutlinedField label={"搜尋名稱或品牌"}><input type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></OutlinedField>
    {foodView==="recipe"?list("recipe",row=><p>{row.data.archived?"已封存 · ":""}{row.data.items?.length} 個項目</p>,true):
     list("food",row=><p>{[str(row,"brand"),str(row,"category"),row.data.archived?"已封存":""].filter(Boolean).join(" · ")} {value(num(row.data,"kcal"),"kcal")} ／{num(row.data,"basis")??(row.data.unit==="份"?1:100)} {str(row,"unit")}</p>,true,row=>
      foodView==="all"||!row.data.archived&&(foodView==="favorite"?row.data.favorite===true:safe.some(meal=>meal.kind==="meal"&&dayOf(meal)>=civilAdvance(today,"day",-29)&&dayOf(meal)<=today&&meal.data.items?.some(item=>item.foodId===row.id||!item.foodId&&item.title===row.data.title))))}
@@ -809,7 +808,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
   </nav>}
   {active==="activity"&&activityView!=="sleep"&&enabled("exercise")&&<>{goalFor("exercise")}
    {activityView==="exercise"&&<div className="flex flex-wrap gap-2">
-    <label>篩選運動名稱 <input type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></label>
+    <OutlinedField label={"篩選運動名稱"}><input type="search" className={control} value={query} onChange={event=>setQuery(event.target.value)}/></OutlinedField>
     {element("管理運動類型",()=>manage("workouts"))}</div>}
    {activityView==="all"&&<dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-4"}>
     <div><dt>步數</dt><dd>{value(summary.steps,"步")}</dd></div>
@@ -883,9 +882,9 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
    </>}
   </>}
   {active==="privacy"&&<div className={surface+" space-y-4"}>
-   <label>健康設定<select className={control} value={settingsView} onChange={event=>setSettingsView(event.target.value)}>
+   <OutlinedField label={"健康設定"}><select className={control} value={settingsView} onChange={event=>setSettingsView(event.target.value)}>
     {Object.entries({overview:"總覽配置",...catalogLabels,diet:"飲食與食品管理",water:"飲水設定",sleep:"睡眠設定",goal:"健康目標",integration:"日曆與任務整合",privacy:"隱私與資料管理"}).map(([key,label])=><option value={key} key={key}>{label}</option>)}
-   </select></label>
+   </select></OutlinedField>
    {Object.hasOwn(catalogLabels,settingsView)&&<HealthCatalog key={settingsView} settings={privacy} kind={settingsView as Catalog} save={change} busy={busy}/>}
    {settingsView==="goal"&&<>{element("新增健康目標",()=>start("goal"))}<GoalList rows={safe} day={today} open={setEdit}/></>}
    {settingsView==="water"&&waterActions}
@@ -903,8 +902,8 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
    <fieldset className="flex flex-wrap gap-2"><legend>卡片排列與指標</legend>
     {order.map((key,index)=><button key={key} type="button" className={control} disabled={busy||index===0}
      onClick={()=>{const ordered=[...order];[ordered[index-1],ordered[index]]=[ordered[index],ordered[index-1]];void change({overviewOrder:ordered.join(",")});}}>上移{overviewLabels[key]}</button>)}
-    <label>身體主要指標<select className={control} value={bodyMetric} onChange={event=>void change({overviewBodyMetric:event.target.value})}>
-     {overviewMeasurements.map(item=><option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}</select></label>
+    <OutlinedField label={"身體主要指標"}><select className={control} value={bodyMetric} onChange={event=>void change({overviewBodyMetric:event.target.value})}>
+     {overviewMeasurements.map(item=><option key={item.id} value={item.id}>{measurementLabel(item)}</option>)}</select></OutlinedField>
     <label><input type="checkbox" checked={privacy.overviewTargets!==false} onChange={event=>void change({overviewTargets:event.target.checked})}/> 顯示目標</label>
     <label><input type="checkbox" checked={privacy.overviewTrends!==false} onChange={event=>void change({overviewTrends:event.target.checked})}/> 顯示趨勢</label>
    </fieldset></>}
@@ -912,15 +911,15 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
     event.preventDefault();const form=new FormData(event.currentTarget);
     void change({mealTypes:String(form.get("mealTypes")).trim()});
    }}>
-    <label className="grid gap-1">餐別（以頓號分隔）<input className={control} name="mealTypes" defaultValue={mealTypes.join("、")}/></label>
+    <OutlinedField className="grid gap-1" label={"餐別（以頓號分隔）"}><input className={control} name="mealTypes" defaultValue={mealTypes.join("、")}/></OutlinedField>
     <button className={control} disabled={busy}>儲存餐別</button>
    </form>
    {["sugar","sodium","fiber"].map(key=><label key={key} className="mr-3"><input type="checkbox" checked={privacy["nutrient_"+key]===true} onChange={event=>void change({["nutrient_"+key]:event.target.checked})}/> {nutrition[key as keyof typeof nutrition]}</label>)}
    {element("管理食品與餐點範本",()=>{setTab("diet");setFoodLibrary(true);})}</>}
    {settingsView==="privacy"&&<>
    <fieldset disabled={busy} className="flex flex-wrap gap-2"><legend className="font-semibold">顯示單位</legend>
-    <label className="grid gap-1">體重<select className={control} value={String(privacy.weightUnit??"kg")} onChange={event=>void change({weightUnit:event.target.value})}><option>kg</option><option>lb</option></select></label>
-    <label className="grid gap-1">運動距離<select className={control} value={String(privacy.distanceUnit??"km")} onChange={event=>void change({distanceUnit:event.target.value})}><option>km</option><option>mi</option></select></label>
+    <OutlinedField className="grid gap-1" label={"體重"}><select className={control} value={String(privacy.weightUnit??"kg")} onChange={event=>void change({weightUnit:event.target.value})}><option>kg</option><option>lb</option></select></OutlinedField>
+    <OutlinedField className="grid gap-1" label={"運動距離"}><select className={control} value={String(privacy.distanceUnit??"km")} onChange={event=>void change({distanceUnit:event.target.value})}><option>km</option><option>mi</option></select></OutlinedField>
    </fieldset>
    <fieldset disabled={busy} className="space-y-2"><legend>子功能與跨頁顯示</legend>
     {Object.entries(groups).map(([key,label])=><div key={key} className="flex flex-wrap gap-4">
@@ -955,7 +954,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
     </section>
     <section><h3>快捷容量</h3><div className="flex gap-1">{waterPresets.map((amount,index)=>
      <button key={index} type="button" className={control} onClick={()=>setShortcut(index+1)}>修改快捷 {index+1}{amount?" · "+waterValue(amount):""}</button>)}</div></section>
-    <label>顯示單位<select className={control} value={String(privacy.waterUnit??"mL")} onChange={event=>void change({waterUnit:event.target.value})}><option>mL</option><option>L</option></select></label>
+    <OutlinedField label={"顯示單位"}><select className={control} value={String(privacy.waterUnit??"mL")} onChange={event=>void change({waterUnit:event.target.value})}><option>mL</option><option>L</option></select></OutlinedField>
     <section><h3>{localDay(day)}飲水紀錄</h3>{list("water",row=><p>{str(row,"time")} · {waterValue(num(row.data,"amount"))}</p>,true,row=>dayOf(row)===day)}</section>
     {element("關閉",()=>setWaterManage(false))}
    </div>

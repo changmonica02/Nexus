@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../../components/OutlinedField";
 import { useState } from "react";
 import ModalDialog from "../../../components/ModalDialog";
 import { confirmDialog } from "../../../lib/confirmDialog";
@@ -46,21 +47,21 @@ export default function HealthCatalog({settings,kind,save,busy}:{settings:Fields
     else setError("設定儲存失敗，請重試。");
    }}>
    <fieldset className="grid gap-2" disabled={busy}>
-    <label>名稱<input className={control} required maxLength={100} value={draft.name} onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
+    <OutlinedField label={"名稱"}><input className={control} required maxLength={100} value={draft.name} onChange={event=>setDraft({...draft,name:event.target.value})}/></OutlinedField>
     <CategoryAppearanceFields color={draft.color} disabled={busy} onChange={patch=>setDraft({...draft,...patch})}/>
     {kind==="measurements"&&<>
-     <label>分類<select className={control} value={draft.category} onChange={event=>setDraft({...draft,category:event.target.value})}>{bodyGroups.map(group=><option key={group}>{group}</option>)}</select></label>
-     <label>單位<input className={control} required maxLength={24} readOnly={Object.hasOwn(body,draft.id)||draft.id==="oxygen"} value={draft.unit} onChange={event=>setDraft({...draft,unit:event.target.value})}/></label>
-     <label>小數位數<input className={control} type="number" min={0} max={6} required value={draft.precision??2} onChange={event=>setDraft({...draft,precision:event.target.valueAsNumber})}/></label>
+     <OutlinedField label={"分類"}><select className={control} value={draft.category} onChange={event=>setDraft({...draft,category:event.target.value})}>{bodyGroups.map(group=><option key={group}>{group}</option>)}</select></OutlinedField>
+     <OutlinedField label={"單位"}><input className={control} required maxLength={24} readOnly={Object.hasOwn(body,draft.id)||draft.id==="oxygen"} value={draft.unit} onChange={event=>setDraft({...draft,unit:event.target.value})}/></OutlinedField>
+     <OutlinedField label={"小數位數"}><input className={control} type="number" min={0} max={6} required value={draft.precision??2} onChange={event=>setDraft({...draft,precision:event.target.valueAsNumber})}/></OutlinedField>
      <label><input type="checkbox" checked={!!draft.overview} onChange={event=>setDraft({...draft,overview:event.target.checked})}/> 可顯示於總覽</label>
     </>}
     {kind==="workouts"&&<>
-     <label>分類<input className={control} value={draft.category??""} onChange={event=>setDraft({...draft,category:event.target.value})}/></label>
+     <OutlinedField label={"分類"}><input className={control} value={draft.category??""} onChange={event=>setDraft({...draft,category:event.target.value})}/></OutlinedField>
      <label><input type="checkbox" checked={!!draft.favorite} onChange={event=>setDraft({...draft,favorite:event.target.checked})}/> 常用運動</label>
     </>}
-    {kind==="workoutTemplates"&&<label>訓練動作（以頓號分隔）<input className={control} value={draft.movements??""} onChange={event=>setDraft({...draft,movements:event.target.value})}/></label>}
-    {kind==="workoutTemplates"&&<label>運動類型<select className={control} value={draft.category??""} onChange={event=>setDraft({...draft,category:event.target.value})}>
-     <option value="">自訂運動</option>{catalog(settings,"workouts").filter(item=>!item.archived).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+    {kind==="workoutTemplates"&&<OutlinedField label={"訓練動作（以頓號分隔）"}><input className={control} value={draft.movements??""} onChange={event=>setDraft({...draft,movements:event.target.value})}/></OutlinedField>}
+    {kind==="workoutTemplates"&&<OutlinedField label={"運動類型"}><select className={control} value={draft.category??""} onChange={event=>setDraft({...draft,category:event.target.value})}>
+     <option value="">自訂運動</option>{catalog(settings,"workouts").filter(item=>!item.archived).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>}
     {kind!=="measurements"&&kind!=="physiology"&&<fieldset><legend>適用欄位</legend>
      {Object.entries(fieldChoices).map(([key,label])=><label key={key} className="mr-3 inline-flex items-center gap-1"><input type="checkbox" checked={draft.fields?.includes(key)??false}
       onChange={event=>setDraft({...draft,fields:event.target.checked?[...draft.fields??[],key]:(draft.fields??[]).filter(item=>item!==key)})}/>{label}</label>)}</fieldset>}

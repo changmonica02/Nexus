@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import {prepareStudySpeech} from "../features/study/prepareStudySpeech";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BookOpen, CalendarDays, Play, Check, X } from 'lucide-react';
@@ -80,11 +81,10 @@ export default function HomeScreen({ owner, pages, repository, classic, onStudy,
   </div>;
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
     <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-end gap-2 px-4 pt-3 shrink-0 sm:px-8">
-      <label className="flex min-h-11 max-w-full items-center gap-2 text-sm">{t('home.switch')}
-        <select aria-label={t('home.switch')} value={preferences.mode} onChange={event => change({ mode: event.target.value as Preferences['mode'] })} className="min-h-11 min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2">
+      <OutlinedField className="flex min-h-11 max-w-full items-center gap-2 text-sm" label={t('home.switch')}><select aria-label={t('home.switch')} value={preferences.mode} onChange={event => change({ mode: event.target.value as Preferences['mode'] })} className="min-h-11 min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2">
           <option value="classic">{t('home.classic')}</option><option value="learning">{t('home.learning')}</option>
         </select>
-      </label>
+      </OutlinedField>
       {preferenceError && <p role="status" className="w-full text-right text-xs">{t('home.preferenceError')}</p>}
     </div>
     {preferences.mode === 'classic' ? classic : <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">

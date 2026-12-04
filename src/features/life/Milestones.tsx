@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { useState } from "react";
 import ModalDialog from "../../components/ModalDialog";
 import { confirmDialog } from "../../lib/confirmDialog";
@@ -81,26 +82,26 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
     <h2 className="mb-4 text-xl font-semibold">{initial.revision ? "編輯重要日期" : "新增重要日期"}</h2>
     <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (!busy) void submit(); }}>
       {scopeOptions}
-      <label className="grid gap-1">名稱<input required className={control} maxLength={160} value={name} onChange={event => setName(event.target.value)}/></label>
-      <label className="grid gap-1">日期<input required className={control} type="date" value={date} onChange={event => setDate(event.target.value)}/></label>
+      <OutlinedField className="grid gap-1" label={"名稱"}><input required className={control} maxLength={160} value={name} onChange={event => setName(event.target.value)}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"日期"}><input required className={control} type="date" value={date} onChange={event => setDate(event.target.value)}/></OutlinedField>
       {!single&&<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={details.yearly}
         onChange={event => toggleYearly(event.target.checked)}/>每年重複</label>}
       {!single&&details.yearly&&repeat&&<div className="grid gap-2 sm:grid-cols-3">
-        <label className="grid gap-1">間隔年數<input type="number" min="1" max="365" className={control}
-          value={repeat.interval} onChange={event=>setRepeat({...repeat,interval:Number(event.target.value)})}/></label>
-        <label className="grid gap-1">重複結束日期<input type="date" className={control} value={repeat.until}
-          onChange={event=>setRepeat({...repeat,until:event.target.value})}/></label>
-        <label className="grid gap-1">重複次數<input type="number" min="1" max="10000" className={control}
-          value={repeat.count??""} onChange={event=>setRepeat({...repeat,count:event.target.value?Number(event.target.value):null})}/></label>
+        <OutlinedField className="grid gap-1" label={"間隔年數"}><input type="number" min="1" max="365" className={control}
+          value={repeat.interval} onChange={event=>setRepeat({...repeat,interval:Number(event.target.value)})}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"重複結束日期"}><input type="date" className={control} value={repeat.until}
+          onChange={event=>setRepeat({...repeat,until:event.target.value})}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"重複次數"}><input type="number" min="1" max="10000" className={control}
+          value={repeat.count??""} onChange={event=>setRepeat({...repeat,count:event.target.value?Number(event.target.value):null})}/></OutlinedField>
       </div>}
-      <label className="grid gap-1">天數顯示<select className={control} value={details.mode}
+      <OutlinedField className="grid gap-1" label={"天數顯示"}><select className={control} value={details.mode}
         onChange={event => setDetails({ ...details, mode: event.target.value as Milestone["mode"] })}>
         <option value="remaining">倒數至下次日期</option><option value="elapsed">自上次日期累計</option>
-      </select></label>
-      <label className="grid gap-1">卡片樣式<select className={control} value={details.style}
+      </select></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"卡片樣式"}><select className={control} value={details.style}
         onChange={event => setDetails({ ...details, style: event.target.value as Milestone["style"] })}>
         <option value="green">霧綠</option><option value="sand">暖沙</option><option value="plain">素面</option>
-      </select></label>
+      </select></OutlinedField>
       <label className="grid gap-1">圖片（PNG、JPEG、WebP，最多 128 KiB）<input className={control} type="file" accept="image/png,image/jpeg,image/webp"
         onChange={event => {
           const file = event.target.files?.[0];

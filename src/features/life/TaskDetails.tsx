@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { useState } from "react";
 import { localDateTimeInput } from "../../lib/todoCalendar";
 import type { Page } from "../../lib/types";
@@ -16,25 +17,24 @@ export default function TaskDetails({ page, apply, legacyScheduling = true }: {
     setTitle("");
   };
   return <>
-    {legacyScheduling&&<label className="grid min-w-0 gap-1">開始日期<input type="datetime-local" className={control} value={localDateTimeInput(page.task_start_at)}
+    {legacyScheduling&&<OutlinedField className="grid min-w-0 gap-1" label={"開始日期"}><input type="datetime-local" className={control} value={localDateTimeInput(page.task_start_at)}
       onChange={event => {
         const value = event.target.value ? new Date(event.target.value).getTime() : null;
         if (value === null || Number.isFinite(value)) apply({ task_start_at: value });
-      }}/></label>}
-    <label className="grid gap-1">優先順序<select className={control} value={page.priority ?? ""}
+      }}/></OutlinedField>}
+    <OutlinedField className="grid gap-1" label={"優先順序"}><select className={control} value={page.priority ?? ""}
       onChange={event => apply({ priority: (event.target.value || null) as Page["priority"] })}>
       <option value="">未設定</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option>
-    </select></label>
-    {legacyScheduling&&<><label className="grid gap-1">重複週期<select className={control} value={page.task_repeat ?? ""}
+    </select></OutlinedField>
+    {legacyScheduling&&<><OutlinedField className="grid gap-1" label={"重複週期"}><select className={control} value={page.task_repeat ?? ""}
       onChange={event => apply({ task_repeat: (event.target.value || null) as Page["task_repeat"], task_repeat_day: null })}>
       <option value="">不重複</option><option value="daily">每天</option><option value="weekly">每週</option><option value="monthly">每月</option><option value="after_completion">完成後再安排</option>
-    </select></label>
-    {page.task_repeat === "after_completion" && <label className="grid gap-1">完成後間隔天數
-      <input type="number" className={control} min="1" max="31" step="1" value={page.task_repeat_day ?? 1}
+    </select></OutlinedField>
+    {page.task_repeat === "after_completion" && <OutlinedField className="grid gap-1" label={"完成後間隔天數"}><input type="number" className={control} min="1" max="31" step="1" value={page.task_repeat_day ?? 1}
         onChange={event => {
           const days = event.target.valueAsNumber;
           if (Number.isInteger(days) && days >= 1 && days <= 31) apply({ task_repeat_day: days });
-        }}/></label>}
+        }}/></OutlinedField>}
     {page.task_repeat && page.task_repeat !== "after_completion" && page.due_date == null && <p className="text-sm">設定截止日期後，完成任務才會產生下一次。</p>}</>}
     <details className="min-w-0 basis-full">
       <summary className="cursor-pointer py-1">子任務 · {steps.filter(step => step.done).length}/{steps.length}</summary>
