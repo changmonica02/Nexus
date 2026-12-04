@@ -58,10 +58,14 @@ const fields:Record<Entry,Field[]> = {
 };
 const element=(label:string,action:()=>void)=><button className={control} type="button" onClick={action}>{label}</button>;
 type EditorOptions={metric?:string;finish?:boolean;readOnly?:boolean};
+const healthDrafts = new Map<string, Fields>();
+
 export function HealthEditor({row,rows,save,close,tasks,habits,preferences,options,today=localDateInput(new Date())}:{row:HealthRecord;rows:HealthRecord[];save:(row:HealthRecord,remove?:boolean)=>Promise<void>;close:()=>void;tasks:Reference[];habits:Reference[];preferences:Fields;options?:EditorOptions;today?:string}){
  const original:Fields=row.kind==="medication"?{...row.data,times:medicationTimes(row.data).join(", ")}
   :row.kind==="cycle"?{...row.data,physiologyId:row.revision?physiologyId(row):row.data.physiologyId,recordMode:options?.finish?"range":row.data.recordMode??(row.data.until?"range":"single"),until:options?.finish?today:row.data.until}:row.data;
- const [draft,set]=useState(original),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const draftKey=row.workspace_owner_id && row.revision && !options?.readOnly
+  ? JSON.stringify([row.workspace_owner_id,row.id,row.revision,options]) : undefined;
+ const [draft,set]=useState(() => (draftKey && healthDrafts.get(draftKey)) || original),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const saving=useRef(false);
  const measurements=catalog(preferences,"measurements");
  const [shown,setShown]=useState(()=> options?.metric?[options.metric]:[
@@ -71,8 +75,8 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
  const [foodQuery,setFoodQuery]=useState("");
  const [food,setFood]=useState(""),[recipe,setRecipe]=useState(""),[amount,setAmount]=useState("1"),[unit,setUnit]=useState("份"),[manual,setManual]=useState<Fields>({});
  const dirty=JSON.stringify(draft)!==JSON.stringify(original)||Object.values(manual).some(value=>value!==undefined&&value!=="");
- useUnsavedDraft(dirty,busy);
- const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄尚未儲存的健康紀錄嗎？",confirmLabel:"捨棄",cancelLabel:"繼續編輯"})))close();};
+ useUnsavedDraft(dirty,busy,undefined,draftKey ? () => { healthDrafts.set(draftKey,draft); } : undefined);
+ const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄尚未儲存的健康紀錄嗎？",confirmLabel:"捨棄",cancelLabel:"繼續編輯"}))){if(draftKey)healthDrafts.delete(draftKey);close();}};
  if(row.kind==="privacy")return null;
  const kind=row.kind,label=(options?.readOnly?"查看":row.revision?"編輯":"新增")+labels[kind],write=(key:string,v:Fields[string])=>set(current=>({...current,[key]:v}));
  const choices=(source:Reference[]):Record<string,string>=>Object.fromEntries([["","未關聯"],...source.map(item=>[item.id,item.title])]);
@@ -142,7 +146,7 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
    if(kind==="goal"&&row.revision&&["metric","mode","baseline","target","upper","date","until"].some(key=>draft[key]!==row.data[key])){
     data={...data,history:[...(row.data.history??[]),`${row.data.date} 至 ${row.data.until} · ${row.data.baseline} → ${row.data.target}${row.data.upper!==undefined?"–"+row.data.upper:""}`]};
    }
-   await save({...row,data},remove);close();
+   await save({...row,data},remove);if(draftKey)healthDrafts.delete(draftKey);close();
   }catch(error){report(error);}finally{saving.current=false;setBusy(false);}
  };
  return <ModalDialog dismissOnBackdrop aria-label={label} busy={busy} onDismiss={()=>void dismiss()}
@@ -309,7 +313,7 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const [tab,setTab]=useState<HealthSection|"privacy">(()=>focusGroup==="goal"?"privacy":focusGroup==="medication"?"medication":
   focusGroup==="cycle"||focusGroup==="body"?"body":focusGroup==="exercise"||focusGroup==="sleep"?"activity":
   focusGroup==="diet"||focused==="new-water"?"diet":healthTabFromUrl()??"overview");
- const [day,setDay]=useState(initial),[period,setPeriod]=useState(7),[measurementPeriod,setMeasurementPeriod]=useState(30),[query,setQuery]=useLifeViewPreference(owner, "health.query", "");
+ const [day,setDay]=useLifeViewPreference(owner,"health.day",initial,!!focused||!!taskFocus||!!plannedTime),[period,setPeriod]=useState(7),[measurementPeriod,setMeasurementPeriod]=useState(30),[query,setQuery]=useLifeViewPreference(owner, "health.query", "");
  const [custom,setCustom]=useState({from:"",to:""});
  const [analysisDay,setAnalysisDay]=useState(initial);
  const [activityPeriod,setActivityPeriod]=useState(1);
@@ -571,7 +575,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
  const showDay=active==="overview"||active==="diet"&&!foodLibrary||active==="activity"||active==="medication"&&careView==="today"||active==="body"&&bodyView==="history"||active==="analysis";
  const chooseSection=(key:HealthSection)=>{
   if(recordSections.some(section=>section===key))setLastRecord(key);
-  setQuery("");setFoodLibrary(false);setMealHistory(false);setHistoryLimit(30);setTab(key);
+  setFoodLibrary(false);setMealHistory(false);setHistoryLimit(30);setTab(key);
  };
  const pickerDay=active==="analysis"?analysisDay:day;
  const pickDay=active==="analysis"?setAnalysisDay:setDay;
