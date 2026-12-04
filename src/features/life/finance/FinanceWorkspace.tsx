@@ -1,3 +1,4 @@
+import { navigateDictionary } from "../../dictionary/useUnsavedDraft";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { useLifeViewPreference } from "../useLifeViewPreference";
 import { dueStatus, estimateRecurring, personalShare, planAmount, recurringPeriods, scheduledDates } from "./recurringWorkspace";
@@ -9,7 +10,7 @@ import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ModalDialog from "../../../components/ModalDialog";
 import AddMenu from "../AddMenu";
 import { Eye, EyeOff, Settings } from "lucide-react";
@@ -165,18 +166,33 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>; requested?: FinanceTab; focusId?: string; focusDate?: string;
 }) {
   const [selectedTab, setTab] = useState<FinanceTab>(() => requested ?? (typeof window !== "undefined" ? financeTabFromUrl() : undefined) ?? "overview");
+  const workspace = useRef<HTMLElement>(null);
+  const pendingScroll = useRef<number | undefined>(undefined);
+  const [positions, rememberPositions] = useLifeViewPreference<Partial<Record<FinanceTab, number>>>(owner, "finance.scroll", {});
+  const switchTab = (next: FinanceTab) => {
+    if (next === selectedTab) return;
+    const container = workspace.current?.closest("#life-content");
+    if (container) rememberPositions({...positions, [selectedTab]: container.scrollTop});
+    pendingScroll.current = positions[next] ?? 0;
+    setTab(next);
+  };
+  useLayoutEffect(() => {
+    const container = workspace.current?.closest("#life-content");
+    if (container && pendingScroll.current !== undefined) container.scrollTop = pendingScroll.current;
+    pendingScroll.current = undefined;
+  }, [selectedTab]);
   useEffect(() => {
-    const update = () => setTab(financeTabFromUrl() ?? "overview");
+    const update = () => switchTab(financeTabFromUrl() ?? "overview");
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
-  }, []);
-  const navigate = (next: FinanceTab) => {
+  });
+  const navigate = (next: FinanceTab) => navigateDictionary(() => {
     if (next === selectedTab) return;
     const url = new URL(window.location.href);
     url.searchParams.set("finance", next);
     window.history.pushState(null, "", url);
-    setTab(next);
-  };
+    switchTab(next);
+  });
   const [localMonth, setLocalMonth] = useState(()=>localDateInput(new Date()).slice(0, 7));
   const month=selectedMonth??localMonth;
   const setMonth=(next:string)=>{setLocalMonth(next);onMonthChange?.(next);};
@@ -506,7 +522,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       { label: "新增其他負債", action: () => setEditor({ kind: "asset" }) },
     ] : [];
 
-  return <section aria-label="財務" className="min-w-0 space-y-3">
+  return <section ref={workspace} aria-label="財務" className="min-w-0 space-y-3">
     <header className="flex flex-wrap items-center gap-2">
       {(tab === "overview" || tab === "budget") && <OutlinedField label="統計月份"><input className={control} type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/></OutlinedField>}
       {tab === "overview" ? button("快速記帳", () => newTransaction("expense", true))
@@ -792,7 +808,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </section>}
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
       <nav className="flex flex-wrap gap-2" aria-label="週期款項檢視">
-        {([["pending","待處理"],["plans","所有方案"],["history","付款紀錄"]] as const).map(([id,label])=>
+        {([["pending","待處理"],["plans","所有方案"],["history","付款及結算紀錄"]] as const).map(([id,label])=>
           <button type="button" key={id} className={control} aria-pressed={!recurringDetail && recurringView===id}
             onClick={()=>{setRecurringView(id);setRecurringDetail("");}}>{label}</button>)}
       </nav>
