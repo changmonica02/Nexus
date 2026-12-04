@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
 import { ListMovePanel } from "./ListMovePanel";
 import { AddReplenishment, PurchaseItem } from "./ListPurchases";
@@ -812,6 +813,13 @@ function LifeEditor({
             .map((f) => {
               const v = item.values[f.id];
               const numeric=["number","duration","rating"].includes(f.type);
+              if (f.type === "multiselect") return (
+                <OutlinedField key={f.id} label={f.name}>
+                  <select multiple aria-label={f.name} className={input+" w-full"} value={Array.isArray(v)?v:[]} onChange={event=>value(f.id,Array.from(event.target.selectedOptions,option=>option.value))}>
+                      {f.options?.map(option=><option key={option}>{option}</option>)}
+                    </select>
+                </OutlinedField>
+              );
               return (
                 <label key={f.id} className="block min-w-0">
                   {f.name}{f.unit?"（"+f.unit+"）":""}{f.required?" *":""}
@@ -828,10 +836,6 @@ function LifeEditor({
                       checked={v === true}
                       onChange={(e) => value(f.id, e.target.checked)}
                     />
-                  ) : f.type === "multiselect" ? (
-                    <select multiple aria-label={f.name} className={input+" w-full"} value={Array.isArray(v)?v:[]} onChange={event=>value(f.id,Array.from(event.target.selectedOptions,option=>option.value))}>
-                      {f.options?.map(option=><option key={option}>{option}</option>)}
-                    </select>
                   ) : f.type === "select" ? (
                     <select className={input} value={String(v ?? "")} onChange={(e) => value(f.id, e.target.value)}>
                       <option value="">—</option>
