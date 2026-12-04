@@ -45,14 +45,13 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
     finally {submitting.current=false;setBusy(false);}
   }
   return <ModalDialog aria-label={title} busy={busy} onDismiss={()=>void dismiss()}
-    className="m-auto max-h-[90dvh] w-[min(94vw,32rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
-    <form onSubmit={event=>{event.preventDefault();void submit();}} className="flex max-h-[90dvh] flex-col">
+    className="life-finance-editor m-auto max-h-[90dvh] w-[min(94vw,32rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+    <form onSubmit={event=>{event.preventDefault();void submit();}} className="flex h-full min-h-0 max-h-[90dvh] flex-col max-sm:max-h-none">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4">
         <h2 className="text-xl font-semibold">{title}</h2>
-        <div className="flex gap-2"><button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
-          <button className={control} disabled={busy}>{title}</button></div>
+  
       </header>
-      <fieldset className="grid min-w-0 gap-3 overflow-auto p-4" disabled={busy}>
+      <fieldset className="grid min-h-0 min-w-0 flex-1 gap-3 overflow-auto p-4" disabled={busy}>
         <p className="break-words">{terms.title} · {row.payload.next} 期</p>
         <OutlinedField className="grid gap-1" label={<>金額（{terms.currency}）</>}><input className={control} required inputMode="decimal" readOnly={transfer}
           value={draft.amount} onChange={event=>setDraft({...draft,amount:event.target.value})}/></OutlinedField>
@@ -66,6 +65,8 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
           <option value="">未指定</option>{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>}
         {problem && <p role="alert">{problem}</p>}
       </fieldset>
+      <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]"><button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
+          <button className={control} disabled={busy}>{title}</button></footer>
     </form>
   </ModalDialog>;
 }
