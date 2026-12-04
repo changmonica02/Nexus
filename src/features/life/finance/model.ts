@@ -19,6 +19,7 @@ export type OverviewSection = keyof typeof overviewSections;
 type Common = { title: string; notes: string };
 export type RecurringTerms = Common & {
   participants?: string[];
+  participantIds?: Record<string,string>;
   memberAmounts?: Record<string,string>;
   split?: {payer?: string; method: SplitMethod; total: string; inputs: string[]};
   amount: string; currency: string; account: string; category: string;
