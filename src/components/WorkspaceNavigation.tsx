@@ -4,18 +4,18 @@ import Link from "next/link";
 import { ArrowLeft, Menu } from "lucide-react";
 import { usePaginationLanguage } from "../lib/LanguageContext";
 const Navigation = createContext<null | (() => void)>(null);
-const HeaderContext=createContext<{changed?:(present:boolean)=>void;actions?:ReactNode;openSwitcher?:(trigger:HTMLButtonElement)=>void;activeSwitcher?:HTMLButtonElement|null}>({});
+const HeaderContext=createContext<{changed?:(present:boolean)=>void;actions?:ReactNode;openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean}>({});
 export function WorkspaceNavigationProvider({
   open,
   children,
-  onHeaderPresenceChange, actions, openSwitcher, activeSwitcher,
+  onHeaderPresenceChange, actions, openSwitcher, titleSwitcherOpen,
 }: {
   open: () => void;
   children: ReactNode;
   onHeaderPresenceChange?:(present:boolean)=>void;actions?:ReactNode;
-  openSwitcher?:(trigger:HTMLButtonElement)=>void;activeSwitcher?:HTMLButtonElement|null;
+  openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean;
 }) {
-  return <Navigation.Provider value={open}><HeaderContext.Provider value={{changed:onHeaderPresenceChange,actions,openSwitcher,activeSwitcher}}>{children}</HeaderContext.Provider></Navigation.Provider>;
+  return <Navigation.Provider value={open}><HeaderContext.Provider value={{changed:onHeaderPresenceChange,actions,openSwitcher,titleSwitcherOpen}}>{children}</HeaderContext.Provider></Navigation.Provider>;
 }
 /** Inserted in existing title strips, never a second editor header. */
 export function SidebarToggle() {
@@ -43,7 +43,7 @@ export function PageHeader({title,onBack,backHref,backLabel,actions,backDisabled
  return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 py-1 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined}>
    {globalActions&&context.openSwitcher&&typeof title==="string"
      ? <TitleSwitchButton className="max-w-full align-middle" label={title+" · "+t("ui.overview")}
-         expanded={context.activeSwitcher?.hasAttribute("data-title-switch")??false}
+         expanded={context.titleSwitcherOpen??false}
          onToggle={event=>context.openSwitcher?.(event.currentTarget)}>
          <span className="min-w-0 truncate">{title}</span>
        </TitleSwitchButton>
