@@ -588,9 +588,34 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {button("查看財務目標", () => navigate("goal"))}
       </section>,
       };
-      return <div className="grid gap-3 lg:grid-cols-2">
-        {orderedOverview(prefs).filter(item => !item.hidden && panels[item.id]).map(item =>
-          <div key={item.id} className={item.id === "net" || item.id === "cashFlow" ? "lg:col-span-2" : "min-w-0"}>{panels[item.id]}</div>)}
+      return <div className="space-y-3">
+        {panels.cashFlow}
+        <section className={surface+" space-y-3"} aria-label="財務快速操作">
+          <h3 className="font-semibold">快速操作</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {button("記一筆",()=>newTransaction("expense",true))}
+            {button("帳戶轉帳",()=>newTransaction("transfer"))}
+            {button("週期款項",()=>navigate("subscription"))}
+            {button("共同分攤",()=>navigate("subscription"))}
+          </div>
+        </section>
+        {panels.pending}
+        {panels.recent}
+        <section className={surface+" space-y-3"} aria-label="財務功能">
+          <h3 className="font-semibold">財務功能</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {button("收支紀錄",()=>navigate("transaction"))}
+            {button("資金帳戶",()=>navigate("account"))}
+            {button("資產與負債",()=>navigate("instrument"))}
+            {button("預算",()=>navigate("budget"))}
+            {button("分析",()=>navigate("analysis"))}
+            {button("設定",()=>navigate("settings"))}
+          </div>
+        </section>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {orderedOverview(prefs).filter(item => !item.hidden && !["cashFlow","pending","recent"].includes(item.id) && panels[item.id]).map(item =>
+            <div key={item.id} className={item.id === "net" ? "lg:col-span-2" : "min-w-0"}>{panels[item.id]}</div>)}
+        </div>
       </div>;
     })()}
     {tab === "analysis" && <>
