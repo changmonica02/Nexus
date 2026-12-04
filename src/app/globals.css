@@ -644,3 +644,33 @@ label[data-nexus-floating-field] > :is(input, select, textarea):focus-visible {
 @media (prefers-reduced-motion: reduce) {
   label[data-nexus-floating-field]::before { transition: none; }
 }
+
+@media (max-width: 639px) {
+  dialog.life-finance-editor {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+  dialog.life-finance-editor[data-keyboard-viewport] {
+    inset-block: var(--dialog-viewport-top) auto;
+    height: var(--dialog-viewport-height);
+    max-height: var(--dialog-viewport-height);
+    overflow: hidden;
+  }
+}
+label[data-nexus-floating-field]:not(:focus-within):not([data-nexus-floating-filled="true"]) > :is(input,textarea)::placeholder {
+  color: transparent;
+}
+label[data-nexus-floating-field]:has(> input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]))::before,
+label[data-nexus-floating-field]:has(> select)::before {
+  top: 12px;
+  padding: 0 .3rem;
+  background: var(--color-bg);
+  opacity: .9;
+  font-size: .7rem;
+}
