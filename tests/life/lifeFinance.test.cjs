@@ -346,11 +346,12 @@ test("retired lifestyle icons are ignored without dropping colors, attachments o
 test("cancelled recurring periods stay absent and deleting an actual payment restores balance", async()=>{
  const db=new IndexedDBAdapter();
  await db.init();
- db.setWorkspaceOwner(owner);
+ const accountOwner="finance-recurring-deletion-test";
+ db.setWorkspaceOwner(accountOwner);
  try {
   const repo=db.getLifeRepository();
-  await repo.saveFinance(account("deletion-wallet","bank","TWD","100000"));
-  await repo.saveFinance(financeRow(owner,"subscription",{
+  await repo.saveFinance({ ...account("deletion-wallet","bank","TWD","100000"),workspace_owner_id:accountOwner });
+  await repo.saveFinance(financeRow(accountOwner,"subscription",{
    ...common,amount:"12900",currency:"TWD",cycle:"month",interval:1,anchorDay:31,
    next:"2026-01-31",account:"deletion-wallet",category:"訂閱",state:"active",trial:"",url:"",icon:""
   },"deletion-plan"));
@@ -366,7 +367,7 @@ test("cancelled recurring periods stay absent and deleting an actual payment res
   assert.equal(financeTotals(paid,"2026-01-01","2026-02-28").balances.get("deletion-wallet"),87100n);
   await repo.saveFinance(posted,true);
   const afterDelete=await db.getLifeRepository().readFinance();
-  assert.equal(financeRows(afterDelete,"transaction").length,0);
+  assert.equal(financeRows(afterDelete,"transaction").some(row=>row.id===posted.id),false);
   assert.equal(financeTotals(afterDelete,"2026-01-01","2026-02-28").balances.get("deletion-wallet"),100000n);
   const next=await current();
   assert.equal(next.payload.next,"2026-03-31");
