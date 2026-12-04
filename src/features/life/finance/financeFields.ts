@@ -122,6 +122,7 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
   if (row.kind === "subscription") {
     draft.participants = row.payload.participants ? JSON.stringify(row.payload.participants) : "";
+    draft.scenario = row.payload.scenario ?? (row.payload.participants?.length ? "shared" : row.payload.trial || row.payload.url ? "subscription" : row.payload.type ?? "expense");
     draft.participantIds = JSON.stringify(Object.fromEntries((row.payload.participants??[]).map(name=>[name,row.payload.participantIds?.[name]??crypto.randomUUID()])));
   }
   if (row.kind === "subscription" && row.payload.memberAmounts) {
