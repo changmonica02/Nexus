@@ -288,14 +288,14 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if (item.key==="participants") return <div key={item.key} className="grid min-w-0 gap-2 sm:col-span-2">
             {scenario==="shared" && <div className="flex min-w-0 items-end gap-2 rounded-lg border border-[var(--color-border)] p-2">
               <span className="min-w-0 flex-1">本人 <span className="block text-xs opacity-70">固定成員</span></span>
-              <label className="grid min-w-0 flex-1 gap-1">每期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
-                value={draft.selfShare??""} onChange={event=>setDraft({...draft,selfShare:event.target.value})}/></label>
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><input className={control+" w-full"} required inputMode="decimal"
+                value={draft.selfShare??""} onChange={event=>setDraft({...draft,selfShare:event.target.value})}/></OutlinedField>
             </div>}
             {names.map((name,index)=><div key={index} className="flex min-w-0 items-end gap-2">
               <OutlinedField className="grid min-w-0 flex-1 gap-1" label={"成員名稱"}><input className={control+" w-full"} required maxLength={80} value={name}
                 onChange={event=>updateMember(index,event.target.value)}/></OutlinedField>
-              <label className="grid min-w-0 flex-1 gap-1">每期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
-                value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></label>
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><input className={control+" w-full"} required inputMode="decimal"
+                value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></OutlinedField>
               <button className={control} type="button" aria-label={"刪除成員 "+(name||index+1)} onClick={()=>updateMember(index,null)}>刪除</button>
             </div>)}
             <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>＋ 新增成員</button>
