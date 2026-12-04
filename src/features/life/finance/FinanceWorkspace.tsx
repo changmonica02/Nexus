@@ -775,8 +775,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </section>
     </>}
     {(tab === "account" || tab === "debt") && <>
-      <dl className="grid grid-cols-3 gap-2">{([["總資產",current.assets],["總負債",current.debts],["淨資產",current.net]] as const).map(([label,value]) =>
-        <div key={label} className={surface}><dt>{label}</dt><dd className="break-words font-semibold">{write(value)}</dd></div>)}</dl>
+      <dl className={surface+" grid grid-cols-3 divide-x divide-[var(--color-border)]"}>{([["總資產",current.assets],["總負債",current.debts],["淨資產",current.net]] as const).map(([label,value]) =>
+        <div key={label} className="min-w-0 px-2 sm:px-4"><dt className="text-sm">{label}</dt><dd className="break-words font-semibold tabular-nums">{write(value)}</dd></div>)}</dl>
       {[tab === "debt"].map(debt => <section key={String(debt)} className={surface}><h3 className="font-semibold">{debt ? "負債帳戶" : "資金帳戶"}</h3>
         {rowList(accounts.filter(row => isDebt(row.payload.type) === debt), row => {
           if (row.kind !== "account") return null;
