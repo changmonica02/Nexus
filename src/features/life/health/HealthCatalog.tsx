@@ -1,3 +1,4 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { useState } from "react";
 import ModalDialog from "../../../components/ModalDialog";
@@ -10,15 +11,18 @@ import { body, type Fields } from "./model";
 
 export const catalogLabels:Record<Catalog,string>={measurements:"健康指標管理",physiology:"生理紀錄分類",workouts:"運動類型",measurementTemplates:"測量範本",workoutTemplates:"運動範本"};
 
-export default function HealthCatalog({settings,kind,save,busy}:{settings:Fields;kind:Catalog;save:(patch:Fields)=>Promise<boolean|undefined>;busy:boolean}){
+export default function HealthCatalog({settings,kind,save,busy,owner=null}:{owner?:string|null;settings:Fields;kind:Catalog;save:(patch:Fields)=>Promise<boolean|undefined>;busy:boolean}){
  const options=catalog(settings,kind);
  const [draft,setDraft]=useState<HealthOption>();
  const [initial,setInitial]=useState<HealthOption>();
  const [error,setError]=useState("");
  const dirty=JSON.stringify(draft)!==JSON.stringify(initial);
- useUnsavedDraft(dirty,busy&&!!draft);
- const open=(item:HealthOption)=>{setDraft(item);setInitial(item);setError("");};
- const close=()=>{setDraft(undefined);setInitial(undefined);};
+ const keyFor=(item:HealthOption)=>workspaceKey(owner, "health.catalog", kind,
+  options.some(row=>row.id===item.id) ? item : item.name ? ["preset",item.id] : "new");
+ const key=initial ? keyFor(initial) : undefined;
+ useUnsavedDraft(dirty,busy&&!!draft,undefined,key && draft ? () => stashWorkspaceDraft(key,draft) : undefined);
+ const open=(item:HealthOption)=>{setDraft(readWorkspaceDraft<HealthOption>(keyFor(item)) ?? item);setInitial(item);setError("");};
+ const close=()=>{discardWorkspaceDraft(key);setDraft(undefined);setInitial(undefined);};
  const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄尚未儲存的設定嗎？",confirmLabel:"捨棄",cancelLabel:"繼續編輯"})))close();};
  const saveOptions=(next:HealthOption[])=>save({[kind]:JSON.stringify(next)});
  const put=(item:HealthOption)=>saveOptions(options.some(row=>row.id===item.id)?options.map(row=>row.id===item.id?item:row):[...options,item]);

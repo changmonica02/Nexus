@@ -11,7 +11,7 @@ import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FinancePanel, FinancePanelActions } from "./FinancePanels";
+import { FinanceFilterPanel, FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
 import AddMenu from "../AddMenu";
 import { Eye, EyeOff, Settings } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
@@ -489,7 +489,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const rowList = (items: FinanceRecord[], details: (item: FinanceRecord) => React.ReactNode, label: string) => items.length
     ? <ul className="divide-y divide-[var(--color-border)]">{items.map(row => <li key={row.id} className="flex min-w-0 items-center gap-2">
       <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => {
-        if (row.kind === "account" || row.kind === "asset") openRecord(row);
+        if (row.kind === "account" || row.kind === "asset" || row.kind === "transaction") openRecord(row);
         else edit(row);
       }}>
         <strong>{text(row)}</strong><div className="text-sm opacity-80">{details(row)}</div>
@@ -660,7 +660,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </div>;
     })()}
     {tab === "analysis" && <>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <ResponsiveFinanceFilters title="篩選分析期間"><div className="grid gap-2 sm:grid-cols-3">
         <OutlinedField label="分析期間"><select className={control} value={analysisRange} onChange={event => setAnalysisRange(event.target.value)}>
           <option value="1">本月</option><option value="3">近三個月</option><option value="6">近六個月</option>
           <option value="year">今年至今</option><option value="custom">自訂期間</option>
@@ -669,7 +669,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <OutlinedField label="分析起日"><input className={control} type="date" value={analysisFrom} onChange={event => setAnalysisFrom(event.target.value)}/></OutlinedField>
           <OutlinedField label="分析迄日"><input className={control} type="date" value={analysisTo} onChange={event => setAnalysisTo(event.target.value)}/></OutlinedField>
         </>}
-      </div>
+      </div></ResponsiveFinanceFilters>
       {report && fixedReport ? <>
       <p className="text-sm opacity-75">{reportFrom} 至 {reportTo} · {prefs.currency}</p>
       {!!report.missing.length && <p role="status">分析未納入缺少匯率的 {report.missing.join("、")}</p>}
@@ -746,10 +746,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           setSelectedTransactions(selectedTransactions ? undefined : []);
         })}
       </div>
-      {filtersOpen && <FinancePanel aria-label="篩選交易" dismissOnBackdrop onDismiss={() => setFiltersOpen(false)}
-        className="m-auto w-[min(94vw,28rem)] open:flex open:flex-col overflow-hidden rounded-xl bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
-        <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">篩選交易</header>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      {filtersOpen && <FinanceFilterPanel title="篩選交易" onClose={() => setFiltersOpen(false)}>
         <div className="grid gap-3 sm:grid-cols-2"><OutlinedField label="交易帳戶"><select className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
           <option value="">所有帳戶</option>{accounts.map(row=><option key={row.id} value={row.id}>{row.payload.title}</option>)}</select></OutlinedField>
         <OutlinedField label="交易分類"><select className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
@@ -761,11 +758,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <OutlinedField className="grid gap-1" label={"同日金額排序"}><select value={amountOrder} className={control} onChange={event => setAmountOrder(event.target.value)}>
           <option value="none">依紀錄順序</option><option value="asc">金額由低至高</option><option value="desc">金額由高至低</option>
         </select></OutlinedField>
-        </div>
-        <FinancePanelActions>
-          {button("完成", () => setFiltersOpen(false))}
-        </FinancePanelActions>
-      </FinancePanel>}
+      </FinanceFilterPanel>}
       {transactionPeriod === "custom" && <div className="flex flex-wrap gap-2">
        <OutlinedField className="grid gap-1" label={"交易起日"}><input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></OutlinedField>
        <OutlinedField className="grid gap-1" label={"交易迄日"}><input className={control} type="date" value={toDate} onChange={event=>setToDate(event.target.value)}/></OutlinedField>
@@ -791,7 +784,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
               {selectedTransactions && !p.settlement && <input type="checkbox" aria-label={"選取 " + p.title}
                 checked={selectedTransactions.includes(row.id)} onChange={event => setSelectedTransactions(event.target.checked
                   ? [...selectedTransactions, row.id] : selectedTransactions.filter(id => id !== row.id))}/>}
-              <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => edit(row)}>
+              <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => openRecord(row)}>
                 <strong>{p.title}</strong><span className="block text-sm opacity-80">{p.type==="income"&&p.settlement?.originalExpense?"返還款":transactionKinds[p.type]} ・{accountName(p.account)}{p.target && " → " + accountName(p.target)}
                 {p.category && " ・" + categoryLabel(p.category)} ・{write(BigInt(p.amount), account?.payload.currency)}
                 {p.interest && BigInt(p.interest) > BigInt(0) && " ・利息 " + write(BigInt(p.interest), account?.payload.currency)}</span>
@@ -861,6 +854,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {recurringView==="plans" && <>
       <div className="flex flex-wrap gap-2">
         <OutlinedField label="搜尋週期款項"><input type="search" className={control} placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/></OutlinedField>
+        <ResponsiveFinanceFilters title="篩選週期方案"><div className="grid gap-2 sm:grid-cols-2">
         <OutlinedField label="方案狀態"><select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
           <option value="">所有狀態</option>
           {Object.entries(status).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
@@ -869,6 +863,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <option value="">所有類型</option>
           {Object.entries(recurringType).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
         </select></OutlinedField>
+        </div></ResponsiveFinanceFilters>
       </div>
       {recurringMatches.length ? <ul className="divide-y divide-[var(--color-border)]">{recurringMatches.map(row=>{
         const {payload}=row;
@@ -1021,6 +1016,17 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <h2 className="break-words text-xl font-semibold">{text(selectedRecord)}</h2>
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        {selectedRecord.kind === "transaction" && (() => {
+          const p = selectedRecord.payload;
+          return <dl className="space-y-2">
+            <div><dt>日期</dt><dd>{p.date}</dd></div>
+            <div><dt>{p.target ? "轉出金額" : "金額"}</dt><dd>{write(BigInt(p.amount), accountsById.get(p.account)?.payload.currency)}</dd></div>
+            {p.target && p.targetAmount && <div><dt>轉入金額</dt><dd>{write(BigInt(p.targetAmount), accountsById.get(p.target)?.payload.currency)}</dd></div>}
+            <div><dt>帳戶</dt><dd>{accountName(p.account)}{p.target && " → " + accountName(p.target)}</dd></div>
+            {p.category && <div><dt>分類</dt><dd>{categoryLabel(p.category)}</dd></div>}
+            {p.settlement && <div><dt>結算對象</dt><dd>{p.settlement.person}</dd></div>}
+          </dl>;
+        })()}
         {selectedRecord.kind === "account" && <>
           <p>{accountKinds[selectedRecord.payload.type]} · {selectedRecord.payload.currency}</p>
           <p>目前餘額 {write(current.balances.get(selectedRecord.id) ?? BigInt(0), selectedRecord.payload.currency)}</p>
@@ -1037,10 +1043,12 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <p>購入成本 {write(selectedPortfolio.cost, selectedRecord.payload.currency)}</p>
           <p>目前市值 {selectedPortfolio.market === null ? "待填價格" : write(selectedPortfolio.market, selectedRecord.payload.currency)}</p>
         </>}
+        {problem && <p role="alert">{problem}</p>}
       </div>
       <FinancePanelActions>
         <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>
-        <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>
+        {selectedRecord.kind === "transaction" && <button type="button" className={control} disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}>刪除</button>}
+        {!(selectedRecord.kind === "transaction" && selectedRecord.payload.settlement) && <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>}
       </FinancePanelActions>
     </FinancePanel>}
     {editor && <FinanceEditor key={editor.row?.id??editor.kind} editor={editor} base={prefs.currency} categories={prefs.categories} categorySettings={categories}

@@ -892,7 +892,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
    <OutlinedField label={"健康設定"}><select className={control} value={settingsView} onChange={event=>setSettingsView(event.target.value)}>
     {Object.entries({overview:"總覽配置",...catalogLabels,diet:"飲食與食品管理",water:"飲水設定",sleep:"睡眠設定",goal:"健康目標",integration:"日曆與任務整合",privacy:"隱私與資料管理"}).map(([key,label])=><option value={key} key={key}>{label}</option>)}
    </select></OutlinedField>
-   {Object.hasOwn(catalogLabels,settingsView)&&<HealthCatalog key={settingsView} settings={privacy} kind={settingsView as Catalog} save={change} busy={busy}/>}
+   {Object.hasOwn(catalogLabels,settingsView)&&<HealthCatalog owner={owner} key={settingsView} settings={privacy} kind={settingsView as Catalog} save={change} busy={busy}/>}
    {settingsView==="goal"&&<>{element("新增健康目標",()=>start("goal"))}<GoalList rows={safe} day={today} open={setEdit}/></>}
    {settingsView==="water"&&waterActions}
    {settingsView==="sleep"&&<fieldset disabled={busy} className="grid gap-2"><legend>新增睡眠預設</legend>

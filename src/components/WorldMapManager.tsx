@@ -1,5 +1,6 @@
 "use client";
 import { OutlinedField } from "./OutlinedField";
+import { useLifeViewPreference } from '../features/life/useLifeViewPreference';
 import {useEffect,useMemo,useState} from 'react';
 import type {Page,WorldMapRecord} from '../lib/types';
 import type {StorageAdapter} from '../infrastructure/storage/StorageAdapter';
@@ -25,7 +26,7 @@ export default function WorldMapManager({world,storage,beforeSave,onSaved,regist
  const {language,t}=useLanguage(),zh=language==='zh-TW';
  const repository=useMemo(()=>new WorldMapRepository(storage),[storage]);
  const maps=(world.character_data?.world_maps??[]).filter(map=>map.deleted_at==null&&map.engine==='nexus-global'&&map.attachment_id);
- const [selected,setSelected]=useState<string>();
+ const [selected,setSelected]=useLifeViewPreference<string | undefined>(world.workspace_owner_id ?? storage.getWorkspaceOwner?.() ?? null, `world.map:${world.id}`, undefined);
  const current=maps.find(map=>map.id===selected)??maps.find(map=>map.scope==='surface')??maps[0];
  const id=current?.id;
  const [opened,setOpened]=useState<Opened|null>(null),[error,setError]=useState(false),[attempt,retry]=useState(0);
