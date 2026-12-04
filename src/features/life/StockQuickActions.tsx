@@ -69,7 +69,7 @@ export function StockQuickActions({item,containers,repo,refresh,savePreferences,
     <OutlinedField className="grid" label={"使用中容器"}><select className={control} required value={container} onChange={event=>setContainer(event.target.value)}>
      <option value="">選擇容器</option>{opened.filter(row=>!unitFilter||row.unit===unitFilter).map(row=><option key={row.id} value={row.container_id}>{caption(row)}</option>)}
     </select></OutlinedField>
-    <label className="grid">本次消耗量 {current?.unit??unitFilter}<input className={control} required type="number" min="0.000001" step="0.000001" max={current?.remaining} value={amount} onChange={event=>setAmount(event.target.value)}/></label>
+    <OutlinedField className="grid" label={<>本次消耗量 {current?.unit??unitFilter}</>}><input className={control} required type="number" min="0.000001" step="0.000001" max={current?.remaining} value={amount} onChange={event=>setAmount(event.target.value)}/></OutlinedField>
     <OutlinedField className="grid" label={"使用時間"}><input className={control} type="datetime-local" value={time} required onChange={event=>setTime(event.target.value)}/></OutlinedField>
     <button className={control} disabled={busy||!current}>儲存消耗</button>
    </form>:<form className="grid gap-3" onSubmit={event=>{
@@ -80,8 +80,8 @@ export function StockQuickActions({item,containers,repo,refresh,savePreferences,
     void write(async()=>{await savePreferences(next);setNotice("已儲存消耗設定");});
    }}>
     {[0,1].map(i=><div className="grid grid-cols-[2fr_1fr] gap-2" key={i}>
-     <label className="grid">快捷用量 {i+1}<input className={control+" min-w-0"} type="number" min="0.000001" step="0.000001" name={"amount"+i} defaultValue={prefs.shortcuts[i]?.amount} placeholder="留空可清除"/></label>
-     <label className="grid">單位 {i+1}<input className={control+" min-w-0"} maxLength={20} name={"unit"+i} defaultValue={prefs.shortcuts[i]?.unit??defaultContainer?.unit??""}/></label>
+     <OutlinedField className="grid" label={<>快捷用量 {i+1}</>}><input className={control+" min-w-0"} type="number" min="0.000001" step="0.000001" name={"amount"+i} defaultValue={prefs.shortcuts[i]?.amount} placeholder="留空可清除"/></OutlinedField>
+     <OutlinedField className="grid" label={<>單位 {i+1}</>}><input className={control+" min-w-0"} maxLength={20} name={"unit"+i} defaultValue={prefs.shortcuts[i]?.unit??defaultContainer?.unit??""}/></OutlinedField>
     </div>)}
     <OutlinedField className="grid" label={"預設容器"}><select className={control} name="container" defaultValue={prefs.container??""}><option value="">未指定</option>{opened.map(row=><option key={row.id} value={row.container_id}>{caption(row)}</option>)}</select></OutlinedField>
     <OutlinedField className="grid" label={"開封後有效天數"}><input className={control} name="days" type="number" min="0" max="100000" defaultValue={prefs.afterOpeningDays}/></OutlinedField>
