@@ -1,5 +1,5 @@
-import { useLifeViewPreference } from "./useLifeViewPreference";
 "use client";
+import { useLifeViewPreference } from "./useLifeViewPreference";
 import { OutlinedField } from "../../components/OutlinedField";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
 import { ListMovePanel } from "./ListMovePanel";
