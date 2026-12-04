@@ -90,8 +90,13 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
   useEffect(()=>{
     const auth=getSupabase()?.auth;
     if(!auth)return;
-    const {data:{subscription}}=auth.onAuthStateChange((_event,session)=>setRecoveryOwner(session?.user.id??null));
-    return ()=>subscription.unsubscribe();
+    let active=true;
+    if(typeof auth.onAuthStateChange==='function'){
+      const {data:{subscription}}=auth.onAuthStateChange((_event,session)=>setRecoveryOwner(session?.user.id??null));
+      return ()=>subscription.unsubscribe();
+    }
+    void auth.getUser().then(({data})=>{if(active)setRecoveryOwner(data.user?.id??null);}).catch(()=>{});
+    return ()=>{active=false;};
   },[]);
   useEffect(()=>{
     if(!recoveryKey||recovered.current===recoveryKey)return;

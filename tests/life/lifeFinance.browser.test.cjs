@@ -223,7 +223,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByText(/未實現損益 NT\$250/).waitFor();
 
     await tab("訂閱");
-    for (const [width,height,dark] of [[390,844,true],[820,1180,false],[1180,820,true],[507,1180,false]]) {
+    for (const [width,height,dark] of [[390,844,true],[430,932,false],[820,1180,false],[1180,820,true],[507,1180,false]]) {
       await page.setViewportSize({width,height});
       await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
       for (const view of ["待處理","所有方案","付款紀錄"]) {
