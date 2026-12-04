@@ -503,7 +503,7 @@ html, body { overscroll-behavior-y: none; }
   .life-navigation.is-collapsed { width: 60px; }
   .life-navigation.is-collapsed .life-nav-label { display: none; }
   .life-sidebar-toggle { display: flex; }
-  .life-nav-toggle, .life-header-menu { display: none; }
+  .life-navigation .life-nav-toggle { display: none; }
   .life-nav-items { display: grid; gap: 4px; }
   .life-calendar-layout[data-details-open="true"] { grid-template-columns: minmax(0,1fr) minmax(190px,23%); }
   .life-day-details { position: sticky; top: 0; max-height: calc(100dvh - 180px); overflow-y: auto; overscroll-behavior: contain; }
