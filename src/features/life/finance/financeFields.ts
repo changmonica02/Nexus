@@ -197,7 +197,7 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
       if (draft.scenario === "shared") {
         let ids:Record<string,string>={};
         try { ids=JSON.parse(draft.participantIds||"{}") as Record<string,string>; } catch {}
-        out.participantIds=Object.fromEntries(participants.map(name=>[name,ids[name]??crypto.randomUUID()]));
+        Object.assign(out,{participantIds:Object.fromEntries(participants.map(name=>[name,ids[name]??crypto.randomUUID()]))});
       }
       for (const name of participants) delete out["member:" + name];
     }
