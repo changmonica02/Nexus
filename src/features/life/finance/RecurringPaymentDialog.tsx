@@ -54,8 +54,8 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
       </header>
       <fieldset className="grid min-w-0 gap-3 overflow-auto p-4" disabled={busy}>
         <p className="break-words">{terms.title} · {row.payload.next} 期</p>
-        <label className="grid gap-1">金額（{terms.currency}）<input className={control} required inputMode="decimal" readOnly={transfer}
-          value={draft.amount} onChange={event=>setDraft({...draft,amount:event.target.value})}/></label>
+        <OutlinedField className="grid gap-1" label={<>金額（{terms.currency}）</>}><input className={control} required inputMode="decimal" readOnly={transfer}
+          value={draft.amount} onChange={event=>setDraft({...draft,amount:event.target.value})}/></OutlinedField>
         <OutlinedField className="grid gap-1" label={"實際日期"}><input className={control} required type="date" value={draft.date}
           onChange={event=>setDraft({...draft,date:event.target.value})}/></OutlinedField>
         <OutlinedField className="grid gap-1" label={"帳戶"}><select className={control} required value={draft.account} disabled={transfer}
