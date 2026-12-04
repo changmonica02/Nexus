@@ -1,4 +1,4 @@
-import {estimateRecurring,planAmount,scheduledDates} from "./recurringWorkspace";
+import {planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import {currencyDigits, decimalText, minorUnits, money} from "./money";
 import { useId, useRef, useState } from "react";
@@ -53,9 +53,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const [initial]=useState(draft);
   const [frequency,setFrequency]=useState(()=>draft.interval!=="1" || draft.cycle==="quarter" ? "custom" :
     draft.cycle==="custom" ? "day" : draft.cycle);
-  const [review,setReview]=useState<FinancePayloads["subscription"]>();
   const names=draftPeople(draft.participants);
-  const reusableMembers = records.flatMap(source => {
+  const reusableMembers = (scenario === "shared" ? records : []).flatMap(source => {
     if (source.kind !== "subscription" || source.id === row?.id || source.payload.deleted ||
       !(source.payload.scenario === "shared" || source.payload.participants?.length)) return [];
     const terms = recurringTerms(source.payload, source.payload.next);
@@ -212,39 +211,32 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     impact += "已有結算紀錄的期別保留原條件。";
   }
   return <ModalDialog dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    className={(isRecurring
-      ? "fixed inset-y-0 inset-x-auto end-0 m-0 h-dvh max-h-none w-full max-w-[46rem] rounded-none sm:rounded-s-2xl "
-      : "m-auto max-h-[90dvh] w-[min(94vw,42rem)] rounded-2xl ") +
+    className={"life-finance-editor " + (isRecurring
+      ? "sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-[46rem] sm:rounded-s-2xl "
+      : "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,42rem)] sm:rounded-2xl ") +
       "open:flex open:flex-col overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <h2 className="text-xl font-semibold">{review?"確認方案":title}</h2>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={control} disabled={busy} onClick={()=>review?setReview(undefined):void dismiss()}>{review?"返回修改":"取消"}</button>
-        {(!isRecurring || scenario) && <button className={control} form={formId} disabled={busy}>{isRecurring&&!row&&!review?"預覽並繼續":"儲存"}</button>}
-      </div>
+    <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <h2 className="text-xl font-semibold">{title}</h2>
     </header>
     <form id={formId} onSubmit={event=>{
       event.preventDefault();
-      if (!isRecurring || row || review) {void submit();return;}
-      try {
-        const payload=encodeDraft(kind,draft,fields) as unknown as FinancePayloads["subscription"];
-        if (!payload.title || !datePreview.length || planAmount(payload,payload.next)<=BigInt(0)) throw Error("請確認名稱、金額及預定日期");
-        setProblem("");setReview(payload);
-      } catch(error) {setProblem(error instanceof Error?error.message:"請確認方案資料");}
-    }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      if (isRecurring && !row) {
+        try {
+          const payload=encodeDraft(kind,draft,fields) as unknown as FinancePayloads["subscription"];
+          if (!payload.title || !datePreview.length || planAmount(payload,payload.next)<=BigInt(0)) throw Error("請確認名稱、金額及預定日期");
+        } catch(error) {
+          setProblem(error instanceof Error?error.message:"請確認方案資料");
+          return;
+        }
+      }
+      void submit();
+    }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
     {isRecurring && !scenario && <fieldset className="grid gap-2 sm:grid-cols-2">
       <legend className="mb-3 font-semibold">要建立哪一種週期款項？</legend>
       {scenarios.map(([id,label,hint])=><button type="button" key={id} className={control+" min-h-16 text-left"} onClick={()=>chooseScenario(id)}>
         <strong>{label}</strong><span className="block">{hint}</span></button>)}
     </fieldset>}
-    {review && <div className="space-y-2 break-words">
-      <h3 className="font-semibold">{review.title}</h3>
-      <p>每期 {money(planAmount(review,review.next),review.currency)}</p>
-      <p>年度{scenario==="income"?"收入":"支出"}預估 {money(estimateRecurring(review,review.next,scenario==="income"?"income":"expense",true),review.currency)}</p>
-      <p>首次預定日期 {review.next}</p>
-      {sharePreview && <p>{sharePreview}</p>}
-    </div>}
-    {(!isRecurring || scenario && !review) &&
+    {(!isRecurring || scenario) &&
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
         {row?.kind === "subscription" && occurrence && <label className="grid gap-1">套用範圍
           <select className={control} value={scope} onChange={event => {
@@ -304,7 +296,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                   <select className={control+" w-full"} value={reuseMember} onChange={event=>setReuseMember(event.target.value)}>
                     <option value="">選擇成員</option>
                     {reusableMembers.filter(member => !names.some(name => name.trim() === member.name.trim())).map(member=>
-                      <option key={member.key} value={member.key}>{member.name} · {member.source} · {member.amount} {member.currency}</option>)}
+                      <option key={member.key} value={member.key}>{member.name} · {member.source}{hideAmounts ? "" : ` · ${member.amount} ${member.currency}`}</option>)}
                   </select>
                 </label>
                 <button className={control} type="button" disabled={!reuseMember || names.length>=30} onClick={()=>{
@@ -354,7 +346,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             </>}
           </label>;
         })}
-        {group.title==="基本資料" && !!datePreview.length && <p className="sm:col-span-2">接下來三期 {datePreview.join("、")}</p>}
+        {group.title==="基本資料" && !!datePreview.length && <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer">預覽接下來三期</summary><p>{datePreview.join("、")}</p></details>}
         {group.title==="成員與分攤" && <>
           {sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
           {scenario==="shared" && <p className="sm:col-span-2" aria-live="polite">{(()=>{
@@ -398,5 +390,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
         }}>刪除</button>}
     </form>
+    <footer className="flex shrink-0 justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
+      {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy}>儲存</button>}
+    </footer>
   </ModalDialog>;
 }
