@@ -829,7 +829,7 @@ function LifeEditor({
                       onChange={(e) => value(f.id, e.target.checked)}
                     />
                   ) : f.type === "multiselect" ? (
-                    <select multiple className={input} value={Array.isArray(v)?v:[]} onChange={event=>value(f.id,Array.from(event.target.selectedOptions,option=>option.value))}>
+                    <select multiple aria-label={f.name} className={input+" w-full"} value={Array.isArray(v)?v:[]} onChange={event=>value(f.id,Array.from(event.target.selectedOptions,option=>option.value))}>
                       {f.options?.map(option=><option key={option}>{option}</option>)}
                     </select>
                   ) : f.type === "select" ? (
