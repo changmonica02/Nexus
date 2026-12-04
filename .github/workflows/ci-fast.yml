@@ -45,6 +45,8 @@ jobs:
         run: node tests/tools/select-fast-tests.mjs --changed-file .fast-changed
       - name: Typecheck application
         run: npx tsc --noEmit
+      - name: Lint application
+        run: npm run lint
       - name: Build required map test assets
         run: |
           if node -e "const p=require('./.fast-plan.json');process.exit(p.groups.includes('world-map') || [...p.node,...p.browser].some(f=>f.startsWith('tests/world-map/')||f.startsWith('experiments/spherical-grid/'))?0:1)"; then
