@@ -6,8 +6,8 @@ import type { LifeModule } from "./dashboard/model";
 
 const entries = ["overview", "calendar", "finance", "records"] as const;
 const icons = { overview: LayoutDashboard, calendar: CalendarDays, finance: Wallet, records: ListTree };
-export default function LifeNavigation({ enabled, active, title, label, open }: {
-  enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string;
+export default function LifeNavigation({ enabled, active, title, navigationLabel = title, label, open }: {
+  enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string; navigationLabel?: string;
   label: (tab: LifeModule | "overview" | "records") => string; open: (tab: LifeModule | "overview" | "records") => void;
 }) {
   const primaryActive = entries.some(item => item === active) ? active : "records";
@@ -32,7 +32,7 @@ export default function LifeNavigation({ enabled, active, title, label, open }: 
     <span className="shrink-0 border-l border-[var(--color-border)] pl-2 sm:pl-3">{title}</span>
     <span className="min-w-0 truncate border-l border-[var(--color-border)] pl-2 sm:pl-3">{label(active)}</span>
   </TitleSwitchButton></h1>;
-  const choices=<div role="tablist" aria-label={title} className="life-nav-items" onKeyDown={event => {
+  const choices=<div role="tablist" aria-label={navigationLabel} className="life-nav-items" onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
       const index = tabs.indexOf(event.target as HTMLButtonElement);
@@ -59,7 +59,7 @@ export default function LifeNavigation({ enabled, active, title, label, open }: 
     {header ? createPortal(<div className="life-header-menu">{toggle}
       {expanded&&<div className="life-header-options">{choices}</div>}
     </div>,header) : null}
-    <nav aria-label={title} className={"life-navigation "+(collapsed?"is-collapsed ":"")+(!header?"life-navigation-inline":"")}>
+    <nav aria-label={navigationLabel} className={"life-navigation "+(collapsed?"is-collapsed ":"")+(!header?"life-navigation-inline":"")}>
       {!header&&toggle}
       <button type="button" className="life-sidebar-toggle min-h-11 w-full rounded-lg p-3" aria-label={collapsed ? "展開生活側邊欄" : "收合生活側邊欄"}
         aria-expanded={!collapsed} onClick={() => { const next = !collapsed; setCollapsed(next); try { localStorage.setItem("nexus-life-sidebar-collapsed", String(next)); } catch {} }}>
