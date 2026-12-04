@@ -1,4 +1,5 @@
-import { navigateDictionary } from "../../dictionary/useUnsavedDraft";
+import { navigateDictionary, useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { useLifeViewPreference } from "../useLifeViewPreference";
 import { dueStatus, estimateRecurring, personalShare, planAmount, recurringPeriods, scheduledDates } from "./recurringWorkspace";
@@ -75,15 +76,21 @@ const orderedOverview = (prefs: FinancePayloads["preferences"]) => [
 function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCurrencies }: {
   prefs: FinancePayloads["preferences"]; row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository; hide: boolean; setHide: (hide: boolean) => void; usedCurrencies: string[];
 }) {
-  const [draft, setDraft] = useState(prefs);
+  const key = workspaceKey(owner, "finance.preferences", row?.revision);
+  const [temporary] = useState(() => readWorkspaceDraft<{
+    draft: FinancePayloads["preferences"]; extraCurrencies: string[]; historyDate: string; historyCurrency: string; historyRate: string;
+  }>(key));
+  const [draft, setDraft] = useState(temporary?.draft ?? prefs);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [extraCurrencies, setExtraCurrencies] = useState<string[]>([]);
+  const [extraCurrencies, setExtraCurrencies] = useState<string[]>(temporary?.extraCurrencies ?? []);
   const visibleCurrencies = [...new Set([...usedCurrencies, ...Object.keys(draft.rates), ...extraCurrencies])]
     .filter(code => code !== draft.currency).sort();
-  const [historyDate,setHistoryDate]=useState("");
-  const [historyCurrency,setHistoryCurrency]=useState("");
-  const [historyRate,setHistoryRate]=useState("");
+  const [historyDate,setHistoryDate]=useState(temporary?.historyDate ?? "");
+  const [historyCurrency,setHistoryCurrency]=useState(temporary?.historyCurrency ?? "");
+  const [historyRate,setHistoryRate]=useState(temporary?.historyRate ?? "");
+  const dirty = JSON.stringify(draft) !== JSON.stringify(prefs) || !!(extraCurrencies.length || historyDate || historyCurrency || historyRate);
+  useUnsavedDraft(dirty, busy, undefined, key ? () => stashWorkspaceDraft(key, { draft, extraCurrencies, historyDate, historyCurrency, historyRate }) : undefined);
   return <form className={surface + " space-y-4"} onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
@@ -91,6 +98,7 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
     try {
       const payload = { ...draft, rates: Object.fromEntries(Object.entries(draft.rates).filter(([, rate]) => !!rate.trim())) };
       await repository.saveFinance(row ? { ...row, payload } : financeRow(owner, "preferences", payload, preferencesId(owner)));
+      discardWorkspaceDraft(key);
       setMessage("已儲存財務設定");
     } catch (error) { setMessage(error instanceof Error ? error.message : "儲存失敗"); }
     finally { setBusy(false); }
@@ -157,7 +165,13 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
       onChange={event => setDraft({ ...draft, showCalendarTransactions: event.target.checked })}/>在日曆顯示一般已入帳交易</label>
     </details>
     {message && <p role="status">{message}</p>}
-    <FinancePanelActions className="sticky bottom-0 z-10 bg-[var(--color-bg)] sm:static"><button className={control} disabled={busy}>儲存設定</button></FinancePanelActions>
+    <FinancePanelActions className="sticky bottom-0 z-10 bg-[var(--color-bg)] sm:static">
+      {dirty && <button type="button" className={control} disabled={busy} onClick={() => {
+        discardWorkspaceDraft(key);
+        setDraft(prefs); setExtraCurrencies([]); setHistoryDate(""); setHistoryCurrency(""); setHistoryRate(""); setMessage("");
+      }}>捨棄修改</button>}
+      <button className={control} disabled={busy}>儲存設定</button>
+    </FinancePanelActions>
   </form>;
 }
 
@@ -1043,7 +1057,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <p>購入成本 {write(selectedPortfolio.cost, selectedRecord.payload.currency)}</p>
           <p>目前市值 {selectedPortfolio.market === null ? "待填價格" : write(selectedPortfolio.market, selectedRecord.payload.currency)}</p>
         </>}
-        {problem && <p role="alert">{problem}</p>}
       </div>
       <FinancePanelActions>
         <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>

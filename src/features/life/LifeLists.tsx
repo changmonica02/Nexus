@@ -1,5 +1,5 @@
-import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 "use client";
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { useLifeViewPreference } from "./useLifeViewPreference";
 import { OutlinedField } from "../../components/OutlinedField";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
@@ -617,7 +617,8 @@ function LifeEditor({
     discardWorkspaceDraft(draftKey);
     onClose();
   };
-  const row = draft.row;
+  const
+    row = draft.row;
   // Async attachment uploads must merge into the latest draft, not a stale render snapshot.
   const patch = (change: Record<string, unknown>) =>
     setDraft((current) => ({ ...current, row: { ...current.row, ...change } }) as Editor);
