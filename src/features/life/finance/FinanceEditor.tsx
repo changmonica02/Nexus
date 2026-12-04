@@ -68,7 +68,12 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       const old=members[index];
       if (name===null) members.splice(index,1);
       else members[index]=name;
-      return {...current,participants:JSON.stringify(members),
+      let ids:Record<string,string>={};
+      try { ids=JSON.parse(current.participantIds||"{}") as Record<string,string>; } catch {}
+      const id=old?ids[old]:undefined;
+      if(old) delete ids[old];
+      if(name!==null) ids[name.trim()]=id??crypto.randomUUID();
+      return {...current,participants:JSON.stringify(members),participantIds:JSON.stringify(ids),
         ...(name!==null ? {["member:"+name.trim()]:current["member:"+old?.trim()]??""}:{}),
         ...(old && current.payer===old ? {payer:name?.trim()??""}:{})};
     });
