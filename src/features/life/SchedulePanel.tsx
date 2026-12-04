@@ -131,10 +131,10 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
         setDraft({ ...draft, all_day: allDay });
       }}/>全天</label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid min-w-0 gap-1">開始<input className={control} required type={draft.all_day ? "date" : "datetime-local"}
-          value={start} onChange={event => setStart(event.target.value)}/></label>
-        <label className="grid min-w-0 gap-1">結束<input className={control} required type={draft.all_day ? "date" : "datetime-local"}
-          value={end} onChange={event => setEnd(event.target.value)}/></label>
+        <OutlinedField className="grid min-w-0 gap-1" label={<>開始</>}><input className={control} required type={draft.all_day ? "date" : "datetime-local"}
+          value={start} onChange={event => setStart(event.target.value)}/></OutlinedField>
+        <OutlinedField className="grid min-w-0 gap-1" label={<>結束</>}><input className={control} required type={draft.all_day ? "date" : "datetime-local"}
+          value={end} onChange={event => setEnd(event.target.value)}/></OutlinedField>
       </div>
       <OutlinedField className="grid gap-1" label={"分類"}><input className={control} maxLength={80} value={draft.category}
         onChange={event => setDraft({ ...draft, category: event.target.value })}/></OutlinedField>
