@@ -281,7 +281,8 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const payment=page.getByRole("dialog",{name:"確認付款",exact:true});
     await payment.getByRole("button",{name:"確認付款",exact:true}).click();
     await payment.waitFor({state:"hidden"});
-    await recurringView("付款紀錄").click();
+    await page.getByRole("button",{name:"返回所有方案",exact:true}).click();
+    await recurringView("付款及結算紀錄").click();
     await recurring.getByText(/閱讀服務.*已付款/).waitFor();
     await tab("記帳");
     await page.getByRole("button",{name:/^閱讀服務/}).waitFor();
