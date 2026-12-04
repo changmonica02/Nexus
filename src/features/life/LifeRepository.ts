@@ -423,8 +423,8 @@ export class LifeRepository {
         base.account !== payload.account || scope !== "single" && (base.originalExpense ?? "") !== (payload.originalExpense ?? "") ||
         base.cycle !== payload.cycle || base.interval !== payload.interval) throw Error("期別調整須保留幣別、帳戶、收付方向與週期");
       const start = scope === "later" ? subscriptionNext({...base,next:date}) : date;
-      const {title,notes,amount,currency,category,type,account,participants,memberAmounts,split} = payload;
-      const terms = {title,notes,amount,currency,category,type,account,participants,memberAmounts,split};
+      const {title,notes,amount,currency,category,type,account,participants,participantIds,memberAmounts,split} = payload;
+      const terms = {title,notes,amount,currency,category,type,account,participants,participantIds,memberAmounts,split};
       const overrides = {...base.overrides};
       if (scope === "single") overrides[start] = terms;
       else {
