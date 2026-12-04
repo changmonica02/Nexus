@@ -41,7 +41,7 @@ export function PageHeader({title,onBack,backHref,backLabel,actions,backDisabled
  const context=useContext(HeaderContext),{t}=usePaginationLanguage();
  const control="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
  const back=backLabel??t('ui.back');
- return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 py-1 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined}>
+ return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 py-1 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined} aria-label={typeof title==='string'?title:undefined}>
    {globalActions && typeof title === "string" ? <WorkspaceTitleSwitch title={title}/> : title}
  </h1><div className="flex shrink-0 items-center gap-1">{actions}{globalActions&&context.actions}</div></header>;
 }

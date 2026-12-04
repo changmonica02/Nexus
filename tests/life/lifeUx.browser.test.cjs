@@ -21,10 +21,10 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.getByRole('button',{name:'自訂',exact:true}).waitFor();
-    for (const section of ['總覽', '日曆', '健康管理', '財務', '我的清單']) {
+    for (const section of ['今日', '行事曆', '健康管理', '財務', '我的清單']) {
       await navigateLife(page, section);
       const title = page.locator('[data-workspace-header]').getByRole('heading', {level:1});
-      assert.deepEqual(await title.locator('span').allTextContents(), ['生活', section]);
+      assert.deepEqual(await title.locator('span:not([aria-hidden])').allTextContents(), ['生活', section]);
       assert.equal(await page.locator('#life-content').getByRole('heading', {name:section, exact:true}).count(), 0);
     }
     await navigateLife(page, '總覽');
@@ -46,7 +46,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).waitFor();
     const before=await page.evaluate(async()=>window.lifeStorage.getLifeRepository().readDashboard());
     await navigateLife(page,'日曆');
-    assert.deepEqual(await page.getByRole('tab').allTextContents(),['總覽','日曆','健康管理','財務','我的清單']);
+    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','財務','生活紀錄']);
     const details=page.getByRole('complementary',{name:'日期詳情'});
     const summary=(text)=>details.locator('summary').filter({hasText:text});
     const event=page.locator('.life-month-cell[data-selected=true] .life-calendar-item button').first();
@@ -56,7 +56,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await event.press('Space');
     await summary('下午討論').waitFor();
     assert.equal(await page.getByRole('dialog').count(),0);
-    assert.equal(await page.getByRole('tab',{name:'日曆',exact:true}).getAttribute('aria-selected'),'true');
+    assert.equal(await page.getByRole('tab',{name:'行事曆',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');
     assert.deepEqual(await page.evaluate(()=>window.lifeStorage.getLifeRepository().readSchedule()),beforeSchedule);
     const spill=page.locator('.life-month-cell[data-outside=true]').first().locator('[data-calendar-day]');
     const monthHeading=page.locator('.life-calendar-toolbar h2');
@@ -127,7 +127,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     for(const legacy of ['schedule','milestones','tasks','habits']){
       await page.evaluate(tab=>window.openLegacyLife(tab),legacy);
       await page.getByRole('region',{name:'跨日期事項'}).waitFor();
-      assert.equal(await page.getByRole('tab',{name:'日曆',exact:true}).getAttribute('aria-selected'),'true');
+      assert.equal(await page.getByRole('tab',{name:'行事曆',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');
     }
     await page.getByRole('region',{name:'跨日期事項'}).getByRole('button',{name:'閱讀目標',exact:true}).waitFor();
     await navigateLife(page,'任務');

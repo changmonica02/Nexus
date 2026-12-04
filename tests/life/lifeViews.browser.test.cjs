@@ -104,7 +104,6 @@ test(
             attachment_ids: [],
           });
       });
-      const tab = () => page.getByRole("tab", { name: "我的清單", exact: true });
       await navigateLife(page,"我的清單");
       await page.getByRole("button", { name: "Inventory", exact: true }).click();
       const before = await page.evaluate(async () => ({
