@@ -3,10 +3,10 @@ import {confirmDialog} from '../../lib/confirmDialog';
 import {useEffect,useRef,useState} from 'react';
 export function navigateDictionary(leave:()=>void){const event=new CustomEvent('dictionary:navigate',{cancelable:true,detail:leave});if(window.dispatchEvent(event))leave();}
 /** Links (including parent return controls), history navigation and native unload protection. */
-export function useUnsavedDraft(dirty:boolean,busy=false,save?:()=>Promise<boolean>){
+export function useUnsavedDraft(dirty:boolean,busy=false,save?:()=>Promise<boolean>,stash?:()=>void){
   const [pending,setPending]=useState<null|(()=>void)>(null);
-  const state=useRef({dirty,busy,save});
-  useEffect(()=>{state.current={dirty,busy,save};},[dirty,busy,save]);
+  const state=useRef({dirty,busy,save,stash});
+  useEffect(()=>{state.current={dirty,busy,save,stash};},[dirty,busy,save,stash]);
   const bypass=useRef(false),queued=useRef(false);
   useEffect(()=>{
     let active=true;let currentURL=window.location.href,currentState=window.history.state;
@@ -14,7 +14,16 @@ export function useUnsavedDraft(dirty:boolean,busy=false,save?:()=>Promise<boole
       if(state.current.busy||queued.current)return;
       queued.current=true;
       if(state.current.save){setPending(()=>leave);return;}
-      void confirmDialog({title:'離開編輯',message:'有尚未儲存的修改，確定離開並捨棄修改？',confirmLabel:'捨棄並離開',danger:true}).then(ok=>{queued.current=false;if(active&&ok){bypass.current=true;leave();}});
+      const stashDraft = state.current.stash;
+      void confirmDialog({
+        title:'離開編輯',
+        message:stashDraft?'要暫存本次修改並離開嗎？重新整理後會清除暫存。':'有尚未儲存的修改，確定離開並捨棄修改？',
+        confirmLabel:stashDraft?'暫存並離開':'捨棄並離開',
+        danger:!stashDraft,
+      }).then(ok=>{
+        queued.current=false;
+        if(active&&ok){stashDraft?.();bypass.current=true;leave();}
+      });
     };
     const unload=(event:BeforeUnloadEvent)=>{if(!bypass.current&&(state.current.dirty||state.current.busy)){event.preventDefault();event.returnValue='';}};
     const click=(event:MouseEvent)=>{
