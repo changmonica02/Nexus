@@ -6,6 +6,7 @@ const fieldSelector = "input:not([type=checkbox]):not([type=radio]):not([type=bu
 
 function enhanceLabels() {
   for (const label of document.querySelectorAll<HTMLLabelElement>("label")) {
+    if (label.classList.contains("nexus-outlined-field")) continue;
     const fields = Array.from(label.children).filter((child): child is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
       child instanceof HTMLInputElement || child instanceof HTMLSelectElement || child instanceof HTMLTextAreaElement
     );
