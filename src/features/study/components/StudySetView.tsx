@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../../components/OutlinedField";
 import {Eye,EyeOff} from "lucide-react";
 import {useOfficialContent} from "../useOfficialContent";
 import ModalDialog from "../../../components/ModalDialog";
@@ -88,7 +89,7 @@ export function CardManageList({ studyItems, onAddCard, onEditCard, onDeleteCard
       </div>}
     </div>
     <div className="flex flex-wrap gap-2">
-      <input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="min-h-11 min-w-0 flex-1 rounded border bg-transparent px-3" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/>
+      <OutlinedField className="flex-1" label={t('deck.searchCards')}><input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="min-h-11 min-w-0 flex-1 rounded border bg-transparent px-3" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/></OutlinedField>
       <select aria-label={t('deck.sortCards')} value={order} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setOrder(event.target.value);setPage(0);}}><option value="az">A–Z</option><option value="za">Z–A</option><option value="custom">{t('deck.originalOrder')}</option></select>
       <select aria-label={t('deck.filterCards')} value={filter} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select>
     </div>

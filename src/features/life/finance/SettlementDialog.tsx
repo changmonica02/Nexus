@@ -1,3 +1,5 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
+import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { useId, useRef, useState } from "react";
 import {confirmDialog} from "../../../lib/confirmDialog";
@@ -9,23 +11,31 @@ import { currencyDigits, decimalText, minorUnits, money } from "./money";
 import { financeRows, type FinanceRecord } from "./model";
 import { planPeople, settlementPeriods } from "./settlement";
 
+type SettlementDraft = {
+  batchAmounts: Record<string, string>; date: string; person: string; advanceThrough: string; batch: boolean;
+  batchDates: Record<string, string[]>; selected: string[]; part: string; account: string; notes: string;
+};
+
 export default function SettlementDialog({ row, records, repository, hide, close, initialPerson, initialPeriod }: {
   row: FinanceRecord<"subscription">; records: FinanceRecord[]; repository: LifeRepository; hide: boolean; close: () => void;
   initialPerson?: string; initialPeriod?: string;
 }) {
   const today = localDateInput(new Date());
   const formId=useId();
-  const [batchAmounts,setBatchAmounts]=useState<Record<string,string>>({});
-  const [date, setDate] = useState(today);
-  const [person, setPerson] = useState(initialPerson ?? row.payload.participants?.[0] ?? "");
-  const [advanceThrough, setAdvanceThrough] = useState("");
+  const draftKey = workspaceKey(row.workspace_owner_id, "finance.settlement", row.id, row.revision, initialPerson, initialPeriod);
+  const [temporary] = useState(() => readWorkspaceDraft<SettlementDraft>(draftKey));
+  const defaultPerson = initialPerson ?? row.payload.participants?.[0] ?? "";
+  const [batchAmounts,setBatchAmounts]=useState<Record<string,string>>(temporary?.batchAmounts ?? {});
+  const [date, setDate] = useState(temporary?.date ?? today);
+  const [person, setPerson] = useState(temporary?.person ?? defaultPerson);
+  const [advanceThrough, setAdvanceThrough] = useState(temporary?.advanceThrough ?? "");
   const through = advanceThrough > date ? advanceThrough : date;
-  const [batch, setBatch] = useState(false);
-  const [batchDates, setBatchDates] = useState<Record<string, string[]>>({});
-  const [selected, select] = useState<string[]>(initialPeriod ? [initialPeriod] : []);
-  const [part, setPart] = useState("");
-  const [account, setAccount] = useState(row.payload.account);
-  const [notes, setNotes] = useState("");
+  const [batch, setBatch] = useState(temporary?.batch ?? false);
+  const [batchDates, setBatchDates] = useState<Record<string, string[]>>(temporary?.batchDates ?? {});
+  const [selected, select] = useState<string[]>(temporary?.selected ?? (initialPeriod ? [initialPeriod] : []));
+  const [part, setPart] = useState(temporary?.part ?? "");
+  const [account, setAccount] = useState(temporary?.account ?? row.payload.account);
+  const [notes, setNotes] = useState(temporary?.notes ?? "");
   const submitting = useRef(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,9 +54,17 @@ export default function SettlementDialog({ row, records, repository, hide, close
       amount: chosen.reduce((sum, period) => sum + period.remaining, BigInt(0)) }] : [];
   });
 
+  const dirty = selected.join(",") !== (initialPeriod ?? "") || person !== defaultPerson || batch ||
+    Object.values(batchDates).some(dates => dates.length > 0) || Object.values(batchAmounts).some(value => !!value) ||
+    !!part || !!notes || !!advanceThrough || date !== today || account !== row.payload.account;
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey, {
+    batchAmounts, date, person, advanceThrough, batch, batchDates, selected, part, account, notes,
+  }) : undefined);
   async function dismiss() {
-    const dirty=selected.join(",")!==(initialPeriod??"") || payments.length || part || notes || advanceThrough || date!==today || account!==row.payload.account;
-    if (!busy && (!dirty || await confirmDialog({title:"捨棄結算修改",message:"要關閉這次結算嗎？"}))) close();
+    if (!busy && (!dirty || await confirmDialog({title:"捨棄結算修改",message:"要關閉這次結算嗎？"}))) {
+      discardWorkspaceDraft(draftKey);
+      close();
+    }
   }
   return <FinancePanel aria-label="結算週期交易" busy={busy} onDismiss={()=>void dismiss()}
     className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] open:flex open:flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
@@ -68,6 +86,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
           return {...payment,amount};
         }), date, account, notes, !!advanceThrough);
         else await repository.settleRecurringFinance(row, person, selected, date, part.trim() ? minorUnits(part, currency) : amount, { account, notes, advance: !!advanceThrough });
+        discardWorkspaceDraft(draftKey);
         close();
       } catch (problem) {
         setError(problem instanceof Error ? problem.message : "結算失敗");

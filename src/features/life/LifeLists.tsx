@@ -256,7 +256,7 @@ export default function LifeLists({ storage, startCreating = false, initialListI
       {!list ? (
         <div className="space-y-5">
           <div className="flex flex-wrap gap-2">
-            <input className={input+" flex-1 basis-44"} aria-label="搜尋清單與項目" placeholder="搜尋清單與項目" value={query} onChange={event=>setQuery(event.target.value)}/>
+            <OutlinedField className="flex-1 basis-44" label="搜尋清單與項目"><input className={input+" flex-1 basis-44"} aria-label="搜尋清單與項目" placeholder="搜尋清單與項目" value={query} onChange={event=>setQuery(event.target.value)}/></OutlinedField>
             <button className={button} onClick={()=>setHomeView(value=>value==="cards"?"list":"cards")}>{homeView==="cards"?"清單排列":"卡片排列"}</button>
             <button className={button} aria-pressed={showArchived} onClick={()=>setShowArchived(value=>!value)}>封存清單</button>
             <button className={button} aria-pressed={showTemplates} onClick={()=>setShowTemplates(value=>!value)}>自訂範本</button>
@@ -607,8 +607,17 @@ function LifeEditor({
   useUnsavedDraft(dirty, busy, undefined, draftKey ? () => {
     stashWorkspaceDraft(draftKey, draft);
   } : undefined);
-  const close = () => navigateDictionary(onClose),
-    row = draft.row;
+  const close = async () => {
+    if (busy || (dirty && !await confirmDialog({
+      title: label("捨棄修改", "Discard edits"),
+      message: label("要捨棄這份清單草稿嗎？", "Discard this list draft?"),
+      confirmLabel: label("捨棄", "Discard"),
+      cancelLabel: label("繼續編輯", "Keep editing"),
+    }))) return;
+    discardWorkspaceDraft(draftKey);
+    onClose();
+  };
+  const row = draft.row;
   // Async attachment uploads must merge into the latest draft, not a stale render snapshot.
   const patch = (change: Record<string, unknown>) =>
     setDraft((current) => ({ ...current, row: { ...current.row, ...change } }) as Editor);

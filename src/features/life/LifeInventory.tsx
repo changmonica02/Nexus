@@ -109,7 +109,7 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
       <select aria-label="記錄方式" className={control} value={mode} onChange={event=>setMode(event.target.value as typeof mode)}>
        <option value="use">實際使用（{row.unit}）</option><option value="adjust">盤點剩餘（{row.unit}）</option><option value="estimate">估算剩餘（%）</option>
       </select>
-      <input key={mode} aria-label="用量" name="amount" className={control+" w-28"} type="number" min={mode==="use"?"0.000001":"0"} max={mode==="use"?row.remaining:mode==="estimate"?100:row.capacity} step="0.000001" required/>
+      <OutlinedField key={mode} label="用量"><input aria-label="用量" name="amount" className={control+" w-28"} type="number" min={mode==="use"?"0.000001":"0"} max={mode==="use"?row.remaining:mode==="estimate"?100:row.capacity} step="0.000001" required/></OutlinedField>
      </>}
      <button className={control} disabled={busy}>儲存異動</button><button className={control} type="button" onClick={()=>setSelected("")}>取消</button>
     </form>}
@@ -165,7 +165,7 @@ export function StockPositions({stock,owner,repo,onChange,onClose}:{
     event.preventDefault();const data=new FormData(event.currentTarget);
     void save({...draft,title:String(data.get("title")??"").trim(),parent_id:String(data.get("position")??"")||null});
    }}>
-    <input aria-label="位置名稱" name="title" className={control} defaultValue={draft.title} maxLength={120} required/>
+    <OutlinedField label="位置名稱"><input aria-label="位置名稱" name="title" className={control} defaultValue={draft.title} maxLength={120} required/></OutlinedField>
     <label className="flex items-center gap-1">上層<PositionSelect positions={positions} value={draft.parent_id??""} exclude={draft.id}/></label>
     <button className={control}>儲存</button>
    </form>}

@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../../components/OutlinedField";
 import FeatureIcon from "../../../components/FeatureIcon";
 import PageCollection,{type PageActions} from "../../../components/PageCollection";
 import {useLanguage} from "../../../lib/LanguageContext";
@@ -21,7 +22,7 @@ export default function StudyHomeOverview({pages,repository,onCreate,onSelectPag
     <h1 className="text-2xl font-semibold"><FeatureIcon feature="study" className="mr-2"/>{t("ui.myStudySets")}</h1><Link href="/dictionary" className="inline-block underline">字典／百科</Link>
     <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-full bg-blue-600 px-5 py-2.5 text-white" onClick={onCreate}>＋{t("ui.create.study")}</button><Link className="rounded-lg border px-4 py-2" href="/study/official">官方單字集</Link></div>
     {error&&<p role="alert">{error}</p>}{!pages.length&&<p>尚未建立學習集。</p>}
-    <input aria-label={t('dashboard.search')} value={query} onChange={event=>setQuery(event.target.value)} className="min-h-11 w-full rounded-lg border bg-transparent px-3 py-2" placeholder={t('dashboard.search')}/>
+    <OutlinedField label={t('dashboard.search')}><input aria-label={t('dashboard.search')} value={query} onChange={event=>setQuery(event.target.value)} className="min-h-11 w-full rounded-lg border bg-transparent px-3 py-2" placeholder={t('dashboard.search')}/></OutlinedField>
     <PageCollection viewStorageKey="nexus-study-view" previews={Object.fromEntries(pages.map(page=>{const p=progress[page.id];return [page.id,`${page.official_pack_id?t('ui.officialVersion',{n:page.official_pack_version??0})+' · ':''}${p?`${p.learned} / ${p.total} ${t('ui.feature.study')}`:t('common.loading')}`];}))} pages={pages.filter(p=>(p.title+' '+p.content_text).toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()))} onSelectPage={onSelectPage} {...actions} extraMenuItems={page=>[{id:'manage',label:t('deck.manageTitle'),icon:'',onClick:()=>onManage(page.id)},...(page.official_pack_id?[
       {id:'info',disabled:!!busy,label:t('ui.officialInfo'),icon:'',onClick:()=>window.location.assign('/study/official/'+page.official_pack_id)},
       {id:'sync',disabled:!!busy,label:t('ui.syncOfficial'),icon:'',onClick:()=>void act(page)},

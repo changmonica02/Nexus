@@ -1,3 +1,4 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import {useRef,useState} from "react";
 import { FinancePanel, FinancePanelActions } from "./FinancePanels";
@@ -23,14 +24,18 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
     .filter(item=>item.type===(terms.type==="income"?"income":"expense") && (!item.archived || item.id===terms.category));
   const [initial]=useState(()=>({date:localDateInput(new Date()),amount:decimalText(BigInt(terms.amount),currencyDigits(terms.currency)),
     account:terms.account || (accounts.length===1?accounts[0].id:""),category:terms.category}));
-  const [draft,setDraft]=useState(initial);
+  const draftKey = workspaceKey(row.workspace_owner_id, "finance.payment", row.id, row.revision, row.payload.next);
+  const [draft,setDraft]=useState(() => readWorkspaceDraft<typeof initial>(draftKey) ?? initial);
   const [busy,setBusy]=useState(false);
   const [problem,setProblem]=useState("");
   const submitting=useRef(false);
   const dirty=JSON.stringify(draft)!==JSON.stringify(initial);
-  useUnsavedDraft(dirty,busy);
+  useUnsavedDraft(dirty,busy,undefined,draftKey ? () => stashWorkspaceDraft(draftKey,draft) : undefined);
   async function dismiss() {
-    if (!busy && (!dirty || await confirmDialog({title:"捨棄修改",message:"要捨棄這筆入帳修改嗎？"}))) close();
+    if (!busy && (!dirty || await confirmDialog({title:"捨棄修改",message:"要捨棄這筆入帳修改嗎？"}))) {
+      discardWorkspaceDraft(draftKey);
+      close();
+    }
   }
   async function submit() {
     if (submitting.current) return;
@@ -40,6 +45,7 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
       const amount=minorUnits(draft.amount,terms.currency);
       if (amount<=BigInt(0)) throw Error("金額須大於零");
       await repository.confirmSubscription(row,draft.date,{amount:String(amount),account:draft.account,category:draft.category});
+      discardWorkspaceDraft(draftKey);
       close();
     } catch(error) {setProblem(error instanceof Error?error.message:"無法入帳");}
     finally {submitting.current=false;setBusy(false);}

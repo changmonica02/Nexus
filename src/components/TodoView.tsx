@@ -500,7 +500,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        <div className="flex gap-1"><button type="button" aria-label="上一期間" className={button} onClick={()=>movePeriod(-1)}>←</button><button type="button" aria-label="下一期間" className={button} onClick={()=>movePeriod(1)}>→</button></div>
        <h2 className="text-base font-semibold">{view==='year'?month.toLocaleDateString(language,{year:'numeric'}):view==='month'?month.toLocaleDateString(language,{year:'numeric',month:'long'}):
         view==='week'||view==='list'?gridDays[0].toLocaleDateString(language)+' – '+gridDays.at(-1)!.toLocaleDateString(language):selected.toLocaleDateString(language)}</h2>
-       <input aria-label="日曆日期" type="date" className={button+' w-32 bg-transparent'} value={localDateInput(selected)} onChange={event=>{if(event.target.value)setDate(new Date(event.target.value+'T00:00:00'));}}/>
+       <OutlinedField label="日曆日期"><input aria-label="日曆日期" type="date" className={button+' w-32 bg-transparent'} value={localDateInput(selected)} onChange={event=>{if(event.target.value)setDate(new Date(event.target.value+'T00:00:00'));}}/></OutlinedField>
        <div className="life-calendar-segments" role="group" aria-label="行事曆檢視">
         {(['year','month','week','day','list'] as const).map(item=><button key={item} type="button" aria-pressed={view===item}
          onClick={()=>{rememberCalendar({...calendarPreferences,view:item});change({calendarView:item,calendarListStart:undefined,month:new Date(selected.getFullYear(),selected.getMonth(),1).getTime(),scroll:0});}}>
@@ -538,7 +538,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        {manager==='milestones'&&!milestonesHidden&&<MilestonesPanel events={milestones} anchor={selected} open={event=>{setOccurrence(undefined);setEventEditor(event);}} create={createMilestone}/>}
        {(manager==='tasks'||manager==='habits')&&!tasksHidden&&<>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('life.taskViews')}>{(['all','today','upcoming','undated','overdue','completed'] as const).map(filter=><button type="button" className={button} aria-pressed={filter===state.filter} key={filter} onClick={()=>change({filter,scroll:0})}>{filter==='undated'?'無期限':filter==='overdue'?'已逾期':t('life.filter.'+filter)}</button>)}</div>
-        <input type="search" aria-label={t('life.search')} value={state.query} onChange={event=>change({query:event.target.value,scroll:0})} className={button+' w-full bg-transparent'}/>
+        <OutlinedField label={t('life.search')}><input type="search" aria-label={t('life.search')} value={state.query} onChange={event=>change({query:event.target.value,scroll:0})} className={button+' w-full bg-transparent'}/></OutlinedField>
         {collection(filtered,'nexus-life-tasks-view')}
        </>}
        {(manager==='tasks'||manager==='habits')&&!tasksHidden&&!habitsHidden&&repository&&<><HabitsPanel habits={legacyHabits} date={selected} today={today} selectDate={setDate} repository={repository}/>

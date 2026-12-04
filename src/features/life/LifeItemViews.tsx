@@ -430,7 +430,7 @@ export default function LifeItemViews({
           }catch(error){setViewMessage(error instanceof Error?error.message:String(error));}
           finally{setSavingView(false);}
         }}>
-          <input className={input+" w-36"} aria-label="檢視名稱" placeholder="檢視名稱" value={viewName} maxLength={80} onChange={event=>setViewName(event.target.value)}/>
+          <OutlinedField label="檢視名稱"><input className={input+" w-36"} aria-label="檢視名稱" placeholder="檢視名稱" value={viewName} maxLength={80} onChange={event=>setViewName(event.target.value)}/></OutlinedField>
           <button className={button} disabled={savingView||!viewName.trim()}>另存檢視</button>
         </form>
         {list.configuration?.savedViews?.map(row=><div key={row.id} className="flex gap-1">

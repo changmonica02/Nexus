@@ -165,7 +165,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   records: FinanceRecord[]; repository: LifeRepository; owner: string | null; anchor: Date;
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>; requested?: FinanceTab; focusId?: string; focusDate?: string;
 }) {
-  const [selectedTab, setTab] = useState<FinanceTab>(() => requested ?? (typeof window !== "undefined" ? financeTabFromUrl() : undefined) ?? "overview");
+  const [selectedTab, setTab] = useLifeViewPreference<FinanceTab>(owner, "finance.tab", requested ?? (typeof window !== "undefined" ? financeTabFromUrl() : undefined) ?? "overview", !!requested || (typeof window !== "undefined" && !!financeTabFromUrl()));
   const workspace = useRef<HTMLElement>(null);
   const pendingScroll = useRef<number | undefined>(undefined);
   const [positions, rememberPositions] = useLifeViewPreference<Partial<Record<FinanceTab, number>>>(owner, "finance.scroll", {});
@@ -215,7 +215,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [dateOrder, setDateOrder] = useLifeViewPreference(owner, "finance.dateOrder", "new");
   const [amountOrder, setAmountOrder] = useLifeViewPreference(owner, "finance.amountOrder", "none");
   const [visibleDays, setVisibleDays] = useLifeViewPreference(owner, "finance.visibleDays", 30);
-  const [selectedTransactions, setSelectedTransactions] = useState<string[] | undefined>();
+  const [selectedTransactions, setSelectedTransactions] = useLifeViewPreference<string[] | undefined>(owner, "finance.selectedTransactions", undefined);
   const [batchCategory, setBatchCategory] = useState("");
   const [query, setQuery] = useLifeViewPreference(owner, "finance.query", "");
   const [fromDate,setFromDate]=useLifeViewPreference(owner, "finance.fromDate", "");
@@ -771,12 +771,12 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </div>}
       {selectedTransactions && <div className="flex flex-wrap items-center gap-2">
         <span>已選 {selectedRows.length} 筆</span>
-        <select className={control} aria-label="批次分類" disabled={!batchAvailable || busy} value={batchCategory}
+        <OutlinedField label="批次分類"><select className={control} disabled={!batchAvailable || busy} value={batchCategory}
           onChange={event => setBatchCategory(event.target.value)}>
           <option value="">未指定</option>
           {categories.filter(item => !item.archived && item.type === batchType).map(item =>
             <option key={item.id} value={item.id}>{categoryLabel(item.id)}</option>)}
-        </select>
+        </select></OutlinedField>
         <button className={control} type="button" disabled={!batchAvailable || busy} onClick={() => void updateCategories()}>批次修改分類</button>
       </div>}
       {transactionGroups.size > 0 && <p className="text-sm">查詢期間 · {summarizeCashFlow([...transactionGroups.values()].flat())}</p>}
