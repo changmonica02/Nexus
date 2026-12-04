@@ -55,6 +55,25 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     draft.cycle==="custom" ? "day" : draft.cycle);
   const [review,setReview]=useState<FinancePayloads["subscription"]>();
   const names=draftPeople(draft.participants);
+  const reusableMembers = records.flatMap(source => {
+    if (source.kind !== "subscription" || source.id === row?.id || source.payload.deleted ||
+      !(source.payload.scenario === "shared" || source.payload.participants?.length)) return [];
+    const terms = recurringTerms(source.payload, source.payload.next);
+    const members = terms.participants ?? source.payload.participants ?? [];
+    const split = terms.split;
+    const shares = split ? sharedAmounts(BigInt(split.total), split.method, split.inputs.map(BigInt)) : undefined;
+    return members.map((name, index) => {
+      const amount = shares?.[index + 1] ?? BigInt(terms.memberAmounts?.[name] ?? terms.amount);
+      return {
+        key: source.id + ":" + (terms.participantIds?.[name] ?? name),
+        name,
+        amount: decimalText(amount, currencyDigits(terms.currency)),
+        currency: terms.currency,
+        source: terms.title,
+      };
+    }).filter(member => member.name.trim());
+  });
+  const [reuseMember, setReuseMember] = useState("");
   function chooseScenario(value: string) {
     setScenario(value);
     const accounts=financeRows(records,"account").filter(item=>!item.payload.archived && item.payload.currency===base);
@@ -279,6 +298,31 @@ export default function FinanceEditor({ editor, records, base, categories, categ
               <button className={control} type="button" aria-label={"刪除成員 "+(name||index+1)} onClick={()=>updateMember(index,null)}>刪除</button>
             </div>)}
             <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>＋ 新增成員</button>
+            {reusableMembers.filter(member => !names.some(name => name.trim() === member.name.trim())).length > 0 &&
+              <div className="grid min-w-0 gap-2 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <label className="grid min-w-0 gap-1">從既有方案加入成員
+                  <select className={control+" w-full"} value={reuseMember} onChange={event=>setReuseMember(event.target.value)}>
+                    <option value="">選擇成員</option>
+                    {reusableMembers.filter(member => !names.some(name => name.trim() === member.name.trim())).map(member=>
+                      <option key={member.key} value={member.key}>{member.name} · {member.source} · {member.amount} {member.currency}</option>)}
+                  </select>
+                </label>
+                <button className={control} type="button" disabled={!reuseMember || names.length>=30} onClick={()=>{
+                  const member=reusableMembers.find(item=>item.key===reuseMember);
+                  if(!member)return;
+                  const name=member.name.trim();
+                  setDraft(current=>{
+                    const currentNames=draftPeople(current.participants);
+                    if(currentNames.some(value=>value.trim()===name))return current;
+                    let ids:Record<string,string>={};
+                    try {ids=JSON.parse(current.participantIds||"{}") as Record<string,string>;} catch {}
+                    ids[name]=crypto.randomUUID();
+                    return {...current,participants:JSON.stringify([...currentNames,name]),participantIds:JSON.stringify(ids),
+                      ["member:"+name]:member.currency===current.currency?member.amount:""};
+                  });
+                  setReuseMember("");
+                }}>加入</button>
+              </div>}
           </div>;
           if (quick && item.key === "category" && options?.length) return <fieldset key={item.key} className="grid gap-2 sm:col-span-2">
             <legend className="mb-1">分類</legend>
