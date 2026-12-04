@@ -49,15 +49,12 @@ export default function SettlementDialog({ row, records, repository, hide, close
     if (!busy && (!dirty || await confirmDialog({title:"捨棄結算修改",message:"要關閉這次結算嗎？"}))) close();
   }
   return <ModalDialog aria-label="結算週期交易" busy={busy} onDismiss={()=>void dismiss()}
-    className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] open:flex open:flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+    className="life-finance-editor m-auto max-h-[90dvh] w-[min(94vw,34rem)] open:flex open:flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4">
       <h2 className="min-w-0 break-words font-semibold">結算{row.payload.type==="income"?"應收":"應付"} · {row.payload.title}</h2>
-      <div className="flex flex-wrap gap-2">
-        <button className={control} type="button" disabled={busy} onClick={()=>void dismiss()}>取消</button>
-        <button className={control} form={formId} disabled={busy || !usableAccount || (batch ? !payments.length : amount<=BigInt(0))}>確認結算</button>
-      </div>
+
     </header>
-    <form id={formId} className="min-h-0 space-y-3 overflow-y-auto p-4" onSubmit={async event => {
+    <form id={formId} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" onSubmit={async event => {
       event.preventDefault();
       if (submitting.current || !usableAccount) return;
       submitting.current = true;
@@ -122,5 +119,9 @@ export default function SettlementDialog({ row, records, repository, hide, close
       </fieldset>
       {error && <p role="alert">{error}</p>}
     </form>
+    <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+        <button className={control} type="button" disabled={busy} onClick={()=>void dismiss()}>取消</button>
+        <button className={control} form={formId} disabled={busy || !usableAccount || (batch ? !payments.length : amount<=BigInt(0))}>確認結算</button>
+      </footer>
   </ModalDialog>;
 }
