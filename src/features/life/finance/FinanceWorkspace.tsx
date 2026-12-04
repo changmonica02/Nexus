@@ -237,7 +237,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const accounts = useMemo(() => financeRows(records, "account"), [records]);
   const accountsById = useMemo(() => new Map(accounts.map(row => [row.id, row])), [accounts]);
   const subscriptions = financeRows(records, "subscription");
-  const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) =>
+  const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) => !payload.deleted &&
     (!recurringState || payload.state === recurringState)
     && (!recurringDirection || planType(payload) === recurringDirection)
     && [payload.title, ...planPeople(payload)].some(value => value.toLocaleLowerCase().includes(recurringQuery.trim().toLocaleLowerCase()))) : [];
@@ -248,9 +248,47 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       await repository.saveFinance({...row,payload:{...row.payload,state,
         accrualPausedAt:state==="active" || !row.payload.participants?.length ? undefined : row.payload.accrualPausedAt??today}});
     } catch(error) {setProblem(error instanceof Error ? error.message : "無法更新方案");}
+    finally {setBusy(false); }
+  }
+  async function deletePeriod(row: FinanceRecord<"subscription">, date: string, scope: "period" | "through") {
+    if (busy) return;
+    setBusy(true);setProblem("");
+    try {
+      const title=scope==="period"?"刪除本期款項":"刪除此期及未來款項";
+      const message=scope==="period"
+        ? `刪除 ${date} 這一期未付款款項？已入帳或已結算的期別會保留。`
+        : `刪除 ${date} 及之後尚未付款的期別？此前的歷史款項與結算會保留。`;
+      if (!await confirmDialog({title,message,confirmLabel:"刪除",danger:true})) return;
+      await repository.deleteRecurringPeriod(row,date,scope);
+    } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除週期款項");}
     finally {setBusy(false);}
   }
-  const settlement = subscriptions.find(row => row.id === settlementId);
+  async function deletePlan(row: FinanceRecord<"subscription">) {
+    if (busy) return;
+    setBusy(true);setProblem("");
+    try {
+      if (!await confirmDialog({title:"刪除整個週期方案",message:"方案會從清單移除並停止產生新期別；既有實際交易及結算紀錄會保留。",confirmLabel:"刪除方案",danger:true})) return;
+      await repository.deleteRecurringPlan(row);
+    } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除週期方案");}
+    finally {setBusy(false);}
+  }
+  async function deleteTransaction(row: FinanceRecord<"transaction">) {
+    if (busy) return;
+    setBusy(true);setProblem("");
+    try {
+      const message=row.payload.settlement
+        ? "刪除後會依實際交易重算帳戶餘額，並把這筆分配恢復為待結算。"
+        : "刪除後會依其餘交易重算帳戶餘額；已刪除的週期交易不會再次生成。";
+      if (!await confirmDialog({title:"刪除已入帳交易",message,confirmLabel:"刪除交易",danger:true})) return;
+      const series=row.payload.settlement
+        ? subscriptions.find(item=>row.payload.source.startsWith(item.id+"|settlement|"))
+        : undefined;
+      if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
+      else await repository.saveFinance(row,true);
+    } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除交易");}
+    finally {setBusy(false);}
+  }
+  const settlement = subscriptions.find(row => row.id === settlementId && !row.payload.deleted);
   const budgets = financeRows(records, "budget").filter(row => row.payload.month === month);
   const goals = financeRows(records, "goal");
   const overviewGoals = goals.filter(row => !row.payload.state || row.payload.state === "active");
@@ -347,9 +385,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         ? [] : [{ event, row }];
     }).sort((a, b) => a.event.date - b.event.date).slice(0, 6);
   }, [tab, records, today]);
-  const upcoming = subscriptions.filter(row => row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until)).sort((a,b) => a.payload.next.localeCompare(b.payload.next));
+  const upcoming = subscriptions.filter(row => !row.payload.deleted && row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until)).sort((a,b) => a.payload.next.localeCompare(b.payload.next));
   const withheld = new Set([...totals.missing, ...(isCurrentMonth || tab === "account" || tab === "debt" ? current.missing : [])]);
-  const periods = tab==="subscription" ? subscriptions.flatMap(row=>recurringPeriods(row,records,today)) : [];
+  const periods = tab==="subscription" ? subscriptions.filter(row=>!row.payload.deleted).flatMap(row=>recurringPeriods(row,records,today)) : [];
   const pendingPeriods=periods.filter(item=>item.pending).sort((a,b)=>a.date.localeCompare(b.date));
   const recurringHistory=periods.filter(item=>item.skipped || item.receipts.length).sort((a,b)=>b.date.localeCompare(a.date));
   const byCurrency = (values: {currency:string; amount:bigint}[]) => {
@@ -417,10 +455,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     return `${color} ${from}% ${to}%`;
   }).join(", ");
   const rowList = (items: FinanceRecord[], details: (item: FinanceRecord) => React.ReactNode, label: string) => items.length
-    ? <ul className="divide-y divide-[var(--color-border)]">{items.map(row => <li key={row.id}>
-      <button type="button" className="min-h-11 w-full break-words py-2 text-left" onClick={() => edit(row)}>
+    ? <ul className="divide-y divide-[var(--color-border)]">{items.map(row => <li key={row.id} className="flex min-w-0 items-center gap-2">
+      <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => edit(row)}>
         <strong>{text(row)}</strong><div className="text-sm opacity-80">{details(row)}</div>
-      </button></li>)}</ul> : empty(label);
+      </button>
+      {row.kind==="transaction" && <button type="button" className={control+" shrink-0"} disabled={busy}
+        aria-label={"刪除交易 "+text(row)} onClick={()=>void deleteTransaction(row)}>刪除</button>}
+    </li>)}</ul> : empty(label);
   const budgetCards = budgets.length ? <div className="divide-y divide-[var(--color-border)]">{budgets.map(row => {
     const p = row.payload, spent = p.category ? totals.categories.get(p.category) ?? BigInt(0) : totals.expense;
     const max = convertFinance(BigInt(p.amount), p.currency, prefs,last);
@@ -770,6 +811,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </>}
       {subscriptions.filter(row=>row.id===recurringDetail).map(row=>{
         const {payload}=row, date=payload.participants?.length?today:payload.next, terms=recurringTerms(payload,date);
+        const deletableDate=payload.participants?.length?pendingSettlementDates(row,records,today)[0]:payload.state==="active"&&(!payload.until||payload.next<=payload.until)?payload.next:undefined;
         const advance=linkedAdvanceSummary(row,records,today);
         const summary=payload.participants?.length ? planSettlementSummary(row,records,today) : undefined;
         const next=payload.state==="active"?scheduledDates(payload,1,today)[0]:undefined;
@@ -789,6 +831,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
               <button type="button" className={control} disabled={busy} onClick={()=>void updatePlanStatus(row,"cancelled")}>終止方案</button>
             </>}
           </div>
+        </details>
+        <details><summary className="min-h-11 cursor-pointer">刪除週期款項</summary>
+          {deletableDate && <>
+            <button type="button" className={control} disabled={busy} onClick={()=>void deletePeriod(row,deletableDate,"period")}>刪除本期未付款款項 · {deletableDate}</button>
+            <button type="button" className={control} disabled={busy} onClick={()=>void deletePeriod(row,deletableDate,"through")}>刪除此期及未來款項</button>
+          </>}
+          <button type="button" className={control} disabled={busy} onClick={()=>void deletePlan(row)}>刪除整個週期方案</button>
         </details>
         {advance ? <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {([["實際淨流出",advance.netOutflow],["方案個人負擔",advance.personal],["已收返還款",advance.received],["待收款",advance.outstanding]] as const)
