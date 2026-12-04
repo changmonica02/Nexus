@@ -27,7 +27,7 @@ export default function HealthCatalog({settings,kind,save,busy}:{settings:Fields
   {kind==="physiology"&&physiologyPresets.filter(preset=>!options.some(item=>item.id===preset.id)).map(preset=>
    <button key={preset.id} type="button" className={control} disabled={busy} onClick={()=>open(preset)}>選用{preset.name}範本</button>)}
   <ul className="divide-y divide-[var(--color-border)]">{options.map((item,index)=><li key={item.id} className="flex flex-wrap items-center gap-2 py-1">
-   <span className="min-w-24 flex-1 break-words"><span aria-hidden style={{color:item.color}}>{item.icon}</span> {kind==="measurements"?measurementLabel(item):item.name}
+   <span className="min-w-24 flex-1 break-words"><span aria-hidden style={{color:item.color}}>●</span> {kind==="measurements"?measurementLabel(item):item.name}
    {item.archived?"（已封存）":item.disabled?"（停用）":""}</span>
    <button type="button" className={control} disabled={busy} onClick={()=>open(item)}>編輯</button>
    <button type="button" className={control} aria-label={"上移 "+item.name} disabled={busy||index===0} onClick={()=>{
@@ -47,7 +47,7 @@ export default function HealthCatalog({settings,kind,save,busy}:{settings:Fields
    }}>
    <fieldset className="grid gap-2" disabled={busy}>
     <label>名稱<input className={control} required maxLength={100} value={draft.name} onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
-    <CategoryAppearanceFields icon={draft.icon} color={draft.color} disabled={busy} onChange={patch=>setDraft({...draft,...patch})}/>
+    <CategoryAppearanceFields color={draft.color} disabled={busy} onChange={patch=>setDraft({...draft,...patch})}/>
     {kind==="measurements"&&<>
      <label>分類<select className={control} value={draft.category} onChange={event=>setDraft({...draft,category:event.target.value})}>{bodyGroups.map(group=><option key={group}>{group}</option>)}</select></label>
      <label>單位<input className={control} required maxLength={24} readOnly={Object.hasOwn(body,draft.id)||draft.id==="oxygen"} value={draft.unit} onChange={event=>setDraft({...draft,unit:event.target.value})}/></label>

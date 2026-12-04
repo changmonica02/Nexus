@@ -284,7 +284,7 @@ export default function LifeLists({ storage, startCreating = false, initialListI
             <div className={homeView==="cards"?"grid gap-2 sm:grid-cols-2 xl:grid-cols-3":"grid gap-2"}>
               {rows.map(l=><article key={l.id} className={"min-w-0 rounded-lg border border-[var(--color-border)] px-3 py-2 "+(coverClasses[l.configuration?.cover??""]??"")}>
                 <button className="min-h-11 w-full break-words text-left font-medium" onClick={()=>openList(l.id)}>
-                  {l.configuration?.icon&&<span aria-hidden="true" className="mr-2">{l.configuration.icon}</span>}{l.title}
+                  {l.title}
                 </button>
                 <p className="mb-2 break-words text-sm">{l.configuration?.description||""}{l.configuration?.description&&" · "}{data.life_items.filter(item=>item.list_id===l.id&&item.deleted_at===null).length} 個項目</p>
                 <div className="flex flex-wrap gap-1">
@@ -699,8 +699,6 @@ function LifeEditor({
             <label className="grid gap-1">到期前提醒天數<input className={input} type="number" min="0" max="365" value={row.configuration.expiryDays??7} onChange={event=>patch({configuration:{...row.configuration,expiryDays:event.target.value===""?undefined:Number(event.target.value)}})}/></label>
             <label className="grid gap-1">低庫存容器門檻<input className={input} type="number" min="0" max="1000000" value={row.configuration.lowStock??""} onChange={event=>patch({configuration:{...row.configuration,lowStock:event.target.value===""?undefined:Number(event.target.value)}})}/></label>
           </>}
-          <label className="grid gap-1">清單圖示<input className={input} maxLength={12} value={row.configuration?.icon??""}
-            onChange={event=>patch({configuration:{...row.configuration,icon:event.target.value}})}/></label>
           <label className="grid gap-1">清單封面<select className={input} value={row.configuration?.cover??""}
             onChange={event=>patch({configuration:{...row.configuration,cover:event.target.value||undefined}})}>
             <option value="">無封面</option><option value="sage">鼠尾草綠</option><option value="sand">沙色</option><option value="sky">天空藍</option><option value="plum">梅紫</option>

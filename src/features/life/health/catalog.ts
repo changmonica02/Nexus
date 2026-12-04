@@ -2,12 +2,12 @@ import { body, type Fields, type HealthRecord, str } from "./model";
 
 export type Catalog = "measurements" | "physiology" | "workouts" | "measurementTemplates" | "workoutTemplates";
 export type HealthOption = {
- id:string; name:string; icon:string; color:string; archived?:boolean; disabled?:boolean;
+ id:string; name:string; color:string; archived?:boolean; disabled?:boolean;
  category?:string; unit?:string; precision?:number; overview?:boolean; fields?:string[]; favorite?:boolean; movements?:string;
 };
 export const bodyGroups = ["基本身體資料","身體組成","身體尺寸","生命徵象","代謝指標","自訂指標"];
 const bodyGroupIndex = [0,0,1,1,2,3,3,3,3,4];
-const option = (id:string,name:string):HealthOption => ({id,name,icon:"●",color:"#059669"});
+const option = (id:string,name:string):HealthOption => ({id,name,color:"#059669"});
 const builtins:Record<Catalog,HealthOption[]> = {
  measurements:[
   ...Object.entries(body).map(([id,label],index)=>{
@@ -37,7 +37,7 @@ export function catalog(settings:Fields,key:Catalog):HealthOption[] {
  try{
   const parsed:unknown=JSON.parse(saved);
   if(!Array.isArray(parsed))return builtins[key];
-  const valid=parsed.filter((item):item is HealthOption=>!!item&&typeof item.id==="string"&&typeof item.name==="string"&&typeof item.icon==="string"&&
+  const valid=parsed.filter((item):item is HealthOption=>!!item&&typeof item.id==="string"&&typeof item.name==="string"&&
    typeof item.color==="string"&&/^#[a-f0-9]{6}$/i.test(item.color)&&
    (item.precision===undefined||Number.isInteger(item.precision)&&item.precision>=0&&item.precision<=6)&&
    (item.fields===undefined||Array.isArray(item.fields)&&item.fields.every((key:unknown)=>typeof key==="string"))&&

@@ -4,7 +4,7 @@ import ModalDialog from "../../../components/ModalDialog";
 import { control, surface } from "../dashboard/styles";
 import CategoryAppearanceFields from "../CategoryAppearanceFields";
 import type { LifeRepository } from "../LifeRepository";
-import { categoryColor, categoryIcons, categoryReferences } from "./categories";
+import { categoryColor, categoryReferences } from "./categories";
 import { financeRow, preferencesId, type FinanceCategory, type FinancePayloads, type FinanceRecord } from "./model";
 
 type CategoryType = FinanceCategory["type"];
@@ -52,7 +52,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">分類管理</h3>
       <button type="button" className={control} disabled={busy} onClick={() => open({
-        id: crypto.randomUUID(), type, name: "", icon: categoryIcons[0], color: categoryColor, archived: false,
+        id: crypto.randomUUID(), type, name: "", color: categoryColor, archived: false,
       })}>新增分類</button>
     </div>
     <div className="flex gap-2" role="group" aria-label="分類類型">
@@ -65,7 +65,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         const affected = references(category.id);
         return <li key={category.id} className="flex flex-wrap items-center gap-2 py-2">
           <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span aria-hidden="true" style={{ color: category.color }}>{category.icon}</span>
+            <span aria-hidden="true" style={{ color: category.color }}>●</span>
             <span className="break-all">{category.name}{category.archived && "（已封存）"}</span>
           </span>
           <button type="button" className={control} disabled={busy} onClick={() => open(category)}>編輯</button>
@@ -106,7 +106,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         <h4 className="font-semibold">編輯分類</h4>
         <label className="grid gap-1">名稱<input className={control} required maxLength={160} value={draft.name} disabled={busy}
           onChange={event => setDraft({ ...draft, name: event.target.value })}/></label>
-        <CategoryAppearanceFields icon={draft.icon} color={draft.color} disabled={busy} onChange={patch=>setDraft({ ...draft, ...patch })}/>
+        <CategoryAppearanceFields color={draft.color} disabled={busy} onChange={patch=>setDraft({ ...draft, ...patch })}/>
         {problem && <p role="alert">{problem}</p>}
         <div className="flex gap-2">
           <button className={control} disabled={busy}>儲存</button>

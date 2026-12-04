@@ -607,7 +607,7 @@ test("list configuration syncs and required fields protect new edits without rew
     await flushWorkspace(remote,a.getWorkspacePersistence(),owner);
     await pullWorkspace(remote,b.getWorkspacePersistence(),owner);
     const target=await b.getLifeRepository().read();
-    assert.deepEqual(target.life_lists[0].configuration,row.configuration);
+    assert.deepEqual(target.life_lists[0].configuration,{cover:row.configuration.cover,statistics:row.configuration.statistics});
     assert.equal(target.life_items[0].values.name,"已填");
   } finally {
     await a.close();await b.close();await pg.close();

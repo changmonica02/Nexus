@@ -10,7 +10,7 @@ import { scheduleOccurrence, yearlyMilestoneRule } from "./scheduleRecurrence";
 import type { ScheduleEvent } from "./syncRecords";
 
 type Milestone = NonNullable<ScheduleEvent["milestone"]>;
-const defaultDetails: Milestone = { yearly: false, mode: "remaining", icon: "◆", style: "green", image: null };
+const defaultDetails: Milestone = { yearly: false, mode: "remaining", style: "green", image: null };
 const styles = { green: "bg-emerald-500/10", sand: "bg-amber-500/10", plain: "bg-[var(--color-panel-bg)]" };
 
 export function newMilestone(owner: string | null, anchor: Date): ScheduleEvent {
@@ -22,7 +22,7 @@ export function MilestoneRow({ event, anchor, open }: { event: ScheduleEvent; an
   return <button type="button" className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl p-3 text-left ${styles[details.style]}`} onClick={open}>
     {/* Images come from a validated local upload and have no remote URL. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {details.image ? <img alt="" src={details.image} className="size-12 shrink-0 rounded-lg object-cover"/> : <span aria-hidden="true">{details.icon}</span>}
+    {details.image ? <img alt="" src={details.image} className="size-12 shrink-0 rounded-lg object-cover"/> : <span aria-hidden="true">◆</span>}
     <span className="min-w-0 break-words"><strong>{event.title}</strong><span className="block text-sm opacity-75">{milestoneText(event, anchor)}</span></span>
   </button>;
 }
@@ -97,7 +97,6 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
         onChange={event => setDetails({ ...details, mode: event.target.value as Milestone["mode"] })}>
         <option value="remaining">倒數至下次日期</option><option value="elapsed">自上次日期累計</option>
       </select></label>
-      <label className="grid gap-1">圖示<input className={control} maxLength={8} value={details.icon} onChange={event => setDetails({ ...details, icon: event.target.value })}/></label>
       <label className="grid gap-1">卡片樣式<select className={control} value={details.style}
         onChange={event => setDetails({ ...details, style: event.target.value as Milestone["style"] })}>
         <option value="green">霧綠</option><option value="sand">暖沙</option><option value="plain">素面</option>

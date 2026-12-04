@@ -1,3 +1,4 @@
+import { withoutCustomIcons } from "../../features/life/withoutCustomIcons";
 import { stockHeads, stockId, validateStockTransition, type StockEvent, type StockPosition } from "../../features/life/inventory";
 import { validateTaskPlan, type TaskExecution } from "../../features/life/taskPlan";
 import type { HealthRecord } from "../../features/life/health/model";
@@ -154,7 +155,7 @@ export class WorkspacePersistence {
       }
       for (const change of work) {
         const { type, kind } = change;
-        const value = type==='pages'?withoutRetiredStudyItems(structuredClone(change.value)):structuredClone(change.value);
+        const value = type==='pages'?withoutRetiredStudyItems(structuredClone(change.value)):withoutCustomIcons(type, structuredClone(change.value));
         if ((value.workspace_owner_id ?? null) !== owner) throw new Error("Workspace ownership mismatch");
         const store = tx.objectStore(type);
         const old = await store.get(value.id) as WorkspaceRecord | undefined;
@@ -254,7 +255,7 @@ export class WorkspacePersistence {
           if (old?.deleted_at != null) throw new Error("Attachment is deleted");
           await tx.objectStore("binaries").put({ id: value.id, owner_id: owner, blob: change.blob, updated_at: Date.now() });
         } else {
-          const next = kind === "save" ? value : { ...old!, deleted_at: kind === "restore" ? null : Date.now(), updated_at: Date.now() };
+          const next = kind === "save" ? value : withoutCustomIcons(type, { ...old!, deleted_at: kind === "restore" ? null : Date.now(), updated_at: Date.now() });
           if (LIFE_STORES.includes(type as LifeStore) || LIFE_SYNC_STORES.includes(type as LifeSyncStore)) (next as LifeRecord).revision=revision+1;
           await store.put(next);
         }
@@ -360,7 +361,7 @@ export class WorkspacePersistence {
           if (result.entity_type === "attachments") await tx.objectStore("binaries").delete(result.entity_id);
         } else if (result.row && (!related.length || result.deleted_at != null)) {
           const { owner_id: _owner, ...row } = result.row;
-          await store.put({ ...(result.entity_type==='pages'?withoutRetiredStudyItems(row):row), workspace_owner_id: owner });
+          await store.put({ ...(result.entity_type==='pages'?withoutRetiredStudyItems(row):withoutCustomIcons(result.entity_type,row)), workspace_owner_id: owner });
         }
       }
       await tx.done;

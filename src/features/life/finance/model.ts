@@ -9,7 +9,7 @@ export const optionalFinanceSections = { budget:"預算", subscription:"週期�
 export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
 export const defaultCategories = ["餐飲", "交通", "居住", "日用品", "娛樂", "訂閱", "醫療", "學習", "薪資", "其他"];
 export type FinanceCategory = {
-  id: string; name: string; type: "income" | "expense"; icon: string; color: string; archived: boolean;
+  id: string; name: string; type: "income" | "expense"; color: string; archived: boolean;
 };
 export const overviewSections = {
   net: "目前資產", cashFlow: "月份收支", recent: "近期交易", budget: "預算進度",
@@ -25,18 +25,18 @@ export type RecurringTerms = Common & {
   type?: "expense" | "income" | "transfer"; target?: string; targetAmount?: string;
 };
 export type FinancePayloads = {
-  account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; icon: string; color: string; archived: boolean; opened?: string;
+  account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; color: string; archived: boolean; opened?: string;
     limit: string; statementDay: number; paymentDay: number; due: string };
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
     targetAmount: string; interest?: string; category: string; attachment: string; source: string; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & { month: string; category: string; amount: string; currency: string };
-  subscription: RecurringTerms & { cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
+  subscription: RecurringTerms & { scenario?: "subscription"|"expense"|"shared"|"income"; cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
     anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
-    trial: string; url: string; icon: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
+    trial: string; url: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
-  goal: Common & { currency: string; amount: string; due: string; icon: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
+  goal: Common & { currency: string; amount: string; due: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
   instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string> };
   trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; amount?: string; price?: string; fee?: string; account?: string };
@@ -105,7 +105,7 @@ export function validateFinance(row: FinanceRecord) {
           && row.payload.categorySettings.every(category => category && typeof category.id === "string" && !!category.id
             && typeof category.name === "string" && !!category.name.trim() && category.name.length <= 160
             && (category.type === "income" || category.type === "expense") && typeof category.archived === "boolean"
-            && typeof category.icon === "string" && category.icon.length <= 24 && /^#[0-9a-f]{6}$/i.test(category.color)))
+            && /^#[0-9a-f]{6}$/i.test(category.color)))
         && (row.payload.overview === undefined || Array.isArray(row.payload.overview)
           && new Set(row.payload.overview.map(section => section?.id)).size === row.payload.overview.length
           && row.payload.overview.every(section => section && Object.hasOwn(overviewSections, section.id) && typeof section.hidden === "boolean"))

@@ -212,7 +212,7 @@ Page 是共用容器；編輯結構以 `content_json` 及領域資料為準，`c
 
 `WorkspacePersistence.mutate` 在原交易內校驗帳號、版本、欄位保值、分類與附件引用，並追加同一 outbox；本機 life revision 隨待傳操作前進。`apply_workspace_operations` 擴充三個實體，沿用 owner advisory lock、CAS 與 durable receipt，在整批提交前驗證分類循環、同帳號／同清單引用及附件。RLS 僅允許 owner SELECT，寫入只走驗權 RPC；life 不提供 hard purge，軟刪除保留重連保護。刪清單以單批軟刪項目、分類與清單，非空分類需先移走內容。
 
-清單設定另有可同步的共用檢視、圖示封面、統計設定、欄位轉換及關聯；裝置檢視偏好仍獨立保留。WorkspacePersistence 與 apply_workspace_operations 依生活實體驗證帳號、版本、關聯、唯一來源與交易回覆；正式 SQL 以 migrations 內契約為準。
+清單設定另有可同步的共用檢視、封面、統計設定、欄位轉換及關聯；裝置檢視偏好仍獨立保留。WorkspacePersistence 與 apply_workspace_operations 依生活實體驗證帳號、版本、關聯、唯一來源與交易回覆；正式 SQL 以 migrations 內契約為準。
 
 生活與字典發布相關 migration 檔案（按依賴及時間戳）：
 - 20261008_workspace_delete_protection.sql、20261103155520_life_custom_lists.sql。
@@ -514,3 +514,5 @@ Android 語音恢復（Issue #195）（2026-11-16，已實作；自動化驗證�
 - `globalMapWorker` 的 `preview` 分支僅呼叫 `createNaturalLand` 與海陸繪圖，不呼叫 `createNaturalPlanet`、地質、氣候、Pack 或水文；回傳 `project:null` 並保留既有 `generate` 回傳完整快照的協定。
 - 按生成時才送出 `generate`，並將完整 `GlobalMapProject` 交由 `WorldMapRepository.createSpace` 儲存；完成後 `WorldMapManager` 更新選取地圖並設定編輯模式。資料層仍保留刪除標記供舊版相容及同步使用，不實作地圖歷史備份介面。
 
+
+生活資料在工作區儲存、遠端合併、備份還原及既有快取讀取時忽略已退場的自訂圖示。既有同步作業的原始內容需保留，避免變更伺服器去重使用的指紋。資料庫 migration 僅清除已確認的系統預設圖示，並在舊版寫入時忽略同一組預設值。

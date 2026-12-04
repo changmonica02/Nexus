@@ -23,7 +23,7 @@ export default function PhysiologyView({rows,settings,day,today,open,finish,mana
  const days=dayDistance(month,civilAdvance(month,"month",1));
  const offset=new Date(month+"T00:00:00Z").getUTCDay();
  const render=(row:HealthRecord)=><button type="button" className={control+" text-left"} onClick={()=>open(row)}>
-  <span style={{color:category(row)?.color}} aria-hidden>{category(row)?.icon??"●"}</span> {name(row)} · {str(row,"date")}
+  <span style={{color:category(row)?.color}} aria-hidden>●</span> {name(row)} · {str(row,"date")}
   {row.data.until?" 至 "+str(row,"until"):row.data.recordMode==="ongoing"?" 起，持續中":""}
  </button>;
  const completed=matching.filter(row=>row.data.recordMode==="single"||row.data.until);
