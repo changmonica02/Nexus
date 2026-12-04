@@ -1,3 +1,5 @@
+import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
+import { readWorkspaceDraft, stashWorkspaceDraft } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import type { OptionalFinanceSection } from "../finance/model";
 import { financeCardSection, isFinanceCard } from "../finance/cardCatalog";
@@ -7,9 +9,10 @@ import type { LifeList } from "../lists";
 
 import { control, surface } from "./styles";
 
-export default function DashboardEditor({ config, activeId, lists, eventSources, financeSections, hasLists, busy, onSave, onCancel }: {
+export default function DashboardEditor({ config, activeId, draftKey, lists, eventSources, financeSections, hasLists, busy, onSave, onCancel }: {
   config: LifeDashboardConfig;
   activeId: string;
+  draftKey?: string;
   lists: LifeList[];
   eventSources: Record<"schedule" | "milestones" | "habits", { id: string; title: string }[]>;
   hasLists: boolean;
@@ -18,15 +21,20 @@ export default function DashboardEditor({ config, activeId, lists, eventSources,
   onSave: (config: LifeDashboardConfig, activeId: string) => void;
   onCancel: () => void;
 }) {
-  const [draft, setDraft] = useState(config);
-  const [id, setId] = useState(activeId);
+  const [temporary] = useState(() => readWorkspaceDraft<{
+    draft: LifeDashboardConfig; id: string; template: "daily" | "study" | "empty"; type: CardType;
+  }>(draftKey));
+  const [draft, setDraft] = useState(temporary?.draft ?? config);
+  const [id, setId] = useState(temporary?.id ?? activeId);
   const [dragId, setDragId] = useState<string>();
-  const [template, setTemplate] = useState<"daily" | "study" | "empty">("daily");
+  const [template, setTemplate] = useState<"daily" | "study" | "empty">(temporary?.template ?? "daily");
   const board = draft.boards.find(board => board.id === id) ?? draft.boards[0];
   const offered = (Object.keys(cardRegistry) as CardType[]).filter(type => type!=="timer" &&
     (!isFinanceCard(type)||!financeSections.some(section=>section===financeCardSection[type])) && (!["lists", "schedule", "milestones", "habits"].includes(type) || hasLists) && !draft.hiddenModules.includes(cardRegistry[type].module));
-  const [type, setType] = useState<CardType>("calendar");
+  const [type, setType] = useState<CardType>(temporary?.type ?? "calendar");
   const newType = offered.includes(type) ? type : offered[0];
+  const dirty = JSON.stringify(draft) !== JSON.stringify(config);
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey, { draft, id, template, type }) : undefined);
   const update = (patch: Partial<typeof board>) => setDraft(current => ({
     ...current, boards: current.boards.map(item => item.id === board.id ? { ...item, ...patch } : item),
   }));

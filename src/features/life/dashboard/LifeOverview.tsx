@@ -20,7 +20,7 @@ import { scheduleLabel } from "../SchedulePanel";
 import { habitPeriodLabel, habitQuantity, habitStats } from "../habits";
 import type { Habit, ScheduleEvent } from "../syncRecords";
 import type { Page } from "../../../lib/types";
-import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
+import { discardWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { emptyLife } from "../lists";
 import { cardRegistry, dateMatches, lifeModules, periods, selectTasks, type LifeDashboardConfig, type LifeModule } from "./model";
 import { control, surface } from "./styles";
@@ -31,8 +31,9 @@ const iconByModule = { finance: Wallet, health: HeartPulse, calendar: CalendarDa
 const cardWidths = { small: "", medium: "@3xl/life:col-span-2", large: "col-span-full" };
 const itemLimits = { small: 2, medium: 5, large: 10 };
 
-export default function LifeOverview({ dashboard, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openRecurring, openTask, toggleTask }: {
+export default function LifeOverview({ dashboard, owner, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openRecurring, openTask, toggleTask }: {
   dashboard: ReturnType<typeof useLifeDashboard>;
+  owner: string | null;
   todos: Page[];
   anchor: Date;
   today: Date;
@@ -65,7 +66,7 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
   const [saveError, setSaveError] = useState("");
   const [life, setLife] = useState(emptyLife);
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "error">("loading");
-  useUnsavedDraft(editing, saving);
+  const draftKey = baseline ? workspaceKey(owner, "life.dashboard", baseline) : undefined;
 
   const board = config.boards.find(board => board.id === selectedId) ?? config.boards.find(board => board.id === config.defaultId) ?? config.boards[0];
   const financeSections = financeRows(finances,"preferences")[0]?.payload.hiddenSections ?? [];
@@ -123,13 +124,13 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
         }}>{local ? "採用本機設定" : "採用雲端設定"}</button>)}</div>
     </div>}
     {editing && <Suspense fallback={<p role="status">正在載入編輯器…</p>}>
-      <DashboardEditor config={baseline} activeId={board.id} lists={lists} hasLists={!!repository} busy={saving}
+      <DashboardEditor draftKey={draftKey} config={baseline} activeId={board.id} lists={lists} hasLists={!!repository} busy={saving}
         financeSections={financeSections}
         eventSources={{
           schedule: [...new Set(events.map(event => event.category).filter(Boolean))].sort().map(title => ({ id: title, title })),
           milestones, habits,
         }}
-        onCancel={() => { setBaseline(undefined); setSaveError(""); heading.current?.scrollIntoView({ block: "start" }); }}
+        onCancel={() => { discardWorkspaceDraft(draftKey); setBaseline(undefined); setSaveError(""); heading.current?.scrollIntoView({ block: "start" }); }}
         onSave={async (next, activeId) => {
           if (saveInProgress.current) return;
           saveInProgress.current = true;
@@ -137,6 +138,7 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
           setSaveError("");
           try {
             if (baseline) await dashboard.save(next, baseline);
+            discardWorkspaceDraft(draftKey);
             onSelectBoard(activeId);
             setBaseline(undefined);
             heading.current?.scrollIntoView({ block: "start" });
