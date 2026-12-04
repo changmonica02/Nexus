@@ -1,3 +1,4 @@
+import { useLifeViewPreference } from "../useLifeViewPreference";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { useEffect, useRef, useState } from "react";
 import { Activity, CalendarDays, ChevronLeft, ChevronRight, Droplets, Moon, Pencil, Plus, Scale, Settings, Utensils } from "lucide-react";
@@ -308,19 +309,19 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
  const [tab,setTab]=useState<HealthSection|"privacy">(()=>focusGroup==="goal"?"privacy":focusGroup==="medication"?"medication":
   focusGroup==="cycle"||focusGroup==="body"?"body":focusGroup==="exercise"||focusGroup==="sleep"?"activity":
   focusGroup==="diet"||focused==="new-water"?"diet":healthTabFromUrl()??"overview");
- const [day,setDay]=useState(initial),[period,setPeriod]=useState(7),[measurementPeriod,setMeasurementPeriod]=useState(30),[query,setQuery]=useState("");
+ const [day,setDay]=useState(initial),[period,setPeriod]=useState(7),[measurementPeriod,setMeasurementPeriod]=useState(30),[query,setQuery]=useLifeViewPreference(owner, "health.query", "");
  const [custom,setCustom]=useState({from:"",to:""});
  const [analysisDay,setAnalysisDay]=useState(initial);
  const [activityPeriod,setActivityPeriod]=useState(1);
  const [settingsReturn,setSettingsReturn]=useState<HealthSection>("overview");
  const [settingsView,setSettingsView]=useState(()=>focusGroup==="goal"||typeof window!=="undefined"&&["goal","goals"].includes(new URLSearchParams(window.location.search).get("health")??"")?"goal":"privacy");
  const [requestedBodyView,setBodyView]=useState<"metrics"|"history"|"physiology">(()=>focusGroup==="cycle"||typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("health")==="cycle"?"physiology":"metrics");
- const [measurementFilter,setMeasurementFilter]=useState("");
+ const [measurementFilter,setMeasurementFilter]=useLifeViewPreference(owner, "health.measurementFilter", "");
  const [editorOptions,setEditorOptions]=useState<EditorOptions|undefined>(()=>focusRow?.kind==="medication"&&!plannedTime?{readOnly:true}:undefined);
  const [historyLimit,setHistoryLimit]=useState(30);
  const [foodView,setFoodView]=useState("all");
  const [mealHistory,setMealHistory]=useState(false);
- const [analysisView,setAnalysisView]=useState("body");
+ const [analysisView,setAnalysisView]=useLifeViewPreference(owner, "health.analysisView", "body");
  const [comparisonMetric,setComparisonMetric]=useState("");
  const [waterManage,setWaterManage]=useState(false);
  const [shortcut,setShortcut]=useState<number>();
@@ -357,7 +358,7 @@ export default function HealthWorkspace({rows,owner,day:initial,taskOpen,tasks,h
   const key=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("health"):null;
   return key==="sleep"||key==="exercise"?key:"all";
  });
- const [careView,setCareView]=useState<"today"|"plans"|"history">("today");
+ const [careView,setCareView]=useLifeViewPreference<"today"|"plans"|"history">(owner, "health.careView", "today");
  const pref=rows.find(row=>row.kind==="privacy");
  const privacy=pref?.data??{},enabled=(group:Group)=>allowed(privacy,group);
  const safe=rows.filter(row=>row.kind!=="privacy"&&enabled(kindGroup[row.kind])&&(row.kind!=="goal"||enabled(metricGroup(str(row,"metric")))));
