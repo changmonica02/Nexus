@@ -11,8 +11,8 @@ export default function TaskLinkFields({action,change,sources}:{action?:TaskActi
  const choices=(label:string,key:keyof TaskAction,values:[string,string][])=>action&&<OutlinedField className="grid gap-1" label={label}><select className={control}
   value={action[key]??""} onChange={event=>set(key,event.target.value)}><option value="">未選擇</option>
   {values.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></OutlinedField>;
- const input=(label:string,key:keyof TaskAction,numeric=false)=>action&&<label className="grid gap-1">{label}<input className={control}
-  type={numeric?"number":"text"} min={numeric?"0.01":undefined} step={numeric?"any":undefined} value={action[key]??""} onChange={event=>set(key,event.target.value)}/></label>;
+ const input=(label:string,key:keyof TaskAction,numeric=false)=>action&&<OutlinedField className="grid gap-1" label={<>{label}</>}><input className={control}
+  type={numeric?"number":"text"} min={numeric?"0.01":undefined} step={numeric?"any":undefined} value={action[key]??""} onChange={event=>set(key,event.target.value)}/></OutlinedField>;
  const accounts=financeRows(rows,"account").filter(row=>!row.payload.archived).map(({id,payload}):[string,string]=>[id,payload.title+"（"+payload.currency+"）"]);
  return <fieldset className="grid gap-2 rounded-lg border border-[var(--color-border)] p-2"><legend>連動操作</legend>
   <OutlinedField className="grid gap-1" label={"連動模組"}><select value={action?finance?"finance":"health":""} className={control} onChange={event=>change(event.target.value?
