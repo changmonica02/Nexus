@@ -124,7 +124,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await enter("新增週期交易",async dialog=>{
       await dialog.getByRole("button",{name:/個人訂閱/}).click();
       await fill(dialog,"名稱","閱讀服務");
-      await fill(dialog,"每期金額（TWD）","150");
+      await fill(dialog,"每次付款金額（TWD）","150");
       await dialog.getByText("其他設定",{exact:true}).click();
       await dialog.getByLabel("入帳帳戶",{exact:true}).selectOption({label:"日常帳戶 (TWD)"});
       await choose(dialog,"分類","訂閱");
@@ -134,7 +134,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const makeShared=async(dialog,name,shares,self,total)=>{
       await dialog.getByRole("button",{name:/共同分攤/}).click();
       await fill(dialog,"名稱",name);
-      await fill(dialog,"下次預定日期","2026-01-01");
+      await fill(dialog,"首次預定付款日期","2026-01-01");
       const amounts=dialog.getByLabel("每期負擔（TWD）",{exact:true});
       await amounts.first().fill(self);
       for(const [index,[person,amount]] of shares.entries()){
