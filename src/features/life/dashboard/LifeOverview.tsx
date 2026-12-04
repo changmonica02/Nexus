@@ -69,7 +69,7 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
 
   const board = config.boards.find(board => board.id === selectedId) ?? config.boards.find(board => board.id === config.defaultId) ?? config.boards[0];
   const financeSections = financeRows(finances,"preferences")[0]?.payload.hiddenSections ?? [];
-  const shown = board.cards.filter(card => card.type !== "timer" && (card.type !== "health" || healthShared) && (!isFinanceCard(card.type) || !financeSections.some(section=>section===financeCardSection[card.type as keyof typeof financeCardSection])) && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
+  const shown = board.cards.filter(card => card.type !== "timer" && (card.type !== "health" || healthShared) && !isFinanceCard(card.type) && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
     && (!["lists", "schedule", "milestones", "habits"].includes(card.type) || repository) && (card.type !== "calendar" || !config.hiddenModules.includes("tasks") || events.length > 0 || milestones.length > 0));
   const needsLists = !!repository && (editing || shown.some(card => card.type === "lists"));
 
