@@ -58,3 +58,36 @@ test("dashboard persistence and backups isolate workspace owners and retain lega
     await storage.close();
   }
 });
+
+test("workspace recovery restores matching account and revision after a new document", () => {
+  const modulePath = require.resolve("../../src/features/life/workspaceSession.ts");
+  const storage = new Map();
+  const previous = global.window;
+  global.window = { sessionStorage: {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  } };
+  try {
+    let session = require(modulePath);
+    const alice = session.workspaceKey("alice", "calendar", "event-1", 2);
+    const bob = session.workspaceKey("bob", "calendar", "event-1", 2);
+    const newer = session.workspaceKey("alice", "calendar", "event-1", 3);
+    session.stashWorkspaceDraft(alice, { title: "未儲存" });
+    session.writeWorkspaceView(alice, { date: "2026-12-04", selected: "event-1" });
+    delete require.cache[modulePath];
+    session = require(modulePath);
+    assert.deepEqual(session.readWorkspaceDraft(alice), { title: "未儲存" });
+    assert.deepEqual(session.readWorkspaceView(alice, null), { date: "2026-12-04", selected: "event-1" });
+    assert.equal(session.readWorkspaceDraft(bob), undefined);
+    assert.equal(session.readWorkspaceDraft(newer), undefined);
+    assert.equal(session.readWorkspaceDraft(session.workspaceKey(null, "calendar")), undefined);
+    session.discardWorkspaceDraft(alice);
+    delete require.cache[modulePath];
+    assert.equal(require(modulePath).readWorkspaceDraft(alice), undefined);
+  } finally {
+    delete require.cache[modulePath];
+    if (previous === undefined) delete global.window;
+    else global.window = previous;
+  }
+});

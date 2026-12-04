@@ -73,8 +73,8 @@ const orderedOverview = (prefs: FinancePayloads["preferences"]) => [
   ...(Object.keys(overviewSections) as OverviewSection[]).filter(id => !prefs.overview?.some(section => section.id === id)).map(id => ({ id, hidden: false })),
 ];
 
-function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCurrencies }: {
-  prefs: FinancePayloads["preferences"]; row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository; hide: boolean; setHide: (hide: boolean) => void; usedCurrencies: string[];
+function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCurrencies, onClose }: {
+  prefs: FinancePayloads["preferences"]; row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository; hide: boolean; setHide: (hide: boolean) => void; usedCurrencies: string[]; onClose: () => void;
 }) {
   const key = workspaceKey(owner, "finance.preferences", row?.revision);
   const [temporary] = useState(() => readWorkspaceDraft<{
@@ -91,7 +91,9 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
   const [historyRate,setHistoryRate]=useState(temporary?.historyRate ?? "");
   const dirty = JSON.stringify(draft) !== JSON.stringify(prefs) || !!(extraCurrencies.length || historyDate || historyCurrency || historyRate);
   useUnsavedDraft(dirty, busy, undefined, key ? () => stashWorkspaceDraft(key, { draft, extraCurrencies, historyDate, historyCurrency, historyRate }) : undefined);
-  return <form className={surface + " space-y-4"} onSubmit={async event => {
+  return <FinancePanel variant="drawer" aria-label="財務偏好設定" busy={busy} onDismiss={()=>navigateDictionary(onClose)}>
+    <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">財務偏好設定</header>
+    <form className="flex min-h-0 flex-1 flex-col" onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
@@ -99,10 +101,11 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
       const payload = { ...draft, rates: Object.fromEntries(Object.entries(draft.rates).filter(([, rate]) => !!rate.trim())) };
       await repository.saveFinance(row ? { ...row, payload } : financeRow(owner, "preferences", payload, preferencesId(owner)));
       discardWorkspaceDraft(key);
-      setMessage("已儲存財務設定");
+      onClose();
     } catch (error) { setMessage(error instanceof Error ? error.message : "儲存失敗"); }
     finally { setBusy(false); }
   }}>
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
     <details className="space-y-2" open><summary className="font-semibold">顯示與隱私</summary>
     <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={hide}
       onChange={event => setHide(event.target.checked)}/>隱藏財務金額</label>
@@ -165,14 +168,16 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
       onChange={event => setDraft({ ...draft, showCalendarTransactions: event.target.checked })}/>在日曆顯示一般已入帳交易</label>
     </details>
     {message && <p role="status">{message}</p>}
-    <FinancePanelActions className="sticky bottom-0 z-10 bg-[var(--color-bg)] sm:static">
+    </div>
+    <FinancePanelActions>
+      <button type="button" className={control} disabled={busy} onClick={()=>navigateDictionary(onClose)}>返回</button>
       {dirty && <button type="button" className={control} disabled={busy} onClick={() => {
         discardWorkspaceDraft(key);
         setDraft(prefs); setExtraCurrencies([]); setHistoryDate(""); setHistoryCurrency(""); setHistoryRate(""); setMessage("");
       }}>捨棄修改</button>}
       <button className={control} disabled={busy}>儲存設定</button>
     </FinancePanelActions>
-  </form>;
+  </form></FinancePanel>;
 }
 
 export default function FinanceWorkspace({ records, repository, owner, anchor, upload, download, requested, focusId, focusDate, selectedMonth, onMonthChange, hideAmounts, onHideChange }: {
@@ -227,6 +232,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [analysisTo, setAnalysisTo] = useLifeViewPreference(owner, "finance.analysisTo", "");
   const [transactionPeriod, setTransactionPeriod] = useLifeViewPreference(owner, "finance.transactionPeriod", "current");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [dateOrder, setDateOrder] = useLifeViewPreference(owner, "finance.dateOrder", "new");
   const [amountOrder, setAmountOrder] = useLifeViewPreference(owner, "finance.amountOrder", "none");
   const [visibleDays, setVisibleDays] = useLifeViewPreference(owner, "finance.visibleDays", 30);
@@ -1021,7 +1027,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </>}
     {tab === "settings" && <>
       <CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>
-      <PreferenceEditor key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>
+      <button type="button" className={control} onClick={()=>setPreferencesOpen(true)}>財務偏好設定</button>
+      {preferencesOpen&&<PreferenceEditor onClose={()=>setPreferencesOpen(false)} key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>}
     </>}
     {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)}
       onDismiss={()=>setDetailOpen(false)}
