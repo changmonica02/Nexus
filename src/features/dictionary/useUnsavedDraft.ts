@@ -10,11 +10,11 @@ export function useUnsavedDraft(dirty:boolean,busy=false,save?:()=>Promise<boole
   const bypass=useRef(false),queued=useRef(false);
   useEffect(()=>{
     let active=true;let currentURL=window.location.href,currentState=window.history.state;
-    const ask=(leave:()=>void)=>{
+    const ask=(leave:()=>void,canKeepDraft=true)=>{
       if(state.current.busy||queued.current)return;
       queued.current=true;
       if(state.current.save){setPending(()=>leave);return;}
-      const stashDraft = state.current.stash;
+      const stashDraft = canKeepDraft ? state.current.stash : undefined;
       void confirmDialog({
         title:'離開編輯',
         message:stashDraft?'要暫存本次修改並離開嗎？重新整理後會清除暫存。':'有尚未儲存的修改，確定離開並捨棄修改？',
@@ -38,7 +38,7 @@ export function useUnsavedDraft(dirty:boolean,busy=false,save?:()=>Promise<boole
       if(bypass.current||(!state.current.dirty&&!state.current.busy)){currentURL=window.location.href;currentState=window.history.state;return;}
       const target=window.location.href;
       event.stopImmediatePropagation();window.history.pushState(currentState,'',currentURL);
-      ask(()=>window.location.assign(target));
+      ask(()=>window.location.assign(target),false);
     };
     const navigate=(event:Event)=>{if(bypass.current||(!state.current.dirty&&!state.current.busy))return;event.preventDefault();ask((event as CustomEvent<()=>void>).detail);};
     window.addEventListener('dictionary:navigate',navigate);
