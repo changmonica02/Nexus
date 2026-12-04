@@ -150,6 +150,7 @@ function NexusAppInner({
   const [isNavigationOpen, setIsNavigationOpen] = useState(false);
   const [noteSidebarOpen, setNoteSidebarOpen] = useState(true);
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
+  const [launcherFromTitle, setLauncherFromTitle] = useState(false);
   const launcherTrigger=useRef<HTMLButtonElement|null>(null);
   const [launcherBounds,setLauncherBounds]=useState<{left:number;top:number;right:number;bottom:number;width:number;height:number}|null>(null);
   useEffect(()=>{
@@ -1850,12 +1851,13 @@ function NexusAppInner({
 
   function openWorkspaceSwitcher(trigger: HTMLButtonElement) {
     launcherTrigger.current = trigger;
+    setLauncherFromTitle(trigger.hasAttribute("data-title-switch"));
     const { left, top, right, bottom, width, height } = trigger.getBoundingClientRect();
     setLauncherBounds({left, top, right, bottom, width, height});
     setIsAppLauncherOpen(true);
     setIsNavigationOpen(false);
   }
-  const switcherFromTitle = isAppLauncherOpen && launcherTrigger.current?.hasAttribute("data-title-switch");
+  const switcherFromTitle = isAppLauncherOpen && launcherFromTitle;
   const workspaceActions=(<div className="relative">
             <button type="button" onClick={event=>openWorkspaceSwitcher(event.currentTarget)} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen&&!switcherFromTitle?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
               <i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" />
@@ -1881,7 +1883,7 @@ function NexusAppInner({
           </div>);
   return (
 
-    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} activeSwitcher={isAppLauncherOpen ? launcherTrigger.current : null} open={()=>{if (isDockedNoteSidebar) toggleNoteSidebar(true); else setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
+    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{if (isDockedNoteSidebar) toggleNoteSidebar(true); else setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
     <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
