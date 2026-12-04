@@ -41,3 +41,15 @@ export function PageHeader({title,onBack,backHref,backLabel,actions,backDisabled
  const back=backLabel??t('ui.back');
  return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 py-1 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined}>{title}</h1><div className="flex shrink-0 items-center gap-1">{actions}{globalActions&&context.actions}</div></header>;
 }
+
+export function TitleSwitchButton({ children, label, expanded, onToggle, className = "" }: {
+  children: ReactNode; label: string; expanded: boolean; onToggle: () => void; className?: string;
+}) {
+  return (
+    <button type="button" className={"inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 hover:bg-zinc-500/10 focus-visible:outline-2 " + className}
+      aria-label={label} aria-expanded={expanded} onClick={onToggle}>
+      {children}
+      <span aria-hidden="true" className="shrink-0">▾</span>
+    </button>
+  );
+}
