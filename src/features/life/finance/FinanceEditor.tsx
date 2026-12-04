@@ -40,13 +40,13 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     (row.payload.participants?.length?"shared":row.payload.trial||row.payload.url?"subscription":row.payload.type??"expense")
     : preset?.scenario??preset?.type??"");
   const [draft, setDraft] = useState(() => {
-    if (row?.kind!=="subscription" || !occurrence || !row.payload.participants?.length) return baseline;
-    const terms=recurringTerms(row.payload,occurrence);
+    if (row?.kind!=="subscription" || !row.payload.participants?.length) return baseline;
+    const terms=recurringTerms(row.payload,occurrence??row.payload.next);
     const names=terms.participants??row.payload.participants;
     const format=(amount:bigint)=>decimalText(amount,currencyDigits(terms.currency));
     const split=terms.split;
     const shares=split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt)) : undefined;
-    return {...baseline,allocation:shares?"fixed":"individual",
+    return {...baseline,allocation:"fixed",
       ...(split && shares ? {sharedTotal:format(BigInt(split.total)),selfShare:format(shares[0])}:{}),
       ...Object.fromEntries(names.map((name,index)=>["member:"+name,format(shares?.[index+1]??BigInt(terms.memberAmounts?.[name]??terms.amount))]))};
   });
@@ -251,6 +251,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             }}><option value="day">每日</option><option value="week">每週</option><option value="month">每月</option>
               <option value="year">每年</option><option value="custom">自訂</option></select>
           </label>;
+          if (scenario==="shared" && item.key==="selfShare") return null;
+          if (scenario==="shared" && item.key==="sharedTotal") return null;
           if (item.key==="interval") return frequency==="custom" ? <div key={item.key} className="grid min-w-0 grid-cols-2 gap-2">
             <label className="grid min-w-0 gap-1">每隔<input className={control+" w-full"} type="number" min="1" max="3650" required
               value={draft.interval} onChange={event=>update(event.target.value)}/></label>
@@ -259,14 +261,19 @@ export default function FinanceEditor({ editor, records, base, categories, categ
               {draft.cycle==="quarter" && <option value="quarter">季</option>}<option value="year">年</option></select></label>
           </div> : null;
           if (item.key==="participants") return <div key={item.key} className="grid min-w-0 gap-2 sm:col-span-2">
-            {names.map((name,index)=><div key={index} className="flex flex-wrap items-end gap-2">
-              <label className="grid min-w-0 flex-1 gap-1">成員 {index+1}<input className={control+" w-full"} required maxLength={80} value={name}
+            {scenario==="shared" && <div className="flex min-w-0 items-end gap-2 rounded-lg border border-[var(--color-border)] p-2">
+              <span className="min-w-0 flex-1">本人 <span className="block text-xs opacity-70">固定成員</span></span>
+              <label className="grid min-w-0 flex-1 gap-1">每期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
+                value={draft.selfShare??""} onChange={event=>setDraft({...draft,selfShare:event.target.value})}/></label>
+            </div>}
+            {names.map((name,index)=><div key={index} className="flex min-w-0 items-end gap-2">
+              <label className="grid min-w-0 flex-1 gap-1">成員名稱<input className={control+" w-full"} required maxLength={80} value={name}
                 onChange={event=>updateMember(index,event.target.value)}/></label>
-              <label className="grid min-w-0 flex-1 gap-1">各期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
+              <label className="grid min-w-0 flex-1 gap-1">每期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
                 value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></label>
-              <button className={control} type="button" onClick={()=>updateMember(index,null)}>移除</button>
+              <button className={control} type="button" aria-label={"刪除成員 "+(name||index+1)} onClick={()=>updateMember(index,null)}>刪除</button>
             </div>)}
-            <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>新增成員</button>
+            <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>＋ 新增成員</button>
           </div>;
           if (quick && item.key === "category" && options?.length) return <fieldset key={item.key} className="grid gap-2 sm:col-span-2">
             <legend className="mb-1">分類</legend>
@@ -301,12 +308,16 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         {group.title==="基本資料" && !!datePreview.length && <p className="sm:col-span-2">接下來三期 {datePreview.join("、")}</p>}
         {group.title==="成員與分攤" && <>
           {sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
-          {draft.allocation==="fixed" && <p className="sm:col-span-2">{(()=>{
-            if (!draft.sharedTotal) return "請輸入每期方案總額";
+          {scenario==="shared" && <p className="sm:col-span-2" aria-live="polite">{(()=>{
             try {
-              const distributed=[draft.selfShare,...names.map(name=>draft["member:"+name.trim()])]
-                .reduce((sum,value)=>sum+(value?minorUnits(value,draft.currency):BigInt(0)),BigInt(0));
-              return "尚未分配 "+money(minorUnits(draft.sharedTotal,draft.currency)-distributed,draft.currency);
+              const own=draft.selfShare?minorUnits(draft.selfShare,draft.currency):BigInt(0);
+              const others=names.map(name=>draft["member:"+name.trim()]?minorUnits(draft["member:"+name.trim()],draft.currency):BigInt(0));
+              const total=others.reduce((sum,value)=>sum+value,own);
+              const payable=draft.payer?own:BigInt(0);
+              const receivable=draft.payer?BigInt(0):total-own;
+              return "每期總金額 "+money(total,draft.currency)+" · 本人負擔 "+money(own,draft.currency)+(draft.payer
+                ? " · 本人應付 "+money(payable,draft.currency)
+                : " · 本人代墊應收 "+money(receivable,draft.currency));
             } catch {return "請確認金額格式";}
           })()}</p>}
         </>}
