@@ -276,7 +276,7 @@
 - 已提交：週期方案取消／期別跳過及實際交易、結算撤銷刪除流程；生活標題選單整體點擊區；全站原生欄位浮動標籤；今日、行事曆、財務、生活紀錄四入口與手機底部導覽；財務摘要、四項快捷入口及待處理直接付款／收款／結算；共同分攤固定自訂金額、逐列編輯、新增／刪除、金額推導、版本內穩定成員識別、方案複製及跨方案帶入名稱與同幣別最近金額；今日摘要與快速新增排序；V3 規格、架構、交接與 Draft PR Lint 工作流程更新。
 - 刪除問題根因檢視：原財務方案詳情缺少對應刪除入口；直接移除方案資料列會破壞有效結算關聯。方案保留資料列和歷史關聯，標記取消／刪除狀態停止後續投影；期別刪除使用既有跳過／終止條件防止重生；結算交易刪除先反向恢復分配，再移除實際交易以重算餘額。這是依前端、repository 與既有 SQL 關聯契約完成的程式檢視；尚未在真實帳號做端到端資料操作驗收。
 - 成員重用匯入既有方案中的名稱及同幣別最近金額，目標方案使用新的方案內穩定識別碼，未建立全域名冊。
-- GitHub Actions：最新程式與文件 head `d187181cc514934b10c74b61236b917c4b40d94d` 的 Draft PR fast checks run [47267949715](https://github.com/changmonica02/Nexus/actions/runs/47267949715) 成功，包含 `npm ci`、路由／測試清冊、受影響測試解析、TypeScript、ESLint、受影響非瀏覽器／瀏覽器測試及隔離正式建置 fixture。Ready-for-review full regression run 47267949732 因 PR 保持 Draft 而 skipped；未宣稱全庫回歸通過。
+- GitHub Actions：產品程式提交 `d187181cc514934b10c74b61236b917c4b40d94d` 的 Draft PR fast checks run [47267949715](https://github.com/changmonica02/Nexus/actions/runs/47267949715) 成功，包含 `npm ci`、路由／測試清冊、受影響測試解析、TypeScript、ESLint、受影響非瀏覽器／瀏覽器測試及隔離正式建置 fixture。該程式提交後續只有交接文件與 PR 說明更新。Ready-for-review full regression run 47267949732 因 PR 保持 Draft 而 skipped；未宣稱全庫回歸通過。
 - Vercel Preview：部署 `dpl_AJN1Ykb8iqkU13idXPRakX69SGAv` 對應上述 head，建立後狀態為 BUILDING，尚待確認完成。此前 `e33abad3871aa27a369302c41cee526a94f09878` Preview 已 READY。Preview 應用顯示「尚未連接雲端帳號服務」，不能進入登入後介面；沒有為此重新設定 Supabase。360／390／430 CSS px、鍵盤、互動及真實資料流程的人工驗收尚未完成。
 - 資料庫：本輪未修改或套用 migration，未操作 Supabase，未改 RLS 或外鍵。現有資料庫狀態不變。
 - 尚待驗收／補齊：可登入 Preview 的手機／平板／桌面互動；週期刪除與重新整理不重生、結算反向及歷史保護；共同分攤多期、部分／提前結算及歷史改名／退出；轉帳、多幣別、帳戶餘額、資料隔離；非原生自訂表單欄位的浮動標籤覆蓋。上述均不可因 CI 成功而視為已人工驗收。
