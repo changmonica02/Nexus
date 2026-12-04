@@ -1848,12 +1848,20 @@ function NexusAppInner({
       }} />;
   };
 
+  function openWorkspaceSwitcher(trigger: HTMLButtonElement) {
+    launcherTrigger.current = trigger;
+    const { left, top, right, bottom, width, height } = trigger.getBoundingClientRect();
+    setLauncherBounds({left, top, right, bottom, width, height});
+    setIsAppLauncherOpen(true);
+    setIsNavigationOpen(false);
+  }
+  const switcherFromTitle = isAppLauncherOpen && launcherTrigger.current?.hasAttribute("data-title-switch");
   const workspaceActions=(<div className="relative">
-            <button type="button" onClick={event=>{launcherTrigger.current=event.currentTarget;const {left,top,right,bottom,width,height}=event.currentTarget.getBoundingClientRect();setLauncherBounds({left,top,right,bottom,width,height});setIsAppLauncherOpen(true);setIsNavigationOpen(false);}} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
+            <button type="button" onClick={event=>openWorkspaceSwitcher(event.currentTarget)} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen&&!switcherFromTitle?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
               <i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" />
             </button>
             <FloatingPanel open={isAppLauncherOpen} onClose={()=>setIsAppLauncherOpen(false)} label={t('ui.overview')} corner>
-              {launcherBounds&&<button type="button" aria-label={t('ui.overview')} aria-expanded="true" onClick={()=>setIsAppLauncherOpen(false)} className="fixed grid grid-cols-2 gap-1 rounded-full p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]" style={{left:launcherBounds.left,top:launcherBounds.top,width:launcherBounds.width,height:launcherBounds.height}}><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/></button>}
+              {launcherBounds&&!switcherFromTitle&&<button type="button" aria-label={t('ui.overview')} aria-expanded="true" onClick={()=>setIsAppLauncherOpen(false)} className="fixed grid grid-cols-2 gap-1 rounded-full p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]" style={{left:launcherBounds.left,top:launcherBounds.top,width:launcherBounds.width,height:launcherBounds.height}}><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/></button>}
               <div className="fixed grid w-[min(320px,calc(100vw-24px))] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[var(--color-bg)] p-3" style={{right:Math.max(12,typeof window==='undefined'?12:window.innerWidth-(launcherBounds?.right??window.innerWidth)),top:(launcherBounds?.bottom??48)+8,maxHeight:'calc(100dvh - '+((launcherBounds?.bottom??48)+20)+'px)'}}>
                 {[
                   {id:'calendar',action:handleShowTodoList},
@@ -1873,7 +1881,7 @@ function NexusAppInner({
           </div>);
   return (
 
-    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} open={()=>{if (isDockedNoteSidebar) toggleNoteSidebar(true); else setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
+    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} activeSwitcher={isAppLauncherOpen ? launcherTrigger.current : null} open={()=>{if (isDockedNoteSidebar) toggleNoteSidebar(true); else setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
     <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
