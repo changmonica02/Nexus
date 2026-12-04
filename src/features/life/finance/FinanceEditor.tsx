@@ -107,7 +107,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const dirty = scope !== (occurrence ? "single" : "all") || JSON.stringify(initial) !== JSON.stringify(draft);
-  useUnsavedDraft(dirty, busy);
+  const stashDraft = draftKey && !saveLinked
+    ? () => temporaryDrafts.set(draftKey, { fields: draft, scenario, scope })
+    : undefined;
+  useUnsavedDraft(dirty, busy, undefined, stashDraft);
   const categoryType = draft.type === "income" ? "income" : "expense";
   const options = categorySettings?.filter(item => (!item.archived && item.type === categoryType) || item.id === draft.category);
   const preferred = new Map<string, number>();
@@ -398,8 +401,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     </form>
     <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
-      {dirty && draftKey && !saveLinked && <button type="button" className={control} disabled={busy} onClick={()=>{
-        temporaryDrafts.set(draftKey, { fields: draft, scenario, scope });
+      {dirty && stashDraft && <button type="button" className={control} disabled={busy} onClick={()=>{
+        stashDraft();
         close();
       }}>暫存並關閉</button>}
       {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy}>儲存</button>}
