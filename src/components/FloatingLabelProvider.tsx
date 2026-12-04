@@ -11,8 +11,11 @@ function enhanceLabels() {
     );
     if (fields.length !== 1 || !fields[0].matches(fieldSelector)) continue;
     const text = Array.from(label.childNodes)
-      .filter(node => node.nodeType === Node.TEXT_NODE)
-      .map(node => node.textContent?.trim() ?? "")
+      .map(node => node.nodeType === Node.TEXT_NODE
+        ? node.textContent?.trim() ?? ""
+        : node instanceof HTMLElement && node.tagName === "SPAN" && !node.querySelector(fieldSelector)
+          ? node.textContent?.trim() ?? ""
+          : "")
       .filter(Boolean)
       .join(" ");
     if (!text) continue;
