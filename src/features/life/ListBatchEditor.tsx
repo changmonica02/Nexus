@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField, OutlinedFieldGroup } from "../../components/OutlinedField";
 import { useState } from "react";
 import { editableBatchField, prepareBatch, type BatchMode } from "./batchFields";
 import type { LifeCategory, LifeItem, LifeList } from "./lists";
@@ -28,19 +29,19 @@ export default function ListBatchEditor({list, categories, selected, onSave, onC
     finally{setBusy(false);}
   }}>
     <span className="text-sm">已選 {selected.length} 項</span>
-    <select aria-label="批次欄位" className={control} value={key} onChange={e=>choose(e.target.value)}>
+    <OutlinedField label="批次欄位"><select  className={control} value={key} onChange={e=>choose(e.target.value)}>
       <option value="category">分類</option>{fields.map(row=><option key={row.id} value={"field:"+row.id}>{row.name}</option>)}
-    </select>
-    <select aria-label="批次操作" className={control} value={mode} onChange={e=>setMode(e.target.value as BatchMode)}>
+    </select></OutlinedField>
+    <OutlinedField label="批次操作"><select  className={control} value={mode} onChange={e=>setMode(e.target.value as BatchMode)}>
       <option value="keep">保留原值</option><option value="set">設定新值</option><option value="clear">清除欄位值</option>
       {field?.type==="multiselect"&&<><option value="add">增加選項</option><option value="remove">移除選項</option></>}
-    </select>
+    </select></OutlinedField>
     {mode!=="keep"&&mode!=="clear"&&(
-      field?.type==="multiselect"?<fieldset className="flex flex-wrap gap-2"><legend className="sr-only">選項</legend>{field.options?.map(option=><label key={option}><input type="checkbox" checked={options.includes(option)} onChange={e=>setOptions(e.target.checked?[...options,option]:options.filter(value=>value!==option))}/>{option}</label>)}</fieldset>
-      :key==="category"||field?.type==="select"||field?.type==="checkbox"?<select className={control} value={raw} aria-label="批次新值" onChange={e=>setRaw(e.target.value)}>
+      field?.type==="multiselect"?<OutlinedFieldGroup label="選項" className="flex flex-wrap gap-2">{field.options?.map(option=><label key={option}><input type="checkbox" checked={options.includes(option)} onChange={e=>setOptions(e.target.checked?[...options,option]:options.filter(value=>value!==option))}/>{option}</label>)}</OutlinedFieldGroup>
+      :key==="category"||field?.type==="select"||field?.type==="checkbox"?<OutlinedField label="批次新值"><select className={control} value={raw}  onChange={e=>setRaw(e.target.value)}>
         <option value="">請選擇</option>{key==="category"?categories.map(row=><option key={row.id} value={row.id}>{row.title}</option>):field?.type==="checkbox"?<><option value="true">已勾選</option><option value="false">未勾選</option></>:field?.options?.map(option=><option key={option}>{option}</option>)}
-      </select>:<><input aria-label="批次新值" className={control} type={field?.type==="date"?"date":field?.type==="time"?"time":field?.type==="url"?"url":"text"} value={raw} onChange={e=>setRaw(e.target.value)}/>
-      {field?.type==="money"&&<input aria-label="幣別" className={control+" w-20"} value={currency} maxLength={3} onChange={e=>setCurrency(e.target.value.toUpperCase())}/>}</>
+      </select></OutlinedField>:<><OutlinedField label="批次新值" className="min-w-0 flex-1"><input className={control} type={field?.type==="date"?"date":field?.type==="time"?"time":field?.type==="url"?"url":"text"} value={raw} onChange={e=>setRaw(e.target.value)}/></OutlinedField>
+      {field?.type==="money"&&<OutlinedField label="幣別" className="min-w-0 flex-1"><input className={control+" w-20"} value={currency} maxLength={3} onChange={e=>setCurrency(e.target.value.toUpperCase())}/></OutlinedField>}</>
     )}
     <button className={control} disabled={busy||!selected.length||mode==="keep"}>套用至 {selected.length} 項</button>
     <button type="button" className={control} disabled={busy} onClick={onCancel}>取消多選</button>
