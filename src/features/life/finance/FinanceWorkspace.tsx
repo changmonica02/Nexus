@@ -230,6 +230,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [settlementPeriod,setSettlementPeriod] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [detailId, setDetailId] = useLifeViewPreference(owner, "finance.selectedRecord", "");
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [assetQuery, setAssetQuery] = useLifeViewPreference(owner, "finance.assetQuery", "");
   const prefsRow = financeRows(records, "preferences")[0];
   const prefs = prefsRow?.payload ?? defaultPreferences;
   const convert = useMemo(() => financeConverter(prefs), [prefs]);
@@ -474,9 +477,20 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     const to=Number(cumulative*BigInt(10000)/spendingTotal)/100;
     return `${color} ${from}% ${to}%`;
   }).join(", ");
+  const matchesAssetQuery = (row: FinanceRecord) =>
+    text(row).toLocaleLowerCase().includes(assetQuery.trim().toLocaleLowerCase());
+  const selectedRecord = records.find(row => row.id === detailId && row.deleted_at == null);
+  const openRecord = (row: FinanceRecord) => {
+    setDetailId(row.id);
+    setDetailOpen(true);
+  };
+  const selectedPortfolio = totals.portfolios.find(item => item.instrument.id === detailId);
   const rowList = (items: FinanceRecord[], details: (item: FinanceRecord) => React.ReactNode, label: string) => items.length
     ? <ul className="divide-y divide-[var(--color-border)]">{items.map(row => <li key={row.id} className="flex min-w-0 items-center gap-2">
-      <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => edit(row)}>
+      <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => {
+        if (row.kind === "account" || row.kind === "asset") openRecord(row);
+        else edit(row);
+      }}>
         <strong>{text(row)}</strong><div className="text-sm opacity-80">{details(row)}</div>
       </button>
       {row.kind==="transaction" && <button type="button" className={control+" shrink-0"} disabled={busy}
@@ -485,7 +499,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const budgetCards = budgets.length ? <div className="divide-y divide-[var(--color-border)]">{budgets.map(row => {
     const p = row.payload, spent = p.category ? totals.categories.get(p.category) ?? BigInt(0) : totals.expense;
     const max = convertFinance(BigInt(p.amount), p.currency, prefs,last);
-    return <article className="space-y-1 py-2" key={row.id}><button type="button" className="min-h-11 font-semibold" onClick={() => edit(row)}>{p.title}</button>
+    return <article className="space-y-1 py-2" key={row.id}><button type="button" className="min-h-11 font-semibold" onClick={() => openRecord(row)}>{p.title}</button>
       <p>{p.category && categoryLabel(p.category) + " ・"}已用 {write(spent)} ・剩餘 {max === null ? "待設定匯率" : write(max - spent)}</p>
       {max !== null && <Progress value={spent} max={max} hidden={hide}/>}</article>;
   })}</div> : empty("本月預算");
@@ -552,6 +566,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {withheld.size > 0 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm" role="status">尚缺 {Array.from(withheld).join("、")} 匯率，合計暫未納入這些金額。</p>}
     {(tab === "overview" || tab === "instrument" || tab === "analysis") && totals.portfolios.some(item => item.market === null) && <p className="text-sm opacity-75">未填目前價格的持倉暫不納入淨資產。</p>}
     {problem && <p role="alert">{problem}</p>}
+    {(tab === "account" || tab === "debt" || tab === "instrument") && <OutlinedField label="搜尋資產或帳戶" className="max-w-sm">
+      <input type="search" placeholder=" " value={assetQuery} onChange={event=>setAssetQuery(event.target.value)}/>
+    </OutlinedField>}
     {tab === "overview" && (() => {
       const panels: Record<OverviewSection, React.ReactNode> = {
       net:
@@ -794,7 +811,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <dl className={surface+" grid grid-cols-3 divide-x divide-[var(--color-border)]"}>{([["總資產",current.assets],["總負債",current.debts],["淨資產",current.net]] as const).map(([label,value]) =>
         <div key={label} className="min-w-0 px-2 sm:px-4"><dt className="text-sm">{label}</dt><dd className="break-words font-semibold tabular-nums">{write(value)}</dd></div>)}</dl>
       {[tab === "debt"].map(debt => <section key={String(debt)} className={surface}><h3 className="font-semibold">{debt ? "負債帳戶" : "資金帳戶"}</h3>
-        {rowList(accounts.filter(row => isDebt(row.payload.type) === debt), row => {
+        {rowList(accounts.filter(row => isDebt(row.payload.type) === debt && matchesAssetQuery(row)), row => {
           if (row.kind !== "account") return null;
           const p = row.payload, value = current.balances.get(row.id) ?? BigInt(0);
           return <>{accountKinds[p.type]} ・{write(value,p.currency)}{p.archived ? " ・已封存" : ""}
@@ -956,7 +973,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         const type = "liability";
         const rows = latestAssetValues(records, today);
         return <section key={type} className={surface}><h3 className="font-semibold">其他負債</h3>
-          {rowList(rows, row => row.kind === "asset" ? write(BigInt(row.payload.amount), row.payload.currency) + " ・" + row.payload.date : null,
+          {rowList(rows.filter(matchesAssetQuery), row => row.kind === "asset" ? write(BigInt(row.payload.amount), row.payload.currency) + " ・" + row.payload.date : null,
             "其他負債")}
           {rows.map(row => <button key={row.id} type="button" className={control} onClick={() =>
             setEditor({kind:"asset",preset:{series:row.payload.series||row.id,title:row.payload.title,type:row.payload.type,currency:row.payload.currency,due:row.payload.due}})}>
@@ -971,10 +988,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {settlement && <SettlementDialog row={settlement} records={records} repository={repository} hide={hide} initialPeriod={settlementPeriod || undefined} close={() => {setSettlementId("");setSettlementPeriod("");}}/>}
     {tab === "goal" && goalCards}
     {tab === "instrument" && <>
-      {totals.portfolios.length ? <div className="grid gap-3 sm:grid-cols-2">{totals.portfolios.map(item=>{
+      {totals.portfolios.length ? <div className="grid gap-3 sm:grid-cols-2">{totals.portfolios.filter(item=>matchesAssetQuery(item.instrument)).map(item=>{
         const p=item.instrument.payload, profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;
         return <article className={surface} key={item.instrument.id}>
-          <button type="button" className="min-h-11 font-semibold" onClick={()=>edit(item.instrument)}>{p.title}</button>
+          <button type="button" className="min-h-11 font-semibold" onClick={()=>openRecord(item.instrument)}>{p.title}</button>
           <p>持有 {displayDecimal(item.quantity, 6)} ・購入成本 {write(item.cost,p.currency)}</p>
           <p>目前市值 {item.market===null?"待填價格":write(item.market,p.currency)}</p>
           <p>已實現損益 {write(item.realized,p.currency)} ・未實現損益 {item.unrealized===null?"待估值":write(item.unrealized,p.currency)}</p>
@@ -988,6 +1005,35 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>
       <PreferenceEditor key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>
     </>}
+    {detailOpen && selectedRecord && !editor && <ModalDialog aria-label={text(selectedRecord)}
+      onDismiss={()=>setDetailOpen(false)}
+      className="life-finance-editor open:flex open:flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40 sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-lg">
+      <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <h2 className="break-words text-xl font-semibold">{text(selectedRecord)}</h2>
+      </header>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        {selectedRecord.kind === "account" && <>
+          <p>{accountKinds[selectedRecord.payload.type]} · {selectedRecord.payload.currency}</p>
+          <p>目前餘額 {write(current.balances.get(selectedRecord.id) ?? BigInt(0), selectedRecord.payload.currency)}</p>
+          {selectedRecord.payload.archived && <p>已封存</p>}
+        </>}
+        {selectedRecord.kind === "asset" && <p>估值 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)} · {selectedRecord.payload.date}</p>}
+        {selectedRecord.kind === "budget" && <>
+          <p>{selectedRecord.payload.month} · {selectedRecord.payload.category ? categoryLabel(selectedRecord.payload.category) : "整體預算"}</p>
+          <p>預算 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)}</p>
+          <p>已用 {write(selectedRecord.payload.category ? totals.categories.get(selectedRecord.payload.category) ?? BigInt(0) : totals.expense)}</p>
+        </>}
+        {selectedRecord.kind === "instrument" && selectedPortfolio && <>
+          <p>持有 {displayDecimal(selectedPortfolio.quantity, 6)}</p>
+          <p>購入成本 {write(selectedPortfolio.cost, selectedRecord.payload.currency)}</p>
+          <p>目前市值 {selectedPortfolio.market === null ? "待填價格" : write(selectedPortfolio.market, selectedRecord.payload.currency)}</p>
+        </>}
+      </div>
+      <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+        <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>
+        <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>
+      </footer>
+    </ModalDialog>}
     {editor && <FinanceEditor key={editor.row?.id??editor.kind} editor={editor} base={prefs.currency} categories={prefs.categories} categorySettings={categories}
       date={anchor} hideAmounts={hide} repository={repository} records={records} owner={owner} close={()=>setEditor(undefined)} upload={upload} download={download}/>}
 
