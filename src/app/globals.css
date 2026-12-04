@@ -710,3 +710,11 @@ label[data-nexus-floating-field]:has(> select)::before {
   font-size: .75rem;
   line-height: 1.2;
 }
+
+.nexus-outlined-field:has(> input:placeholder-shown):not(:focus-within) > .nexus-outlined-legend,
+.nexus-outlined-field:has(> textarea:placeholder-shown):not(:focus-within) > .nexus-outlined-legend {
+  inset-block-start: 1.5rem;
+  background: transparent;
+  font-size: .875rem;
+  opacity: .72;
+}
