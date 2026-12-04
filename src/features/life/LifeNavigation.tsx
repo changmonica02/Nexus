@@ -25,8 +25,8 @@ export default function LifeNavigation({ enabled, active, title, label, open }: 
     document.addEventListener("pointerdown",outside);
     return ()=>{document.removeEventListener("keydown",close);document.removeEventListener("pointerdown",outside);};
   },[expanded,header]);
-  const toggle=<button type="button" className="life-nav-toggle min-h-11 rounded-lg px-2 text-sm" aria-label="切換生活分頁"
-    aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><span aria-hidden="true">▾</span></button>;
+  const toggle=<button type="button" className="life-nav-toggle inline-flex min-h-11 min-w-0 max-w-[min(58vw,24rem)] items-center gap-2 rounded-lg px-1 text-sm" aria-label={`${title} ${label(active)}，切換生活分頁`}
+    aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><span className="shrink-0 border-l border-[var(--color-border)] pl-2 sm:pl-3">{title}</span><span className="min-w-0 truncate border-l border-[var(--color-border)] pl-2 sm:pl-3">{label(active)}</span><span aria-hidden="true" className="shrink-0">▾</span></button>;
   const choices=<div role="tablist" aria-label={title} className="life-nav-items" onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
