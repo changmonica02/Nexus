@@ -2,6 +2,10 @@
 
 > 本文件集中記錄 main 實際程式與產品規格的差距、開發分支進度、正式環境核對及後續驗收。產品目標見 SPEC 與各功能規格；現行技術契約見 ARCHITECTURE；已完成的歷史成果見 HISTORY。以下以 2026-11-28 的 main（含 #236）及最新規格為基準，較早交接中的分支／部署狀態不得覆蓋本節。
 
+## Life V3 發布準備（2026-12-05）
+
+[Draft PR #244](https://github.com/changmonica02/Nexus/pull/244) 保持草稿。應用程式驗收基準 `8ff977b0cb0fad2acfa261bff58abd45a6328280` 已通過快速檢查與完整回歸。Preview 建置成功。合併仍須完成登入後的裝置、草稿、帳號隔離與財務流程驗收，先確認 Preview 使用隔離資料庫及測試帳號。PR 相對於核對時的 main 無 migration 檔案差異，正式資料庫即時狀態未查詢。詳見 [最終人工驗收紀錄](生活V3重構規格.md#最終人工驗收紀錄2026-12-05)。
+
 ## Life V3 剩餘整合
 
 [Draft PR #244](https://github.com/changmonica02/Nexus/pull/244) 接續日曆焦點、分頁草稿、字典版本、地圖附件及財務偏好面板。日曆、財務與字典暫存按帳號和編輯目標隔離，地圖沿用附件版次及既有 IndexedDB 草稿。驗收狀態以 PR 最新提交的 Actions 與 Preview 紀錄為準。
