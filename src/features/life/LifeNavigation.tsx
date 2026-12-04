@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeModule } from "./dashboard/model";
 
-const entries = ["overview", "calendar", "health", "finance", "lists"] as const;
-const icons = { overview: LayoutDashboard, calendar: CalendarDays, health: HeartPulse, finance: Wallet, lists: ListTree };
+const entries = ["overview", "calendar", "finance", "records"] as const;
+const icons = { overview: LayoutDashboard, calendar: CalendarDays, finance: Wallet, records: ListTree };
 export default function LifeNavigation({ enabled, active, title, label, open }: {
-  enabled: LifeModule[]; active: LifeModule | "overview"; title: string;
-  label: (tab: LifeModule | "overview") => string; open: (tab: LifeModule | "overview") => void;
+  enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string;
+  label: (tab: LifeModule | "overview" | "records") => string; open: (tab: LifeModule | "overview" | "records") => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -36,8 +36,8 @@ export default function LifeNavigation({ enabled, active, title, label, open }: 
       const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1) : tabs[(index + (event.key === "ArrowUp" ? -1 : 1) + tabs.length) % tabs.length];
       next?.focus(); next?.click();
     }}>
-      {entries.filter(item => item === "overview" || enabled.includes(item) || item === "calendar" && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id))).map(item => {
-        const Icon = icons[item], name = item === "lists" ? "我的清單" : label(item);
+      {entries.filter(item => item === "overview" || item === "records" || enabled.includes(item) || item === "calendar" && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id))).map(item => {
+        const Icon = icons[item], name = item === "overview" ? "今日" : item === "calendar" ? "行事曆" : item === "finance" ? "財務" : "生活紀錄";
         return <button key={item} type="button" role="tab" title={name} aria-label={name} aria-controls="life-content" aria-selected={active === item}
           className={"flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-zinc-500/10 " + (active === item ? "bg-zinc-500/15 font-semibold" : "")}
           onClick={() => { open(item); setExpanded(false); }}><Icon size={18} className="shrink-0" aria-hidden="true"/><span className="life-nav-label">{name}</span></button>;
