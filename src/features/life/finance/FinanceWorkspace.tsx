@@ -282,7 +282,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         : "刪除後會依其餘交易重算帳戶餘額；已刪除的週期交易不會再次生成。";
       if (!await confirmDialog({title:"刪除已入帳交易",message,confirmLabel:"刪除交易",danger:true})) return;
       const series=row.payload.settlement
-        ? subscriptions.find(item=>row.payload.source.startsWith(item.id+"|settlement|"))
+        ? financeRows(records, "subscription").find(item=>row.payload.source.startsWith(item.id+"|settlement|"))
         : undefined;
       if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
       else await repository.saveFinance(row,true);
@@ -850,7 +850,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <p>年度預估 {write(estimateRecurring(payload,date,!payload.participants?.length && terms.type==="income"?"income":"expense",true),terms.currency)}</p>
         {terms.split && <p>每期本人負擔 {write(personalShare(payload,date) ?? BigInt(0),terms.currency)}</p>}
         {next && <p>下一個預定日期 {next}</p>}
-        <details><summary className="min-h-11 cursor-pointer">方案設定</summary>
+        <details><summary className="min-h-11 cursor-pointer">更多操作</summary>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={control} onClick={()=>edit(row)}>編輯方案</button>
             <button type="button" className={control} onClick={()=>{
@@ -867,13 +867,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
               <button type="button" className={control} disabled={busy} onClick={()=>void updatePlanStatus(row,"cancelled")}>終止方案</button>
             </>}
           </div>
-        </details>
-        <details><summary className="min-h-11 cursor-pointer">刪除週期款項</summary>
+          <div className="mt-2 flex flex-wrap gap-2">
           {deletableDate && <>
             <button type="button" className={control} disabled={busy} onClick={()=>void deletePeriod(row,deletableDate,"period")}>刪除本期未付款款項 · {deletableDate}</button>
             <button type="button" className={control} disabled={busy} onClick={()=>void deletePeriod(row,deletableDate,"through")}>刪除此期及未來款項</button>
           </>}
           <button type="button" className={control} disabled={busy} onClick={()=>void deletePlan(row)}>刪除整個週期方案</button>
+          </div>
         </details>
         {advance ? <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {([["實際淨流出",advance.netOutflow],["方案個人負擔",advance.personal],["已收返還款",advance.received],["待收款",advance.outstanding]] as const)
