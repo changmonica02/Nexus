@@ -76,8 +76,17 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await report.getByRole('button',{name:'編輯',exact:true}).click();
     const taskEditor=page.getByRole('dialog',{name:'編輯任務'});
     await taskEditor.getByLabel('名稱',{exact:true}).fill('當日報告修訂');
+    const originalURL = page.url();
+    await page.evaluate(() => history.pushState(history.state, '', '?draft-recovery-test=1'));
+    await page.goBack();
+    assert.equal(page.url(), originalURL);
+    assert.equal(await taskEditor.getByLabel('名稱',{exact:true}).inputValue(), '當日報告修訂');
+    const recoveryKeys = await page.evaluate(() => Object.keys(sessionStorage).filter(key =>
+      key.startsWith('nexus.workspace.v1.draft.') && key.includes('"life.task"')));
+    assert.ok(recoveryKeys.some(key => key.includes('"life-browser-a"')));
     await taskEditor.getByRole('button',{name:'儲存',exact:true}).click();
     await summary('當日報告修訂').waitFor();
+    assert.equal(await page.evaluate(keys => keys.some(key => sessionStorage.getItem(key) !== null), recoveryKeys), false);
     await details.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).click();
     await details.getByRole('button',{name:'打卡 每日閱讀',exact:true}).waitFor();
     for(const [name,width,height] of [['phone',390,844],['portrait',820,1180],['landscape',1180,820],['desktop',1440,1000]]) {
