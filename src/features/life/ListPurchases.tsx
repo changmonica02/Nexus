@@ -60,7 +60,7 @@ export function PurchaseItem({item,source,positions,repo,refresh}:{item:LifeItem
   {!request.cancelled&&<details><summary>調整待購入數量</summary><form className="flex gap-2" onSubmit={event=>{
    event.preventDefault();const quantity=Number(new FormData(event.currentTarget).get("remaining"));
    void run(()=>repo.save("life_items",{...item,replenishment:{...request,planned:bought+quantity}}));
-  }}><input className={control} aria-label="新的待購入數量" key={remaining} name="remaining" defaultValue={remaining} type="number" min={bought?0:1} max={100000-bought} required/><button className={control} disabled={busy}>儲存數量</button></form></details>}
+  }}><OutlinedField label="新的待購入數量"><input className={control} aria-label="新的待購入數量" key={remaining} name="remaining" defaultValue={remaining} type="number" min={bought?0:1} max={100000-bought} required/></OutlinedField><button className={control} disabled={busy}>儲存數量</button></form></details>}
   {open&&!request.cancelled&&remaining>0&&<form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
    <OutlinedField className="grid" label={"本次購入數量"}><input className={control} name="quantity" type="number" min="1" max={Math.min(100,remaining)} defaultValue="1" required/></OutlinedField>
    <OutlinedField className="grid" label={"購入日期"}><input className={control} name="date" type="date" defaultValue={today()} required/></OutlinedField>

@@ -732,13 +732,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </>}
     {tab === "transaction" && <>
       <div className="flex flex-wrap gap-2">
-        <select aria-label="交易類型" className={control} value={transactionType} onChange={event => setTransactionType(event.target.value)}>
+        <OutlinedField label="交易類型"><select aria-label="交易類型" className={control} value={transactionType} onChange={event => setTransactionType(event.target.value)}>
           <option value="all">全部</option><option value="expense">支出</option><option value="income">收入</option><option value="transfer">轉帳</option>
-        </select>
+        </select></OutlinedField>
         <OutlinedField label="搜尋交易"><input className={control} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/></OutlinedField>
-        <select aria-label="交易期間" className={control} value={transactionPeriod} onChange={event=>setTransactionPeriod(event.target.value)}>
+        <OutlinedField label="交易期間"><select aria-label="交易期間" className={control} value={transactionPeriod} onChange={event=>setTransactionPeriod(event.target.value)}>
           <option value="current">本月</option><option value="previous">上月</option><option value="custom">自訂期間</option><option value="all">全部</option>
-        </select>
+        </select></OutlinedField>
         {button("篩選交易", () => setFiltersOpen(true))}
         {button(selectedTransactions ? "結束多選" : "多選", () => {
           setBatchCategory("");
@@ -860,14 +860,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {!recurringDetail && recurringView==="plans" && <>
       <div className="flex flex-wrap gap-2">
         <OutlinedField label="搜尋週期款項"><input type="search" className={control} placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/></OutlinedField>
-        <select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
+        <OutlinedField label="方案狀態"><select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
           <option value="">所有狀態</option>
           {Object.entries(status).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-        <select className={control} aria-label="款項類型" value={recurringDirection} onChange={event => setRecurringDirection(event.target.value)}>
+        </select></OutlinedField>
+        <OutlinedField label="款項類型"><select className={control} aria-label="款項類型" value={recurringDirection} onChange={event => setRecurringDirection(event.target.value)}>
           <option value="">所有類型</option>
           {Object.entries(recurringType).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+        </select></OutlinedField>
       </div>
       {recurringMatches.length ? <ul className="divide-y divide-[var(--color-border)]">{recurringMatches.map(row=>{
         const {payload}=row;

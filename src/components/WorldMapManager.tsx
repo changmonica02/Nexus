@@ -1,18 +1,19 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import {useEffect,useMemo,useState} from 'react';
 import type {Page,WorldMapRecord} from '../lib/types';
 import type {StorageAdapter} from '../infrastructure/storage/StorageAdapter';
 import {WorldMapRepository} from '../features/worldMap/worldMapRepository';
 import {rememberGeneratedMap} from '../features/worldMap/generatedMapHandoff';
 import {useLanguage} from '../lib/LanguageContext';
-import {SidebarToggle} from './WorkspaceNavigation';
+import {PageHeader} from './WorkspaceNavigation';
 import GlobalWorldMapEditor from './GlobalWorldMapEditor';
 import WorldMapCreator from './WorldMapCreator';
 import type {RegisterMapFlush} from './WorldMapSyncStatus';
 
 export function WorldMapUnavailable({onBack}:{onBack?:()=>void}){
  const {t}=useLanguage();
- return <section className="min-w-0 p-4"><SidebarToggle/>{onBack&&<button onClick={onBack}>{t('worldMap.back')}</button>}<p>{t('worldMap.unavailable')}</p></section>;
+ return <section className="min-w-0 p-4"><PageHeader title={t("worldMap.unavailable")} onBack={onBack} backLabel={t("worldMap.back")}/></section>;
 }
 
 type Opened={map:WorldMapRecord;blob:Blob|null;draftToken?:string;draftConflict?:{token:string;blob:Blob}};
@@ -43,10 +44,10 @@ export default function WorldMapManager({world,storage,beforeSave,onSaved,regist
   return()=>{live=false;};
  },[repository,world.id,id,attachment,attempt,readOnly]);
 
- const selector=maps.length>1?<select aria-label={t('worldMap.select')} className="min-h-11 max-w-40 rounded-lg border bg-[var(--color-bg)] px-2 text-sm" value={id} onChange={event=>{
+ const selector=maps.length>1?<OutlinedField label={t('worldMap.select')}><select aria-label={t('worldMap.select')} className="min-h-11 max-w-40 rounded-lg border bg-[var(--color-bg)] px-2 text-sm" value={id} onChange={event=>{
   const mapId=event.target.value;
   setError(false);setSelected(mapId);
- }}>{maps.map(map=><option key={map.id} value={map.id}>{map.title}</option>)}</select>:undefined;
+ }}>{maps.map(map=><option key={map.id} value={map.id}>{map.title}</option>)}</select></OutlinedField>:undefined;
  const create=()=>setCreating(true);
  return <section data-map-scroll aria-label={t('worldMap.home')} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
   {readOnly&&onBack&&<button onClick={onBack} className="self-start p-3">{t('worldMap.back')}</button>}

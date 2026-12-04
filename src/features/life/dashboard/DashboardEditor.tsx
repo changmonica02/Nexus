@@ -80,9 +80,9 @@ export default function DashboardEditor({ config, activeId, lists, eventSources,
           </label>)}
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="卡片類型" className={control} value={newType ?? ""} disabled={!newType} onChange={event => setType(event.target.value as CardType)}>
+        <OutlinedField label="卡片類型"><select aria-label="卡片類型" className={control} value={newType ?? ""} disabled={!newType} onChange={event => setType(event.target.value as CardType)}>
           {offered.map(type => <option key={type} value={type}>{cardRegistry[type].title}</option>)}
-        </select>
+        </select></OutlinedField>
         <button className={control} type="button" disabled={!newType} onClick={() => update({ cards: [...board.cards, newCard(newType)] })}>新增卡片</button>
         <button className={control} type="button" onClick={() => update({ cards: templateCards("daily") })}>恢復預設卡片</button>
       </div>

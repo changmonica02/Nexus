@@ -599,18 +599,6 @@ dialog[data-keyboard-viewport] {
     overflow: hidden;
   }
 }
-label[data-nexus-floating-field]:not(:focus-within):not([data-nexus-floating-filled="true"]) > :is(input,textarea)::placeholder {
-  color: transparent;
-}
-label[data-nexus-floating-field]:has(> input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]))::before,
-label[data-nexus-floating-field]:has(> select)::before {
-  top: 12px;
-  padding: 0 .3rem;
-  background: var(--color-bg);
-  opacity: .9;
-  font-size: .7rem;
-}
-
 .nexus-outlined-field {
   position: relative;
   display: block;

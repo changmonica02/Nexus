@@ -41,18 +41,18 @@ export default function TaskDetails({ page, apply, legacyScheduling = true }: {
       <ul className="max-h-32 overflow-auto">{steps.map(step => <li key={step.id} className="flex items-center gap-2">
         <input type="checkbox" aria-label={`完成子任務 ${step.title}`} checked={step.done} onChange={event =>
           apply({ task_steps: steps.map(item => item.id === step.id ? { ...item, done: event.target.checked } : item) })}/>
-        <input aria-label="子任務名稱" className={control + " flex-1"} maxLength={120} value={step.title}
-          onChange={event => apply({ task_steps: steps.map(item => item.id === step.id ? { ...item, title: event.target.value } : item) })}/>
+        <OutlinedField label="子任務名稱"><input aria-label="子任務名稱" className={control + " flex-1"} maxLength={120} value={step.title}
+          onChange={event => apply({ task_steps: steps.map(item => item.id === step.id ? { ...item, title: event.target.value } : item) })}/></OutlinedField>
         <button type="button" className={control} aria-label={`移除子任務 ${step.title}`}
           onClick={() => apply({ task_steps: steps.filter(item => item.id !== step.id) })}>移除</button>
       </li>)}</ul>
       <div className="mt-2 flex gap-2">
-        <input aria-label="新增子任務名稱" className={control + " flex-1"} maxLength={120} value={title}
+        <OutlinedField label="新增子任務名稱"><input aria-label="新增子任務名稱" className={control + " flex-1"} maxLength={120} value={title}
           onKeyDown={event => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             event.preventDefault();
             addStep();
-          }} onChange={event => setTitle(event.target.value)}/>
+          }} onChange={event => setTitle(event.target.value)}/></OutlinedField>
         <button type="button" className={control} disabled={!title.trim() || steps.length >= 50} onClick={addStep}>新增子任務</button>
       </div>
     </details>

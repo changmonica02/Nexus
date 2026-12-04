@@ -4,7 +4,7 @@ import TaskAttachments from "../features/life/TaskAttachments";
 import TaskDetails from "../features/life/TaskDetails";
 import {localDateTimeInput} from "../lib/todoCalendar";
 import SaveStatus, { type PageSaveState } from "./SaveStatus";
-import {SidebarToggle} from "./WorkspaceNavigation";
+import { EditableWorkspaceTitle, SidebarToggle} from "./WorkspaceNavigation";
 import { type CSSProperties, useRef, useState, useEffect, useLayoutEffect, useCallback } from "react";
 import type { Page, Attachment, PageFormat, PageMargins } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
@@ -291,14 +291,7 @@ export default function EditorPane({
               ←
             </button>
           )}
-          <input
-            type="text"
-            value={page.title}
-            onChange={(e) => handleTitleWithAutoSave(e.target.value)}
-            placeholder={t("editor.title.placeholder")}
-            className="flex-1 min-w-0 text-xl font-medium bg-transparent border-none outline-none py-0.5"
-            style={{ color: "var(--color-text)", fontFamily: "inherit" }}
-          />
+          <EditableWorkspaceTitle key={page.id} title={page.title} placeholder={t("editor.title.placeholder")} renameLabel="重新命名" className="flex-1 text-xl font-medium" onChange={handleTitleWithAutoSave}/>
           <div className="shrink-0 flex flex-wrap items-center gap-1 justify-end">
             {currentTags.map((tag) => (
               <span key={tag} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700 text-[11px]">#{tag}<button onClick={() => onTagsChange(currentTags.filter((tt) => tt !== tag))} className="hover:text-red-500 font-bold ml-0.5 text-[10px]">×</button></span>

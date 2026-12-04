@@ -519,7 +519,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
         </label>:null)}
        </div></details>
       </div>
-      {newTask&&<NewCalendarTask date={selected} sources={linkSources}
+      {newTask&&<NewCalendarTask owner={owner} date={selected} sources={linkSources}
        create={onCreate} close={()=>setNewTask(undefined)} startTracking={newTask==='tracked'}/>}
       {trackedTask&&repository&&habits.find(habit=>habit.id===trackedTask.id)&&<HabitTrackingDialog
        habit={habits.find(habit=>habit.id===trackedTask.id)!} selected={trackedTask.date} today={today} repository={repository}

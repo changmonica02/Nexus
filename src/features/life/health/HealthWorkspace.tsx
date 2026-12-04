@@ -162,12 +162,12 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
    {kind==="cycle"&&!physiology.length&&<p>請先在生理紀錄設定選用或新增分類。</p>}
    {kind==="body"&&quickMeasurement&&element("加入其他指標",()=>setQuickMeasurement(false))}
    {kind==="body"&&!quickMeasurement&&<div className="flex flex-wrap gap-2">
-    <select aria-label="加入測量指標" className={control} value="" onChange={event=>event.target.value&&setShown([...shown,event.target.value])}>
-     <option value="">加入測量指標</option>{measurements.filter(item=>selectable(item)&&!shown.includes(item.id)).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
-    <select aria-label="套用測量範本" className={control} value="" onChange={event=>{
+    <OutlinedField label="加入測量指標"><select aria-label="加入測量指標" className={control} value="" onChange={event=>event.target.value&&setShown([...shown,event.target.value])}>
+     <option value="">加入測量指標</option>{measurements.filter(item=>selectable(item)&&!shown.includes(item.id)).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>
+    <OutlinedField label="套用測量範本"><select aria-label="套用測量範本" className={control} value="" onChange={event=>{
      const template=catalog(preferences,"measurementTemplates").find(item=>item.id===event.target.value);
      if(template)setShown([...new Set([...shown.filter(key=>draft[key]!==undefined),...template.fields?.filter(key=>measurements.some(item=>item.id===key&&selectable(item)))??[]])]);
-    }}><option value="">套用測量範本</option>{catalog(preferences,"measurementTemplates").filter(selectable).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+    }}><option value="">套用測量範本</option>{catalog(preferences,"measurementTemplates").filter(selectable).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>
    </div>}
    <fieldset disabled={busy||options?.readOnly} className="grid gap-3 sm:grid-cols-2">{dynamicFields.map(([key,title,type,options])=><label key={key} className="grid min-w-0 gap-1 text-sm">{title}
     {options||type==="task"||type==="habit"?<select className={control} aria-label={title} value={String(draft[key]??"")} onChange={event=>write(key,event.target.value)}>
@@ -180,13 +180,13 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
    {kind==="meal"&&<datalist id="health-meal">{[...new Set(["早餐","午餐","晚餐","點心",...String(preferences.mealTypes??"").split(/[、,，]/).filter(Boolean)])].map(value=><option key={value} value={value}/>)}</datalist>}
    {kind==="meal"&&draft.mealPreset===true&&<p>餐別 · {String(draft.meal)}</p>}
    {kind==="exercise"&&<>
-    <select aria-label="套用運動範本" className={control} value={String(draft.workoutTemplate??"")} onChange={event=>{
+    <OutlinedField label="套用運動範本"><select aria-label="套用運動範本" className={control} value={String(draft.workoutTemplate??"")} onChange={event=>{
      const template=catalog(preferences,"workoutTemplates").find(item=>item.id===event.target.value);
      set(current=>({
       ...current,workoutTemplate:template?.id,type:template?.category??current.type,
       training:!current.training&&template?.movements?template.movements.split("、").map(name=>name.trim()).filter(Boolean).map(movement=>({movement,weight:NaN,reps:NaN})):current.training,
      }));
-    }}><option value="">套用運動範本</option>{catalog(preferences,"workoutTemplates").filter(selectable).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+    }}><option value="">套用運動範本</option>{catalog(preferences,"workoutTemplates").filter(selectable).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>
     {draft.type&&(()=>{
      const previous=rows.filter(item=>item.kind==="exercise"&&item.id!==row.id&&item.data.type===draft.type&&str(item,"date")<=String(draft.date))
       .sort((a,b)=>str(b,"date").localeCompare(str(a,"date"))||b.created_at-a.created_at)[0];
@@ -209,8 +209,8 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
     </fieldset>}
    </>}
    {((kind==="body"&&!quickMeasurement)||kind==="exercise")&&<details><summary>關聯任務</summary>
-    <select className={control} aria-label="關聯任務" value={String(draft.task??"")} onChange={event=>write("task",event.target.value)}>
-     {Object.entries(choices(tasks)).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></details>}
+    <OutlinedField label="關聯任務"><select className={control} aria-label="關聯任務" value={String(draft.task??"")} onChange={event=>write("task",event.target.value)}>
+     {Object.entries(choices(tasks)).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></OutlinedField></details>}
    {(kind==="meal"||kind==="recipe")&&<fieldset className="space-y-3 rounded-xl border border-[var(--color-border)] p-3">
     <legend>食品與份量</legend>
     <ul>{items.map((item,index)=><li className="flex flex-wrap items-center justify-between gap-2" key={index}>{item.title} · {item.amount} {item.unit} · {value(item.values.kcal??null,"kcal")}
@@ -592,10 +592,10 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
    </label>
    <button type="button" aria-label="後一天" className={control+" px-2"} onClick={()=>pickDay(civilAdvance(pickerDay,"day",1))}><ChevronRight size={16}/></button>
    {pickerDay!==today&&<button type="button" className={control} onClick={()=>pickDay(today)}>今天</button>}</div>}
-   {(active==="analysis"||active==="body"&&bodyView==="history")&&<select aria-label="統計期間" className={control} value={active==="analysis"?period:measurementPeriod}
-    onChange={event=>{(active==="analysis"?setPeriod:setMeasurementPeriod)(Number(event.target.value));setHistoryLimit(30);}}>{[[7,"7 日"],[30,"30 日"],[90,"90 日"],[180,"半年"],[365,"一年"],[-1,"全部"],[0,"自訂期間"]].filter(([key])=>active==="analysis"||Number(key)>0).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>}
-   {active==="activity"&&<select aria-label="活動期間" className={control} value={activityPeriod} onChange={event=>setActivityPeriod(Number(event.target.value))}>
-    <option value={1}>所選日</option><option value={7}>7 日</option><option value={30}>30 日</option><option value={90}>90 日</option></select>}
+   {(active==="analysis"||active==="body"&&bodyView==="history")&&<OutlinedField label="統計期間"><select aria-label="統計期間" className={control} value={active==="analysis"?period:measurementPeriod}
+    onChange={event=>{(active==="analysis"?setPeriod:setMeasurementPeriod)(Number(event.target.value));setHistoryLimit(30);}}>{[[7,"7 日"],[30,"30 日"],[90,"90 日"],[180,"半年"],[365,"一年"],[-1,"全部"],[0,"自訂期間"]].filter(([key])=>active==="analysis"||Number(key)>0).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></OutlinedField>}
+   {active==="activity"&&<OutlinedField label="活動期間"><select aria-label="活動期間" className={control} value={activityPeriod} onChange={event=>setActivityPeriod(Number(event.target.value))}>
+    <option value={1}>所選日</option><option value={7}>7 日</option><option value={30}>30 日</option><option value={90}>90 日</option></select></OutlinedField>}
    {active==="activity"&&activityView==="all"&&enabled("exercise")&&element("記錄活動摘要",()=>dayRows.some(row=>row.kind==="activity")?setEdit(dayRows.filter(row=>row.kind==="activity").sort((a,b)=>b.updated_at-a.updated_at)[0]):start("activity"))}
    {(selectedEntries.length>0||active==="activity"&&activityView!=="sleep"&&planExercise)&&<AddMenu iconOnly items={[
     ...selectedEntries.filter(kind=>enabled(kindGroup[kind])).map(kind=>({
@@ -766,8 +766,8 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
    <RestingEnergyEstimate height={latest(safe,"height",today)} weight={latest(safe,"weight",today)}/>
   </>}
   {active==="body"&&bodyView==="history"&&enabled("body")&&<>
-   <select aria-label="篩選測量指標" className={control} value={measurementFilter} onChange={event=>{setMeasurementFilter(event.target.value);setHistoryLimit(30);}}>
-    <option value="">全部指標</option>{measurements.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+   <OutlinedField label="篩選測量指標"><select aria-label="篩選測量指標" className={control} value={measurementFilter} onChange={event=>{setMeasurementFilter(event.target.value);setHistoryLimit(30);}}>
+    <option value="">全部指標</option>{measurements.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>
    {list("body",row=><p>{dayOf(row)} {str(row,"time")} · {measurements.filter(item=>num(row.data,item.id)!==null).map(item=>item.name+" "+num(row.data,item.id)+" "+measurementUnit(row,item)).join(" ・")}</p>,false,row=>!measurementFilter||num(row.data,measurementFilter)!==null)}
   </>}
   {active==="body"&&bodyView==="physiology"&&enabled("cycle")&&<PhysiologyView rows={safe} settings={privacy} day={day} today={today} open={setEdit}

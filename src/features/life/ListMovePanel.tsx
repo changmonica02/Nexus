@@ -14,10 +14,10 @@ export function ListMovePanel({source,targets,items,categories,repo,done}:{sourc
    try{await repo.transferItems(source,target,items,mapping,category||null,copy);await done();}
    catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
   }}>
-   <select aria-label="搬移或複製" className={control} value={copy?"copy":"move"} onChange={e=>setCopy(e.target.value==="copy")}><option value="move">搬移原項目</option><option value="copy">複製基本資料</option></select>
-   <select aria-label="目的清單" className={control} required value={targetId} onChange={e=>{
+   <OutlinedField label="搬移或複製"><select aria-label="搬移或複製" className={control} value={copy?"copy":"move"} onChange={e=>setCopy(e.target.value==="copy")}><option value="move">搬移原項目</option><option value="copy">複製基本資料</option></select></OutlinedField>
+   <OutlinedField label="目的清單"><select aria-label="目的清單" className={control} required value={targetId} onChange={e=>{
     const next=targets.find(row=>row.id===e.target.value);setTarget(next?.id??"");setCategory("");setMapping(next?defaultMapping(source,next):{});
-   }}><option value="">選擇目的清單</option>{targets.filter(row=>row.id!==source.id).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select>
+   }}><option value="">選擇目的清單</option>{targets.filter(row=>row.id!==source.id).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></OutlinedField>
    {target&&<>
     <OutlinedField label={"目的分類"}><select className={control} value={category} onChange={e=>setCategory(e.target.value)}><option value="">未分類</option>{categories.filter(row=>row.list_id===target.id&&!row.deleted_at).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></OutlinedField>
     {source.fields.filter(field=>items.some(item=>Object.hasOwn(item.values,field.id))).map(field=><OutlinedField key={field.id} className="flex flex-wrap items-center gap-2" label={field.name}><select className={control} value={mapping[field.id]??"+"} onChange={e=>setMapping({...mapping,[field.id]:e.target.value})}>

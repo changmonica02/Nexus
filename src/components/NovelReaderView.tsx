@@ -1,5 +1,6 @@
 "use client";
-import { SidebarToggle, WorkspaceTitleSwitch } from "./WorkspaceNavigation";
+import { OutlinedField } from "./OutlinedField";
+import { EditableWorkspaceTitle, SidebarToggle, WorkspaceTitleSwitch } from "./WorkspaceNavigation";
 import {confirmDialog} from '../lib/confirmDialog';
 
 import ToolbarDropdown from "./ToolbarDropdown";
@@ -543,13 +544,7 @@ export default function NovelReaderView({
             <span>＋</span><span className="hidden sm:inline">新增章節</span>
           </button>
 
-          <input
-            value={page.title || ""}
-            onChange={(e) => handleTitleWithAutoSave(e.target.value)}
-            placeholder="小說作品名稱"
-            className="font-bold text-sm bg-transparent outline-none truncate min-w-[72px] max-w-[240px] px-1 focus:ring-1 focus:ring-blue-500 rounded"
-            style={{ color: currentTheme.text }}
-          />
+          <EditableWorkspaceTitle key={page.id} title={page.title} placeholder="小說作品名稱" renameLabel="重新命名" className="max-w-64 font-bold text-sm" onChange={handleTitleWithAutoSave}/>
 
           {settings.showWordCount && (
             <span
@@ -901,7 +896,7 @@ export default function NovelReaderView({
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ backgroundColor: "var(--color-editor-bg)" }}>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y pb-[calc(8rem+env(safe-area-inset-bottom))]">
               {chapterNavigation("頂部")}
-              {enabled && activeChapter && <input aria-label="章節標題" value={activeChapter.title} onChange={(event) => onPatchChapter(activeChapter.id, { title: event.target.value })} className="w-full border-b bg-transparent p-5 text-xl font-bold" />}
+              {enabled && activeChapter && <OutlinedField label="章節標題"><input aria-label="章節標題" value={activeChapter.title} onChange={(event) => onPatchChapter(activeChapter.id, { title: event.target.value })} className="w-full border-b bg-transparent p-5 text-xl font-bold" /></OutlinedField>}
               {(!enabled || activeChapter) ? <TiptapEditor
                 key={activeChapter?.id ?? page.id}
                 content={documentContent}

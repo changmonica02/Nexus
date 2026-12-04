@@ -1,3 +1,4 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
 import ModalDialog from "../../components/ModalDialog";
 import { useState, type ReactNode } from "react";
@@ -10,19 +11,20 @@ import type { LifeRepository } from "./LifeRepository";
 import type { Habit } from "./syncRecords";
 
 export function HabitForm({ habit, repository, close, modal = false, modeControl }: { habit: Habit; repository: LifeRepository; close: () => void; modal?:boolean; modeControl?:ReactNode }) {
-  const [draft, setDraft] = useState(habit);
+  const draftKey = workspaceKey(habit.workspace_owner_id, "life.habit", habit.revision ? habit.id : habit.started_on, habit.revision);
+  const [draft, setDraft] = useState(() => readWorkspaceDraft<Habit>(draftKey) ?? habit);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  useUnsavedDraft(draft !== habit, busy);
+  useUnsavedDraft(JSON.stringify(draft) !== JSON.stringify(habit), busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,draft) : undefined);
   async function save(remove = false) {
     if (busy) return;
     setBusy(true);
     setProblem("");
-    try { await repository.saveHabit(draft, remove); close(); }
+    try { await repository.saveHabit(draft, remove); discardWorkspaceDraft(draftKey); close(); }
     catch (error) { setProblem(error instanceof Error ? error.message : "儲存失敗"); }
     finally { setBusy(false); }
   }
-  const dismiss=async()=>{if(!busy&&(JSON.stringify(draft)===JSON.stringify(habit)||await confirmDialog({title:"捨棄修改",message:"要捨棄任務的修改嗎？"})))close();};
+  const dismiss=async()=>{if(!busy&&(JSON.stringify(draft)===JSON.stringify(habit)||await confirmDialog({title:"捨棄修改",message:"要捨棄任務的修改嗎？"}))) { discardWorkspaceDraft(draftKey); close(); }};
   const form = <form className={surface + " space-y-3"} onSubmit={event => { event.preventDefault(); void save(); }}>
     <h3 className="font-semibold">{habit.revision ? "編輯追蹤任務" : "新增追蹤任務"}</h3>
     {modeControl}

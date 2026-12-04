@@ -1,5 +1,5 @@
 "use client";
-import {SidebarToggle} from "./WorkspaceNavigation";
+import { EditableWorkspaceTitle, SidebarToggle} from "./WorkspaceNavigation";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import type { Page, Slide, PresentationData, PresentationBlock, SlideLayout } from "../lib/types";
 import { createSlide } from "../lib/presentation";
@@ -467,7 +467,7 @@ export default function PresentationView({
       <div className="shrink-0 border-b" style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-sidebar-bg)" }}>
         <div className="flex items-center gap-2 px-4 py-6 flex-wrap">
           <SidebarToggle/>{onBackToInterface && <button type="button" onClick={onBackToInterface} className="rounded px-2 py-1 text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800" title="回到功能介面" aria-label="回到功能介面">←</button>}
-          <input value={page.title} onChange={(e) => onTitleChange(e.target.value)} placeholder="簡報標題" className="bg-transparent font-semibold outline-none text-sm min-w-[120px]" />
+          <EditableWorkspaceTitle key={page.id} title={page.title} placeholder="簡報標題" renameLabel="重新命名" className="max-w-full font-semibold text-sm" onChange={onTitleChange}/>
           <span className="text-[10px] opacity-50">{slides.length} 張</span>
           <div className="h-5 w-px bg-zinc-300 mx-1" />
           {/* ＋ 文字（下拉選單） */}

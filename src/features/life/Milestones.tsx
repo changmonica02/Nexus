@@ -1,3 +1,4 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
 import { useState } from "react";
 import ModalDialog from "../../components/ModalDialog";
@@ -44,22 +45,24 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
   initial: ScheduleEvent; close: () => void; single: boolean; scopeOptions?: React.ReactNode;
   persist: (event: ScheduleEvent, remove: boolean) => Promise<void>;
 }) {
-  const [details, setDetails] = useState(initial.milestone ?? defaultDetails);
-  const [repeat, setRepeat] = useState(initial.repeat_rule);
+  const draftKey = workspaceKey(initial.workspace_owner_id, "life.milestone", initial.revision ? initial.id : "new", initial.revision, initial.starts_at, single, initial.repeat_rule);
+  const [temporary] = useState(() => readWorkspaceDraft<{ details: Milestone; repeat: ScheduleEvent["repeat_rule"]; name: string; date: string }>(draftKey));
+  const [details, setDetails] = useState(temporary?.details ?? initial.milestone ?? defaultDetails);
+  const [repeat, setRepeat] = useState(temporary ? temporary.repeat : initial.repeat_rule);
   const toggleYearly = (yearly: boolean) => {
     const milestone = { ...details, yearly };
     setDetails(milestone);
     setRepeat(yearly ? yearlyMilestoneRule({ ...initial, milestone }) : null);
   };
-  const [name, setName] = useState(initial.title);
+  const [name, setName] = useState(temporary?.name ?? initial.title);
   const initialDate = new Date(initial.starts_at).toISOString().slice(0, 10);
-  const [date, setDate] = useState(initialDate);
+  const [date, setDate] = useState(temporary?.date ?? initialDate);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dirty = name !== initial.title || date !== initialDate || JSON.stringify(details) !== JSON.stringify(initial.milestone) || JSON.stringify(repeat) !== JSON.stringify(initial.repeat_rule);
-  useUnsavedDraft(dirty, busy);
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,{details,repeat,name,date}) : undefined);
   const dismiss = async () => {
-    if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要離開重要日期編輯嗎？" }))) close();
+    if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要離開重要日期編輯嗎？" }))) { discardWorkspaceDraft(draftKey); close(); }
   };
   const submit = async (remove = false) => {
     setBusy(true);
@@ -72,6 +75,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
       } : null;
       await persist(remove ? initial : { ...initial, title: name.trim(), repeat_rule,
         starts_at: time, ends_at: time, milestone, updated_at: Date.now() }, remove);
+      discardWorkspaceDraft(draftKey);
       close();
     } catch (error) {
       setError(error instanceof Error ? error.message : "重要日期儲存失敗");

@@ -1,7 +1,8 @@
 "use client";
-import { createContext, useContext, useLayoutEffect, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Menu } from "lucide-react";
+import { OutlinedField } from "./OutlinedField";
+import { ArrowLeft, Menu, Pencil } from "lucide-react";
 import { usePaginationLanguage } from "../lib/LanguageContext";
 const Navigation = createContext<null | (() => void)>(null);
 const HeaderContext=createContext<{changed?:(present:boolean)=>void;actions?:ReactNode;openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean}>({});
@@ -54,6 +55,32 @@ export function WorkspaceTitleSwitch({ title, className = "" }: { title: string;
         <span className="min-w-0 truncate">{title}</span>
       </TitleSwitchButton>
     : <span className={"truncate " + className}>{title}</span>;
+}
+
+export function EditableWorkspaceTitle({ title, placeholder, renameLabel, onChange, className = "" }: {
+  title: string; placeholder: string; renameLabel: string; onChange: (title: string) => void; className?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const rename = useRef<HTMLButtonElement>(null);
+  return <div className={"flex min-w-0 items-center gap-1 " + className}>
+    {editing ? <OutlinedField label={placeholder} className="w-full">
+      <input autoFocus value={title} onChange={event => onChange(event.target.value)} onBlur={() => setEditing(false)}
+        onKeyDown={event => {
+          if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === "Escape")) {
+            event.preventDefault();
+            event.stopPropagation();
+            setEditing(false);
+            requestAnimationFrame(() => rename.current?.focus());
+          }
+        }}/>
+    </OutlinedField> : <>
+      <WorkspaceTitleSwitch title={title || placeholder}/>
+      <button ref={rename} type="button" aria-label={renameLabel} title={renameLabel} onClick={() => setEditing(true)}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10">
+        <Pencil size={16} aria-hidden="true"/>
+      </button>
+    </>}
+  </div>;
 }
 
 export function TitleSwitchButton({ children, label, expanded, onToggle, className = "" }: {

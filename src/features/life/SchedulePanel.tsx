@@ -1,3 +1,4 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
 import { civilAdvance } from "./civilPeriods";
 import { recurrenceAnchorDay, scheduleOccurrence, type ScheduleRule } from "./scheduleRecurrence";
@@ -85,23 +86,25 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
   initial: ScheduleEvent; close: () => void; persist: (event: ScheduleEvent, remove: boolean)=>Promise<void>;
   scopeOptions?: React.ReactNode; single?: boolean;
 }) {
-  const [draft, setDraft] = useState(initial);
+  const draftKey = workspaceKey(initial.workspace_owner_id, "life.schedule", initial.revision ? initial.id : "new", initial.revision, initial.starts_at, initial.repeat_rule);
+  const [temporary] = useState(() => readWorkspaceDraft<{ event: ScheduleEvent; start: string; end: string; exceptions: string }>(draftKey));
+  const [draft, setDraft] = useState(temporary?.event ?? initial);
   const format = (value: number) => initial.all_day ? new Date(value).toISOString().slice(0, 10) : localDateTimeInput(value);
-  const [start, setStart] = useState(() => format(initial.starts_at));
-  const [end, setEnd] = useState(() => format(initial.ends_at));
+  const [start, setStart] = useState(() => temporary?.start ?? format(initial.starts_at));
+  const [end, setEnd] = useState(() => temporary?.end ?? format(initial.ends_at));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [exceptions,setExceptions]=useState(initial.repeat_rule?.exceptions.join(", ")??"");
+  const [exceptions,setExceptions]=useState(temporary?.exceptions ?? initial.repeat_rule?.exceptions.join(", ") ?? "");
   const repeat=draft.repeat_rule;
   const setRepeat=(patch:Partial<ScheduleRule>)=>setDraft({...draft,repeat_rule:{
     frequency:"week",interval:1,weekdays:[],until:"",count:null,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
     exceptions:[],overrides:{},...repeat,...patch,
   }});
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft) || start !== format(initial.starts_at) || end !== format(initial.ends_at) || exceptions !== (initial.repeat_rule?.exceptions.join(", ")??"");
-  useUnsavedDraft(dirty, busy);
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,{event:draft,start,end,exceptions}) : undefined);
   const dismiss = async () => {
     if (busy) return;
-    if (!dirty || await confirmDialog({ title: "捨棄修改", message: "要關閉行程並捨棄變更嗎？" })) close();
+    if (!dirty || await confirmDialog({ title: "捨棄修改", message: "要關閉行程並捨棄變更嗎？" })) { discardWorkspaceDraft(draftKey); close(); }
   };
   const run = async (remove = false) => {
     if (busy) return;
@@ -112,6 +115,7 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
       await persist(remove ? initial : {
         ...draft, repeat_rule:repeat?{...repeat,anchorDay:start.slice(0,10)===format(initial.starts_at).slice(0,10)?repeat.anchorDay:Number(start.slice(8,10)),exceptions:exceptions.split(/[,，\s]+/).filter(Boolean)}:null, title: draft.title.trim(), starts_at: parse(start), ends_at: parse(end), updated_at: Date.now(),
       }, remove);
+      discardWorkspaceDraft(draftKey);
       close();
     } catch (error) {
       setError(error instanceof Error ? error.message : "行程儲存失敗");

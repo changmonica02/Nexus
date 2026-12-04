@@ -106,9 +106,9 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
     </div>
     {current?.id===row.id&&<form key={row.id} onSubmit={change} className="flex flex-wrap items-center gap-1">
      {mode==="move"?<PositionSelect positions={positions} value={row.position_id??""}/>:<>
-      <select aria-label="記錄方式" className={control} value={mode} onChange={event=>setMode(event.target.value as typeof mode)}>
+      <OutlinedField label="記錄方式"><select aria-label="記錄方式" className={control} value={mode} onChange={event=>setMode(event.target.value as typeof mode)}>
        <option value="use">實際使用（{row.unit}）</option><option value="adjust">盤點剩餘（{row.unit}）</option><option value="estimate">估算剩餘（%）</option>
-      </select>
+      </select></OutlinedField>
       <OutlinedField key={mode} label="用量"><input aria-label="用量" name="amount" className={control+" w-28"} type="number" min={mode==="use"?"0.000001":"0"} max={mode==="use"?row.remaining:mode==="estimate"?100:row.capacity} step="0.000001" required/></OutlinedField>
      </>}
      <button className={control} disabled={busy}>儲存異動</button><button className={control} type="button" onClick={()=>setSelected("")}>取消</button>
@@ -134,9 +134,9 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
 }
 
 function PositionSelect({positions,value="",exclude}:{positions:StockPosition[];value?:string;exclude?:string}){
- return <select name="position" aria-label="存放位置" className={control} defaultValue={value}><option value="">未指定</option>
+ return <OutlinedField label="存放位置"><select name="position" aria-label="存放位置" className={control} defaultValue={value}><option value="">未指定</option>
   {positions.filter(row=>row.id!==exclude).map(row=><option key={row.id} value={row.id}>{stockPath(positions,row.id)}</option>)}
- </select>;
+ </select></OutlinedField>;
 }
 
 export function StockPositions({stock,owner,repo,onChange,onClose}:{
@@ -158,7 +158,7 @@ export function StockPositions({stock,owner,repo,onChange,onClose}:{
  return <ModalDialog dismissOnBackdrop onDismiss={onClose} aria-label="共用存放位置" className="m-auto max-h-[85dvh] w-[min(95vw,40rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
   <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">共用存放位置</h2><button className={control} onClick={onClose}>關閉</button></header>
   <div className="space-y-3">
-   <div className="flex flex-wrap gap-2"><input aria-label="搜尋位置" className={control} value={search} onChange={event=>setSearch(event.target.value)}/>
+   <div className="flex flex-wrap gap-2"><OutlinedField label="搜尋位置"><input aria-label="搜尋位置" className={control} value={search} onChange={event=>setSearch(event.target.value)}/></OutlinedField>
     <button className={control} onClick={()=>setDraft({...lifeBase(owner,""),parent_id:null})}>新增位置</button></div>
    {error&&<p role="alert">{error}</p>}
    {draft&&<form className="flex flex-wrap gap-2" key={draft.id} onSubmit={event=>{
