@@ -133,7 +133,7 @@ function NexusAppInner({
   theme: "light" | "dark";
   onThemeChange: (t: "light" | "dark") => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const [isReady, setIsReady] = useState(false);
   const [storageInitError,setStorageInitError]=useState<string|null>(null);
@@ -1898,7 +1898,7 @@ function NexusAppInner({
           <button type="button" onClick={()=>navigate(handleShowHome)} className="ml-2 text-base font-semibold tracking-tight" style={{ color: "var(--color-text)" }}>Nexus</button>
           {isTodoMode ? <div id="life-header-navigation" /> : !isHomeMode && (
             <TitleSwitchButton className="ml-2 max-w-[min(55vw,22rem)] border-l border-[var(--color-border)] pl-2 text-sm"
-              label={t("ui.overview")} expanded={switcherFromTitle} onToggle={event=>openWorkspaceSwitcher(event.currentTarget)}>
+              label={language === "en" ? "Switch workspace" : "切換工作區"} expanded={switcherFromTitle} onToggle={event=>openWorkspaceSwitcher(event.currentTarget)}>
               <span className="truncate">{activePage?.title || t("ui.overview")}</span>
             </TitleSwitchButton>
           )}
