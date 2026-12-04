@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../../components/OutlinedField";
 import { useLifeViewPreference } from "../useLifeViewPreference";
 import { dueStatus, estimateRecurring, personalShare, planAmount, recurringPeriods, scheduledDates } from "./recurringWorkspace";
 import RecurringPaymentDialog from "./RecurringPaymentDialog";
@@ -201,8 +202,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [selectedTransactions, setSelectedTransactions] = useState<string[] | undefined>();
   const [batchCategory, setBatchCategory] = useState("");
   const [query, setQuery] = useLifeViewPreference(owner, "finance.query", "");
-  const [fromDate,setFromDate]=useState("");
-  const [toDate,setToDate]=useState("");
+  const [fromDate,setFromDate]=useLifeViewPreference(owner, "finance.fromDate", "");
+  const [toDate,setToDate]=useLifeViewPreference(owner, "finance.toDate", "");
   const [accountFilter, setAccountFilter] = useLifeViewPreference(owner, "finance.accountFilter", "");
   const [categoryFilter, setCategoryFilter] = useLifeViewPreference(owner, "finance.categoryFilter", "");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
@@ -507,7 +508,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
 
   return <section aria-label="財務" className="min-w-0 space-y-3">
     <header className="flex flex-wrap items-center gap-2">
-      {(tab === "overview" || tab === "budget") && <input aria-label="統計月份" className={control} type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/>}
+      {(tab === "overview" || tab === "budget") && <OutlinedField label="統計月份"><input className={control} type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/></OutlinedField>}
       {tab === "overview" ? button("快速記帳", () => newTransaction("expense", true))
         : tab === "budget" ? button("新增預算", () => setEditor({ kind: "budget", preset: { month } }))
         : tab === "goal" ? button("新增財務目標", () => setEditor({ kind: "goal" }))
@@ -625,14 +626,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </div>;
     })()}
     {tab === "analysis" && <>
-      <div className="flex flex-wrap gap-2">
-        <select aria-label="分析期間" className={control} value={analysisRange} onChange={event => setAnalysisRange(event.target.value)}>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <OutlinedField label="分析期間"><select className={control} value={analysisRange} onChange={event => setAnalysisRange(event.target.value)}>
           <option value="1">本月</option><option value="3">近三個月</option><option value="6">近六個月</option>
           <option value="year">今年至今</option><option value="custom">自訂期間</option>
-        </select>
+        </select></OutlinedField>
         {analysisRange === "custom" && <>
-          <input aria-label="分析起日" className={control} type="date" value={analysisFrom} onChange={event => setAnalysisFrom(event.target.value)}/>
-          <input aria-label="分析迄日" className={control} type="date" value={analysisTo} onChange={event => setAnalysisTo(event.target.value)}/>
+          <OutlinedField label="分析起日"><input className={control} type="date" value={analysisFrom} onChange={event => setAnalysisFrom(event.target.value)}/></OutlinedField>
+          <OutlinedField label="分析迄日"><input className={control} type="date" value={analysisTo} onChange={event => setAnalysisTo(event.target.value)}/></OutlinedField>
         </>}
       </div>
       {report && fixedReport ? <>
@@ -785,7 +786,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         }, debt ? "負債帳戶" : "資金帳戶")}
       </section>)}
     </>}
-    {tab === "budget" && budgetCards}
+    {tab === "budget" && <section aria-labelledby="finance-budget-heading" className={surface}>
+      <h2 id="finance-budget-heading" className="font-semibold">本月預算</h2>
+      {budgetCards}
+    </section>}
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
       <nav className="flex flex-wrap gap-2" aria-label="週期款項檢視">
         {([["pending","待處理"],["plans","所有方案"],["history","付款紀錄"]] as const).map(([id,label])=>
