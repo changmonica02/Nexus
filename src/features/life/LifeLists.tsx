@@ -1,3 +1,4 @@
+import { useLifeViewPreference } from "./useLifeViewPreference";
 "use client";
 import { OutlinedField } from "../../components/OutlinedField";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
@@ -45,18 +46,18 @@ export default function LifeLists({ storage, startCreating = false, initialListI
     label = (zh: string, english: string) => (en ? english : zh);
   const repo = useMemo(() => storage.getLifeRepository(), [storage]),
     [data, setData] = useState(emptyLife),
-    [listId, setListId] = useState<string | null>(initialListId??null),
+    [listId, setListId] = useLifeViewPreference<string | null>(storage.getWorkspaceOwner?.() ?? null, "lists.active", initialListId??null, !!initialListId),
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Editor | null>(() => startCreating ? newListEditor(storage.getWorkspaceOwner?.() ?? null) : null),
     [busy, setBusy] = useState(false),
     [attachments, setAttachments] = useState<Attachment[]>([]),
-    [categoryId, setCategoryId] = useState("*");
+    [categoryId, setCategoryId] = useLifeViewPreference(storage.getWorkspaceOwner?.() ?? null, "lists.category", "*");
   const [stock,setStock]=useState(emptyStock);
   const [stockItem,setStockItem]=useState<string>();
   const [positionsOpen,setPositionsOpen]=useState(false);
   const [importPreview,setImportPreview]=useState<{items:LifeItem[];skipped:number;list:LifeList}>();
   const importFile=useRef<HTMLInputElement>(null);
-  const [query,setQuery]=useState("");
+  const [query,setQuery]=useLifeViewPreference(storage.getWorkspaceOwner?.() ?? null, "lists.query", "");
   const [homeView,setHomeView]=useState<"cards"|"list">("cards");
   const [showArchived,setShowArchived]=useState(false);
   const [showTemplates,setShowTemplates]=useState(false);
