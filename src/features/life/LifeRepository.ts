@@ -13,7 +13,7 @@ import { financeDate, financeRow, financeRows, type FinanceRecord } from "./fina
 import { minorUnits } from "./finance/money";
 import { planPeople, allocateSettlement, settlementPeriods } from "./finance/settlement";
 import { localDateInput } from "../../lib/todoCalendar";
-import { recurringTerms, subscriptionNext } from "./finance/ledger";
+import { currentPlanPeriod, recurringTerms, subscriptionNext } from "./finance/ledger";
 import type { IDBPDatabase } from "idb";
 import { WorkspacePersistence, type WorkspaceChange } from "../../infrastructure/sync/workspacePersistence";
 import { LIFE_STORES, emptyLife, lifeBase, type LifeData, type LifeItem, type LifeList, type LifeRecord, type LifeStore } from "./lists";
@@ -564,11 +564,39 @@ export class LifeRepository {
   }
 
   async skipRecurringFinance(row: FinanceRecord<"subscription">, date: string) {
-    if (date === row.payload.next) return this.resolveRecurringFinance(row);
-    if (date < row.payload.next || row.payload.state !== "active" || row.payload.until && date > row.payload.until) {
-      throw Error("這筆週期交易目前無法跳過");
+    if (date === row.payload.next && !row.payload.participants?.length) return this.resolveRecurringFinance(row);
+    return this.deleteRecurringPeriod(row, date, "period");
+  }
+
+  async deleteRecurringPeriod(row: FinanceRecord<"subscription">, date: string, scope: "period" | "through") {
+    const owner = this.owner();
+    const series = row.payload;
+    if (row.workspace_owner_id !== owner || series.deleted || series.state !== "active" ||
+      series.until && date > series.until || currentPlanPeriod(series, date) !== date || series.skipped?.includes(date)) {
+      throw Error("這個週期目前無法刪除");
     }
-    await this.saveFinance({ ...row, payload: { ...row.payload, skipped: [...new Set([...(row.payload.skipped ?? []), date])] } });
+    const records = await this.readFinance();
+    const transactions = financeRows(records, "transaction").filter(item => {
+      if (item.payload.source === row.id + "|" + date) return true;
+      return item.payload.source.startsWith(row.id + "|settlement|") &&
+        item.payload.settlement?.allocations.some(part => part.date === date);
+    });
+    if (transactions.length) throw Error("本期已有實際入帳或結算，請先刪除該筆交易");
+    const skipped = [...new Set([...(series.skipped ?? []), date])];
+    let payload = { ...series, skipped };
+    if (scope === "through") {
+      payload = { ...payload, until: date, state: "cancelled" as const };
+    } else if (!series.participants?.length && date === series.next) {
+      let next = subscriptionNext(series);
+      while (skipped.includes(next)) next = subscriptionNext({ ...series, next });
+      payload = { ...payload, next, state: series.until && next > series.until ? "cancelled" as const : series.state };
+    }
+    await this.saveFinance({ ...row, updated_at: Date.now(), payload });
+  }
+
+  async deleteRecurringPlan(row: FinanceRecord<"subscription">) {
+    if (row.workspace_owner_id !== this.owner() || row.payload.deleted) throw Error("這個週期方案已無法使用");
+    await this.saveFinance({ ...row, updated_at: Date.now(), payload: { ...row.payload, deleted: true, state: "cancelled" } });
   }
 
   async resolveRecurringFinance(row: FinanceRecord<"subscription">, paidDate?: string, taskLink?:TaskLink, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
