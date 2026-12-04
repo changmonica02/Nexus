@@ -1,18 +1,16 @@
 import { useState } from "react";
-
-// Only view preferences live here. Drafts and finance records stay in their editors.
-const preferences = new Map<string, unknown>();
+import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "./workspaceSession";
 
 export function useLifeViewPreference<T>(owner: string | null, field: string, fallback: T, preferInitial = false) {
-  const key = owner ? JSON.stringify([owner, field]) : undefined;
-  const [value, setValue] = useState<T>(() =>
-    !preferInitial && key && preferences.has(key) ? preferences.get(key) as T : fallback
-  );
+  const key = workspaceKey(owner, field);
+  const initialValue = () => preferInitial ? fallback : readWorkspaceView(key, fallback);
+  const [state, setState] = useState(() => ({ key, value: initialValue() }));
+  if (state.key !== key) setState({ key, value: initialValue() });
 
   function update(next: T) {
-    if (key) preferences.set(key, next);
-    setValue(next);
+    writeWorkspaceView(key, next);
+    setState({ key, value: next });
   }
 
-  return [value, update] as const;
+  return [state.key === key ? state.value : initialValue(), update] as const;
 }

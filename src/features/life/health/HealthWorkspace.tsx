@@ -1,3 +1,4 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { useLifeViewPreference } from "../useLifeViewPreference";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { useEffect, useRef, useState } from "react";
@@ -58,25 +59,26 @@ const fields:Record<Entry,Field[]> = {
 };
 const element=(label:string,action:()=>void)=><button className={control} type="button" onClick={action}>{label}</button>;
 type EditorOptions={metric?:string;finish?:boolean;readOnly?:boolean};
-const healthDrafts = new Map<string, Fields>();
+type HealthDraft = { fields: Fields; foodQuery: string; food: string; recipe: string; amount: string; unit: string; manual: Fields };
 
 export function HealthEditor({row,rows,save,close,tasks,habits,preferences,options,today=localDateInput(new Date())}:{row:HealthRecord;rows:HealthRecord[];save:(row:HealthRecord,remove?:boolean)=>Promise<void>;close:()=>void;tasks:Reference[];habits:Reference[];preferences:Fields;options?:EditorOptions;today?:string}){
  const original:Fields=row.kind==="medication"?{...row.data,times:medicationTimes(row.data).join(", ")}
   :row.kind==="cycle"?{...row.data,physiologyId:row.revision?physiologyId(row):row.data.physiologyId,recordMode:options?.finish?"range":row.data.recordMode??(row.data.until?"range":"single"),until:options?.finish?today:row.data.until}:row.data;
- const draftKey=row.workspace_owner_id && row.revision && !options?.readOnly
-  ? JSON.stringify([row.workspace_owner_id,row.id,row.revision,options]) : undefined;
- const [draft,set]=useState(() => (draftKey && healthDrafts.get(draftKey)) || original),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const draftKey=options?.readOnly ? undefined
+  : workspaceKey(row.workspace_owner_id, "health.editor", row.kind, row.revision ? row.id : row.data.date, row.revision, options);
+ const [temporary]=useState(() => readWorkspaceDraft<HealthDraft>(draftKey));
+ const [draft,set]=useState(() => temporary?.fields ?? original),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const saving=useRef(false);
  const measurements=catalog(preferences,"measurements");
  const [shown,setShown]=useState(()=> options?.metric?[options.metric]:[
   ...new Set([...Object.keys(row.data).filter(key=>isMeasurement(key)&&row.data[key]!==undefined),...(!row.revision?["height","weight"].filter(key=>measurements.some(item=>item.id===key&&selectable(item))):[])])
  ]);
  const [quickMeasurement,setQuickMeasurement]=useState(!!options?.metric);
- const [foodQuery,setFoodQuery]=useState("");
- const [food,setFood]=useState(""),[recipe,setRecipe]=useState(""),[amount,setAmount]=useState("1"),[unit,setUnit]=useState("份"),[manual,setManual]=useState<Fields>({});
- const dirty=JSON.stringify(draft)!==JSON.stringify(original)||Object.values(manual).some(value=>value!==undefined&&value!=="");
- useUnsavedDraft(dirty,busy,undefined,draftKey ? () => { healthDrafts.set(draftKey,draft); } : undefined);
- const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄尚未儲存的健康紀錄嗎？",confirmLabel:"捨棄",cancelLabel:"繼續編輯"}))){if(draftKey)healthDrafts.delete(draftKey);close();}};
+ const [foodQuery,setFoodQuery]=useState(temporary?.foodQuery ?? "");
+ const [food,setFood]=useState(temporary?.food ?? ""),[recipe,setRecipe]=useState(temporary?.recipe ?? ""),[amount,setAmount]=useState(temporary?.amount ?? "1"),[unit,setUnit]=useState(temporary?.unit ?? "份"),[manual,setManual]=useState<Fields>(temporary?.manual ?? {});
+ const dirty=JSON.stringify(draft)!==JSON.stringify(original)||!!food||!!recipe||amount!=="1"||unit!=="份"||Object.values(manual).some(value=>value!==undefined&&value!=="");
+ useUnsavedDraft(dirty,busy,undefined,draftKey ? () => { stashWorkspaceDraft(draftKey,{fields:draft,foodQuery,food,recipe,amount,unit,manual}); } : undefined);
+ const dismiss=async()=>{if(!busy&&(!dirty||await confirmDialog({title:"捨棄修改",message:"要捨棄尚未儲存的健康紀錄嗎？",confirmLabel:"捨棄",cancelLabel:"繼續編輯"}))){discardWorkspaceDraft(draftKey);close();}};
  if(row.kind==="privacy")return null;
  const kind=row.kind,label=(options?.readOnly?"查看":row.revision?"編輯":"新增")+labels[kind],write=(key:string,v:Fields[string])=>set(current=>({...current,[key]:v}));
  const choices=(source:Reference[]):Record<string,string>=>Object.fromEntries([["","未關聯"],...source.map(item=>[item.id,item.title])]);
@@ -146,7 +148,7 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
    if(kind==="goal"&&row.revision&&["metric","mode","baseline","target","upper","date","until"].some(key=>draft[key]!==row.data[key])){
     data={...data,history:[...(row.data.history??[]),`${row.data.date} 至 ${row.data.until} · ${row.data.baseline} → ${row.data.target}${row.data.upper!==undefined?"–"+row.data.upper:""}`]};
    }
-   await save({...row,data},remove);if(draftKey)healthDrafts.delete(draftKey);close();
+   await save({...row,data},remove);discardWorkspaceDraft(draftKey);close();
   }catch(error){report(error);}finally{saving.current=false;setBusy(false);}
  };
  return <ModalDialog dismissOnBackdrop aria-label={label} busy={busy} onDismiss={()=>void dismiss()}

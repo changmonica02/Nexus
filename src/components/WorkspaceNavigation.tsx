@@ -41,14 +41,19 @@ export function PageHeader({title,onBack,backHref,backLabel,actions,backDisabled
  const control="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
  const back=backLabel??t('ui.back');
  return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 py-1 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined}>
-   {globalActions&&context.openSwitcher&&typeof title==="string"
-     ? <TitleSwitchButton className="max-w-full align-middle" label={title+" · "+t("ui.overview")}
-         expanded={context.titleSwitcherOpen??false}
-         onToggle={event=>context.openSwitcher?.(event.currentTarget)}>
-         <span className="min-w-0 truncate">{title}</span>
-       </TitleSwitchButton>
-     : title}
+   {globalActions && typeof title === "string" ? <WorkspaceTitleSwitch title={title}/> : title}
  </h1><div className="flex shrink-0 items-center gap-1">{actions}{globalActions&&context.actions}</div></header>;
+}
+
+export function WorkspaceTitleSwitch({ title, className = "" }: { title: string; className?: string }) {
+  const { openSwitcher, titleSwitcherOpen } = useContext(HeaderContext);
+  const { t } = usePaginationLanguage();
+  return openSwitcher
+    ? <TitleSwitchButton className={"max-w-full align-middle " + className} label={title + " · " + t("ui.overview")}
+        expanded={titleSwitcherOpen ?? false} onToggle={event => openSwitcher(event.currentTarget)}>
+        <span className="min-w-0 truncate">{title}</span>
+      </TitleSwitchButton>
+    : <span className={"truncate " + className}>{title}</span>;
 }
 
 export function TitleSwitchButton({ children, label, expanded, onToggle, className = "" }: {

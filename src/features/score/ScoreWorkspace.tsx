@@ -1,6 +1,6 @@
 "use client";
 import { OutlinedField } from "../../components/OutlinedField";
-import {SidebarToggle} from "../../components/WorkspaceNavigation";
+import { SidebarToggle, WorkspaceTitleSwitch } from "../../components/WorkspaceNavigation";
 import FeatureOverview from "../../components/FeatureOverview";
 import {type PageActions} from "../../components/PageCollection";
 import {useLanguage} from "../../lib/LanguageContext";
@@ -23,7 +23,7 @@ export default function ScoreWorkspace({page,onChange,onSave,onBack}:{page:Page;
  const adapter=notationAdapters[score.metadata.notationType],track=score.tracks.find(t=>t.id===trackId)??score.tracks[0],measure=track.measures.find(m=>m.id===measureId)??track.measures[0];
  const apply=(fn:()=>Score)=>{try{const next=fn();onChange({title:next.metadata.title,content_json:next,content_text:`${next.metadata.title} ${notationAdapters[next.metadata.notationType].label}`});setError('');}catch(e){setError(String(e));}};
  return <main className="min-w-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]" style={{color:'var(--color-text)',background:'var(--color-editor-bg)'}}>
- <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b p-3" style={{background:'var(--color-bg)'}}><SidebarToggle/><button disabled={saving} className={control} onClick={()=>void persist(true)}>← 返回</button><h1 className="min-w-0 flex-1 truncate font-semibold">製譜 · {page.title}</h1><button disabled={saving} className={control} onClick={()=>void persist()}>{saving?'儲存中…':'儲存'}</button></header>
+ <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b p-3" style={{background:'var(--color-bg)'}}><SidebarToggle/><button disabled={saving} className={control} onClick={()=>void persist(true)}>← 返回</button><h1 className="min-w-0 flex-1 truncate font-semibold"><WorkspaceTitleSwitch title={"製譜 · " + page.title}/></h1><button disabled={saving} className={control} onClick={()=>void persist()}>{saving?'儲存中…':'儲存'}</button></header>
  <div className="mx-auto max-w-5xl space-y-5 p-4">{error&&<p role="alert">{error}</p>}
  <section aria-label="樂譜基本資料" className="grid gap-3 sm:grid-cols-2"><OutlinedField label={"標題"}><input className={`${control} block w-full`} value={score.metadata.title} onChange={e=>apply(()=>updateMetadata(score,{title:e.target.value}))}/></OutlinedField>
  <OutlinedField label={"記譜方式"}><select className={`${control} block w-full`} value={score.metadata.notationType} onChange={e=>{const type=e.target.value as Score['metadata']['notationType'];apply(()=>updateMetadata(score,{notationType:type}));setTone(notationAdapters[type].defaultTone);}}>{notationTypes.map(t=><option key={t} value={t}>{notationAdapters[t].label}</option>)}</select></OutlinedField>

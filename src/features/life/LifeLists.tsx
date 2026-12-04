@@ -1,3 +1,4 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 "use client";
 import { useLifeViewPreference } from "./useLifeViewPreference";
 import { OutlinedField } from "../../components/OutlinedField";
@@ -566,8 +567,6 @@ function FieldValue({
     <span className="whitespace-pre-wrap">{typeof value === "boolean" ? (value ? "✓" : "—") : String(value)}</span>
   );
 }
-const listDrafts = new Map<string, Editor>();
-
 function LifeEditor({
   initial,
   list,
@@ -595,8 +594,9 @@ function LifeEditor({
     en = language === "en",
     label = (zh: string, english: string) => (en ? english : zh);
   const owner = storage.getWorkspaceOwner?.() ?? null;
-  const draftKey = owner ? JSON.stringify([owner,initial.type,initial.row.id,initial]) : undefined;
-  const [draft, setDraft] = useState(() => structuredClone((draftKey && listDrafts.get(draftKey)) || initial)),
+  const draftKey = workspaceKey(owner, "lists.editor", initial.type,
+    initial.type === "life_lists" && !initial.row.revision ? "new" : initial);
+  const [draft, setDraft] = useState(() => structuredClone(readWorkspaceDraft<Editor>(draftKey) ?? initial)),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [conversion,setConversion]=useState(false);
@@ -605,7 +605,7 @@ function LifeEditor({
   const preview=conversion&&target&&original?previewFieldConversion(conversionItems,original.id,target):undefined;
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   useUnsavedDraft(dirty, busy, undefined, draftKey ? () => {
-    listDrafts.set(draftKey, draft);
+    stashWorkspaceDraft(draftKey, draft);
   } : undefined);
   const close = () => navigateDictionary(onClose),
     row = draft.row;
@@ -650,7 +650,7 @@ function LifeEditor({
     setError("");
     try {
       await onSave(draft);
-      if (draftKey) listDrafts.delete(draftKey);
+      discardWorkspaceDraft(draftKey);
     } catch (e) {
       setError((e as Error).message);
     } finally {

@@ -1,9 +1,10 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import {currencyDigits, decimalText, minorUnits, money} from "./money";
 import { useId, useRef, useState } from "react";
-import ModalDialog from "../../../components/ModalDialog";
+import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import type { LifeRepository } from "../LifeRepository";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
@@ -15,7 +16,6 @@ import { financeRow, financeRows, type FinanceCategory, type FinanceRecord, type
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
 
 type EditScope = "single" | "future" | "later" | "all";
-const temporaryDrafts = new Map<string, { fields: Record<string, string>; scenario: string; scope: EditScope }>();
 
 const scenarios = [
   ["subscription","個人訂閱","影音、軟體、會員服務"],
@@ -30,8 +30,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>;
 }) {
   const { kind, row, preset, occurrence, quick } = editor;
-  const draftKey = owner ? JSON.stringify([owner, kind, row?.id, row?.revision, occurrence, preset, quick]) : undefined;
-  const [temporary] = useState(() => draftKey ? temporaryDrafts.get(draftKey) : undefined);
+  const draftKey = saveLinked ? undefined : workspaceKey(owner, "finance.editor", kind, row?.id, row?.revision, occurrence, preset, quick);
+  const [temporary] = useState(() => readWorkspaceDraft<{ fields: Record<string, string>; scenario: string; scope: EditScope }>(draftKey));
   const [scope, setScope] = useState<EditScope>(temporary?.scope ?? (occurrence ? "single" : "all"));
   const [recentTransactions] = useState(() => financeRows(records, "transaction")
     .sort((a, b) => b.created_at - a.created_at).slice(0, 50));
@@ -108,7 +108,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const [problem, setProblem] = useState("");
   const dirty = scope !== (occurrence ? "single" : "all") || JSON.stringify(initial) !== JSON.stringify(draft);
   const stashDraft = draftKey && !saveLinked
-    ? () => temporaryDrafts.set(draftKey, { fields: draft, scenario, scope })
+    ? () => stashWorkspaceDraft(draftKey, { fields: draft, scenario, scope })
     : undefined;
   useUnsavedDraft(dirty, busy, undefined, stashDraft);
   const categoryType = draft.type === "income" ? "income" : "expense";
@@ -162,7 +162,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         } else if(saveLinked)await saveLinked(next);
         else await repository.saveFinance(next);
       }
-      if (draftKey) temporaryDrafts.delete(draftKey);
+      discardWorkspaceDraft(draftKey);
       close();
     } catch (error) { setProblem(error instanceof Error ? error.message : "儲存失敗"); }
     finally { saving.current = false; setBusy(false); }
@@ -171,7 +171,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const title = (row ? "編輯" : "新增") + kindLabels[kind];
   const dismiss = async () => {
     if (busy || (dirty && !await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) return;
-    if (draftKey) temporaryDrafts.delete(draftKey);
+    discardWorkspaceDraft(draftKey);
     close();
   };
   const visibleFields = displayFields.filter(item => !occurrence || (row?.kind === "subscription" && row.payload.participants?.length ?
@@ -222,8 +222,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     }
     impact += "已有結算紀錄的期別保留原條件。";
   }
-  return <ModalDialog dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    className={"life-finance-editor " + (isRecurring
+  return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
+    className={"" + (isRecurring
       ? "sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-[46rem] sm:rounded-s-2xl "
       : "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,42rem)] sm:rounded-2xl ") +
       "open:flex open:flex-col overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
@@ -399,13 +399,13 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
         }}>刪除</button>}
     </form>
-    <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <FinancePanelActions>
       <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
       {dirty && stashDraft && <button type="button" className={control} disabled={busy} onClick={()=>{
         stashDraft();
         close();
       }}>暫存並關閉</button>}
       {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy}>儲存</button>}
-    </footer>
-  </ModalDialog>;
+    </FinancePanelActions>
+  </FinancePanel>;
 }

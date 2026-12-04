@@ -1,5 +1,5 @@
 "use client";
-import {SidebarToggle} from "./WorkspaceNavigation";
+import { SidebarToggle, WorkspaceTitleSwitch } from "./WorkspaceNavigation";
 import {confirmDialog} from '../lib/confirmDialog';
 
 import ToolbarDropdown from "./ToolbarDropdown";
@@ -773,7 +773,7 @@ export default function NovelReaderView({
           <button onClick={onBackToNovelList} className="rounded-md border px-2 py-1.5 text-sm font-semibold" style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.bg }} title="返回小說列表">←</button>
         )}
         <button onClick={() => setTocOpen((value) => !value)} className="rounded-md border px-2 py-1.5 text-sm" style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.bg }} title={tocOpen ? "收合目錄" : "開啟目錄"}>📑</button>
-        <div className="min-w-0 flex-1 truncate px-1 text-xs font-semibold">{page.title || "未命名小說"}</div>
+        <div className="min-w-0 flex-1 truncate px-1 text-xs font-semibold"><WorkspaceTitleSwitch title={page.title || "未命名小說"}/></div>
         <span className={`shrink-0 text-[10px] ${saveStatus === "saving" ? "text-amber-600" : "text-emerald-600"}`} title={saveStatus === "saving" ? "正在儲存" : "已自動儲存"}>{saveStatus === "saving" ? "儲存中" : "已儲存"}</span>
         <button onClick={() => setMode(mode === "edit" ? "read" : "edit")} className="rounded-md border px-2 py-1.5 text-xs font-semibold" style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.bg }} title={mode === "edit" ? "查看閱讀結果" : "回到編輯"}>{mode === "edit" ? "閱讀" : "編輯"}</button>
         {moreMenu}

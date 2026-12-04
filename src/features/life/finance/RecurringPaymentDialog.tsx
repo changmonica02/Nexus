@@ -1,6 +1,6 @@
 import { OutlinedField } from "../../../components/OutlinedField";
 import {useRef,useState} from "react";
-import ModalDialog from "../../../components/ModalDialog";
+import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import {confirmDialog} from "../../../lib/confirmDialog";
 import {localDateInput} from "../../../lib/todoCalendar";
 import {useUnsavedDraft} from "../../dictionary/useUnsavedDraft";
@@ -44,8 +44,8 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
     } catch(error) {setProblem(error instanceof Error?error.message:"無法入帳");}
     finally {submitting.current=false;setBusy(false);}
   }
-  return <ModalDialog aria-label={title} busy={busy} onDismiss={()=>void dismiss()}
-    className="life-finance-editor m-auto max-h-[90dvh] w-[min(94vw,32rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+  return <FinancePanel aria-label={title} busy={busy} onDismiss={()=>void dismiss()}
+    className="m-auto max-h-[90dvh] w-[min(94vw,32rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
     <form onSubmit={event=>{event.preventDefault();void submit();}} className="flex h-full min-h-0 max-h-[90dvh] flex-col max-sm:max-h-none">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4">
         <h2 className="text-xl font-semibold">{title}</h2>
@@ -65,8 +65,8 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
           <option value="">未指定</option>{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>}
         {problem && <p role="alert">{problem}</p>}
       </fieldset>
-      <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]"><button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
-          <button className={control} disabled={busy}>{title}</button></footer>
+      <FinancePanelActions><button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
+          <button className={control} disabled={busy}>{title}</button></FinancePanelActions>
     </form>
-  </ModalDialog>;
+  </FinancePanel>;
 }

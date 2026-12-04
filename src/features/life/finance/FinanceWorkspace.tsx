@@ -11,7 +11,7 @@ import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import ModalDialog from "../../../components/ModalDialog";
+import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import AddMenu from "../AddMenu";
 import { Eye, EyeOff, Settings } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
@@ -122,8 +122,8 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
     }}><option value="">選擇幣別</option>{currencies.filter(code => code !== draft.currency && !visibleCurrencies.includes(code))
       .map(code => <option key={code}>{code}</option>)}</select></OutlinedField>
     <div className="grid gap-2 sm:grid-cols-3">{visibleCurrencies.map(code =>
-      <label className="grid gap-1" key={code}>{code} 匯率<input className={control} inputMode="decimal" placeholder="未設定" value={draft.rates[code] ?? ""}
-        onChange={event => setDraft({ ...draft, rates: { ...draft.rates, [code]: event.target.value } })}/></label>)}</div>
+      <OutlinedField key={code} label={code + " 匯率"}><input className={control} inputMode="decimal" placeholder="未設定" value={draft.rates[code] ?? ""}
+        onChange={event => setDraft({ ...draft, rates: { ...draft.rates, [code]: event.target.value } })}/></OutlinedField>)}</div>
     <details><summary>歷史匯率</summary>
       <p className="my-2 text-sm">同一幣別有歷史匯率時，報表依交易日或結算日採用當日以前最近的一筆。</p>
       <div className="flex flex-wrap items-end gap-2">
@@ -735,7 +735,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <select aria-label="交易類型" className={control} value={transactionType} onChange={event => setTransactionType(event.target.value)}>
           <option value="all">全部</option><option value="expense">支出</option><option value="income">收入</option><option value="transfer">轉帳</option>
         </select>
-        <input aria-label="搜尋交易" className={control} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/>
+        <OutlinedField label="搜尋交易"><input className={control} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/></OutlinedField>
         <select aria-label="交易期間" className={control} value={transactionPeriod} onChange={event=>setTransactionPeriod(event.target.value)}>
           <option value="current">本月</option><option value="previous">上月</option><option value="custom">自訂期間</option><option value="all">全部</option>
         </select>
@@ -745,8 +745,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           setSelectedTransactions(selectedTransactions ? undefined : []);
         })}
       </div>
-      {filtersOpen && <ModalDialog aria-label="篩選交易" dismissOnBackdrop onDismiss={() => setFiltersOpen(false)}
-        className="life-finance-editor m-auto w-[min(94vw,28rem)] open:flex open:flex-col overflow-hidden rounded-xl bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+      {filtersOpen && <FinancePanel aria-label="篩選交易" dismissOnBackdrop onDismiss={() => setFiltersOpen(false)}
+        className="m-auto w-[min(94vw,28rem)] open:flex open:flex-col overflow-hidden rounded-xl bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
         <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">篩選交易</header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         <div className="grid gap-3 sm:grid-cols-2"><OutlinedField label="交易帳戶"><select className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
@@ -761,10 +761,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <option value="none">依紀錄順序</option><option value="asc">金額由低至高</option><option value="desc">金額由高至低</option>
         </select></OutlinedField>
         </div>
-        <footer className="flex shrink-0 justify-end border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+        <FinancePanelActions>
           {button("完成", () => setFiltersOpen(false))}
-        </footer>
-      </ModalDialog>}
+        </FinancePanelActions>
+      </FinancePanel>}
       {transactionPeriod === "custom" && <div className="flex flex-wrap gap-2">
        <OutlinedField className="grid gap-1" label={"交易起日"}><input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></OutlinedField>
        <OutlinedField className="grid gap-1" label={"交易迄日"}><input className={control} type="date" value={toDate} onChange={event=>setToDate(event.target.value)}/></OutlinedField>
@@ -859,7 +859,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {!recurringDetail && recurringView==="history" && (recurringHistory.length ? <section className={surface}>{recurringHistory.map(historyEntry)}</section> : empty("付款紀錄"))}
       {!recurringDetail && recurringView==="plans" && <>
       <div className="flex flex-wrap gap-2">
-        <input type="search" className={control} aria-label="搜尋週期款項" placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/>
+        <OutlinedField label="搜尋週期款項"><input type="search" className={control} placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/></OutlinedField>
         <select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
           <option value="">所有狀態</option>
           {Object.entries(status).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
@@ -1010,9 +1010,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>
       <PreferenceEditor key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>
     </>}
-    {detailOpen && selectedRecord && !editor && <ModalDialog aria-label={text(selectedRecord)}
+    {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)}
       onDismiss={()=>setDetailOpen(false)}
-      className="life-finance-editor open:flex open:flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40 sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-lg">
+      variant="drawer">
       <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <h2 className="break-words text-xl font-semibold">{text(selectedRecord)}</h2>
       </header>
@@ -1034,11 +1034,11 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <p>目前市值 {selectedPortfolio.market === null ? "待填價格" : write(selectedPortfolio.market, selectedRecord.payload.currency)}</p>
         </>}
       </div>
-      <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+      <FinancePanelActions>
         <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>
         <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>
-      </footer>
-    </ModalDialog>}
+      </FinancePanelActions>
+    </FinancePanel>}
     {editor && <FinanceEditor key={editor.row?.id??editor.kind} editor={editor} base={prefs.currency} categories={prefs.categories} categorySettings={categories}
       date={anchor} hideAmounts={hide} repository={repository} records={records} owner={owner} close={()=>setEditor(undefined)} upload={upload} download={download}/>}
 
