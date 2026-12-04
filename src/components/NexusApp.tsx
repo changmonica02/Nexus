@@ -49,7 +49,7 @@ import type { Session } from "@supabase/supabase-js";
 import { measureRefreshPull } from "../lib/pullToRefresh";
 import type { CreateItemType } from "../lib/creationOptions";
 import CreationChoiceDialog from "./CreationChoiceDialog";
-import {WorkspaceNavigationProvider} from "./WorkspaceNavigation";
+import {TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 import ToolsOverview from "./ToolsOverview";
 import FeatureIcon from "./FeatureIcon";
@@ -1895,7 +1895,12 @@ function NexusAppInner({
         <header data-workspace-header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b px-3" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}>
           <button type="button" onClick={() => { setIsNavigationOpen((open) => !open); setIsAppLauncherOpen(false); }} className="flex h-10 w-10 items-center justify-center rounded-full text-xl hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label={t("ui.navigation")} title={t("ui.navigation")}><FeatureIcon feature="menu"/></button>
           <button type="button" onClick={()=>navigate(handleShowHome)} className="ml-2 text-base font-semibold tracking-tight" style={{ color: "var(--color-text)" }}>Nexus</button>
-          {isTodoMode && <><div id="life-header-navigation" /></>}
+          {isTodoMode ? <div id="life-header-navigation" /> : !isHomeMode && (
+            <TitleSwitchButton className="ml-2 max-w-[min(55vw,22rem)] border-l border-[var(--color-border)] pl-2 text-sm"
+              label={t("ui.overview")} expanded={switcherFromTitle} onToggle={event=>openWorkspaceSwitcher(event.currentTarget)}>
+              <span className="truncate">{activePage?.title || t("ui.overview")}</span>
+            </TitleSwitchButton>
+          )}
           <div className="flex-1" />
           {workspaceActions}
         </header>
