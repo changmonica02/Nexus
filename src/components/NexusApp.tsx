@@ -72,6 +72,7 @@ import {creationTemplateLibrary, type CreationDownload} from "../features/creati
 import CharacterTemplateUpdateControl from "./CharacterTemplateUpdateControl";
 import CreativeView from "./CreativeView";
 import QuickNotesView from "./QuickNotesView";
+import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "../features/life/workspaceSession";
 import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
 import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
 import UtilityView from "./UtilityView";
@@ -348,7 +349,7 @@ function NexusAppInner({
             syncEngineRef.current?.destroy();
             if (adapter.getWorkspaceOwner() !== userId) {
               setDeckManagement(null);
-              setLifeState(initialLifeView());
+              setLifeState(readWorkspaceView(workspaceKey(userId,"life.route"),initialLifeView()));
               setPages([]);
               setAttachments([]);
               setTrashPages([]);
@@ -2007,7 +2008,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isTodoMode ? (
-        <TodoView headerIntegrated storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={setLifeState} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <TodoView headerIntegrated storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
           onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
           onCreate={async(title,due,fields)=>{

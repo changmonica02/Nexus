@@ -56,6 +56,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  onAdoptTask?:(page:Page)=>void;headerIntegrated?:boolean;storage?:StorageAdapter;state?:LifeViewState;onStateChange?:(state:LifeViewState)=>void;
 }){
  const {t,language}=useLanguage();const [local,setLocal]=useState(initialLifeView);
+ const owner=storage?.getWorkspaceOwner?.()??null;
  const dashboard=useLifeDashboard(storage);
  const {repository}=dashboard;
  const [taskLink,setTaskLink]=useState<{slot:TaskSlot;task:{id:string;title:string}}>();
@@ -68,12 +69,12 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [financeFocus,setFinanceFocus]=useState<string>();
  const [financeDate,setFinanceDate]=useState<string>();
  const [calendarSettlement,setCalendarSettlement]=useState<{id:string;person:string;day:string}>();
- const [occurrence,setOccurrence]=useState<string>();
+ const [occurrence,setOccurrence]=useLifeViewPreference<string|undefined>(owner,"calendar.occurrence",undefined);
  const [events,setEvents]=useState<ScheduleEvent[]>([]);
  const [executions,setExecutions]=useState<TaskExecution[]>([]);
- const [instanceEditor,setInstanceEditor]=useState<{id:string; slot?:TaskSlot}>();
+ const [instanceEditor,setInstanceEditor]=useLifeViewPreference<{id:string; slot?:TaskSlot}|undefined>(owner,"calendar.instanceEditor",undefined);
  const [habits,setHabits]=useState<Habit[]>([]);
- const [eventEditor,setEventEditor]=useState<ScheduleEvent>();
+ const [eventEditor,setEventEditor]=useLifeViewPreference<ScheduleEvent|undefined>(owner,"calendar.eventEditor",undefined);
  const [eventError,setEventError]=useState('');
  const preferenceKey='nexus-life-calendar';
  const [calendarPreferences,setCalendarPreferences]=useState<{view?:CalendarView}>({});
@@ -109,7 +110,6 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   document.addEventListener('keydown',escape);
   return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
  },[]);
- const owner=storage?.getWorkspaceOwner?.()??null;
  const [calendarFilter,setCalendarFilter]=useLifeViewPreference(owner,'calendar.filter','all');
  const [sources,setSources]=useLifeViewPreference(owner,'calendar.sources',{tasks:true,schedule:true,milestones:true,habits:true,finance:true,health:true});
  const settlementSeries=finances.find(row=>row.kind==='subscription'&&row.id===calendarSettlement?.id&&row.workspace_owner_id===owner);
@@ -140,8 +140,8 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  },[owner,repository]);
  const [quickList,setQuickList]=useState(false);
  const enabled=lifeModuleIds.filter(module=>!dashboard.config.hiddenModules.includes(module)&&(!['lists','schedule','milestones','habits','finance','health'].includes(module)||storage));
- const [newTask,setNewTask]=useState<'regular'|'tracked'>();
- const [taskEditor,setTaskEditor]=useState<string>();
+ const [newTask,setNewTask]=useLifeViewPreference<'regular'|'tracked'|undefined>(owner,"calendar.newTask",undefined);
+ const [taskEditor,setTaskEditor]=useLifeViewPreference<string|undefined>(owner,"calendar.taskEditor",undefined);
  const [trackedTask,setTrackedTask]=useState<{id:string;date:Date}>();
  const [habitEditor,setHabitEditor]=useState<Habit>();
  const original=controlled??local;

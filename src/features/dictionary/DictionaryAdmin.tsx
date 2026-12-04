@@ -44,6 +44,7 @@ import {mapDictionaryDraft,type DictionaryDraftInput} from './draftPipeline';
 import {DictionaryImportReview} from './DictionaryImportReview';
 import {withoutSense,withoutDerivation} from './draftEditing';
 import {deleteDictionaryEntry,deletionFailureText} from './deleteEntry';
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from '../life/workspaceSession';
 import {useUnsavedDraft,navigateDictionary} from './useUnsavedDraft';
 
 const control='scroll-mt-24 w-full min-w-0 rounded border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-2 text-sm text-[var(--color-text)]';
@@ -77,12 +78,27 @@ export function DictionaryPreview({bundle,technical=true}:{bundle:Bundle;technic
 function editorBundle(detail:DictionaryDetail):Bundle {
   return {dictionary_entries:[clean(detail.entry)],...(detail.derivations?{dictionary_sense_derivations:detail.derivations.map(clean)}:{}),...(detail.public_notes?{dictionary_public_notes:detail.public_notes.map(clean)}:{}),...Object.fromEntries(['senses','relations','etymologies','learning_notes','pronunciations','examples'].map(key=>['dictionary_'+key,((detail as unknown as Record<string,object[]>)[key]??[]).map(clean)]))};
 }
-export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry,reviewDraft=false,saveReview,onPublish,canPublish=false,publicationBusy=false,neighbours}:{neighbours?:{previous:string|null;next:string|null};deletionEntry?:DictionaryEntry;onDeleted?:()=>void;onPublish?:(expectedRevision?:number)=>Promise<void>;canPublish?:boolean;publicationBusy?:boolean;saveReview?:(draft:DictionaryDraftInput)=>Promise<DictionaryReview|void>;reviewDraft?:boolean;detail:DictionaryDetail;entries:DictionaryEntry[];senses:DictionarySense[];onSaved:(id:string,checkpoint?:DictionaryDetail)=>Promise<void>}) {
+export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry,reviewDraft=false,saveReview,onPublish,canPublish=false,publicationBusy=false,neighbours,recoveryRevision}:{recoveryRevision?:readonly [string,number];neighbours?:{previous:string|null;next:string|null};deletionEntry?:DictionaryEntry;onDeleted?:()=>void;onPublish?:(expectedRevision?:number)=>Promise<void>;canPublish?:boolean;publicationBusy?:boolean;saveReview?:(draft:DictionaryDraftInput)=>Promise<DictionaryReview|void>;reviewDraft?:boolean;detail:DictionaryDetail;entries:DictionaryEntry[];senses:DictionarySense[];onSaved:(id:string,checkpoint?:DictionaryDetail)=>Promise<void>}) {
   const tr=useDictionaryText();
   const {t}=usePaginationLanguage();
   const [bundle,setBundle]=useState<Bundle>(()=>({dictionary_entries:[{...clean(detail.entry),...(detail.entry.kind==='word'?{word_segments:legacyWordSegments(detail.entry.id,detail.entry.headword,detail.entry.word_segments)}:{})}],dictionary_senses:detail.senses.map(clean),...(detail.derivations?{dictionary_sense_derivations:detail.derivations.map(clean)}:{}),...(detail.public_notes?{dictionary_public_notes:detail.public_notes.map(clean)}:{}),dictionary_relations:detail.relations.map(row=>compositionRow(clean(row))),dictionary_etymologies:detail.etymologies.map(clean),dictionary_learning_notes:detail.learning_notes.map(clean),dictionary_pronunciations:[...(detail.pronunciations??[])].sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id)).map(clean),dictionary_examples:(detail.examples??[]).map(clean)}));
   const [linkBusy,setLinkBusy]=useState(false);const linkOwner=useRef<string|null>(null);
   const [baseline,setBaseline]=useState(bundle);
+  const [recoveryOwner,setRecoveryOwner]=useState<string|null>(null);
+  const recoveryKey=workspaceKey(recoveryOwner,"dictionary.editor",detail.entry.id,detail.entry.revision,recoveryRevision,reviewDraft);
+  const recovered=useRef<string|undefined>(undefined);
+  useEffect(()=>{
+    const auth=getSupabase()?.auth;
+    if(!auth)return;
+    const {data:{subscription}}=auth.onAuthStateChange((_event,session)=>setRecoveryOwner(session?.user.id??null));
+    return ()=>subscription.unsubscribe();
+  },[]);
+  useEffect(()=>{
+    if(!recoveryKey||recovered.current===recoveryKey)return;
+    recovered.current=recoveryKey;
+    const cached=readWorkspaceDraft<Bundle>(recoveryKey);
+    if(cached)setBundle(current=>JSON.stringify(current)===JSON.stringify(baseline)?cached:current);
+  },[recoveryKey,baseline]);
   const [preview,setPreview]=useState(false);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
   const locked=detail.entry.status==='published'&&!saveReview;
   const [matches,setMatches]=useState<DictionaryEntry[]>([]);
@@ -172,7 +188,15 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
   useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
   const save=async()=>{if(timer.current)clearTimeout(timer.current);setMessage('');const ok=await queue.current!.flush();if(!ok&&statusRef.current!=='failed')setMessage(t('draft.invalidLeave'));return ok;};
   const saving=saveStatus==='saving';
-  const navigation=useUnsavedDraft(dirty,busy||saving||publicationBusy||linkBusy,()=>save());
+  const clearRecovery=()=>discardWorkspaceDraft(recoveryKey);
+  const navigation=useUnsavedDraft(dirty,busy||saving||publicationBusy||linkBusy,async()=>{
+    const ok=await save();
+    if(ok)clearRecovery();
+    return ok;
+  },recoveryKey?()=>stashWorkspaceDraft(recoveryKey,stateRef.current.bundle):undefined,clearRecovery);
+  useEffect(()=>{
+    if(saveStatus==='saved'&&!dirty)discardWorkspaceDraft(recoveryKey);
+  },[saveStatus,dirty,recoveryKey]);
   const moving=useRef(false);
   const adjacent=async(href:string|null)=>{if(!href||moving.current||linkOwner.current)return;moving.current=true;try{if(await save())navigation.leave(()=>window.location.assign(href));}finally{moving.current=false;}};
   const deletePending=useRef(false),deleteOperation=useRef<{id:string;snapshot?:{detail:{entry:{revision:number}}}}|null>(null);
@@ -231,7 +255,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       <button type="button" className={`${button} shrink-0`} disabled={busy||publicationBusy||locked||(!dirty&&!saving)} onClick={()=>void save()}>{t(saving?'draft.saving':'draft.save')}</button>
       {onPublish&&<button type="button" className={button} disabled={busy||saving||publicationBusy||linkBusy||!canPublish} onClick={()=>{if(dirty){setMessage(tr('尚有未儲存變更，請先儲存後再發布。'));return;}void onPublish(Number(baseline.dictionary_entries[0].revision));}}>{publicationBusy?tr('處理中…'):tr('發布')}</button>}
     </header>
-    {navigation.pending&&<DictionaryModal title={tr("離開編輯")} onClose={navigation.cancel} busy={busy||publicationBusy}><p>{tr("有尚未儲存的修改。")}</p><div className="flex flex-wrap gap-2"><button className={button} disabled={busy||publicationBusy} onClick={()=>void navigation.saveAndLeave()}>{tr("儲存變更")}</button><button className={button} disabled={busy||publicationBusy} onClick={navigation.discard}>{tr("放棄變更")}</button><button className={button} disabled={busy||publicationBusy} onClick={navigation.cancel}>{tr("繼續編輯")}</button></div></DictionaryModal>}
+    {navigation.pending&&<DictionaryModal title={tr("離開編輯")} onClose={navigation.cancel} busy={busy||publicationBusy}><p>{tr("有尚未儲存的修改。")}</p><div className="flex flex-wrap gap-2"><button className={button} disabled={busy||publicationBusy} onClick={()=>void navigation.saveAndLeave()}>{tr("儲存變更")}</button><button className={button} disabled={busy||publicationBusy} onClick={navigation.discard}>{tr("放棄變更")}</button>{recoveryKey&&<button className={button} disabled={busy||publicationBusy} onClick={navigation.stashAndLeave}>{tr("暫存並離開")}</button>}<button className={button} disabled={busy||publicationBusy} onClick={navigation.cancel}>{tr("繼續編輯")}</button></div></DictionaryModal>}
     {message&&<p role="alert" className="whitespace-pre-wrap break-words text-sm">{message}</p>}
     {matching.length>0&&<div role="alert" className="space-y-2"><p>{tr("同類同拼寫已有詞條，請在既有詞條新增中文義項。")}</p>{matching.map(e=><button key={e.id} className={button} onClick={()=>void (async()=>{if(await confirmDialog(tr('開啟既有詞條？目前尚未儲存的表單將捨棄，請先保留需要的內容。')))await onSaved(e.id);})()}>{tr("開啟")}{e.headword} · {e.status==='published'?tr('已發布（需 Review Draft）'):tr('草稿')}</button>)}</div>}
     {locked&&<p>{tr("目前公開版本為唯讀；請建立 Review Draft 後編輯及核准。")}</p>}
@@ -352,7 +376,7 @@ export function PublishedWorkspace({detail,entries,senses,refresh,onCommitted,ne
     {!!activeReviews.length&&view==='latest'&&<section aria-label={tr("最新版本")}><h2 className="text-xl">{detail.entry.headword} · {tr(labels[detail.entry.kind])} {tr("· 已發布")}</h2><DictionaryPreview bundle={latestBundle} technical={false}/></section>}
     <div hidden={!!activeReviews.length&&view==='latest'}>
     {activeReviews.length>1&&<OutlinedField className="block text-sm" label={tr("選擇草稿")}><select aria-label={tr("選擇草稿")} className={control} value={chosen?.id??''} onChange={e=>{const reviewId=e.currentTarget.value;navigateDictionary(()=>{setChosen(activeReviews.find(r=>r.id===reviewId)??null);setEditorEpoch(n=>n+1);});}}><option value="">{tr("請選擇")}</option>{activeReviews.map((r,i)=><option key={r.id} value={r.id}>{tr("草稿")}{i+1} · {r.source}</option>)}</select></OutlinedField>}
-    {activeReviews.length>1&&!chosen?<p role="alert">{tr("有多筆既有草稿，請選擇要續編的草稿；不會新增或覆蓋。")}</p>:<DictionaryEditor key={`${detail.entry.id}:${editorEpoch}`} detail={snapshot.detail} entries={entries} senses={senses} onSaved={async()=>{}} deletionEntry={detail.entry} onDeleted={()=>window.location.assign('/dictionary/admin?deleted=1')} saveReview={saveCurrent} neighbours={neighbours} onPublish={publish} canPublish={!!chosen&&!stale&&!approval.blocked} publicationBusy={busy}/>}
+    {activeReviews.length>1&&!chosen?<p role="alert">{tr("有多筆既有草稿，請選擇要續編的草稿；不會新增或覆蓋。")}</p>:<DictionaryEditor key={`${detail.entry.id}:${editorEpoch}`} detail={snapshot.detail} recoveryRevision={chosen?[chosen.id,chosen.revision]:undefined} entries={entries} senses={senses} onSaved={async()=>{}} deletionEntry={detail.entry} onDeleted={()=>window.location.assign('/dictionary/admin?deleted=1')} saveReview={saveCurrent} neighbours={neighbours} onPublish={publish} canPublish={!!chosen&&!stale&&!approval.blocked} publicationBusy={busy}/>}
     {stale&&<p role="alert">{tr("最新版本已變更，這份草稿不能發布。請保留輸入並重新開啟詞條確認最新內容。")}</p>}
 
     </div>

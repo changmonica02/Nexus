@@ -1,3 +1,5 @@
+import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { useRef, useState } from "react";
 import { confirmDialog } from "../../../lib/confirmDialog";
@@ -24,7 +26,16 @@ export default function CategoryManager({ categories, records, prefs, row, owner
   const [problem, setProblem] = useState("");
   const visible = categories.filter(category => category.type === type);
   const references = (id: string) => records.filter(record => categoryReferences(record).includes(id));
-  const open = (category: FinanceCategory) => { setProblem(""); setDraft(category); setBaseline(category); };
+  const keyFor = (category: FinanceCategory) => workspaceKey(owner, "finance.category",
+    row?.revision, categories.some(item => item.id === category.id) ? category.id : ["new", category.type]);
+  const draftKey = baseline ? keyFor(baseline) : undefined;
+  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(baseline);
+  useUnsavedDraft(dirty, busy, undefined, draft && draftKey ? () => stashWorkspaceDraft(draftKey, draft) : undefined);
+  const open = (category: FinanceCategory) => {
+    setProblem("");
+    setDraft(readWorkspaceDraft<FinanceCategory>(keyFor(category)) ?? category);
+    setBaseline(category);
+  };
   const save = async (next: FinanceCategory[], operation?: Parameters<LifeRepository["saveFinanceCategories"]>[2]) => {
     if (saving.current) return;
     saving.current = true;
@@ -33,6 +44,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
     try {
       const payload = { ...prefs, categories: next.filter(category => !category.archived).map(category => category.id), categorySettings: next };
       await repository.saveFinanceCategories(row ? { ...row, payload } : financeRow(owner, "preferences", payload, preferencesId(owner)), row, operation);
+      discardWorkspaceDraft(draftKey);
       setDraft(undefined);
       setTransfer(undefined);
     } catch (error) {
@@ -45,7 +57,10 @@ export default function CategoryManager({ categories, records, prefs, row, owner
   const dismiss = async () => {
     if (!busy && (JSON.stringify(baseline) === JSON.stringify(draft) || await confirmDialog({
       title: "捨棄修改", message: "要捨棄分類變更嗎？",
-    }))) setDraft(undefined);
+    }))) {
+      discardWorkspaceDraft(draftKey);
+      setDraft(undefined);
+    }
   };
   const update = (category: FinanceCategory) => categories.map(item => item.id === category.id ? category : item);
   const dialogClass = "m-auto max-h-[90dvh] w-[min(94vw,30rem)] rounded-xl border border-[var(--color-border)]";
