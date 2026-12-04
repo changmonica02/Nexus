@@ -154,19 +154,13 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
         <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2">
           {!config.hiddenModules.includes("tasks") && <span>待完成 <strong className="text-xl">{todos.filter(todo => !todo.completed && dateMatches(todo.due_date, "day", anchor)).length}</strong></span>}
           {!config.hiddenModules.includes("calendar") && <span>當日事項 <strong className="text-xl">{(config.hiddenModules.includes("tasks") ? 0 : todos.filter(todo => dateMatches(todo.due_date, "day", anchor)).length) + [...events, ...milestones].filter(event => schedulePeriodMatches(event, "day", anchor)).length}</strong></span>}
-          <AddMenu items={[
-            ...(!config.hiddenModules.includes("tasks")?[{label:"新增任務",action:()=>openModule("tasks",true)}]:[]),
-            ...(repository&&!config.hiddenModules.includes("schedule")?[{label:"新增行程",action:()=>openModule("schedule",true)}]:[]),
-            ...(repository&&!config.hiddenModules.includes("milestones")?[{label:"新增重要日期",action:()=>openModule("milestones",true)}]:[]),
-            ...(repository&&!config.hiddenModules.includes("lists")?[{label:"新增清單",action:()=>openModule("lists",true)}]:[]),
-          ]}/>
-          {repository&&!config.hiddenModules.includes("finance")&&<button type="button" className="min-h-11 rounded-lg border border-white/50 px-3" onClick={()=>openModule("finance",true)}>記帳</button>}
-          {repository&&!config.hiddenModules.includes("health")&&<button type="button" className="min-h-11 rounded-lg border border-white/50 px-3" onClick={()=>openModule("health",true)}>記錄飲水</button>}
+          {repository&&!config.hiddenModules.includes("finance")&&<span>待處理款項 <strong className="text-xl">{financeRows(finances,"subscription").filter(row=>row.payload.state==="active"&&!row.payload.deleted&&row.payload.next<=localDateInput(anchor)).length}</strong></span>}
         </div>
       </section>}
       {config.hiddenModules.includes("tasks") && config.hiddenModules.includes("schedule") && repository && !config.hiddenModules.includes("lists") &&
         <button type="button" className={control} onClick={() => openModule("lists", true)}>＋ 新增清單</button>}
       {!shown.length && <p className={surface}>這組儀表板沒有顯示中的卡片。選擇「自訂」即可新增卡片或重新啟用模組。</p>}
+      <h2 className="text-lg font-semibold">今日行程與事項</h2>
       <div className="grid auto-rows-min grid-cols-1 gap-4 @lg/life:grid-cols-2 @3xl/life:grid-cols-4">
         {shown.map(card => {
           const source = cardRegistry[card.type].module;
