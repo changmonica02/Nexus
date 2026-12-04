@@ -478,6 +478,16 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        else if(id.startsWith("task:"))setTaskEditor(id.slice(5));
        else {const event=reminderEvents.find(row=>reminderId(row)===id);if(event)openEvent(event);}
      }}/>}
+     {state.tab==='overview'&&<section aria-label="快速新增" className="space-y-2">
+       <h2 className="text-lg font-semibold">快速新增</h2>
+       <div className="flex flex-wrap gap-2">
+         {!tasksHidden&&<button type="button" className={button} onClick={()=>openModule("tasks",true)}>新增待辦</button>}
+         {!scheduleHidden&&<button type="button" className={button} onClick={()=>openModule("schedule",true)}>新增行程</button>}
+         {!financeHidden&&repository&&<button type="button" className={button} onClick={()=>openModule("finance",true)}>記一筆</button>}
+         {!dashboard.config.hiddenModules.includes("lists")&&storage&&<button type="button" className={button} onClick={()=>openModule("lists",true)}>新增生活紀錄</button>}
+         {!dashboard.config.hiddenModules.includes("health")&&repository&&<button type="button" className={button} onClick={()=>openModule("health",true)}>記錄飲水</button>}
+       </div>
+     </section>}
      {state.tab==='calendar'&&<>
       {calendarSettlement&&settlementSeries?.kind==='subscription'&&repository&&<SettlementDialog
        row={settlementSeries} records={finances} repository={repository} hide={financeHide}
