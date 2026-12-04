@@ -388,7 +388,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   }, [tab, records, today]);
   const upcoming = subscriptions.filter(row => !row.payload.deleted && row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until)).sort((a,b) => a.payload.next.localeCompare(b.payload.next));
   const withheld = new Set([...totals.missing, ...(isCurrentMonth || tab === "account" || tab === "debt" ? current.missing : [])]);
-  const periods = tab==="subscription" ? subscriptions.filter(row=>!row.payload.deleted).flatMap(row=>recurringPeriods(row,records,today)) : [];
+  const periods = tab==="subscription"||tab==="overview" ? subscriptions.filter(row=>!row.payload.deleted).flatMap(row=>recurringPeriods(row,records,today)) : [];
   const pendingPeriods=periods.filter(item=>item.pending).sort((a,b)=>a.date.localeCompare(b.date));
   const recurringHistory=periods.filter(item=>item.skipped || item.receipts.length).sort((a,b)=>b.date.localeCompare(a.date));
   const byCurrency = (values: {currency:string; amount:bigint}[]) => {
@@ -573,11 +573,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
 
       pending: <section className={surface}><h3 className="font-semibold">待處理財務事項</h3>
         {!hidden.includes("subscription") && <>
-        {rowList(upcoming.slice(0,4),row => {
-          if (row.kind !== "subscription") return null;
-          const terms = recurringTerms(row.payload, row.payload.next);
-          return row.payload.next + " ・" + write(BigInt(terms.amount), terms.currency);
-        }, "使用中訂閱")}
+        {pendingPeriods.filter(item=>item.date<=today).slice(0,5).map(item=><div key={item.row.id+":"+item.date} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] py-2">
+          <span className="min-w-0">{item.date} · {item.terms.title} · {write(item.remaining,item.terms.currency)}</span>
+          <button type="button" className={control} disabled={busy} onClick={()=>item.row.payload.participants?.length
+            ? (setSettlementPeriod(item.date),setSettlementId(item.row.id)) : setPayment(item.row)}>
+            {item.row.payload.participants?.length?"結算成員":paymentLabel(item.terms.type)}
+          </button>
+        </div>)}
         {button("查看週期款項", () => navigate("subscription"))}
         </>}
         <ul>{pending.map(({ event, row }) => <li key={event.sourceId + ":" + event.date}>
