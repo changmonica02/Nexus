@@ -269,6 +269,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     try {
       if (!await confirmDialog({title:"刪除整個週期方案",message:"方案會從清單移除並停止產生新期別；既有實際交易及結算紀錄會保留。",confirmLabel:"刪除方案",danger:true})) return;
       await repository.deleteRecurringPlan(row);
+      setRecurringDetail("");
     } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除週期方案");}
     finally {setBusy(false);}
   }
@@ -850,6 +851,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <details><summary className="min-h-11 cursor-pointer">方案設定</summary>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={control} onClick={()=>edit(row)}>編輯方案</button>
+            <button type="button" className={control} onClick={()=>{
+              const draft=populateDraft(row,prefs.currency,anchor,records,prefs.categories);
+              let ids:Record<string,string>={};
+              try {ids=JSON.parse(draft.participantIds||"{}") as Record<string,string>;} catch {}
+              draft.participantIds=JSON.stringify(Object.fromEntries(Object.keys(ids).map(name=>[name,crypto.randomUUID()])));
+              draft.title=payload.title+" 副本";
+              setEditor({kind:"subscription",preset:draft});
+            }}>複製方案</button>
             {payload.state!=="cancelled" && <>
               <button type="button" className={control} disabled={busy} onClick={()=>void updatePlanStatus(row,payload.state==="active"?"paused":"active")}>
                 {payload.state==="active"?"暫停方案":"恢復方案"}</button>
