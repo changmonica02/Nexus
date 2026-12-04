@@ -185,7 +185,7 @@ test(
       await context.setOffline(false);
       await page.reload();
       await navigateLife(page,"我的清單");
-      await page.getByRole("button", { name: "Inventory", exact: true }).click();
+      await view("分類樹").waitFor();
       assert.equal(await view("分類樹").getAttribute("aria-pressed"), "true");
       assert.equal(await page.getByRole("searchbox", { name: "搜尋項目", exact: true }).inputValue(), "Item 00");
       assert.equal(await page.getByRole("combobox", { name: "篩選分類", exact: true }).inputValue(), "grand");
@@ -222,7 +222,7 @@ test(
       assert.equal(await page.getByRole("button", { name: "Inventory", exact: true }).count(), 0);
       await page.evaluate(() => window.switchLifeOwner());
       await navigateLife(page,"我的清單");
-      await page.getByRole("button", { name: "Inventory", exact: true }).click();
+      await view("表格").waitFor();
       assert.equal(await view("表格").getAttribute("aria-pressed"), "true");
       // Archived field preferences cannot silently trap the view in an empty filter/group/sort.
       await page.evaluate(() => {
