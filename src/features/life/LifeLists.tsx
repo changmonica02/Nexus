@@ -566,6 +566,8 @@ function FieldValue({
     <span className="whitespace-pre-wrap">{typeof value === "boolean" ? (value ? "✓" : "—") : String(value)}</span>
   );
 }
+const listDrafts = new Map<string, Editor>();
+
 function LifeEditor({
   initial,
   list,
@@ -592,7 +594,9 @@ function LifeEditor({
   const { language } = useLanguage(),
     en = language === "en",
     label = (zh: string, english: string) => (en ? english : zh);
-  const [draft, setDraft] = useState(() => structuredClone(initial)),
+  const owner = storage.getWorkspaceOwner?.() ?? null;
+  const draftKey = owner ? JSON.stringify([owner,initial.type,initial.row.id,initial]) : undefined;
+  const [draft, setDraft] = useState(() => structuredClone((draftKey && listDrafts.get(draftKey)) || initial)),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [conversion,setConversion]=useState(false);
@@ -600,7 +604,9 @@ function LifeEditor({
   const target=original?.type==="number"?"text":original&&["text","longtext"].includes(original.type)?"number":undefined;
   const preview=conversion&&target&&original?previewFieldConversion(conversionItems,original.id,target):undefined;
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  useUnsavedDraft(dirty, busy);
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => {
+    listDrafts.set(draftKey, draft);
+  } : undefined);
   const close = () => navigateDictionary(onClose),
     row = draft.row;
   // Async attachment uploads must merge into the latest draft, not a stale render snapshot.
@@ -644,6 +650,7 @@ function LifeEditor({
     setError("");
     try {
       await onSave(draft);
+      if (draftKey) listDrafts.delete(draftKey);
     } catch (e) {
       setError((e as Error).message);
     } finally {
