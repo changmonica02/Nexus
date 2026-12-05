@@ -2,9 +2,15 @@
 
 > 本文件集中記錄 main 實際程式與產品規格的差距、開發分支進度、正式環境核對及後續驗收。產品目標見 SPEC 與各功能規格；現行技術契約見 ARCHITECTURE；已完成的歷史成果見 HISTORY。以下以 2026-11-28 的 main（含 #236）及最新規格為基準，較早交接中的分支／部署狀態不得覆蓋本節。
 
-## Life V3 發布準備（2026-12-05）
+## 最終合併準備（2026-12-05）
 
-[Draft PR #244](https://github.com/changmonica02/Nexus/pull/244) 保持草稿。應用程式驗收基準 `8ff977b0cb0fad2acfa261bff58abd45a6328280` 已通過快速檢查與完整回歸。Preview 建置成功。合併仍須完成登入後的裝置、草稿、帳號隔離與財務流程驗收，先確認 Preview 使用隔離資料庫及測試帳號。PR 相對於核對時的 main 無 migration 檔案差異，正式資料庫即時狀態未查詢。詳見 [最終人工驗收紀錄](生活V3重構規格.md#最終人工驗收紀錄2026-12-05)。
+本次合併條件為最新提交的必要 CI 通過、與最新 main 無合併衝突、既有正式資料庫契約相容，以及規格、程式與交接一致。Vercel Preview 登入及真實帳號在手機、平板與桌面的人工操作均標記為「略過／延後」，於後續實際使用階段執行。
+
+- 核對基準 `6ee7d54596fb89e708e6aafe1fdb04706616772f` 已通過 [快速檢查](https://github.com/changmonica02/Nexus/actions/runs/47450734479)、[完整回歸](https://github.com/changmonica02/Nexus/actions/runs/47450734540) 及 [球面網格檢查](https://github.com/changmonica02/Nexus/actions/runs/47450734448)。本次僅更新文件。最終狀態以 [PR #244](https://github.com/changmonica02/Nexus/pull/244) 最新提交的檢查為準。
+- 與 `main` 的 `3987bc947835e2f543539d3dd37cac19a83a0f48` 比較，分支未落後、GitHub 回報可合併，且無 migration 檔案差異。
+- 唯讀核對正式 Supabase 的資料表欄位、RPC 簽章及遷移紀錄。生活的清單、健康、日曆期別與財務資料表存在，財務沿用 `life_finance_records.kind`、`payload` 及既有版本欄位。工作區批次寫入與財務驗證 RPC 已存在。提前結算及期別條款的兩份 20261202 遷移均已列於正式環境遷移紀錄。本次未執行寫入驗證。
+
+逐項人工驗收範圍見 [生活 V3 正式規格](生活V3重構規格.md#最終合併準備2026-12-05)。PR 狀態以 GitHub 為準。
 
 ## Life V3 剩餘整合
 
