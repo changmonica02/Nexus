@@ -11,7 +11,11 @@ npm run dev
 
 常用命令：`npm run build`、`npm run lint`。測試位於 `tests/`。正式連線需要依環境配置變數，不要提交金鑰。
 
-## 專案文件
+## 集中產品文件
+
+正式產品規格、共用歷史與工程交接統一維護於 [ORDO-DOCS](https://github.com/changmonica02/ORDO-DOCS)，詳見 [NEXUS 文件索引](https://github.com/changmonica02/ORDO-DOCS/tree/main/NEXUS)。本庫其餘舊文件暫留供完整性與工程依賴稽核，不另更新為平行正式規格。
+
+## 舊文件（待稽核）
 
 | 文件 | 職責 |
 | --- | --- |
