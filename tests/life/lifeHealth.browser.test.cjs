@@ -184,9 +184,10 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
           if(width<960){
             assert.equal(await page.locator(".life-navigation").isVisible(),false);
             await header.getByRole("button",{name:"切換生活分頁"}).click();
-            await header.getByRole("tab",{name:"健康管理"}).click();
+            await header.getByRole("tab",{name:"生活紀錄"}).click();
+            await page.getByRole("region",{name:"生活紀錄"}).getByRole("button",{name:/^健康管理/}).click();
           }
-          assert.equal(await header.getByRole("heading",{level:1}).innerText().then(value=>value.replace(/\s/g,"")),"生活健康管理");
+          assert.equal(await header.getByRole("heading",{level:1}).getAttribute("aria-label"),"生活 健康管理");
           assert.ok(await page.locator("#life-content").evaluate(node=>node.scrollWidth<=node.clientWidth));
         }
         await page.screenshot({path:path.join(screenshots,`Nexus-Health-${label}.png`)});

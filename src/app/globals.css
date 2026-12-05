@@ -483,6 +483,10 @@ html, body { overscroll-behavior-y: none; }
 .life-navigation-inline { display: block; }
 .life-inline-open > .life-nav-items, .life-header-options > .life-nav-items { display: grid; gap: 4px; }
 .life-header-menu { position: relative; }
+.life-mobile-nav { position: fixed; z-index: 40; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; padding: 6px 8px max(6px,env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-panel-bg); }
+.life-mobile-nav button { min-width: 0; min-height: 48px; border-radius: 12px; color: var(--color-text); font-size: .75rem; }
+.life-mobile-nav button[aria-current="page"] { background: color-mix(in srgb,var(--life-accent,#4b8062) 16%,transparent); font-weight: 600; }
+[data-life-workspace] #life-content { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .life-header-options { position: absolute; z-index: 50; top: 100%; right: 0; min-width: 10rem; padding: 4px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-panel-bg); box-shadow: 0 8px 24px #0002; }
 .life-layout { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; }
 .life-calendar-layout { display: grid; gap: 8px; grid-template-columns: minmax(0,1fr); min-width: 0; align-items: start; }
@@ -492,12 +496,14 @@ html, body { overscroll-behavior-y: none; }
 [data-life-workspace] :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid #458ac9; outline-offset: 2px; }
 [data-life-workspace] :is(button, input, select, textarea) { max-width: 100%; }
 @media (min-width: 960px) and (orientation: landscape) {
+  .life-mobile-nav { display: none; }
+  [data-life-workspace] #life-content { padding-bottom: max(1.5rem,env(safe-area-inset-bottom)); }
   .life-layout { flex-direction: row; }
   .life-navigation { display: block; width: 176px; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--color-border); }
   .life-navigation.is-collapsed { width: 60px; }
   .life-navigation.is-collapsed .life-nav-label { display: none; }
   .life-sidebar-toggle { display: flex; }
-  .life-nav-toggle, .life-header-menu { display: none; }
+  .life-navigation .life-nav-toggle { display: none; }
   .life-nav-items { display: grid; gap: 4px; }
   .life-calendar-layout[data-details-open="true"] { grid-template-columns: minmax(0,1fr) minmax(190px,23%); }
   .life-day-details { position: sticky; top: 0; max-height: calc(100dvh - 180px); overflow-y: auto; overscroll-behavior: contain; }
@@ -572,4 +578,75 @@ dialog[data-keyboard-viewport] {
   margin-block: 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+
+@media (max-width: 639px) {
+  dialog.life-finance-editor {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+  dialog.life-finance-editor[data-keyboard-viewport] {
+    inset-block: var(--dialog-viewport-top) auto;
+    height: var(--dialog-viewport-height);
+    max-height: var(--dialog-viewport-height);
+    overflow: hidden;
+  }
+}
+.nexus-outlined-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  margin-block-start: .5rem;
+}
+.nexus-outlined-field > .nexus-outlined-legend {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: .65rem;
+  transform: translateY(-50%);
+  background: var(--color-bg);
+  pointer-events: none;
+}
+.nexus-outlined-field > :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  background: var(--color-bg);
+}
+.nexus-outlined-group {
+  min-width: 0;
+  padding: .25rem .8rem .65rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+}
+.nexus-outlined-legend {
+  padding-inline: .3rem;
+  font-size: .75rem;
+  line-height: 1.2;
+}
+
+.nexus-outlined-field:has(> input:placeholder-shown):not(:focus-within) > .nexus-outlined-legend,
+.nexus-outlined-field:has(> textarea:placeholder-shown):not(:focus-within) > .nexus-outlined-legend {
+  inset-block-start: 1.5rem;
+  background: transparent;
+  font-size: .875rem;
+  opacity: .72;
+}
+
+.nexus-outlined-field:not(:focus-within) > :is(input,textarea):placeholder-shown::placeholder {
+  color: transparent;
+}
+.nexus-outlined-field > :is(input,select,textarea):focus-visible {
+  outline: 2px solid #458ac9;
+  outline-offset: 1px;
 }

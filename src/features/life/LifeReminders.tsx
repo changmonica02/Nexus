@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import type { Habit, ScheduleEvent } from "./syncRecords";
 import { useEffect, useState } from "react";
 import { currencies } from "./finance/money";
@@ -136,10 +137,10 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
     <summary className="cursor-pointer font-semibold">站內提醒 · {shown.length} 筆</summary>
     <fieldset disabled={saving}>
     <div className="mt-3 flex flex-wrap items-end gap-2">
-      <label className="grid gap-1">提前天數<input className={control+" w-24"} type="number" min={0} max={30} value={prefs.lead} onChange={event=>save({...prefs,lead:Math.min(30,Math.max(0,Math.trunc(Number(event.target.value))))})}/></label>
-      <label className="grid gap-1">提醒來源<select className={control} value={source} onChange={event=>{setSource(event.target.value);setPage(0);}}><option value="">全部來源</option>
+      <OutlinedField className="grid gap-1" label={"提前天數"}><input className={control+" w-24"} type="number" min={0} max={30} value={prefs.lead} onChange={event=>save({...prefs,lead:Math.min(30,Math.max(0,Math.trunc(Number(event.target.value))))})}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"提醒來源"}><select className={control} value={source} onChange={event=>{setSource(event.target.value);setPage(0);}}><option value="">全部來源</option>
         {[...new Set(all.map(item=>item.source))].sort().map(name=><option key={name}>{name}</option>)}
-      </select></label>
+      </select></OutlinedField>
       <button className={control} type="button" onClick={()=>setShowHandled(!showHandled)}>{showHandled?"隱藏已處理":"查看已處理"}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
@@ -147,7 +148,7 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
     <ul className="my-3 space-y-2">{shown.slice(pageIndex*50,pageIndex*50+50).map(item=><li className="flex flex-wrap items-center gap-2" key={item.id}>
       <span className="min-w-0 grow break-words">{item.priority>1?"重要 · ":""}{item.day} · {item.title}</span>
       {item.source!=="自訂規則"&&<button className={control} type="button" onClick={()=>open(item.id)}>開啟來源</button>}
-      <label>重要程度 <select className={control} value={item.priority} onChange={event=>void changeStatus(item.id,{priority:Number(event.target.value)})}><option value={1}>一般</option><option value={2}>重要</option><option value={3}>最高</option></select></label>
+      <OutlinedField label={"重要程度"}><select className={control} value={item.priority} onChange={event=>void changeStatus(item.id,{priority:Number(event.target.value)})}><option value={1}>一般</option><option value={2}>重要</option><option value={3}>最高</option></select></OutlinedField>
       <button className={control} type="button" onClick={()=>changeStatus(item.id,{hiddenUntil:civilAdvance(day,"day",1)})}>隱藏一天</button>
       <button className={control} type="button" onClick={()=>changeStatus(item.id,{handled:true})}>標示已處理</button>
     </li>)}</ul>
@@ -186,73 +187,73 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
       if((draft.trigger==="target-days"?!(draft.targetId&&Number.isInteger(draft.daysBefore)):draft.trigger==="list-number"?!(draft.listId&&draft.fieldId&&Number.isFinite(draft.numericThreshold)):draft.trigger==="exercise-completed"?false:draft.trigger==="habit-completed"?!draft.habitId:draft.trigger==="task-completed"?!draft.task:draft.trigger==="overdue-count"?!draft.threshold:draft.trigger==="list-updated"?!draft.listId:draft.trigger==="budget-percent"?!(draft.budgetId&&draft.threshold):!next)||!draft.title.trim()||!validAutomationAction(draft)||draft.action==="relation"&&!relationAvailable(draft)){setError("請確認規則名稱、條件及動作設定");return;}
       if(await save({...prefs,rules:[...prefs.rules.filter(row=>row.id!==draft.id),{...draft,title:draft.title.trim()}]}))setDraft(undefined);
     }}>
-      <label className="grid gap-1">提醒名稱<input className={control} value={draft.title} maxLength={100} required onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
-      <label className="grid gap-1">開始日期<input className={control} type="date" value={draft.start} required onChange={event=>setDraft({...draft,start:event.target.value})}/></label>
-      <label className="grid gap-1">觸發條件<select className={control} value={draft.trigger??"date"} onChange={event=>setDraft({...draft,trigger:event.target.value as ReminderRule["trigger"]})}>
+      <OutlinedField className="grid gap-1" label={"提醒名稱"}><input className={control} value={draft.title} maxLength={100} required onChange={event=>setDraft({...draft,title:event.target.value})}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"開始日期"}><input className={control} type="date" value={draft.start} required onChange={event=>setDraft({...draft,start:event.target.value})}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"觸發條件"}><select className={control} value={draft.trigger??"date"} onChange={event=>setDraft({...draft,trigger:event.target.value as ReminderRule["trigger"]})}>
         <option value="date">日期週期</option><option value="task-completed">任務完成</option><option value="habit-completed">習慣達標</option><option value="exercise-completed">記錄實際運動</option><option value="overdue-count">逾期任務筆數達門檻</option><option value="target-days">距重要日期天數</option><option value="list-number">清單數值達門檻</option><option value="list-updated">清單項目新增或修改</option><option value="budget-percent">預算用量達門檻</option>
-      </select></label>
+      </select></OutlinedField>
       {draft.trigger==="target-days"?<>
-        <label className="grid gap-1">重要日期<select className={control} required value={draft.targetId??""} onChange={event=>setDraft({...draft,targetId:event.target.value})}>
+        <OutlinedField className="grid gap-1" label={"重要日期"}><select className={control} required value={draft.targetId??""} onChange={event=>setDraft({...draft,targetId:event.target.value})}>
           <option value="">請選擇</option>{ruleTargets.map(target=><option key={target.id} value={target.id}>{target.title}</option>)}
-        </select></label>
-        <label className="grid gap-1">提前天數<input className={control} type="number" min={0} max={30} required value={draft.daysBefore??""} onChange={event=>setDraft({...draft,daysBefore:event.target.value===""?undefined:event.target.valueAsNumber})}/></label>
-      </>:draft.trigger==="exercise-completed"?<p>需在健康隱私設定中允許顯示運動摘要。</p>:draft.trigger==="habit-completed"?<label className="grid gap-1">指定習慣<select className={control} value={draft.habitId??""} onChange={event=>setDraft({...draft,habitId:event.target.value})} required>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"提前天數"}><input className={control} type="number" min={0} max={30} required value={draft.daysBefore??""} onChange={event=>setDraft({...draft,daysBefore:event.target.value===""?undefined:event.target.valueAsNumber})}/></OutlinedField>
+      </>:draft.trigger==="exercise-completed"?<p>需在健康隱私設定中允許顯示運動摘要。</p>:draft.trigger==="habit-completed"?<OutlinedField className="grid gap-1" label={"指定習慣"}><select className={control} value={draft.habitId??""} onChange={event=>setDraft({...draft,habitId:event.target.value})} required>
         <option value="">請選擇</option>{ruleHabits.map(habit=><option key={habit.id} value={habit.id}>{habit.title}</option>)}
-      </select></label>:draft.trigger==="task-completed"?<label className="grid gap-1">指定任務<select className={control} value={draft.task??""} onChange={event=>setDraft({...draft,task:event.target.value})} required>
+      </select></OutlinedField>:draft.trigger==="task-completed"?<OutlinedField className="grid gap-1" label={"指定任務"}><select className={control} value={draft.task??""} onChange={event=>setDraft({...draft,task:event.target.value})} required>
         <option value="">請選擇</option>{tasks.map(task=><option key={task.id} value={task.id}>{task.title}</option>)}
-      </select></label>:draft.trigger==="budget-percent"?<>
-        <label className="grid gap-1">預算<select className={control} value={draft.budgetId??""} onChange={event=>setDraft({...draft,budgetId:event.target.value})} required>
+      </select></OutlinedField>:draft.trigger==="budget-percent"?<>
+        <OutlinedField className="grid gap-1" label={"預算"}><select className={control} value={draft.budgetId??""} onChange={event=>setDraft({...draft,budgetId:event.target.value})} required>
           <option value="">請選擇</option>{ruleBudgets.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
-        </select></label>
-        <label className="grid gap-1">用量門檻（%）<input className={control} type="number" min={1} max={1000} required value={draft.threshold??""} onChange={event=>setDraft({...draft,threshold:Number(event.target.value)})}/></label>
-      </>:draft.trigger==="list-updated"||draft.trigger==="list-number"?<><label className="grid gap-1">指定清單<select className={control} value={draft.listId??""} onChange={event=>setDraft({...draft,listId:event.target.value,fieldId:undefined})} required>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"用量門檻（%）"}><input className={control} type="number" min={1} max={1000} required value={draft.threshold??""} onChange={event=>setDraft({...draft,threshold:Number(event.target.value)})}/></OutlinedField>
+      </>:draft.trigger==="list-updated"||draft.trigger==="list-number"?<><OutlinedField className="grid gap-1" label={"指定清單"}><select className={control} value={draft.listId??""} onChange={event=>setDraft({...draft,listId:event.target.value,fieldId:undefined})} required>
         <option value="">請選擇</option>{ruleLists.map(list=><option key={list.id} value={list.id}>{list.title}</option>)}
-      </select></label>{draft.trigger==="list-number"&&<>
-        <label className="grid gap-1">數字欄位<select className={control} required value={draft.fieldId??""} onChange={event=>setDraft({...draft,fieldId:event.target.value})}>
+      </select></OutlinedField>{draft.trigger==="list-number"&&<>
+        <OutlinedField className="grid gap-1" label={"數字欄位"}><select className={control} required value={draft.fieldId??""} onChange={event=>setDraft({...draft,fieldId:event.target.value})}>
           <option value="">請選擇</option>{ruleLists.find(list=>list.id===draft.listId)?.numericFields.map(field=><option key={field.id} value={field.id}>{field.name}</option>)}
-        </select></label>
-        <label className="grid gap-1">數值門檻<input className={control} type="number" step="any" required value={draft.numericThreshold??""} onChange={event=>setDraft({...draft,numericThreshold:event.target.value===""?undefined:event.target.valueAsNumber})}/></label>
-      </>}</>:draft.trigger==="overdue-count"?<label className="grid gap-1">逾期任務門檻<input className={control} type="number" min={1} max={1000} required value={draft.threshold??""} onChange={event=>setDraft({...draft,threshold:Number(event.target.value)})}/></label>:<label className="grid gap-1">間隔天數<input className={control+" w-24"} type="number" min={1} max={365} value={draft.interval} onChange={event=>setDraft({...draft,interval:Number(event.target.value)})}/></label>}
-      <label className="grid gap-1">執行動作<select className={control} value={draft.action??"reminder"} onChange={event=>setDraft({...draft,action:event.target.value as ReminderRule["action"]})}>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"數值門檻"}><input className={control} type="number" step="any" required value={draft.numericThreshold??""} onChange={event=>setDraft({...draft,numericThreshold:event.target.value===""?undefined:event.target.valueAsNumber})}/></OutlinedField>
+      </>}</>:draft.trigger==="overdue-count"?<OutlinedField className="grid gap-1" label={"逾期任務門檻"}><input className={control} type="number" min={1} max={1000} required value={draft.threshold??""} onChange={event=>setDraft({...draft,threshold:Number(event.target.value)})}/></OutlinedField>:<OutlinedField className="grid gap-1" label={"間隔天數"}><input className={control+" w-24"} type="number" min={1} max={365} value={draft.interval} onChange={event=>setDraft({...draft,interval:Number(event.target.value)})}/></OutlinedField>}
+      <OutlinedField className="grid gap-1" label={"執行動作"}><select className={control} value={draft.action??"reminder"} onChange={event=>setDraft({...draft,action:event.target.value as ReminderRule["action"]})}>
         {Object.entries(actionTitles).map(([key,title])=><option key={key} value={key} disabled={!actionAllowed(key as ReminderRule["action"])}>{title}</option>)}
-      </select></label>
+      </select></OutlinedField>
       {draft.action==="estimate"&&<>
-        <label className="grid gap-1">幣別<select className={control} required value={draft.currency??""} onChange={event=>setDraft({...draft,currency:event.target.value})}>
+        <OutlinedField className="grid gap-1" label={"幣別"}><select className={control} required value={draft.currency??""} onChange={event=>setDraft({...draft,currency:event.target.value})}>
           <option value="">請選擇</option>{currencies.map(currency=><option key={currency}>{currency}</option>)}
-        </select></label>
-        <label className="grid gap-1">預估金額<input className={control} inputMode="decimal" required maxLength={26}
-          value={draft.amount??""} onChange={event=>setDraft({...draft,amount:event.target.value})}/></label>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"預估金額"}><input className={control} inputMode="decimal" required maxLength={26}
+          value={draft.amount??""} onChange={event=>setDraft({...draft,amount:event.target.value})}/></OutlinedField>
       </>}
       {draft.action==="relation"&&<>
-        <label className="grid gap-1">存入清單<select className={control} required value={draft.destinationList??""}
+        <OutlinedField className="grid gap-1" label={"存入清單"}><select className={control} required value={draft.destinationList??""}
           onChange={event=>setDraft({...draft,destinationList:event.target.value,relationField:undefined,relationId:undefined})}>
           <option value="">請選擇</option>{ruleLists.filter(list=>list.relationFields.length>0).map(list=><option key={list.id} value={list.id}>{list.title}</option>)}
-        </select></label>
-        <label className="grid gap-1">關聯欄位<select className={control} required value={draft.relationField??""}
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"關聯欄位"}><select className={control} required value={draft.relationField??""}
           onChange={event=>setDraft({...draft,relationField:event.target.value,relationId:undefined})}>
           <option value="">請選擇</option>{ruleLists.find(list=>list.id===draft.destinationList)?.relationFields.map(field=><option key={field.id} value={field.id}>{field.name}</option>)}
-        </select></label>
-        <label className="grid gap-1">關聯來源<select className={control} required value={draft.relationId??""}
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"關聯來源"}><select className={control} required value={draft.relationId??""}
           onChange={event=>setDraft({...draft,relationId:event.target.value})}>
           <option value="">請選擇</option>{relationSources.filter(row=>row.kind===relationField(draft)?.relation).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
-        </select></label>
+        </select></OutlinedField>
       </>}
       {draft.action==="update-task"&&<>
-        <label className="grid gap-1">要更新的待辦<select className={control} required value={draft.updateTask??""}
+        <OutlinedField className="grid gap-1" label={"要更新的待辦"}><select className={control} required value={draft.updateTask??""}
           onChange={event=>setDraft({...draft,updateTask:event.target.value})}>
           <option value="">請選擇</option>{tasks.map(task=><option key={task.id} value={task.id}>{task.title}</option>)}
-        </select></label>
-        <label className="grid gap-1">更新欄位<select className={control} required value={draft.updateField??""}
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"更新欄位"}><select className={control} required value={draft.updateField??""}
           onChange={event=>setDraft({...draft,updateField:event.target.value as ReminderRule["updateField"],updateValue:undefined})}>
           <option value="">請選擇</option><option value="title">名稱</option><option value="priority">優先程度</option><option value="completed">完成狀態</option>
-        </select></label>
-        {draft.updateField==="title"?<label className="grid gap-1">新名稱<input className={control} required maxLength={100}
-          value={draft.updateValue??""} onChange={event=>setDraft({...draft,updateValue:event.target.value})}/></label>:
-          draft.updateField&&<label className="grid gap-1">新值<select className={control} required value={draft.updateValue??""}
+        </select></OutlinedField>
+        {draft.updateField==="title"?<OutlinedField className="grid gap-1" label={"新名稱"}><input className={control} required maxLength={100}
+          value={draft.updateValue??""} onChange={event=>setDraft({...draft,updateValue:event.target.value})}/></OutlinedField>:
+          draft.updateField&&<OutlinedField className="grid gap-1" label={"新值"}><select className={control} required value={draft.updateValue??""}
             onChange={event=>setDraft({...draft,updateValue:event.target.value})}>
             <option value="">請選擇</option>{draft.updateField==="priority"?<><option value="low">低</option><option value="medium">中</option><option value="high">高</option></>:
               <><option value="true">已完成</option><option value="false">未完成</option></>}
-          </select></label>}
+          </select></OutlinedField>}
         {draft.updateField==="completed"&&<p className="text-sm">週期待辦的完成狀態由待辦介面操作。</p>}
       </>}
       <p>下次預覽 · {draft.trigger==="target-days"?"每次重要日期前依設定天數執行一次":draft.trigger==="list-number"?"欄位達門檻時，每個符合的項目版本執行一次":draft.trigger==="exercise-completed"?"每筆實際運動紀錄執行一次":draft.trigger==="habit-completed"?"指定習慣達標後，每個習慣週期執行一次":draft.trigger==="task-completed"?"指定任務完成後執行":draft.trigger==="overdue-count"?"達門檻時，每日執行一次":draft.trigger==="list-updated"?"每個項目版本執行一次":draft.trigger==="budget-percent"?"達門檻後每月執行一次":next??"請輸入日期與間隔"}</p>

@@ -1,6 +1,6 @@
 "use client";
 import { healthTabFromUrl } from "../features/life/health/HealthWorkspace";
-import LifeTitle from "../features/life/LifeTitle";
+
 import { financeTabFromUrl } from "../features/life/finance/FinanceWorkspace";
 import { nextTaskId } from "../features/life/taskRepeat";
 import {rememberGeneratedMap} from '../features/worldMap/generatedMapHandoff';
@@ -49,7 +49,7 @@ import type { Session } from "@supabase/supabase-js";
 import { measureRefreshPull } from "../lib/pullToRefresh";
 import type { CreateItemType } from "../lib/creationOptions";
 import CreationChoiceDialog from "./CreationChoiceDialog";
-import {WorkspaceNavigationProvider} from "./WorkspaceNavigation";
+import {TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 import ToolsOverview from "./ToolsOverview";
 import FeatureIcon from "./FeatureIcon";
@@ -72,6 +72,7 @@ import {creationTemplateLibrary, type CreationDownload} from "../features/creati
 import CharacterTemplateUpdateControl from "./CharacterTemplateUpdateControl";
 import CreativeView from "./CreativeView";
 import QuickNotesView from "./QuickNotesView";
+import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "../features/life/workspaceSession";
 import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
 import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
 import UtilityView from "./UtilityView";
@@ -132,7 +133,7 @@ function NexusAppInner({
   theme: "light" | "dark";
   onThemeChange: (t: "light" | "dark") => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const [isReady, setIsReady] = useState(false);
   const [storageInitError,setStorageInitError]=useState<string|null>(null);
@@ -150,6 +151,7 @@ function NexusAppInner({
   const [isNavigationOpen, setIsNavigationOpen] = useState(false);
   const [noteSidebarOpen, setNoteSidebarOpen] = useState(true);
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
+  const [launcherFromTitle, setLauncherFromTitle] = useState(false);
   const launcherTrigger=useRef<HTMLButtonElement|null>(null);
   const [launcherBounds,setLauncherBounds]=useState<{left:number;top:number;right:number;bottom:number;width:number;height:number}|null>(null);
   useEffect(()=>{
@@ -347,7 +349,7 @@ function NexusAppInner({
             syncEngineRef.current?.destroy();
             if (adapter.getWorkspaceOwner() !== userId) {
               setDeckManagement(null);
-              setLifeState(initialLifeView());
+              setLifeState(readWorkspaceView(workspaceKey(userId,"life.route"),initialLifeView()));
               setPages([]);
               setAttachments([]);
               setTrashPages([]);
@@ -1848,12 +1850,21 @@ function NexusAppInner({
       }} />;
   };
 
+  function openWorkspaceSwitcher(trigger: HTMLButtonElement) {
+    launcherTrigger.current = trigger;
+    setLauncherFromTitle(trigger.hasAttribute("data-title-switch"));
+    const { left, top, right, bottom, width, height } = trigger.getBoundingClientRect();
+    setLauncherBounds({left, top, right, bottom, width, height});
+    setIsAppLauncherOpen(true);
+    setIsNavigationOpen(false);
+  }
+  const switcherFromTitle = isAppLauncherOpen && launcherFromTitle;
   const workspaceActions=(<div className="relative">
-            <button type="button" onClick={event=>{launcherTrigger.current=event.currentTarget;const {left,top,right,bottom,width,height}=event.currentTarget.getBoundingClientRect();setLauncherBounds({left,top,right,bottom,width,height});setIsAppLauncherOpen(true);setIsNavigationOpen(false);}} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
+            <button type="button" onClick={event=>openWorkspaceSwitcher(event.currentTarget)} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen&&!switcherFromTitle?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
               <i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" />
             </button>
             <FloatingPanel open={isAppLauncherOpen} onClose={()=>setIsAppLauncherOpen(false)} label={t('ui.overview')} corner>
-              {launcherBounds&&<button type="button" aria-label={t('ui.overview')} aria-expanded="true" onClick={()=>setIsAppLauncherOpen(false)} className="fixed grid grid-cols-2 gap-1 rounded-full p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]" style={{left:launcherBounds.left,top:launcherBounds.top,width:launcherBounds.width,height:launcherBounds.height}}><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/></button>}
+              {launcherBounds&&!switcherFromTitle&&<button type="button" aria-label={t('ui.overview')} aria-expanded="true" onClick={()=>setIsAppLauncherOpen(false)} className="fixed grid grid-cols-2 gap-1 rounded-full p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]" style={{left:launcherBounds.left,top:launcherBounds.top,width:launcherBounds.width,height:launcherBounds.height}}><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/></button>}
               <div className="fixed grid w-[min(320px,calc(100vw-24px))] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[var(--color-bg)] p-3" style={{right:Math.max(12,typeof window==='undefined'?12:window.innerWidth-(launcherBounds?.right??window.innerWidth)),top:(launcherBounds?.bottom??48)+8,maxHeight:'calc(100dvh - '+((launcherBounds?.bottom??48)+20)+'px)'}}>
                 {[
                   {id:'calendar',action:handleShowTodoList},
@@ -1873,7 +1884,7 @@ function NexusAppInner({
           </div>);
   return (
 
-    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} open={()=>{if (isDockedNoteSidebar) toggleNoteSidebar(true); else setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
+    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{if (isDockedNoteSidebar) toggleNoteSidebar(true); else setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
     <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
@@ -1885,7 +1896,12 @@ function NexusAppInner({
         <header data-workspace-header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b px-3" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}>
           <button type="button" onClick={() => { setIsNavigationOpen((open) => !open); setIsAppLauncherOpen(false); }} className="flex h-10 w-10 items-center justify-center rounded-full text-xl hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label={t("ui.navigation")} title={t("ui.navigation")}><FeatureIcon feature="menu"/></button>
           <button type="button" onClick={()=>navigate(handleShowHome)} className="ml-2 text-base font-semibold tracking-tight" style={{ color: "var(--color-text)" }}>Nexus</button>
-          {isTodoMode && <><LifeTitle tab={lifeState.tab}/><div id="life-header-navigation" /></>}
+          {isTodoMode ? <div id="life-header-navigation" /> : !isHomeMode && (
+            <TitleSwitchButton className="ml-2 max-w-[min(55vw,22rem)] border-l border-[var(--color-border)] pl-2 text-sm"
+              label={language === "en" ? "Switch workspace" : "切換工作區"} expanded={switcherFromTitle} onToggle={event=>openWorkspaceSwitcher(event.currentTarget)}>
+              <span className="truncate">{activePage?.title || t("ui.overview")}</span>
+            </TitleSwitchButton>
+          )}
           <div className="flex-1" />
           {workspaceActions}
         </header>
@@ -1992,7 +2008,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isTodoMode ? (
-        <TodoView headerIntegrated storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={setLifeState} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <TodoView headerIntegrated storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
           onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
           onCreate={async(title,due,fields)=>{
@@ -2030,7 +2046,7 @@ function NexusAppInner({
         activePage?.kind === utilityMode ? (
           <UtilityView page={activePage} onBack={() => { if(utilityMode==='counter'||utilityMode==='draw')handleShowTools();else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
         ) : (
-          <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+          <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
             title={t("ui.feature."+utilityMode)}
             description={t("ui.description."+utilityMode)}
             feature={utilityMode}
@@ -2041,12 +2057,12 @@ function NexusAppInner({
           />
         )
       ) : isStudySetMode ? (
-        <StudyHomeOverview suspended={!!managementActive} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(p=>p.kind==='study_set'&&!p.deleted_at)} repository={storageRef.current!.getStudyRepository()}
+        <StudyHomeOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} suspended={!!managementActive} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(p=>p.kind==='study_set'&&!p.deleted_at)} repository={storageRef.current!.getStudyRepository()}
           onCreate={()=>void createManagedStudySet()} onManage={id=>void openDeckManagement(id)} onSelectPage={handleSelectPage}
           onChanged={async()=>{await syncEngineRef.current?.fullSync();if(storageRef.current)setPages(await storageRef.current.listPages());}}/>
 
       ) : isNovelMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.novels")}
           description={t("ui.description.novels")}
           feature="novels"
@@ -2056,7 +2072,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isDocumentMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.documents")}
           description={t("ui.description.documents")}
           feature="documents"
@@ -2066,7 +2082,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isNoteMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.notes")}
           description={t("ui.description.notes")}
           feature="notes"
@@ -2076,7 +2092,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isPresentationMode ? (
-        <FeatureOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
+        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.presentations")}
           description={t("ui.description.presentations")}
           feature="presentations"
@@ -2086,7 +2102,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isCreativeMode && (!activePage || activePage.kind !== "creative") ? (
-        <CreativeView onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <CreativeView owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)}
           templates={pages.filter((page) => page.character_data?.isTemplate && !page.deleted_at)}
           initialLibraryPost={creationTemplateTarget}

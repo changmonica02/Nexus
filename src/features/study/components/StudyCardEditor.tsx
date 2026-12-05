@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../../components/OutlinedField";
 import {confirmDialog} from '../../../lib/confirmDialog';
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -58,10 +59,10 @@ export default function StudyCardEditor({ card, requiresScheduleChoice, onSave, 
       else void save(false);
     }}>
       <fieldset disabled={busy || choice} className="space-y-4 disabled:opacity-60">
-        <label className="block text-sm">英文<textarea aria-label="英文" autoFocus value={front} onChange={event => setFront(event.target.value)} rows={3}
-          className="mt-1 block w-full resize-y rounded border bg-transparent p-2 outline-none focus:ring-2 focus:ring-blue-500" /></label>
-        <label className="block text-sm">中文<textarea aria-label="中文" value={back} onChange={event => setBack(event.target.value)} rows={5}
-          className="mt-1 block w-full resize-y rounded border bg-transparent p-2 outline-none focus:ring-2 focus:ring-blue-500" /></label>
+        <OutlinedField className="block text-sm" label={"英文"}><textarea aria-label="英文" autoFocus value={front} onChange={event => setFront(event.target.value)} rows={3}
+          className="mt-1 block w-full resize-y rounded border bg-transparent p-2 outline-none focus:ring-2 focus:ring-blue-500" /></OutlinedField>
+        <OutlinedField className="block text-sm" label={"中文"}><textarea aria-label="中文" value={back} onChange={event => setBack(event.target.value)} rows={5}
+          className="mt-1 block w-full resize-y rounded border bg-transparent p-2 outline-none focus:ring-2 focus:ring-blue-500" /></OutlinedField>
       </fieldset>
       {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
       {choice ? <div className="mt-4 space-y-3 text-sm">

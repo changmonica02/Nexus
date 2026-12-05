@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { control } from "./dashboard/styles";
 import { body,str } from "./health/model";
 import { defaultCategories,financeRows } from "./finance/model";
@@ -7,22 +8,22 @@ export default function TaskLinkFields({action,change,sources}:{action?:TaskActi
  const set=(key:keyof TaskAction,value:string)=>action&&change({...action,[key]:value});
  const finance=!!action&&isFinanceAction(action.kind);
  const rows=sources?.finance??[],health=sources?.health??[];
- const choices=(label:string,key:keyof TaskAction,values:[string,string][])=>action&&<label className="grid gap-1">{label}<select className={control}
+ const choices=(label:string,key:keyof TaskAction,values:[string,string][])=>action&&<OutlinedField className="grid gap-1" label={label}><select className={control}
   value={action[key]??""} onChange={event=>set(key,event.target.value)}><option value="">未選擇</option>
-  {values.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>;
- const input=(label:string,key:keyof TaskAction,numeric=false)=>action&&<label className="grid gap-1">{label}<input className={control}
-  type={numeric?"number":"text"} min={numeric?"0.01":undefined} step={numeric?"any":undefined} value={action[key]??""} onChange={event=>set(key,event.target.value)}/></label>;
+  {values.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></OutlinedField>;
+ const input=(label:string,key:keyof TaskAction,numeric=false)=>action&&<OutlinedField className="grid gap-1" label={<>{label}</>}><input className={control}
+  type={numeric?"number":"text"} min={numeric?"0.01":undefined} step={numeric?"any":undefined} value={action[key]??""} onChange={event=>set(key,event.target.value)}/></OutlinedField>;
  const accounts=financeRows(rows,"account").filter(row=>!row.payload.archived).map(({id,payload}):[string,string]=>[id,payload.title+"（"+payload.currency+"）"]);
  return <fieldset className="grid gap-2 rounded-lg border border-[var(--color-border)] p-2"><legend>連動操作</legend>
-  <label className="grid gap-1">連動模組<select value={action?finance?"finance":"health":""} className={control} onChange={event=>change(event.target.value?
+  <OutlinedField className="grid gap-1" label={"連動模組"}><select value={action?finance?"finance":"health":""} className={control} onChange={event=>change(event.target.value?
    {kind:event.target.value==="finance"?"expense":"water",mode:"form"}:undefined)}>
-   <option value="">不連動</option><option value="health">健康管理</option><option value="finance">財務</option></select></label>
+   <option value="">不連動</option><option value="health">健康管理</option><option value="finance">財務</option></select></OutlinedField>
   {action&&<>
-   <label className="grid gap-1">執行動作<select className={control} value={action.kind} onChange={event=>change({kind:event.target.value as ActionKind,mode:"form"})}>
+   <OutlinedField className="grid gap-1" label={"執行動作"}><select className={control} value={action.kind} onChange={event=>change({kind:event.target.value as ActionKind,mode:"form"})}>
     {(Object.keys(actionNames) as ActionKind[]).filter(kind=>isFinanceAction(kind)===finance).map(kind=><option key={kind} value={kind}>{actionNames[kind]}</option>)}
-   </select></label>
-   <label className="grid gap-1">執行方式<select className={control} value={action.mode} onChange={event=>set("mode",event.target.value)}>
-    <option value="form">開啟表單</option>{action.kind!=="sleep"&&<option value="quick">快速確認</option>}</select></label>
+   </select></OutlinedField>
+   <OutlinedField className="grid gap-1" label={"執行方式"}><select className={control} value={action.mode} onChange={event=>set("mode",event.target.value)}>
+    <option value="form">開啟表單</option>{action.kind!=="sleep"&&<option value="quick">快速確認</option>}</select></OutlinedField>
    {action.kind==="subscription"?choices("週期交易","related",financeRows(rows,"subscription").filter(row=>row.payload.state==="active").map(row=>[row.id,row.payload.title])):
     finance?<div className="grid gap-2 sm:grid-cols-2">{choices("帳戶（含幣別）","account",accounts)}{input("預設金額","amount",true)}
      {action.kind==="transfer"?<>{choices("轉入帳戶","target",accounts)}{input("跨幣別轉入金額","targetAmount",true)}</>:

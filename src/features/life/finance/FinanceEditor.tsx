@@ -1,8 +1,10 @@
-import {estimateRecurring,planAmount,scheduledDates} from "./recurringWorkspace";
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
+import { OutlinedField } from "../../../components/OutlinedField";
+import {planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import {currencyDigits, decimalText, minorUnits, money} from "./money";
 import { useId, useRef, useState } from "react";
-import ModalDialog from "../../../components/ModalDialog";
+import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import type { LifeRepository } from "../LifeRepository";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
@@ -12,6 +14,8 @@ import { recurringTerms, subscriptionNext } from "./ledger";
 import { financeRow, financeRows, type FinanceCategory, type FinanceRecord, type FinancePayloads } from "./model";
 
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
+
+type EditScope = "single" | "future" | "later" | "all";
 
 const scenarios = [
   ["subscription","個人訂閱","影音、軟體、會員服務"],
@@ -26,7 +30,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>;
 }) {
   const { kind, row, preset, occurrence, quick } = editor;
-  const [scope, setScope] = useState<"single" | "future" | "later" | "all">(occurrence ? "single" : "all");
+  const draftKey = saveLinked ? undefined : workspaceKey(owner, "finance.editor", kind, row?.id, row?.revision, occurrence, preset, quick);
+  const [temporary] = useState(() => readWorkspaceDraft<{ fields: Record<string, string>; scenario: string; scope: EditScope }>(draftKey));
+  const [scope, setScope] = useState<EditScope>(temporary?.scope ?? (occurrence ? "single" : "all"));
   const [recentTransactions] = useState(() => financeRows(records, "transaction")
     .sort((a, b) => b.created_at - a.created_at).slice(0, 50));
   const [baseline] = useState(() => row ? populateDraft(row.kind === "subscription" && occurrence ? { ...row, payload: { ...row.payload, memberAmounts: undefined, split: undefined, ...recurringTerms(row.payload, occurrence), originalExpense: row.payload.expenseByPeriod?.[occurrence] ?? row.payload.originalExpense, next: occurrence } } : row, base, date, records, categories)
@@ -36,25 +42,43 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       ...preset });
   const isRecurring = kind==="subscription";
   const formId = useId();
-  const [scenario,setScenario] = useState(() => row?.kind==="subscription" ? row.payload.scenario ??
+  const [scenario,setScenario] = useState(() => temporary?.scenario ?? (row?.kind==="subscription" ? row.payload.scenario ??
     (row.payload.participants?.length?"shared":row.payload.trial||row.payload.url?"subscription":row.payload.type??"expense")
-    : preset?.scenario??preset?.type??"");
-  const [draft, setDraft] = useState(() => {
-    if (row?.kind!=="subscription" || !occurrence || !row.payload.participants?.length) return baseline;
-    const terms=recurringTerms(row.payload,occurrence);
+    : preset?.scenario??preset?.type??""));
+  const [initial] = useState(() => {
+    if (row?.kind!=="subscription" || !row.payload.participants?.length) return baseline;
+    const terms=recurringTerms(row.payload,occurrence??row.payload.next);
     const names=terms.participants??row.payload.participants;
     const format=(amount:bigint)=>decimalText(amount,currencyDigits(terms.currency));
     const split=terms.split;
     const shares=split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt)) : undefined;
-    return {...baseline,allocation:shares?"fixed":"individual",
+    return {...baseline,allocation:"fixed",
       ...(split && shares ? {sharedTotal:format(BigInt(split.total)),selfShare:format(shares[0])}:{}),
       ...Object.fromEntries(names.map((name,index)=>["member:"+name,format(shares?.[index+1]??BigInt(terms.memberAmounts?.[name]??terms.amount))]))};
   });
-  const [initial]=useState(draft);
+  const [draft, setDraft] = useState(() => temporary?.fields ?? initial);
   const [frequency,setFrequency]=useState(()=>draft.interval!=="1" || draft.cycle==="quarter" ? "custom" :
     draft.cycle==="custom" ? "day" : draft.cycle);
-  const [review,setReview]=useState<FinancePayloads["subscription"]>();
   const names=draftPeople(draft.participants);
+  const reusableMembers = (scenario === "shared" ? records : []).flatMap(source => {
+    if (source.kind !== "subscription" || source.id === row?.id || source.payload.deleted ||
+      !(source.payload.scenario === "shared" || source.payload.participants?.length)) return [];
+    const terms = recurringTerms(source.payload, source.payload.next);
+    const members = terms.participants ?? source.payload.participants ?? [];
+    const split = terms.split;
+    const shares = split ? sharedAmounts(BigInt(split.total), split.method, split.inputs.map(BigInt)) : undefined;
+    return members.map((name, index) => {
+      const amount = shares?.[index + 1] ?? BigInt(terms.memberAmounts?.[name] ?? terms.amount);
+      return {
+        key: source.id + ":" + (terms.participantIds?.[name] ?? name),
+        name,
+        amount: decimalText(amount, currencyDigits(terms.currency)),
+        currency: terms.currency,
+        source: terms.title,
+      };
+    }).filter(member => member.name.trim());
+  });
+  const [reuseMember, setReuseMember] = useState("");
   function chooseScenario(value: string) {
     setScenario(value);
     const accounts=financeRows(records,"account").filter(item=>!item.payload.archived && item.payload.currency===base);
@@ -68,7 +92,12 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       const old=members[index];
       if (name===null) members.splice(index,1);
       else members[index]=name;
-      return {...current,participants:JSON.stringify(members),
+      let ids:Record<string,string>={};
+      try { ids=JSON.parse(current.participantIds||"{}") as Record<string,string>; } catch {}
+      const id=old?ids[old]:undefined;
+      if(old) delete ids[old];
+      if(name!==null) ids[name.trim()]=id??crypto.randomUUID();
+      return {...current,participants:JSON.stringify(members),participantIds:JSON.stringify(ids),
         ...(name!==null ? {["member:"+name.trim()]:current["member:"+old?.trim()]??""}:{}),
         ...(old && current.payer===old ? {payer:name?.trim()??""}:{})};
     });
@@ -78,7 +107,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const dirty = scope !== (occurrence ? "single" : "all") || JSON.stringify(initial) !== JSON.stringify(draft);
-  useUnsavedDraft(dirty, busy);
+  const stashDraft = draftKey && !saveLinked
+    ? () => stashWorkspaceDraft(draftKey, { fields: draft, scenario, scope })
+    : undefined;
+  useUnsavedDraft(dirty, busy, undefined, stashDraft);
   const categoryType = draft.type === "income" ? "income" : "expense";
   const options = categorySettings?.filter(item => (!item.archived && item.type === categoryType) || item.id === draft.category);
   const preferred = new Map<string, number>();
@@ -130,6 +162,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         } else if(saveLinked)await saveLinked(next);
         else await repository.saveFinance(next);
       }
+      discardWorkspaceDraft(draftKey);
       close();
     } catch (error) { setProblem(error instanceof Error ? error.message : "儲存失敗"); }
     finally { saving.current = false; setBusy(false); }
@@ -137,7 +170,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
 
   const title = (row ? "編輯" : "新增") + kindLabels[kind];
   const dismiss = async () => {
-    if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) close();
+    if (busy || (dirty && !await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) return;
+    discardWorkspaceDraft(draftKey);
+    close();
   };
   const visibleFields = displayFields.filter(item => !occurrence || (row?.kind === "subscription" && row.payload.participants?.length ?
     !(item.key === "originalExpense" && scope !== "single") && !["cycle","interval","next","until","trial","url","state","icon","account","type","currency"].includes(item.key) : scope !== "single" ||
@@ -187,48 +222,41 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     }
     impact += "已有結算紀錄的期別保留原條件。";
   }
-  return <ModalDialog dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    className={(isRecurring
-      ? "fixed inset-y-0 inset-x-auto end-0 m-0 h-dvh max-h-none w-full max-w-[46rem] rounded-none sm:rounded-s-2xl "
-      : "m-auto max-h-[90dvh] w-[min(94vw,42rem)] rounded-2xl ") +
+  return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
+    className={"" + (isRecurring
+      ? "sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-[46rem] sm:rounded-s-2xl "
+      : "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,42rem)] sm:rounded-2xl ") +
       "open:flex open:flex-col overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <h2 className="text-xl font-semibold">{review?"確認方案":title}</h2>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={control} disabled={busy} onClick={()=>review?setReview(undefined):void dismiss()}>{review?"返回修改":"取消"}</button>
-        {(!isRecurring || scenario) && <button className={control} form={formId} disabled={busy}>{isRecurring&&!row&&!review?"預覽並繼續":"儲存"}</button>}
-      </div>
+    <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <h2 className="text-xl font-semibold">{title}</h2>
     </header>
     <form id={formId} onSubmit={event=>{
       event.preventDefault();
-      if (!isRecurring || row || review) {void submit();return;}
-      try {
-        const payload=encodeDraft(kind,draft,fields) as unknown as FinancePayloads["subscription"];
-        if (!payload.title || !datePreview.length || planAmount(payload,payload.next)<=BigInt(0)) throw Error("請確認名稱、金額及預定日期");
-        setProblem("");setReview(payload);
-      } catch(error) {setProblem(error instanceof Error?error.message:"請確認方案資料");}
-    }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      if (isRecurring && !row) {
+        try {
+          const payload=encodeDraft(kind,draft,fields) as unknown as FinancePayloads["subscription"];
+          if (!payload.title || !datePreview.length || planAmount(payload,payload.next)<=BigInt(0)) throw Error("請確認名稱、金額及預定日期");
+        } catch(error) {
+          setProblem(error instanceof Error?error.message:"請確認方案資料");
+          return;
+        }
+      }
+      void submit();
+    }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
     {isRecurring && !scenario && <fieldset className="grid gap-2 sm:grid-cols-2">
       <legend className="mb-3 font-semibold">要建立哪一種週期款項？</legend>
       {scenarios.map(([id,label,hint])=><button type="button" key={id} className={control+" min-h-16 text-left"} onClick={()=>chooseScenario(id)}>
         <strong>{label}</strong><span className="block">{hint}</span></button>)}
     </fieldset>}
-    {review && <div className="space-y-2 break-words">
-      <h3 className="font-semibold">{review.title}</h3>
-      <p>每期 {money(planAmount(review,review.next),review.currency)}</p>
-      <p>年度{scenario==="income"?"收入":"支出"}預估 {money(estimateRecurring(review,review.next,scenario==="income"?"income":"expense",true),review.currency)}</p>
-      <p>首次預定日期 {review.next}</p>
-      {sharePreview && <p>{sharePreview}</p>}
-    </div>}
-    {(!isRecurring || scenario && !review) &&
+    {(!isRecurring || scenario) &&
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
-        {row?.kind === "subscription" && occurrence && <label className="grid gap-1">套用範圍
+        {row?.kind === "subscription" && occurrence && <OutlinedField label="套用範圍">
           <select className={control} value={scope} onChange={event => {
             const value = event.target.value as typeof scope;
             setScope(value);
             setDraft(current => ({ ...current, next: value === "all" ? row.payload.next : occurrence }));
           }}><option value="single">僅本次</option><option value="future">本次及後續</option>{row.payload.participants?.length ? <option value="later">僅未來期別</option> : <option value="all">整個系列</option>}</select>
-        </label>}
+        </OutlinedField>}
         {impact && <p aria-live="polite">{impact}</p>}
         {groups.map(group=>{
           const content=<div className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -243,30 +271,61 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           const fieldLabel=isRecurring && item.key==="amount"?"每次"+action+"金額":isRecurring && item.key==="next"?
             row?"預定日期":"首次預定"+action+"日期":item.label;
           const label=fieldLabel+(item.currency?`（${item.currency}）`:"");
-          if (item.key==="cycle") return <label key={item.key} className="grid gap-1">頻率
+          if (item.key==="cycle") return <OutlinedField key={item.key} label="頻率">
             <select className={control} value={frequency} onChange={event=>{
               const value=event.target.value;
               setFrequency(value);
               if (value!=="custom") setDraft({...draft,cycle:value==="day"?"custom":value,interval:"1"});
             }}><option value="day">每日</option><option value="week">每週</option><option value="month">每月</option>
               <option value="year">每年</option><option value="custom">自訂</option></select>
-          </label>;
+          </OutlinedField>;
+          if (scenario==="shared" && item.key==="selfShare") return null;
+          if (scenario==="shared" && item.key==="sharedTotal") return null;
           if (item.key==="interval") return frequency==="custom" ? <div key={item.key} className="grid min-w-0 grid-cols-2 gap-2">
-            <label className="grid min-w-0 gap-1">每隔<input className={control+" w-full"} type="number" min="1" max="3650" required
-              value={draft.interval} onChange={event=>update(event.target.value)}/></label>
-            <label className="grid gap-1">單位<select className={control} value={draft.cycle} onChange={event=>setDraft({...draft,cycle:event.target.value})}>
+            <OutlinedField className="grid min-w-0 gap-1" label={"每隔"}><input className={control+" w-full"} type="number" min="1" max="3650" required
+              value={draft.interval} onChange={event=>update(event.target.value)}/></OutlinedField>
+            <OutlinedField className="grid gap-1" label={"單位"}><select className={control} value={draft.cycle} onChange={event=>setDraft({...draft,cycle:event.target.value})}>
               <option value="custom">天</option><option value="week">週</option><option value="month">個月</option>
-              {draft.cycle==="quarter" && <option value="quarter">季</option>}<option value="year">年</option></select></label>
+              {draft.cycle==="quarter" && <option value="quarter">季</option>}<option value="year">年</option></select></OutlinedField>
           </div> : null;
           if (item.key==="participants") return <div key={item.key} className="grid min-w-0 gap-2 sm:col-span-2">
-            {names.map((name,index)=><div key={index} className="flex flex-wrap items-end gap-2">
-              <label className="grid min-w-0 flex-1 gap-1">成員 {index+1}<input className={control+" w-full"} required maxLength={80} value={name}
-                onChange={event=>updateMember(index,event.target.value)}/></label>
-              <label className="grid min-w-0 flex-1 gap-1">各期負擔（{draft.currency}）<input className={control+" w-full"} required inputMode="decimal"
-                value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></label>
-              <button className={control} type="button" onClick={()=>updateMember(index,null)}>移除</button>
+            {scenario==="shared" && <div className="flex min-w-0 items-end gap-2 rounded-lg border border-[var(--color-border)] p-2">
+              <span className="min-w-0 flex-1">本人 <span className="block text-xs opacity-70">固定成員</span></span>
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><input className={control+" w-full"} required inputMode="decimal"
+                value={draft.selfShare??""} onChange={event=>setDraft({...draft,selfShare:event.target.value})}/></OutlinedField>
+            </div>}
+            {names.map((name,index)=><div key={index} className="flex min-w-0 items-end gap-2">
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={"成員名稱"}><input className={control+" w-full"} required maxLength={80} value={name}
+                onChange={event=>updateMember(index,event.target.value)}/></OutlinedField>
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><input className={control+" w-full"} required inputMode="decimal"
+                value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></OutlinedField>
+              <button className={control} type="button" aria-label={"刪除成員 "+(name||index+1)} onClick={()=>updateMember(index,null)}>刪除</button>
             </div>)}
-            <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>新增成員</button>
+            <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>＋ 新增成員</button>
+            {reusableMembers.filter(member => !names.some(name => name.trim() === member.name.trim())).length > 0 &&
+              <div className="grid min-w-0 gap-2 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <OutlinedField className="grid min-w-0 gap-1" label={"從既有方案加入成員"}><select className={control+" w-full"} value={reuseMember} onChange={event=>setReuseMember(event.target.value)}>
+                    <option value="">選擇成員</option>
+                    {reusableMembers.filter(member => !names.some(name => name.trim() === member.name.trim())).map(member=>
+                      <option key={member.key} value={member.key}>{member.name} · {member.source}{hideAmounts ? "" : ` · ${member.amount} ${member.currency}`}</option>)}
+                  </select>
+                </OutlinedField>
+                <button className={control} type="button" disabled={!reuseMember || names.length>=30} onClick={()=>{
+                  const member=reusableMembers.find(item=>item.key===reuseMember);
+                  if(!member)return;
+                  const name=member.name.trim();
+                  setDraft(current=>{
+                    const currentNames=draftPeople(current.participants);
+                    if(currentNames.some(value=>value.trim()===name))return current;
+                    let ids:Record<string,string>={};
+                    try {ids=JSON.parse(current.participantIds||"{}") as Record<string,string>;} catch {}
+                    ids[name]=crypto.randomUUID();
+                    return {...current,participants:JSON.stringify([...currentNames,name]),participantIds:JSON.stringify(ids),
+                      ["member:"+name]:member.currency===current.currency?member.amount:""};
+                  });
+                  setReuseMember("");
+                }}>加入</button>
+              </div>}
           </div>;
           if (quick && item.key === "category" && options?.length) return <fieldset key={item.key} className="grid gap-2 sm:col-span-2">
             <legend className="mb-1">分類</legend>
@@ -283,30 +342,32 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             <textarea aria-label={label} className={control + " w-full"} autoCorrect="on" spellCheck rows={2}
               maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
           </details>;
-          return <label key={item.key} className={item.type === "check" ? "flex min-h-11 items-center gap-2" : "grid min-w-0 gap-1"}>
-            {item.type === "check" ? <><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</> : <>
-              {fieldLabel}{item.currency && <span className="sr-only">（{item.currency}）</span>}
+          if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;
+          return <OutlinedField key={item.key} label={label}>
               {item.options ? <select aria-label={label} className={control} value={draft[item.key]} required={item.required} disabled={item.lock}
                 onChange={event => update(event.target.value)}>{item.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-                : item.type === "textarea" ? <textarea aria-label={label} className={control} autoCorrect="on" spellCheck rows={2} maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
+                : item.type === "textarea" ? <textarea aria-label={label} className={control} autoCorrect="on" spellCheck placeholder=" " rows={2} maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
                   : <input aria-label={label} className={control} type={item.type === "money" || item.type === "quantity" ? hideAmounts && !isRecurring ? "password" : "text" : item.type ?? "text"}
                     inputMode={item.type === "money" || item.type === "quantity" ? "decimal" : item.type === "number" ? "numeric" : undefined}
                     autoCorrect={item.type === undefined ? "on" : "off"}
                     spellCheck={item.type === undefined}
-                    placeholder={item.type === "money" ? "例如 500" : item.type === "quantity" ? "例如 1.25" : undefined}
+                    placeholder=" "
                     required={item.required && !(quick && item.key === "title")} autoFocus={quick && item.key === "amount"} value={draft[item.key]} onChange={event => update(event.target.value)}/>}
-            </>}
-          </label>;
+          </OutlinedField>;
         })}
-        {group.title==="基本資料" && !!datePreview.length && <p className="sm:col-span-2">接下來三期 {datePreview.join("、")}</p>}
+        {group.title==="基本資料" && !!datePreview.length && <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer">預覽接下來三期</summary><p>{datePreview.join("、")}</p></details>}
         {group.title==="成員與分攤" && <>
           {sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
-          {draft.allocation==="fixed" && <p className="sm:col-span-2">{(()=>{
-            if (!draft.sharedTotal) return "請輸入每期方案總額";
+          {scenario==="shared" && <p className="sm:col-span-2" aria-live="polite">{(()=>{
             try {
-              const distributed=[draft.selfShare,...names.map(name=>draft["member:"+name.trim()])]
-                .reduce((sum,value)=>sum+(value?minorUnits(value,draft.currency):BigInt(0)),BigInt(0));
-              return "尚未分配 "+money(minorUnits(draft.sharedTotal,draft.currency)-distributed,draft.currency);
+              const own=draft.selfShare?minorUnits(draft.selfShare,draft.currency):BigInt(0);
+              const others=names.map(name=>draft["member:"+name.trim()]?minorUnits(draft["member:"+name.trim()],draft.currency):BigInt(0));
+              const total=others.reduce((sum,value)=>sum+value,own);
+              const payable=draft.payer?own:BigInt(0);
+              const receivable=draft.payer?BigInt(0):total-own;
+              return "每期總金額 "+money(total,draft.currency)+" · 本人負擔 "+money(own,draft.currency)+(draft.payer
+                ? " · 本人應付 "+money(payable,draft.currency)
+                : " · 本人代墊應收 "+money(receivable,draft.currency));
             } catch {return "請確認金額格式";}
           })()}</p>}
         </>}
@@ -334,9 +395,17 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         <button type="button" className={control} onClick={() => { setDraft(current => ({ ...current, attachment: "" })); }}>解除附件連結</button>
       </div>}
       {problem && <p role="alert">{problem}</p>}
-        {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
-          if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
-        }}>刪除</button>}
     </form>
-  </ModalDialog>;
+    <FinancePanelActions>
+      {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
+        if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
+      }}>刪除</button>}
+      <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
+      {dirty && stashDraft && <button type="button" className={control} disabled={busy} onClick={()=>{
+        stashDraft();
+        close();
+      }}>暫存並關閉</button>}
+      {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy}>儲存</button>}
+    </FinancePanelActions>
+  </FinancePanel>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import { confirmDialog } from "../../lib/confirmDialog";
 import { useRef, useState, type FormEvent } from "react";
 import type { LifeItem, LifeList } from "./lists";
@@ -29,12 +30,12 @@ export function AddReplenishment({source,lists,repo,refresh}:{source:LifeItem;li
  }
  return <div className="space-y-2"><button className={control} onClick={()=>setOpen(!open)}>加入購物清單</button>
   {open&&<form className="grid gap-2 sm:grid-cols-2" onSubmit={submit}>
-   <label className="grid">購物清單<select aria-label="購物清單" className={control} name="list" required defaultValue=""><option value="">選擇清單</option>{lists.filter(row=>row.id!==source.list_id).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></label>
-   <label className="grid">預計購入數量<input className={control} type="number" min="1" max="100000" required name="quantity" defaultValue="1"/></label>
-   <label className="grid">購入單位<input className={control} name="unit" defaultValue="件" required maxLength={20}/></label>
-   <label className="grid">預計單價<input className={control} type="number" name="price" min="0" step=".0001"/></label>
-   <label className="grid">幣別<input className={control} name="currency" defaultValue="TWD" maxLength={3}/></label>
-   <label className="grid">品牌、規格及備註<input className={control} name="note" maxLength={1000}/></label>
+   <OutlinedField className="grid" label={"購物清單"}><select aria-label="購物清單" className={control} name="list" required defaultValue=""><option value="">選擇清單</option>{lists.filter(row=>row.id!==source.list_id).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></OutlinedField>
+   <OutlinedField className="grid" label={"預計購入數量"}><input className={control} type="number" min="1" max="100000" required name="quantity" defaultValue="1"/></OutlinedField>
+   <OutlinedField className="grid" label={"購入單位"}><input className={control} name="unit" defaultValue="件" required maxLength={20}/></OutlinedField>
+   <OutlinedField className="grid" label={"預計單價"}><input className={control} type="number" name="price" min="0" step=".0001"/></OutlinedField>
+   <OutlinedField className="grid" label={"幣別"}><input className={control} name="currency" defaultValue="TWD" maxLength={3}/></OutlinedField>
+   <OutlinedField className="grid" label={"品牌、規格及備註"}><input className={control} name="note" maxLength={1000}/></OutlinedField>
    <button className={control} disabled={busy}>建立補貨需求</button>
   </form>}{error&&<p role="alert">{error}</p>}</div>;
 }
@@ -59,17 +60,17 @@ export function PurchaseItem({item,source,positions,repo,refresh}:{item:LifeItem
   {!request.cancelled&&<details><summary>調整待購入數量</summary><form className="flex gap-2" onSubmit={event=>{
    event.preventDefault();const quantity=Number(new FormData(event.currentTarget).get("remaining"));
    void run(()=>repo.save("life_items",{...item,replenishment:{...request,planned:bought+quantity}}));
-  }}><input className={control} aria-label="新的待購入數量" key={remaining} name="remaining" defaultValue={remaining} type="number" min={bought?0:1} max={100000-bought} required/><button className={control} disabled={busy}>儲存數量</button></form></details>}
+  }}><OutlinedField label="新的待購入數量"><input className={control} aria-label="新的待購入數量" key={remaining} name="remaining" defaultValue={remaining} type="number" min={bought?0:1} max={100000-bought} required/></OutlinedField><button className={control} disabled={busy}>儲存數量</button></form></details>}
   {open&&!request.cancelled&&remaining>0&&<form onSubmit={submit} className="grid gap-2 sm:grid-cols-2">
-   <label className="grid">本次購入數量<input className={control} name="quantity" type="number" min="1" max={Math.min(100,remaining)} defaultValue="1" required/></label>
-   <label className="grid">購入日期<input className={control} name="date" type="date" defaultValue={today()} required/></label>
-   <label className="grid">實際單價<input className={control} name="price" type="number" min="0" step=".0001" defaultValue={request.price??""}/></label>
-   <label className="grid">幣別<input className={control} name="currency" maxLength={3} defaultValue={request.currency??"TWD"}/></label>
+   <OutlinedField className="grid" label={"本次購入數量"}><input className={control} name="quantity" type="number" min="1" max={Math.min(100,remaining)} defaultValue="1" required/></OutlinedField>
+   <OutlinedField className="grid" label={"購入日期"}><input className={control} name="date" type="date" defaultValue={today()} required/></OutlinedField>
+   <OutlinedField className="grid" label={"實際單價"}><input className={control} name="price" type="number" min="0" step=".0001" defaultValue={request.price??""}/></OutlinedField>
+   <OutlinedField className="grid" label={"幣別"}><input className={control} name="currency" maxLength={3} defaultValue={request.currency??"TWD"}/></OutlinedField>
    <label><input type="checkbox" name="stocked" defaultChecked/> 加入來源物品庫存</label>
-   <label className="grid">每件容量<input className={control} name="capacity" type="number" min=".000001" step=".000001" defaultValue="1" required/></label>
-   <label className="grid">容量單位<input className={control} name="unit" maxLength={20} defaultValue={request.unit} required/></label>
-   <label className="grid">保存期限<input className={control} name="expiry" type="date"/></label>
-   <label className="grid">存放位置<select name="position" className={control}><option value="">未指定</option>{positions.filter(row=>!row.deleted_at).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></label>
+   <OutlinedField className="grid" label={"每件容量"}><input className={control} name="capacity" type="number" min=".000001" step=".000001" defaultValue="1" required/></OutlinedField>
+   <OutlinedField className="grid" label={"容量單位"}><input className={control} name="unit" maxLength={20} defaultValue={request.unit} required/></OutlinedField>
+   <OutlinedField className="grid" label={"保存期限"}><input className={control} name="expiry" type="date"/></OutlinedField>
+   <OutlinedField className="grid" label={"存放位置"}><select name="position" className={control}><option value="">未指定</option>{positions.filter(row=>!row.deleted_at).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></OutlinedField>
    <button className={control} disabled={busy}>儲存購入</button>
   </form>}
   {request.receipts.map(row=><div key={row.id} className="flex flex-wrap items-center gap-2 text-sm">

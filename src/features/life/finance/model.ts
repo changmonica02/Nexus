@@ -19,6 +19,7 @@ export type OverviewSection = keyof typeof overviewSections;
 type Common = { title: string; notes: string };
 export type RecurringTerms = Common & {
   participants?: string[];
+  participantIds?: Record<string,string>;
   memberAmounts?: Record<string,string>;
   split?: {payer?: string; method: SplitMethod; total: string; inputs: string[]};
   amount: string; currency: string; account: string; category: string;
@@ -34,7 +35,7 @@ export type FinancePayloads = {
   budget: Common & { month: string; category: string; amount: string; currency: string };
   subscription: RecurringTerms & { scenario?: "subscription"|"expense"|"shared"|"income"; cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
     anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
-    trial: string; url: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
+    trial: string; url: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; deleted?: boolean; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
@@ -146,7 +147,7 @@ export function validateFinance(row: FinanceRecord) {
           && Array.isArray(p.participants) && p.participants.length > 0 && p.participants.length <= 30
           && p.participants.every(name => typeof name === "string" && !!name.trim() && name.length <= 80)
           && new Set(p.participants.map(name => name.trim())).size === p.participants.length)
-        && (!p.accrualPausedAt || financeDate(p.accrualPausedAt))
+        && (p.deleted === undefined || typeof p.deleted === "boolean") && (!p.accrualPausedAt || financeDate(p.accrualPausedAt))
         && units(p.amount) && financeDate(p.next) && (!p.until || financeDate(p.until))
         && (p.type === undefined || ["expense", "income", "transfer"].includes(p.type))
         && (p.type !== "transfer" || !!p.account && !!p.target && p.account !== p.target && units(p.targetAmount ?? "") && BigInt(p.targetAmount!) > BigInt(0))

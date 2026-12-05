@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import ListBatchEditor from "./ListBatchEditor";
 import type { ViewPreferences } from "./listViewModel";
 import { evaluateFormula, type SavedListView, type StatisticPreset } from "./listConfiguration";
@@ -294,9 +295,7 @@ export default function LifeItemViews({
         </select>
       </div>
       <div className="grid gap-2 sm:grid-cols-3">
-        <label>
-          {label("排序欄位", "Sort by")}
-          <select
+        <OutlinedField label={label("排序欄位", "Sort by")}><select
             className={input}
             value={sorting[0].id}
             onChange={(e) => update({ sorting: [{ id: e.target.value, desc: sorting[0].desc ?? false }], page: 0 })}
@@ -307,16 +306,14 @@ export default function LifeItemViews({
               </option>
             ))}
           </select>
-        </label>
+        </OutlinedField>
         <button
           className={button + " self-end"}
           onClick={() => update({ sorting: [{ id: sorting[0].id, desc: !sorting[0].desc }], page: 0 })}
         >
           {sorting[0].desc ? label("降冪", "Descending") : label("升冪", "Ascending")}
         </button>
-        <label>
-          {label("分組欄位", "Group by")}
-          <select
+        <OutlinedField label={label("分組欄位", "Group by")}><select
             className={input}
             value={ids.has(prefs.group) ? prefs.group : ""}
             onChange={(e) => update({ group: e.target.value, page: 0 })}
@@ -328,7 +325,7 @@ export default function LifeItemViews({
               </option>
             ))}
           </select>
-        </label>
+        </OutlinedField>
       </div>
       <details>
         <summary className="cursor-pointer py-2">{label("欄位顯示、順序與篩選", "Columns, order and filters")}</summary>
@@ -433,7 +430,7 @@ export default function LifeItemViews({
           }catch(error){setViewMessage(error instanceof Error?error.message:String(error));}
           finally{setSavingView(false);}
         }}>
-          <input className={input+" w-36"} aria-label="檢視名稱" placeholder="檢視名稱" value={viewName} maxLength={80} onChange={event=>setViewName(event.target.value)}/>
+          <OutlinedField label="檢視名稱"><input className={input+" w-36"} aria-label="檢視名稱" placeholder="檢視名稱" value={viewName} maxLength={80} onChange={event=>setViewName(event.target.value)}/></OutlinedField>
           <button className={button} disabled={savingView||!viewName.trim()}>另存檢視</button>
         </form>
         {list.configuration?.savedViews?.map(row=><div key={row.id} className="flex gap-1">
@@ -465,9 +462,9 @@ export default function LifeItemViews({
         {selected !== "*" && selected !== "" ? " · " + label("包含子分類", "Includes subcategories") : ""}
       </p>
       {prefs.view==="board"?<section className="min-w-0 space-y-2">
-        <label className="flex flex-wrap items-center gap-2">看板分組<select className={button} value={boardField?fieldKey(boardField):""} onChange={event=>update({group:event.target.value,page:0})}>
+        <OutlinedField className="flex flex-wrap items-center gap-2" label={"看板分組"}><select className={button} value={boardField?fieldKey(boardField):""} onChange={event=>update({group:event.target.value,page:0})}>
           <option value="">分類</option>{boardFields.map(field=><option key={field.id} value={fieldKey(field)}>{field.name}</option>)}
-        </select></label>
+        </select></OutlinedField>
         <div className="flex max-w-full gap-2 overflow-x-auto pb-2">
           {lanes.map(column=>{
             const entries=rows.filter(row=>lane(row.original)===column.id||!column.id&&!lanes.some(option=>option.id===lane(row.original)));

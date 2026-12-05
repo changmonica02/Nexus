@@ -342,3 +342,38 @@ test("retired lifestyle icons are ignored without dropping colors, attachments o
  assert.deepEqual(withoutCustomIcons("life_health_records",{kind:"privacy",data:{workouts:'[{"name":"運動","icon":"●"}]'}}),
   {kind:"privacy",data:{workouts:'[{"name":"運動"}]'}});
 });
+
+test("cancelled recurring periods stay absent and deleting an actual payment restores balance", async()=>{
+ const db=new IndexedDBAdapter();
+ await db.init();
+ const accountOwner="finance-recurring-deletion-test";
+ db.setWorkspaceOwner(accountOwner);
+ try {
+  const repo=db.getLifeRepository();
+  await repo.saveFinance({ ...account("deletion-wallet","bank","TWD","100000"),workspace_owner_id:accountOwner });
+  await repo.saveFinance(financeRow(accountOwner,"subscription",{
+   ...common,amount:"12900",currency:"TWD",cycle:"month",interval:1,anchorDay:31,
+   next:"2026-01-31",account:"deletion-wallet",category:"訂閱",state:"active",trial:"",url:"",icon:""
+  },"deletion-plan"));
+  const current=async()=>financeRows(await db.getLifeRepository().readFinance(),"subscription").find(row=>row.id==="deletion-plan");
+  await repo.deleteRecurringPeriod(await current(),"2026-01-31","period");
+  const afterSkip=await current();
+  assert.deepEqual(afterSkip.payload.skipped,["2026-01-31"]);
+  assert.equal(afterSkip.payload.next,"2026-02-28");
+  await repo.confirmSubscription(afterSkip,"2026-02-28");
+  const paid=await repo.readFinance();
+  const posted=financeRows(paid,"transaction").find(row=>row.payload.source==="deletion-plan|2026-02-28");
+  assert.ok(posted);
+  assert.equal(financeTotals(paid,"2026-01-01","2026-02-28").balances.get("deletion-wallet"),87100n);
+  await repo.saveFinance(posted,true);
+  const afterDelete=await db.getLifeRepository().readFinance();
+  assert.equal(financeRows(afterDelete,"transaction").some(row=>row.id===posted.id),false);
+  assert.equal(financeTotals(afterDelete,"2026-01-01","2026-02-28").balances.get("deletion-wallet"),100000n);
+  const next=await current();
+  assert.equal(next.payload.next,"2026-03-31");
+  await repo.deleteRecurringPeriod(next,"2026-03-31","through");
+  const cancelled=await current();
+  assert.equal(cancelled.payload.state,"cancelled");
+  assert.deepEqual(cancelled.payload.skipped,["2026-01-31","2026-03-31"]);
+ } finally { await db.close(); }
+});

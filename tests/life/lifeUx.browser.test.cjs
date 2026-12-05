@@ -21,10 +21,10 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.getByRole('button',{name:'自訂',exact:true}).waitFor();
-    for (const section of ['總覽', '日曆', '健康管理', '財務', '我的清單']) {
+    for (const section of ['今日', '行事曆', '健康管理', '財務', '我的清單']) {
       await navigateLife(page, section);
       const title = page.locator('[data-workspace-header]').getByRole('heading', {level:1});
-      assert.deepEqual(await title.locator('span').allTextContents(), ['生活', section]);
+      assert.equal(await title.getAttribute('aria-label'), '生活 '+section);
       assert.equal(await page.locator('#life-content').getByRole('heading', {name:section, exact:true}).count(), 0);
     }
     await navigateLife(page, '總覽');
@@ -46,7 +46,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).waitFor();
     const before=await page.evaluate(async()=>window.lifeStorage.getLifeRepository().readDashboard());
     await navigateLife(page,'日曆');
-    assert.deepEqual(await page.getByRole('tab').allTextContents(),['總覽','日曆','健康管理','財務','我的清單']);
+    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','財務','生活紀錄']);
     const details=page.getByRole('complementary',{name:'日期詳情'});
     const summary=(text)=>details.locator('summary').filter({hasText:text});
     const event=page.locator('.life-month-cell[data-selected=true] .life-calendar-item button').first();
@@ -56,7 +56,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await event.press('Space');
     await summary('下午討論').waitFor();
     assert.equal(await page.getByRole('dialog').count(),0);
-    assert.equal(await page.getByRole('tab',{name:'日曆',exact:true}).getAttribute('aria-selected'),'true');
+    assert.equal(await page.getByRole('tab',{name:'行事曆',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');
     assert.deepEqual(await page.evaluate(()=>window.lifeStorage.getLifeRepository().readSchedule()),beforeSchedule);
     const spill=page.locator('.life-month-cell[data-outside=true]').first().locator('[data-calendar-day]');
     const monthHeading=page.locator('.life-calendar-toolbar h2');
@@ -76,8 +76,18 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await report.getByRole('button',{name:'編輯',exact:true}).click();
     const taskEditor=page.getByRole('dialog',{name:'編輯任務'});
     await taskEditor.getByLabel('名稱',{exact:true}).fill('當日報告修訂');
+    const originalURL = page.url();
+    await page.evaluate(() => history.pushState(history.state, '', '?draft-recovery-test=1'));
+    await page.goBack();
+    assert.equal(page.url(), originalURL);
+    assert.equal(await taskEditor.getByLabel('名稱',{exact:true}).inputValue(), '當日報告修訂');
+    const recoveryKeys = await page.evaluate(() => Object.keys(sessionStorage).filter(key =>
+      key.startsWith('nexus.workspace.v1.draft.') && key.includes('"life.task"')));
+    assert.ok(recoveryKeys.some(key => key.includes('"life-browser-a"')));
     await taskEditor.getByRole('button',{name:'儲存',exact:true}).click();
+    await taskEditor.waitFor({state:'hidden'});
     await summary('當日報告修訂').waitFor();
+    assert.equal(await page.evaluate(keys => keys.some(key => sessionStorage.getItem(key) !== null), recoveryKeys), false);
     await details.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).click();
     await details.getByRole('button',{name:'打卡 每日閱讀',exact:true}).waitFor();
     for(const [name,width,height] of [['phone',390,844],['portrait',820,1180],['landscape',1180,820],['desktop',1440,1000]]) {
@@ -118,7 +128,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     for(const legacy of ['schedule','milestones','tasks','habits']){
       await page.evaluate(tab=>window.openLegacyLife(tab),legacy);
       await page.getByRole('region',{name:'跨日期事項'}).waitFor();
-      assert.equal(await page.getByRole('tab',{name:'日曆',exact:true}).getAttribute('aria-selected'),'true');
+      assert.equal(await page.getByRole('tab',{name:'行事曆',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');
     }
     await page.getByRole('region',{name:'跨日期事項'}).getByRole('button',{name:'閱讀目標',exact:true}).waitFor();
     await navigateLife(page,'任務');
@@ -229,7 +239,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     assert.equal(await page.getByRole('button',{name:'今天',exact:true}).count(),0);
     assert.equal(await page.getByLabel('選取日期',{exact:true}).count(),0);
     if(process.env.LIFE_UX_SCREENSHOTS){await page.screenshot({path:path.join(process.env.LIFE_UX_SCREENSHOTS,`overview-${engine}.png`)});}
-    for(const [width,height] of [[390,844],[820,1180],[1180,820],[1440,1000]]){
+    for(const [width,height] of [[360,700],[390,844],[430,932],[820,1180],[1180,820],[1440,1000]]){
       await page.setViewportSize({width,height});
       for(const destination of ['總覽','日曆','財務']){
         await navigateLife(page,destination);
@@ -240,8 +250,17 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
           await page.getByRole('dialog',{name:'新增交易'}).waitFor({state:'hidden'});
           continue;
         }
-        const add=destination==='日曆'?details:page.locator('#life-content');
-        await add.getByRole('button',{name:'新增',exact:true}).click();
+        if(destination==='總覽'){
+          await page.getByRole('region',{name:'快速新增'}).getByRole('button',{name:'新增待辦',exact:true}).click();
+          const task=page.getByRole('dialog',{name:'新增任務',exact:true});
+          await task.waitFor();
+          const bounds=await task.boundingBox();
+          assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width,`quick task at ${width}`);
+          await page.keyboard.press('Escape');
+          await task.waitFor({state:'hidden'});
+          continue;
+        }
+        await details.getByRole('button',{name:'新增',exact:true}).click();
         const bounds=await page.locator('[data-life-add-options]').boundingBox();
         assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width,`${destination} add menu at ${width}`);
         await page.keyboard.press('Escape');

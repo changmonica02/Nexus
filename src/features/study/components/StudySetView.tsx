@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../../components/OutlinedField";
 import {Eye,EyeOff} from "lucide-react";
 import {useOfficialContent} from "../useOfficialContent";
 import ModalDialog from "../../../components/ModalDialog";
@@ -12,6 +13,7 @@ import {Pagination} from "../../../components/pagination/Pagination";
 import {validDataPage} from "../../../components/pagination/model";
 import {confirmDialog} from '../../../lib/confirmDialog';
 
+import { useLifeViewPreference } from "../../life/useLifeViewPreference";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudyRepository } from "../StudyRepository";
 import { type StudyCard, type StudySnapshot } from "../studyFSRS";
@@ -65,14 +67,19 @@ function parseCsvLine(line: string, delimiter: string): string[] {
 
 /* ============ Card Management ============ */
 
-export function CardManageList({ studyItems, onAddCard, onEditCard, onDeleteCard, onImportCsv, readOnly=false, official=false, allowOfficialDelete=false, onToggleHidden }: {
+export function CardManageList({ studyItems, owner = null, deckId, onAddCard, onEditCard, onDeleteCard, onImportCsv, readOnly=false, official=false, allowOfficialDelete=false, onToggleHidden }: {
   readOnly?:boolean; official?:boolean; allowOfficialDelete?:boolean; onToggleHidden?:(card:StudyCard)=>Promise<void>;
+  owner?: string | null; deckId?: string;
   studyItems: StudyCard[]; onAddCard: () => void; onEditCard: (card: StudyCard) => void;
   onDeleteCard: (id: string) => void; onImportCsv: () => void;
 }) {
   const { t } = useLanguage();
   const [visibilityBusy,setVisibilityBusy]=useState<string|null>(null);
-  const [query,setQuery]=useState(''),[order,setOrder]=useState('az'),[filter,setFilter]=useState('all'),[page,setPage]=useState(0);
+  const viewOwner = deckId ? owner : null;
+  const [query,setQuery]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:query`, "");
+  const [order,setOrder]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:order`, "az");
+  const [filter,setFilter]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:filter`, "all");
+  const [page,setPage]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:page`, 0);
   const filtered=useMemo(()=>{
     const text=query.trim().toLocaleLowerCase();
     const matches=studyItems.filter(card=>(!text||card.front.toLocaleLowerCase().includes(text)||card.back.toLocaleLowerCase().includes(text))&&(filter==='all'||(filter==='linked'?!!card.dictionary_entry_id:!card.dictionary_entry_id)));
@@ -88,9 +95,9 @@ export function CardManageList({ studyItems, onAddCard, onEditCard, onDeleteCard
       </div>}
     </div>
     <div className="flex flex-wrap gap-2">
-      <input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="min-h-11 min-w-0 flex-1 rounded border bg-transparent px-3" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/>
-      <select aria-label={t('deck.sortCards')} value={order} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setOrder(event.target.value);setPage(0);}}><option value="az">A–Z</option><option value="za">Z–A</option><option value="custom">{t('deck.originalOrder')}</option></select>
-      <select aria-label={t('deck.filterCards')} value={filter} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select>
+      <OutlinedField className="flex-1" label={t('deck.searchCards')}><input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="min-h-11 min-w-0 flex-1 rounded border bg-transparent px-3" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/></OutlinedField>
+      <OutlinedField label={t('deck.sortCards')}><select aria-label={t('deck.sortCards')} value={order} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setOrder(event.target.value);setPage(0);}}><option value="az">A–Z</option><option value="za">Z–A</option><option value="custom">{t('deck.originalOrder')}</option></select></OutlinedField>
+      <OutlinedField label={t('deck.filterCards')}><select aria-label={t('deck.filterCards')} value={filter} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select></OutlinedField>
     </div>
     {filtered.length === 0 ? <div className="rounded-xl border border-dashed py-12 text-center text-sm opacity-50">{t("studySet.emptyCards")}</div> :
       <div className="overflow-hidden rounded-lg border" style={{ borderColor: "var(--color-border)" }}>
@@ -299,7 +306,7 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
 
         {snapshot.states.filter(state=>state.conflict).map(state=><ScheduleConflict key={state.id} repository={repository} state={state} label={cards.find(card=>card.id===state.id)?.front??'字卡'}/>)}
         {!page.official_pack_id&&<button className="mb-3 rounded border px-3 py-2 text-sm" onClick={()=>setShowLinkSuggestions(true)}>建議字典連結</button>}
-        <CardManageList onToggleHidden={card=>act(()=>repository.setCardHidden(page.id,card.id,!card.hidden))} allowOfficialDelete={privateOfficialEditing} official={!!page.official_pack_id} studyItems={cards} onAddCard={()=>setEditingCard({front:"",back:""})} onEditCard={setEditingCard} onDeleteCard={id=>void act(async()=>{if(await confirmDialog('刪除這張私人字卡？字典詞條與其他學習集不受影響。'))await repository.updateCard(id,{deleted_at:Date.now()});})} onImportCsv={()=>setShowCsvImport(true)}/>
+        <CardManageList owner={page.workspace_owner_id ?? null} deckId={page.id} onToggleHidden={card=>act(()=>repository.setCardHidden(page.id,card.id,!card.hidden))} allowOfficialDelete={privateOfficialEditing} official={!!page.official_pack_id} studyItems={cards} onAddCard={()=>setEditingCard({front:"",back:""})} onEditCard={setEditingCard} onDeleteCard={id=>void act(async()=>{if(await confirmDialog('刪除這張私人字卡？字典詞條與其他學習集不受影響。'))await repository.updateCard(id,{deleted_at:Date.now()});})} onImportCsv={()=>setShowCsvImport(true)}/>
       </>}
       {managementOnly&&mode==="manage"&&!showCards&&<div className="max-w-3xl"><StudyPreferences repository={repository} deckId={page.id} registerFlush={registerSettingsFlush}/>{page.official_pack_id&&<section className="mt-6 border-t pt-4"><h2 className="mb-3 font-semibold">{t('ui.officialInfo')}</h2><p className="mb-3 text-sm">{t('ui.officialVersion',{n:page.official_pack_version??0})}</p><div className="flex flex-wrap gap-2"><a className="rounded border px-3 py-2 text-sm" href={`/study/official/${page.official_pack_id}`}>{t('ui.officialInfo')}</a><button disabled={officialBusy||!onOfficialChanged} className="rounded border px-3 py-2 text-sm" onClick={()=>void officialAction()}>{t('ui.syncOfficial')}</button><button disabled={officialBusy||!onOfficialChanged} className="rounded border px-3 py-2 text-sm" onClick={()=>void officialAction(true)}>{t('ui.delete')}</button></div></section>}</div>}
       {mode==="scheduled"&&<ScheduledStudySession registerExit={registerSessionExit} key="scheduled" repository={repository} deckId={page.id} onProgress={reportProgress} readingStyle={snapshot.settings.style} onExit={()=>setMode("manage")}/>}

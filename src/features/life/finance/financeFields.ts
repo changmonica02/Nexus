@@ -69,12 +69,18 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
     case "subscription": return [title, select("type", "交易類型", Object.entries(transactionKinds).filter(([key]) => ["expense", "income", "transfer"].includes(key)), true),
       currencyField(), ...(draft.allocation && draft.participants.trim() && draft.type !== "transfer" ? [] : [moneyField("amount", "每期金額", unit)]),
       ...(draft.type !== "transfer" ? [field("participants", "成員"),
-        ...(draft.participants.trim() ? [select("allocation","分攤方式",[["","各人相同金額"],["individual","各人獨立金額"],["equal","共同款項・平均"],["ratio","共同款項・比例"],["fixed","共同款項・固定金額"],["custom","共同款項・自訂金額"]])] : []),
-        ...(draft.participants.trim() && draft.allocation && draft.allocation !== "individual" ? [moneyField("sharedTotal","每期方案總額",unit),
-          ...(draft.type === "expense" ? [select("payer","代墊成員",[["","請選擇"],...people(draft.participants).map((name):[string,string] => [name,name])],true)] : []),
-          ...(draft.allocation === "equal" ? [] : [draft.allocation === "ratio" ? field("selfShare","本人比例",undefined,true) : moneyField("selfShare","本人負擔",unit)])] : []),
-        ...(draft.allocation && draft.allocation !== "equal" ? [...new Set(people(draft.participants))]
-          .map(name => draft.allocation === "ratio" ? field("member:" + name,name + " 比例",undefined,true) : moneyField("member:" + name,name + " 每期金額",unit)) : [])] : []), select("account", "入帳帳戶", accountOptions.filter(([id])=>!id || accounts.some(row=>row.id===id && row.payload.currency===unit)), draft.type === "transfer"),
+        ...(draft.scenario === "shared" ? [
+          moneyField("selfShare","本人負擔",unit),
+          ...(draft.type === "expense" ? [select("payer","付款方式",[["","本人代墊"],...people(draft.participants).map((name):[string,string] => [name,"他人代墊："+name])])] : []),
+          ...[...new Set(people(draft.participants))].map(name=>moneyField("member:"+name,name+" 每期金額",unit)),
+        ] : [
+          ...(draft.participants.trim() ? [select("allocation","分攤方式",[["","各人相同金額"],["individual","各人獨立金額"],["equal","共同款項・平均"],["ratio","共同款項・比例"],["fixed","共同款項・固定金額"],["custom","共同款項・自訂金額"]])] : []),
+          ...(draft.participants.trim() && draft.allocation && draft.allocation !== "individual" ? [moneyField("sharedTotal","每期方案總額",unit),
+            ...(draft.type === "expense" ? [select("payer","代墊成員",[["","請選擇"],...people(draft.participants).map((name):[string,string] => [name,name])],true)] : []),
+            ...(draft.allocation === "equal" ? [] : [draft.allocation === "ratio" ? field("selfShare","本人比例",undefined,true) : moneyField("selfShare","本人負擔",unit)])] : []),
+          ...(draft.allocation && draft.allocation !== "equal" ? [...new Set(people(draft.participants))]
+            .map(name => draft.allocation === "ratio" ? field("member:" + name,name + " 比例",undefined,true) : moneyField("member:" + name,name + " 每期金額",unit)) : []),
+        ])] : []), select("account", "入帳帳戶", accountOptions.filter(([id])=>!id || accounts.some(row=>row.id===id && row.payload.currency===unit)), draft.type === "transfer"),
       ...(draft.type === "transfer" ? [select("target", "轉入帳戶", accountOptions, true),
         ...(unit === target?.currency ? [] : [moneyField("targetAmount", "轉入金額", target?.currency ?? unit)])] : []),
       ...(draft.participants.trim() && draft.type !== "transfer" ? [select("originalExpense", "關聯原始支出（選填）", [none,
@@ -114,12 +120,20 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   if (row.kind === "preferences") throw Error("請由財務設定編輯偏好");
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
-  if (row.kind === "subscription") draft.participants = row.payload.participants ? JSON.stringify(row.payload.participants) : "";
+  if (row.kind === "subscription") {
+    draft.participants = row.payload.participants ? JSON.stringify(row.payload.participants) : "";
+    draft.scenario = row.payload.scenario ?? (row.payload.participants?.length ? "shared" : row.payload.trial || row.payload.url ? "subscription" : row.payload.type ?? "expense");
+    draft.participantIds = JSON.stringify(Object.fromEntries((row.payload.participants??[]).map(name=>[name,row.payload.participantIds?.[name]??crypto.randomUUID()])));
+  }
   if (row.kind === "subscription" && row.payload.memberAmounts) {
     const split = row.payload.split;
-    draft.allocation = split?.method ?? "individual";
-    if (split) {draft.sharedTotal = split.total; draft.payer = split.payer ?? ""; draft.selfShare = split.inputs[0];}
-    row.payload.participants?.forEach((name,index) => {draft["member:" + name] = split?.inputs[index+1] ?? row.payload.memberAmounts![name];});
+    const shared=row.payload.scenario==="shared" || !!row.payload.participants?.length;
+    const amounts=split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt)) : undefined;
+    draft.allocation = shared ? "fixed" : split?.method ?? "individual";
+    if (split) {draft.sharedTotal = split.total; draft.payer = split.payer ?? ""; draft.selfShare = (amounts?.[0]??BigInt(split.inputs[0])).toString();}
+    row.payload.participants?.forEach((name,index) => {
+      draft["member:"+name] = (amounts?.[index+1]??BigInt(row.payload.memberAmounts![name])).toString();
+    });
   }
   if (row.kind === "trade") draft.amount = tradeAmount(row.payload).toString();
   if (row.kind==="instrument"&&row.payload.prices) draft.priceDate=Object.keys(row.payload.prices).sort().at(-1)??draft.priceDate;
@@ -154,6 +168,12 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
     delete out.allocation;
     if (draft.scenario) out.scenario=draft.scenario;
     if (draft.scenario && !participants.length && BigInt(out.amount)<=BigInt(0)) throw Error("金額須大於零");
+    if (draft.scenario === "shared") {
+      draft.allocation = "fixed";
+      const amounts=[String(out.selfShare ?? "0"),...participants.map(name=>String(out["member:"+name] ?? "0"))];
+      if (!amounts.every(value=>/^\d{1,24}$/.test(value))) throw Error("請確認每位成員的金額");
+      out.sharedTotal=amounts.reduce((sum,value)=>sum+BigInt(value),BigInt(0)).toString();
+    }
     if (draft.scenario==="shared" && (!participants.length || draftPeople(draft.participants).some(name=>!name.trim()))) throw Error("請填寫每位成員的名稱");
     if (draft.scenario==="shared" && !draft.account) throw Error("請在其他設定選擇入帳帳戶");
     if (new Set(participants).size!==participants.length) throw Error("成員名稱不可重複");
@@ -167,12 +187,19 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
         const total = String(out.sharedTotal);
         const amounts = sharedAmounts(BigInt(total),method,inputs.map(BigInt));
         const payer = draft.type === "expense" ? draft.payer : "";
-        if (draft.type === "expense" && !participants.includes(payer)) throw Error("請選擇代墊成員");
-        shares = participants.map((name,index) => String(payer ? (payer === name ? amounts[0] : BigInt(0)) : amounts[index+1]));
+        if (draft.type === "expense" && payer && !participants.includes(payer)) throw Error("付款成員不存在");
+        shares = draft.scenario === "shared"
+          ? participants.map((name,index)=>String(amounts[index+1]))
+          : participants.map((name,index) => String(payer ? (payer === name ? amounts[0] : BigInt(0)) : amounts[index+1]));
         Object.assign(out,{split:{method,total,inputs,...(payer ? {payer} : {})}});
 
       }
       Object.assign(out,{memberAmounts:Object.fromEntries(participants.map((name,i) => [name,shares[i]])),amount:"0"});
+      if (draft.scenario === "shared") {
+        let ids:Record<string,string>={};
+        try { ids=JSON.parse(draft.participantIds||"{}") as Record<string,string>; } catch {}
+        Object.assign(out,{participantIds:Object.fromEntries(participants.map(name=>[name,ids[name]??crypto.randomUUID()]))});
+      }
       for (const name of participants) delete out["member:" + name];
     }
     delete out.payer;

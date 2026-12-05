@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "../lib/LanguageContext";
@@ -89,12 +90,12 @@ export default function NoteExportPreview({ source, title, header, footer, pageN
   return createPortal(<div className={`nexus-export-preview ${orientation}`} role="dialog" aria-modal="true" aria-label={t("noteExport.title")}>
     <div className="nexus-export-controls nexus-print-hide">
       <strong className="mr-auto">{t("noteExport.title")} · {pageCount} {t("noteExport.page")}</strong>
-      <label>{t("noteExport.paper")} <select disabled={printing} aria-label={t("noteExport.orientation")} value={orientation} onChange={e => setOrientation(e.target.value as "portrait" | "landscape")}><option value="portrait">{t("noteExport.portrait")}</option><option value="landscape">{t("noteExport.landscape")}</option></select></label>
-      <label>{t("noteExport.margin")} <select disabled={printing} aria-label={t("noteExport.marginLabel")} value={margin} onChange={e => setMargin(Number(e.target.value))}><option value={10}>{t("noteExport.narrow")}</option><option value={15}>{t("noteExport.standard")}</option><option value={20}>{t("noteExport.wide")}</option></select></label>
-      <label>{t("noteExport.header")} <input disabled={printing} aria-label={t("noteExport.headerLabel")} value={printHeader} onChange={e => setPrintHeader(e.target.value)} /></label>
-      <label>{t("noteExport.footer")} <input disabled={printing} aria-label={t("noteExport.footerLabel")} value={printFooter} onChange={e => setPrintFooter(e.target.value)} /></label>
+      <OutlinedField label={t("noteExport.paper")}><select disabled={printing} aria-label={t("noteExport.orientation")} value={orientation} onChange={e => setOrientation(e.target.value as "portrait" | "landscape")}><option value="portrait">{t("noteExport.portrait")}</option><option value="landscape">{t("noteExport.landscape")}</option></select></OutlinedField>
+      <OutlinedField label={t("noteExport.margin")}><select disabled={printing} aria-label={t("noteExport.marginLabel")} value={margin} onChange={e => setMargin(Number(e.target.value))}><option value={10}>{t("noteExport.narrow")}</option><option value={15}>{t("noteExport.standard")}</option><option value={20}>{t("noteExport.wide")}</option></select></OutlinedField>
+      <OutlinedField label={t("noteExport.header")}><input disabled={printing} aria-label={t("noteExport.headerLabel")} value={printHeader} onChange={e => setPrintHeader(e.target.value)} /></OutlinedField>
+      <OutlinedField label={t("noteExport.footer")}><input disabled={printing} aria-label={t("noteExport.footerLabel")} value={printFooter} onChange={e => setPrintFooter(e.target.value)} /></OutlinedField>
       <label><input disabled={printing} type="checkbox" checked={showPageNumbers} onChange={e => setShowPageNumbers(e.target.checked)} /> {t("noteExport.numbers")}</label>
-      <label>{t("noteExport.columns")} <select disabled={printing} aria-label={t("noteExport.columns")} value={sequentialColumns?"sequential":"preserve"} onChange={e=>setSequentialColumns(e.target.value==="sequential")}><option value="preserve">{t("noteExport.columns.preserve")}</option><option value="sequential">{t("noteExport.columns.sequential")}</option></select></label>
+      <OutlinedField label={t("noteExport.columns")}><select disabled={printing} aria-label={t("noteExport.columns")} value={sequentialColumns?"sequential":"preserve"} onChange={e=>setSequentialColumns(e.target.value==="sequential")}><option value="preserve">{t("noteExport.columns.preserve")}</option><option value="sequential">{t("noteExport.columns.sequential")}</option></select></OutlinedField>
       <button type="button" disabled={printing||!ready} onClick={async () => { setPrinting(true); try { setError(false);await onSave?.(); window.print(); } catch { setError(true); } finally { setPrinting(false); } }}>{t("noteExport.print")}</button>
       <button type="button" disabled={printing} onClick={onClose}>{t("noteExport.close")}</button>
     </div>

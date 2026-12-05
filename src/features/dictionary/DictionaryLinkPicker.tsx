@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import {Pagination} from '../../components/pagination/Pagination';
 import {usePagedList} from '../../components/pagination/usePagedList';
 
@@ -13,7 +14,7 @@ export default function DictionaryLinkPicker({cardId,front,back,onChange,disable
  const search=(p=0)=>{setStatus('手動搜尋：確認後才連結');setManual(query.trim());setPage(p);listing.retry();};
  const visible=manual===null?items:listing.data?.items??[];
  return <section className="min-w-0 space-y-2 rounded border p-3" aria-label="建議字典連結"><h3 className="font-medium">建議字典連結</h3><p className="text-xs opacity-70">{status}。不會自動改寫字卡；按上方儲存才套用。</p>{(selected??linked)&&<p className="text-sm">{selected===undefined?'已有字典連結':'已選擇連結'} <button type="button" disabled={disabled} className="underline" onClick={()=>{setSelected(null);setLinked(null);onChange(null);}}>解除連結</button></p>}
- <div className="flex min-w-0 gap-2"><input aria-label="手動搜尋字典連結" className="min-w-0 flex-1 rounded border bg-transparent p-2" maxLength={120} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();search();}}}/><button type="button" disabled={disabled||busy} className="shrink-0 rounded border px-2" onClick={()=>search()}>搜尋</button></div>
+ <div className="flex min-w-0 gap-2"><OutlinedField label="手動搜尋字典連結" className="min-w-0 flex-1"><input className="min-w-0 flex-1 rounded border bg-transparent p-2" maxLength={120} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();search();}}}/></OutlinedField><button type="button" disabled={disabled||busy} className="shrink-0 rounded border px-2" onClick={()=>search()}>搜尋</button></div>
  {(busy||(manual!==null&&listing.loading))&&<p role="status">查詢候選中…</p>}{listing.error&&<p role="alert">{listing.error}<button className="ml-2 underline" onClick={listing.retry}>重試</button></p>}{error&&<p role="alert">{error}；可照常儲存未連結字卡。</p>}
  {visible.map(c=><div key={c.detail.entry.id} className="min-w-0 rounded border p-2"><p className="break-words font-medium">{c.detail.entry.headword}</p><p className="whitespace-pre-wrap break-words text-sm">{c.summary}</p><button type="button" disabled={disabled||busy} className="mt-2 rounded border px-2 py-1 text-sm" onClick={()=>{setSelected(c.detail.entry.id);onChange(c.detail.entry.id);}}>{selected===c.detail.entry.id?'已選取':'確認連結此詞條'}</button></div>)}
  {manual!==null&&<Pagination page={listing.data?.page??0} total={listing.data?.total} pageSize={20} hasMore={listing.data?.has_more} loading={listing.loading} disabled={disabled||!listing.data} onPageChange={setPage}/>}

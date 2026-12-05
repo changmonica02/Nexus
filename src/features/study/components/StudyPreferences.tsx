@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../../components/OutlinedField";
 import {defaultBinaryIntervals} from '../binaryReviewPolicy';
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/LanguageContext';
@@ -94,7 +95,7 @@ export default function StudyPreferences({repository,deckId,registerFlush}:{repo
     void task.catch(e=>{if(alive.current)setError(String(e));}).finally(()=>{if(alive.current)setBusy(false);});
   };
   const control='max-w-full min-w-0 rounded border bg-transparent px-3 py-2 text-sm';
-  const count=(key:'review_limit'|'new_limit'|'new_pause_threshold',label:string,min:number)=><label className="flex flex-wrap items-center justify-between gap-3">{label}<input key={style!.id+key+style![key]} aria-label={label} className={control+' w-24'} type="number" min={min} max={10000} defaultValue={style![key]} onBlur={e=>{const n=e.target.value.trim()?Number(e.target.value):NaN;if(n!==style![key])save({[key]:n});}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/></label>;
+  const count=(key:'review_limit'|'new_limit'|'new_pause_threshold',label:string,min:number)=><OutlinedField className="flex flex-wrap items-center justify-between gap-3" label={label}><input key={style!.id+key+style![key]} aria-label={label} className={control+' w-24'} type="number" min={min} max={10000} defaultValue={style![key]} onBlur={e=>{const n=e.target.value.trim()?Number(e.target.value):NaN;if(n!==style![key])save({[key]:n});}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/></OutlinedField>;
   return <section aria-label={t('deck.schedule')} className="space-y-4 text-sm">
     <h2 className="text-lg font-semibold">{t('deck.schedule')}</h2>
     {error&&<p role="alert">{error}</p>}
@@ -119,9 +120,7 @@ export default function StudyPreferences({repository,deckId,registerFlush}:{repo
             {count("review_limit", t("study.batchLimit"), 1)}
             {count("new_limit", t("study.newLimit"), 0)}
             {count("new_pause_threshold", t("styles.threshold"), 1)}
-            <label className="flex flex-wrap justify-between gap-3">
-              {t("study.cardOrder")}
-              <select
+            <OutlinedField className="flex flex-wrap justify-between gap-3" label={t("study.cardOrder")}><select
                 aria-label={t("study.cardOrder")}
                 className={control}
                 value={style.card_order}
@@ -137,10 +136,8 @@ export default function StudyPreferences({repository,deckId,registerFlush}:{repo
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="flex flex-wrap justify-between gap-3">
-              {t("study.reviewOrder")}
-              <select
+            </OutlinedField>
+            <OutlinedField className="flex flex-wrap justify-between gap-3" label={t("study.reviewOrder")}><select
                 aria-label={t("study.reviewOrder")}
                 className={control}
                 value={style.review_order}
@@ -156,12 +153,12 @@ export default function StudyPreferences({repository,deckId,registerFlush}:{repo
                   </option>
                 ))}
               </select>
-            </label>
+            </OutlinedField>
             {(['general','fuzzy','forgotten'] as const).map(group=><section key={group} className="space-y-3"><h3 className="font-semibold">{t('interval.'+group)}</h3>{([1,3] as const).map((rating,index)=>{const values=style.binary_intervals??defaultBinaryIntervals();return <IntervalInput key={style.id+group+rating+values[group][index]} label={t('interval.'+group)+' · '+t('interval.response'+rating)} seconds={values[group][index]} onSave={seconds=>{const next=[...values[group]] as [number,number];next[index]=seconds;save({binary_intervals:{...values,[group]:next}});}}/>;})}</section>)}
             <section aria-label={t('speech.settings')} className="space-y-3">
               <h3 className="font-semibold">{t('deck.presentation')}</h3>
               <label className="flex items-center justify-between gap-3">{t('speech.automatic')}<input type="checkbox" aria-label={t('speech.automatic')} checked={style.auto_speech??true} onChange={event=>save({auto_speech:event.target.checked})}/></label>
-              <label className="flex flex-wrap items-center justify-between gap-3">{t('speech.rate')}<input key={style.id+String(style.speech_rate)} aria-label={t('speech.rate')} type="number" min="0.5" max="2" step="0.1" defaultValue={style.speech_rate??0.9} className={control+' w-24'} onBlur={event=>{const value=event.target.value.trim()?Number(event.target.value):NaN;if(value!==(style.speech_rate??0.9))save({speech_rate:value});}} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
+              <OutlinedField className="flex flex-wrap items-center justify-between gap-3" label={t('speech.rate')}><input key={style.id+String(style.speech_rate)} aria-label={t('speech.rate')} type="number" min="0.5" max="2" step="0.1" defaultValue={style.speech_rate??0.9} className={control+' w-24'} onBlur={event=>{const value=event.target.value.trim()?Number(event.target.value):NaN;if(value!==(style.speech_rate??0.9))save({speech_rate:value});}} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></OutlinedField>
             </section>
 
       </>}

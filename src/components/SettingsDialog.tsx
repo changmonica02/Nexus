@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import FeatureIcon from "./FeatureIcon";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -45,8 +46,8 @@ export default function SettingsDialog({ theme, onThemeChange, onExportBackup, o
         <section aria-label={section} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-5 sm:p-7">
           <h3 className="mb-5 text-lg font-semibold">{t(`settings.${section}`)}</h3>
           {section === "一般" && <div className="space-y-6 text-sm">
-            <label className="flex flex-wrap items-center justify-between gap-3">{t("preferences.theme")}<select aria-label={t("preferences.theme")} className={control} value={theme} onChange={(e) => onThemeChange(e.target.value as "light" | "dark")}><option value="light">{t("preferences.theme.light")}</option><option value="dark">{t("preferences.theme.dark")}</option></select></label>
-            <label className="flex flex-wrap items-center justify-between gap-3">{t("preferences.language")}<select aria-label={t("preferences.language")} className={control} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>{SUPPORTED_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+            <OutlinedField className="flex flex-wrap items-center justify-between gap-3" label={t("preferences.theme")}><select aria-label={t("preferences.theme")} className={control} value={theme} onChange={(e) => onThemeChange(e.target.value as "light" | "dark")}><option value="light">{t("preferences.theme.light")}</option><option value="dark">{t("preferences.theme.dark")}</option></select></OutlinedField>
+            <OutlinedField className="flex flex-wrap items-center justify-between gap-3" label={t("preferences.language")}><select aria-label={t("preferences.language")} className={control} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>{SUPPORTED_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></OutlinedField>
             <p className="text-xs leading-6 opacity-60">{t("ui.settingsHint")}</p>
           </div>}
           {section === "一般" && <div className="space-y-4 text-sm">

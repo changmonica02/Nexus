@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { useRef, useState } from "react";
 import type { Page, TaskSchedulingFields } from "../../lib/types";
 import { localDateInput, localDateTimeInput } from "../../lib/todoCalendar";
@@ -98,11 +99,10 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
       </div></details>}
       {current.settings.action?<button type="button" className={control} disabled={busy||current.day>today||current.status==="complete"&&current.settings.goal.kind==="check"}
        onClick={()=>runLink?.(current)}>{actionNames[current.settings.action.kind]}</button>:<>
-      <label className="grid gap-1">實際完成時間<input type="datetime-local" className={control}
-        value={completedTime} onChange={event=>setCompletedTime(event.target.value)}/></label>
-      {(current.record?.goal??current.settings.goal).kind!=="check"&&<label className="grid gap-1">實際完成量
-        <input type="number" min={0} max={1000000} step="any" className={control} value={amount} onChange={event=>setAmount(Number(event.target.value))}/>
-      </label>}
+      <OutlinedField className="grid gap-1" label={"實際完成時間"}><input type="datetime-local" className={control}
+        value={completedTime} onChange={event=>setCompletedTime(event.target.value)}/></OutlinedField>
+      {(current.record?.goal??current.settings.goal).kind!=="check"&&<OutlinedField className="grid gap-1" label={"實際完成量"}><input type="number" min={0} max={1000000} step="any" className={control} value={amount} onChange={event=>setAmount(Number(event.target.value))}/>
+      </OutlinedField>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={control} disabled={busy} onClick={()=>void record("complete")}>標記完成</button>
         {(current.record?.goal??current.settings.goal).kind!=="check"&&<button type="button" className={control} disabled={busy}
@@ -115,10 +115,10 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
       </div>
     </section>}
     {tab==="settings"&&<form className="grid gap-3" onSubmit={event=>{event.preventDefault();void savePlan();}}>
-      {slot&&<label className="grid gap-1">套用範圍<select aria-label="套用範圍" className={control} value={scope} onChange={event=>changeScope(event.target.value as TaskScope)}>
+      {slot&&<OutlinedField className="grid gap-1" label={"套用範圍"}><select aria-label="套用範圍" className={control} value={scope} onChange={event=>changeScope(event.target.value as TaskScope)}>
         <option value="one">僅本次</option><option value="future">本次及後續</option><option value="all">整個系列</option>
-      </select></label>}
-      {scope==="all"&&<label className="grid gap-1">名稱<input className={control} value={title} required maxLength={500} onChange={event=>setTitle(event.target.value)}/></label>}
+      </select></OutlinedField>}
+      {scope==="all"&&<OutlinedField className="grid gap-1" label={"名稱"}><input className={control} value={title} required maxLength={500} onChange={event=>setTitle(event.target.value)}/></OutlinedField>}
       <TaskPlanFields value={settings} change={setSettings} single={scope==="one"} sources={sources}/>
       {scope==="all"&&<TaskDetails page={{...page,...details}} legacyScheduling={false} apply={patch=>setDetails(current=>({...current,...patch}))}/>}
       <div className="flex flex-wrap gap-2">
@@ -130,8 +130,8 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
     </form>}
     {tab==="history"&&<section className="grid gap-2">
       <p>完成率 {stats.rate}% · 目前連續 {stats.current} · 最長連續 {stats.longest}</p>
-      <label className="grid gap-1">趨勢區間<select aria-label="趨勢區間" className={control} value={group} onChange={event=>setGroup(event.target.value as typeof group)}>
-        <option value="daily">每日</option><option value="weekly">每週</option><option value="monthly">每月</option></select></label>
+      <OutlinedField className="grid gap-1" label={"趨勢區間"}><select aria-label="趨勢區間" className={control} value={group} onChange={event=>setGroup(event.target.value as typeof group)}>
+        <option value="daily">每日</option><option value="weekly">每週</option><option value="monthly">每月</option></select></OutlinedField>
       <p className="text-xs opacity-75">跳過與尚未到期的週期不列入完成率。已到期的部分完成列為未達成。</p>
       <ul className="max-h-36 overflow-auto text-sm">{stats.periods.map(([day,result])=><li key={day} className="border-b border-[var(--color-border)] py-1">
         {day} · {result.completed} / {result.attempted} 期 · 進度 {result.amount} / {result.target}

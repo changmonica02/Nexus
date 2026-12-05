@@ -1,3 +1,6 @@
+import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
+import { readWorkspaceDraft, stashWorkspaceDraft } from "../workspaceSession";
+import { OutlinedField } from "../../../components/OutlinedField";
 import type { OptionalFinanceSection } from "../finance/model";
 import { financeCardSection, isFinanceCard } from "../finance/cardCatalog";
 import { useState } from "react";
@@ -6,9 +9,10 @@ import type { LifeList } from "../lists";
 
 import { control, surface } from "./styles";
 
-export default function DashboardEditor({ config, activeId, lists, eventSources, financeSections, hasLists, busy, onSave, onCancel }: {
+export default function DashboardEditor({ config, activeId, draftKey, lists, eventSources, financeSections, hasLists, busy, onSave, onCancel }: {
   config: LifeDashboardConfig;
   activeId: string;
+  draftKey?: string;
   lists: LifeList[];
   eventSources: Record<"schedule" | "milestones" | "habits", { id: string; title: string }[]>;
   hasLists: boolean;
@@ -17,15 +21,20 @@ export default function DashboardEditor({ config, activeId, lists, eventSources,
   onSave: (config: LifeDashboardConfig, activeId: string) => void;
   onCancel: () => void;
 }) {
-  const [draft, setDraft] = useState(config);
-  const [id, setId] = useState(activeId);
+  const [temporary] = useState(() => readWorkspaceDraft<{
+    draft: LifeDashboardConfig; id: string; template: "daily" | "study" | "empty"; type: CardType;
+  }>(draftKey));
+  const [draft, setDraft] = useState(temporary?.draft ?? config);
+  const [id, setId] = useState(temporary?.id ?? activeId);
   const [dragId, setDragId] = useState<string>();
-  const [template, setTemplate] = useState<"daily" | "study" | "empty">("daily");
+  const [template, setTemplate] = useState<"daily" | "study" | "empty">(temporary?.template ?? "daily");
   const board = draft.boards.find(board => board.id === id) ?? draft.boards[0];
   const offered = (Object.keys(cardRegistry) as CardType[]).filter(type => type!=="timer" &&
     (!isFinanceCard(type)||!financeSections.some(section=>section===financeCardSection[type])) && (!["lists", "schedule", "milestones", "habits"].includes(type) || hasLists) && !draft.hiddenModules.includes(cardRegistry[type].module));
-  const [type, setType] = useState<CardType>("calendar");
+  const [type, setType] = useState<CardType>(temporary?.type ?? "calendar");
   const newType = offered.includes(type) ? type : offered[0];
+  const dirty = JSON.stringify(draft) !== JSON.stringify(config);
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey, { draft, id, template, type }) : undefined);
   const update = (patch: Partial<typeof board>) => setDraft(current => ({
     ...current, boards: current.boards.map(item => item.id === board.id ? { ...item, ...patch } : item),
   }));
@@ -55,14 +64,14 @@ export default function DashboardEditor({ config, activeId, lists, eventSources,
     <fieldset disabled={busy} className="min-w-0 space-y-5">
       <legend className="mb-3 text-lg font-semibold">自訂儀表板</legend>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1">編輯配置<select className={control} value={board.id} onChange={event => setId(event.target.value)}>
+        <OutlinedField className="grid gap-1" label={"編輯配置"}><select className={control} value={board.id} onChange={event => setId(event.target.value)}>
           {draft.boards.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
-        <label className="grid gap-1">配置名稱<input required maxLength={80} className={control} value={board.name}
-          onChange={event => update({ name: event.target.value })}/></label>
-        <label className="grid gap-1">起始模板<select value={template} className={control} onChange={event => setTemplate(event.target.value as typeof template)}>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"配置名稱"}><input required maxLength={80} className={control} value={board.name}
+          onChange={event => update({ name: event.target.value })}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"起始模板"}><select value={template} className={control} onChange={event => setTemplate(event.target.value as typeof template)}>
           <option value="daily">日常生活</option><option value="study">學業管理</option><option value="empty">空白</option>
-        </select></label>
+        </select></OutlinedField>
         <button className={control} type="button" onClick={() => add(false)}>建立配置</button>
         <button className={control} type="button" onClick={() => add(true)}>複製配置</button>
         <button className={control} type="button" disabled={draft.boards.length < 2} onClick={removeBoard}>刪除配置</button>
@@ -79,9 +88,9 @@ export default function DashboardEditor({ config, activeId, lists, eventSources,
           </label>)}
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="卡片類型" className={control} value={newType ?? ""} disabled={!newType} onChange={event => setType(event.target.value as CardType)}>
+        <OutlinedField label="卡片類型"><select aria-label="卡片類型" className={control} value={newType ?? ""} disabled={!newType} onChange={event => setType(event.target.value as CardType)}>
           {offered.map(type => <option key={type} value={type}>{cardRegistry[type].title}</option>)}
-        </select>
+        </select></OutlinedField>
         <button className={control} type="button" disabled={!newType} onClick={() => update({ cards: [...board.cards, newCard(newType)] })}>新增卡片</button>
         <button className={control} type="button" onClick={() => update({ cards: templateCards("daily") })}>恢復預設卡片</button>
       </div>
@@ -102,37 +111,36 @@ export default function DashboardEditor({ config, activeId, lists, eventSources,
             <button className={control} type="button" onClick={() => update({ cards: board.cards.filter(item => item.id !== card.id) })}>移除卡片</button>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="grid gap-1">卡片標題<input className={control} maxLength={80} value={card.title} placeholder={cardRegistry[card.type].title}
-              onChange={event => patchCard(card.id, { title: event.target.value })}/></label>
-            <label className="grid gap-1">尺寸<select className={control} value={card.size} onChange={event => patchCard(card.id, { size: event.target.value as Card["size"] })}>
+            <OutlinedField className="grid gap-1" label={"卡片標題"}><input className={control} maxLength={80} value={card.title} placeholder={cardRegistry[card.type].title}
+              onChange={event => patchCard(card.id, { title: event.target.value })}/></OutlinedField>
+            <OutlinedField className="grid gap-1" label={"尺寸"}><select className={control} value={card.size} onChange={event => patchCard(card.id, { size: event.target.value as Card["size"] })}>
               {Object.entries(sizes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select></label>
-            {card.type !== "timer" && <label className="grid gap-1">顯示內容<select className={control} value={card.content} onChange={event => patchCard(card.id, { content: event.target.value as Card["content"] })}>
+            </select></OutlinedField>
+            {card.type !== "timer" && <OutlinedField className="grid gap-1" label={"顯示內容"}><select className={control} value={card.content} onChange={event => patchCard(card.id, { content: event.target.value as Card["content"] })}>
               <option value="summary">僅顯示統計</option><option value="items">統計與項目</option>
-            </select></label>}
-            {card.type !== "timer" && <label className="grid gap-1">統計期間<select className={control} value={card.period} onChange={event => patchCard(card.id, { period: event.target.value as Card["period"] })}>
+            </select></OutlinedField>}
+            {card.type !== "timer" && <OutlinedField className="grid gap-1" label={"統計期間"}><select className={control} value={card.period} onChange={event => patchCard(card.id, { period: event.target.value as Card["period"] })}>
               {Object.entries(periods).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select></label>}
-            {card.type === "lists" ? <label className="grid gap-1">資料來源<select className={control} value={card.listId} onChange={event => patchCard(card.id, { listId: event.target.value, statisticId:"" })}>
+            </select></OutlinedField>}
+            {card.type === "lists" ? <OutlinedField className="grid gap-1" label={"資料來源"}><select className={control} value={card.listId} onChange={event => patchCard(card.id, { listId: event.target.value, statisticId:"" })}>
               <option value="">所有清單</option>
               {!!card.listId && !lists.some(list => list.id === card.listId) && <option value={card.listId}>原清單無法使用</option>}
               {lists.map(list => <option key={list.id} value={list.id}>{list.title}</option>)}
-            </select></label> : card.type !== "schedule" && card.type !== "milestones" && card.type !== "habits" && card.type !== "timer" && !isFinanceCard(card.type) && <label className="grid gap-1">完成狀態<select className={control} value={card.status} onChange={event => patchCard(card.id, { status: event.target.value as Card["status"] })}>
+            </select></OutlinedField> : card.type !== "schedule" && card.type !== "milestones" && card.type !== "habits" && card.type !== "timer" && !isFinanceCard(card.type) && <OutlinedField className="grid gap-1" label={"完成狀態"}><select className={control} value={card.status} onChange={event => patchCard(card.id, { status: event.target.value as Card["status"] })}>
               {Object.entries(statuses).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select></label>}
-            {card.type==="lists"&&card.listId&&<label className="grid gap-1">清單統計設定<select className={control} value={card.statisticId??""} onChange={event=>patchCard(card.id,{statisticId:event.target.value})}>
+            </select></OutlinedField>}
+            {card.type==="lists"&&card.listId&&<OutlinedField className="grid gap-1" label={"清單統計設定"}><select className={control} value={card.statisticId??""} onChange={event=>patchCard(card.id,{statisticId:event.target.value})}>
               <option value="">一般清單摘要</option>
               {lists.find(list=>list.id===card.listId)?.configuration?.statistics?.map(preset=><option key={preset.id} value={preset.id}>{preset.title}</option>)}
               {card.statisticId&&!lists.find(list=>list.id===card.listId)?.configuration?.statistics?.some(preset=>preset.id===card.statisticId)&&<option value={card.statisticId}>統計設定已移除</option>}
-            </select></label>}
-            {(card.type === "schedule" || card.type === "milestones" || card.type === "habits") && <label className="grid gap-1">
-              {card.type === "schedule" ? "行程分類" : "資料來源"}<select className={control} value={card.listId}
+            </select></OutlinedField>}
+            {(card.type === "schedule" || card.type === "milestones" || card.type === "habits") && <OutlinedField className="grid gap-1" label={card.type === "schedule" ? "行程分類" : "資料來源"}><select className={control} value={card.listId}
                 onChange={event => patchCard(card.id, { listId: event.target.value })}>
                 <option value="">全部</option>
                 {card.listId && !eventSources[card.type].some(item => item.id === card.listId) && <option value={card.listId}>原來源無法使用</option>}
                 {eventSources[card.type].map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
-            </label>}
+            </OutlinedField>}
             <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={card.hidden}
               onChange={event => patchCard(card.id, { hidden: event.target.checked })}/>隱藏卡片</label>
           </div>

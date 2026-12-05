@@ -1,4 +1,7 @@
 "use client";
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
+import { useLifeViewPreference } from "./useLifeViewPreference";
+import { OutlinedField, OutlinedFieldGroup } from "../../components/OutlinedField";
 import { coverClasses, evaluateFormula, previewFieldConversion, type Formula, type StatisticPreset } from "./listConfiguration";
 import { ListMovePanel } from "./ListMovePanel";
 import { AddReplenishment, PurchaseItem } from "./ListPurchases";
@@ -44,18 +47,18 @@ export default function LifeLists({ storage, startCreating = false, initialListI
     label = (zh: string, english: string) => (en ? english : zh);
   const repo = useMemo(() => storage.getLifeRepository(), [storage]),
     [data, setData] = useState(emptyLife),
-    [listId, setListId] = useState<string | null>(initialListId??null),
+    [listId, setListId] = useLifeViewPreference<string | null>(storage.getWorkspaceOwner?.() ?? null, "lists.active", initialListId??null, !!initialListId),
     [error, setError] = useState(""),
     [editor, setEditor] = useState<Editor | null>(() => startCreating ? newListEditor(storage.getWorkspaceOwner?.() ?? null) : null),
     [busy, setBusy] = useState(false),
     [attachments, setAttachments] = useState<Attachment[]>([]),
-    [categoryId, setCategoryId] = useState("*");
+    [categoryId, setCategoryId] = useLifeViewPreference(storage.getWorkspaceOwner?.() ?? null, "lists.category", "*");
   const [stock,setStock]=useState(emptyStock);
   const [stockItem,setStockItem]=useState<string>();
   const [positionsOpen,setPositionsOpen]=useState(false);
   const [importPreview,setImportPreview]=useState<{items:LifeItem[];skipped:number;list:LifeList}>();
   const importFile=useRef<HTMLInputElement>(null);
-  const [query,setQuery]=useState("");
+  const [query,setQuery]=useLifeViewPreference(storage.getWorkspaceOwner?.() ?? null, "lists.query", "");
   const [homeView,setHomeView]=useState<"cards"|"list">("cards");
   const [showArchived,setShowArchived]=useState(false);
   const [showTemplates,setShowTemplates]=useState(false);
@@ -253,7 +256,7 @@ export default function LifeLists({ storage, startCreating = false, initialListI
       {!list ? (
         <div className="space-y-5">
           <div className="flex flex-wrap gap-2">
-            <input className={input+" flex-1 basis-44"} aria-label="搜尋清單與項目" placeholder="搜尋清單與項目" value={query} onChange={event=>setQuery(event.target.value)}/>
+            <OutlinedField className="flex-1 basis-44" label="搜尋清單與項目"><input className={input+" flex-1 basis-44"} aria-label="搜尋清單與項目" placeholder="搜尋清單與項目" value={query} onChange={event=>setQuery(event.target.value)}/></OutlinedField>
             <button className={button} onClick={()=>setHomeView(value=>value==="cards"?"list":"cards")}>{homeView==="cards"?"清單排列":"卡片排列"}</button>
             <button className={button} aria-pressed={showArchived} onClick={()=>setShowArchived(value=>!value)}>封存清單</button>
             <button className={button} aria-pressed={showTemplates} onClick={()=>setShowTemplates(value=>!value)}>自訂範本</button>
@@ -371,9 +374,9 @@ export default function LifeLists({ storage, startCreating = false, initialListI
             </div>
           </details>
           {list.configuration?.inventory&&<div className="flex flex-wrap items-center gap-2">
-            <label className="flex flex-wrap items-center gap-2">庫存物品<select className={button} value={selected?.id??""} onChange={event=>setStockItem(event.target.value)}>
+            <OutlinedField className="flex flex-wrap items-center gap-2" label={"庫存物品"}><select className={button} value={selected?.id??""} onChange={event=>setStockItem(event.target.value)}>
               <option value="">選擇物品</option>{items.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
-            </select></label>
+            </select></OutlinedField>
             <button className={button} onClick={()=>setPositionsOpen(true)}>存放位置</button>
           </div>}
           {items.filter(item=>item.replenishment).map(item=><PurchaseItem key={item.id} item={item} source={visibleItems.get(item.replenishment!.source)} positions={stock.life_stock_positions} repo={repo} refresh={async()=>{await Promise.all([refresh(),refreshStock()]);}}/>)}
@@ -590,7 +593,10 @@ function LifeEditor({
   const { language } = useLanguage(),
     en = language === "en",
     label = (zh: string, english: string) => (en ? english : zh);
-  const [draft, setDraft] = useState(() => structuredClone(initial)),
+  const owner = storage.getWorkspaceOwner?.() ?? null;
+  const draftKey = workspaceKey(owner, "lists.editor", initial.type,
+    initial.type === "life_lists" && !initial.row.revision ? "new" : initial);
+  const [draft, setDraft] = useState(() => structuredClone(readWorkspaceDraft<Editor>(draftKey) ?? initial)),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [conversion,setConversion]=useState(false);
@@ -598,8 +604,20 @@ function LifeEditor({
   const target=original?.type==="number"?"text":original&&["text","longtext"].includes(original.type)?"number":undefined;
   const preview=conversion&&target&&original?previewFieldConversion(conversionItems,original.id,target):undefined;
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  useUnsavedDraft(dirty, busy);
-  const close = () => navigateDictionary(onClose),
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => {
+    stashWorkspaceDraft(draftKey, draft);
+  } : undefined);
+  const close = async () => {
+    if (busy || (dirty && !await confirmDialog({
+      title: label("捨棄修改", "Discard edits"),
+      message: label("要捨棄這份清單草稿嗎？", "Discard this list draft?"),
+      confirmLabel: label("捨棄", "Discard"),
+      cancelLabel: label("繼續編輯", "Keep editing"),
+    }))) return;
+    discardWorkspaceDraft(draftKey);
+    onClose();
+  };
+  const
     row = draft.row;
   // Async attachment uploads must merge into the latest draft, not a stale render snapshot.
   const patch = (change: Record<string, unknown>) =>
@@ -642,6 +660,7 @@ function LifeEditor({
     setError("");
     try {
       await onSave(draft);
+      discardWorkspaceDraft(draftKey);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -671,16 +690,13 @@ function LifeEditor({
                 ? label("分類設定", "Category settings")
                 : label("編輯項目", "Edit item")}
         </h2>
-        {draft.type==="life_lists"&&!("revision" in initial.row&&initial.row.revision)&&<label className="grid gap-1">{label("生活紀錄模板","Life record template")}
-          <select className={input} defaultValue="" onChange={event=>{
+        {draft.type==="life_lists"&&!("revision" in initial.row&&initial.row.revision)&&<OutlinedField className="grid gap-1" label={label("生活紀錄模板","Life record template")}><select className={input} defaultValue="" onChange={event=>{
             const name=event.target.value;
             patch({title:name,fields:templateFields(name),configuration:{...(row as LifeList).configuration,inventory:inventoryTemplates.has(name)}});
           }}><option value="">{label("空白清單","Blank list")}</option>
             {Object.keys(listTemplates).map(name=><option key={name}>{name}</option>)}</select>
-        </label>}
-        <label className="block">
-          {label("名稱", "Name")}
-          <input
+        </OutlinedField>}
+        <OutlinedField className="block" label={label("名稱", "Name")}><input
             autoFocus
             required
             maxLength={500}
@@ -688,52 +704,47 @@ function LifeEditor({
             value={"title" in row ? row.title : row.name}
             onChange={(e) => patch(draft.type === "field" ? { name: e.target.value } : { title: e.target.value })}
           />
-        </label>
+        </OutlinedField>
         {draft.type==="life_lists"&&"fields" in row&&<div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1">清單說明<input className={input} maxLength={500} value={row.configuration?.description??""} onChange={event=>patch({configuration:{...row.configuration,description:event.target.value}})}/></label>
-          <label className="grid gap-1">排序<input className={input} type="number" step="1" value={row.sort_order} onChange={event=>patch({sort_order:Number(event.target.value)})}/></label>
-          <label className="grid gap-1">資料夾名稱<input className={input} maxLength={120} value={row.configuration?.folder??""} onChange={event=>patch({configuration:{...row.configuration,folder:event.target.value}})}/></label>
+          <OutlinedField className="grid gap-1" label={"清單說明"}><input className={input} maxLength={500} value={row.configuration?.description??""} onChange={event=>patch({configuration:{...row.configuration,description:event.target.value}})}/></OutlinedField>
+          <OutlinedField className="grid gap-1" label={"排序"}><input className={input} type="number" step="1" value={row.sort_order} onChange={event=>patch({sort_order:Number(event.target.value)})}/></OutlinedField>
+          <OutlinedField className="grid gap-1" label={"資料夾名稱"}><input className={input} maxLength={120} value={row.configuration?.folder??""} onChange={event=>patch({configuration:{...row.configuration,folder:event.target.value}})}/></OutlinedField>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!row.configuration?.pinned} onChange={event=>patch({configuration:{...row.configuration,pinned:event.target.checked}})}/>置頂清單</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!row.configuration?.inventory} onChange={event=>patch({configuration:{...row.configuration,inventory:event.target.checked}})}/>啟用庫存與消耗管理</label>
           {row.configuration?.inventory&&<>
-            <label className="grid gap-1">到期前提醒天數<input className={input} type="number" min="0" max="365" value={row.configuration.expiryDays??7} onChange={event=>patch({configuration:{...row.configuration,expiryDays:event.target.value===""?undefined:Number(event.target.value)}})}/></label>
-            <label className="grid gap-1">低庫存容器門檻<input className={input} type="number" min="0" max="1000000" value={row.configuration.lowStock??""} onChange={event=>patch({configuration:{...row.configuration,lowStock:event.target.value===""?undefined:Number(event.target.value)}})}/></label>
+            <OutlinedField className="grid gap-1" label={"到期前提醒天數"}><input className={input} type="number" min="0" max="365" value={row.configuration.expiryDays??7} onChange={event=>patch({configuration:{...row.configuration,expiryDays:event.target.value===""?undefined:Number(event.target.value)}})}/></OutlinedField>
+            <OutlinedField className="grid gap-1" label={"低庫存容器門檻"}><input className={input} type="number" min="0" max="1000000" value={row.configuration.lowStock??""} onChange={event=>patch({configuration:{...row.configuration,lowStock:event.target.value===""?undefined:Number(event.target.value)}})}/></OutlinedField>
           </>}
-          <label className="grid gap-1">清單封面<select className={input} value={row.configuration?.cover??""}
+          <OutlinedField className="grid gap-1" label={"清單封面"}><select className={input} value={row.configuration?.cover??""}
             onChange={event=>patch({configuration:{...row.configuration,cover:event.target.value||undefined}})}>
             <option value="">無封面</option><option value="sage">鼠尾草綠</option><option value="sand">沙色</option><option value="sky">天空藍</option><option value="plum">梅紫</option>
-          </select></label>
+          </select></OutlinedField>
         </div>}
         {draft.type === "field" && (
           <>
-            <label className="block">
-              {label("型別", "Type")}
-              <select className={input} value={draft.row.type} onChange={(e) => patch({ type: e.target.value, defaultValue:undefined, unit:undefined, formula:undefined, relation:undefined, reminder:undefined })}>
+            <OutlinedField className="block" label={label("型別", "Type")}><select className={input} value={draft.row.type} onChange={(e) => patch({ type: e.target.value, defaultValue:undefined, unit:undefined, formula:undefined, relation:undefined, reminder:undefined })}>
                 {FIELD_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {fieldNames[t]}
                   </option>
                 ))}
               </select>
-            </label>
+            </OutlinedField>
             {(draft.row.type === "select" || draft.row.type === "multiselect") && (
-              <label className="block">
-                {label("選項（每行一項）", "Options (one per line)")}
-                <textarea
+              <OutlinedField className="block" label={label("選項（每行一項）", "Options (one per line)")}><textarea
                   className={input}
                   value={(draft.row.options ?? []).join("\n")}
                   onChange={(e) => patch({ options: e.target.value.split("\n") })}
                 />
-              </label>
+              </OutlinedField>
             )}
-            {["number","duration","rating"].includes(draft.row.type)&&<label className="block">顯示單位
-              <input className={input} maxLength={20} value={draft.row.unit??""} onChange={event=>patch({unit:event.target.value})}/>
-            </label>}
+            {["number","duration","rating"].includes(draft.row.type)&&<OutlinedField className="block" label={"顯示單位"}><input className={input} maxLength={20} value={draft.row.unit??""} onChange={event=>patch({unit:event.target.value})}/>
+            </OutlinedField>}
             {draft.row.type==="date"&&<label className="flex items-center gap-2"><input type="checkbox" checked={draft.row.reminder===true} onChange={event=>patch({reminder:event.target.checked})}/>於站內提醒顯示此日期</label>}
-            {draft.row.type==="text"&&<label className="grid gap-1">資料關聯<select className={input} value={draft.row.relation??""}
+            {draft.row.type==="text"&&<OutlinedField className="grid gap-1" label={"資料關聯"}><select className={input} value={draft.row.relation??""}
               onChange={event=>patch({relation:event.target.value||undefined,defaultValue:undefined})}>
               <option value="">一般文字</option><option value="task">任務</option><option value="schedule">行程</option><option value="milestone">重要日期</option>
-            </select></label>}
+            </select></OutlinedField>}
             {!draft.row.relation&&!draft.row.formula&&["text","longtext","number","rating","duration","date","time","url","checkbox"].includes(draft.row.type)&&<label className="block">新項目預設值
               {draft.row.type==="checkbox"?<select className={input} value={String(draft.row.defaultValue??"")} onChange={event=>patch({defaultValue:event.target.value===""?undefined:event.target.value==="true"})}>
                 <option value="">未設定</option><option value="true">已勾選</option><option value="false">未勾選</option>
@@ -756,13 +767,13 @@ function LifeEditor({
             {draft.row.type==="number"&&<fieldset className="space-y-2"><legend>簡易公式</legend>
               <label><input type="checkbox" checked={!!draft.row.formula} onChange={event=>patch({formula:event.target.checked?{left:"",right:"",operation:"+"}:undefined,defaultValue:undefined,required:false})}/> 以兩個數值欄位計算</label>
               {draft.row.formula&&<div className="grid gap-2 sm:grid-cols-3">
-                {(["left","right"] as const).map(side=><label key={side}>{side==="left"?"左欄位":"右欄位"}<select className={input} value={draft.row.formula![side]} required
+                {(["left","right"] as const).map(side=><OutlinedField key={side} label={side==="left"?"左欄位":"右欄位"}><select className={input} value={draft.row.formula![side]} required
                   onChange={event=>patch({formula:{...draft.row.formula,[side]:event.target.value}})}>
                   <option value="">請選擇</option>{list?.fields.filter(field=>field.id!==draft.row.id&&!field.formula&&!field.archived&&["number","rating","duration"].includes(field.type)).map(field=><option key={field.id} value={field.id}>{field.name}</option>)}
-                </select></label>)}
-                <label>運算<select className={input} value={draft.row.formula.operation} onChange={event=>patch({formula:{...draft.row.formula,operation:event.target.value as Formula["operation"]}})}>
+                </select></OutlinedField>)}
+                <OutlinedField label={"運算"}><select className={input} value={draft.row.formula.operation} onChange={event=>patch({formula:{...draft.row.formula,operation:event.target.value as Formula["operation"]}})}>
                   {["+","-","*","/"].map(op=><option key={op}>{op}</option>)}
-                </select></label>
+                </select></OutlinedField>
               </div>}
             </fieldset>}
             {original&&target&&<section className="space-y-2">
@@ -786,9 +797,7 @@ function LifeEditor({
           </>
         )}
         {(draft.type === "life_categories" || item) && (
-          <label className="block">
-            {label("移至分類", "Move to category")}
-            <select
+          <OutlinedField className="block" label={label("移至分類", "Move to category")}><select
               className={input}
               value={item ? (item.category_id ?? "") : ((draft.row as LifeCategory).parent_id ?? "")}
               onChange={(e) =>
@@ -804,7 +813,7 @@ function LifeEditor({
                   </option>
                 ))}
             </select>
-          </label>
+          </OutlinedField>
         )}
         {item &&
           list?.fields
@@ -812,26 +821,27 @@ function LifeEditor({
             .map((f) => {
               const v = item.values[f.id];
               const numeric=["number","duration","rating"].includes(f.type);
+              if (f.type === "multiselect") return (
+                <OutlinedField key={f.id} label={f.name}>
+                  <select multiple aria-label={f.name} className={input+" w-full"} value={Array.isArray(v)?v:[]} onChange={event=>value(f.id,Array.from(event.target.selectedOptions,option=>option.value))}>
+                      {f.options?.map(option=><option key={option}>{option}</option>)}
+                    </select>
+                </OutlinedField>
+              );
+              const name = f.name + (f.unit ? "（" + f.unit + "）" : "") + (f.required ? " *" : "");
+              if (f.type === "checkbox") return <label key={f.id} className="flex min-h-11 items-center gap-2">
+                <input className="size-5" type="checkbox" checked={v === true} onChange={event => value(f.id, event.target.checked)}/>
+                {name}
+              </label>;
+              const Frame = f.type === "money" || f.type === "image" || f.type === "attachment" ? OutlinedFieldGroup : OutlinedField;
               return (
-                <label key={f.id} className="block min-w-0">
-                  {f.name}{f.unit?"（"+f.unit+"）":""}{f.required?" *":""}
+                <Frame key={f.id} label={name} className="min-w-0">
                   {f.relation?<select className={input} value={String(v??"")} onChange={event=>value(f.id,event.target.value)}>
                     <option value="">未設定</option>
                     {typeof v==="string"&&v&&!relations.some(row=>row.kind===f.relation&&row.id===v)&&<option value={String(v)}>保留目前來源</option>}
                     {relations.filter(row=>row.kind===f.relation).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
                   </select>:f.type === "longtext" ? (
                     <textarea className={input} value={String(v ?? "")} onChange={(e) => value(f.id, e.target.value)} />
-                  ) : f.type === "checkbox" ? (
-                    <input
-                      className="ml-3 h-5 w-5"
-                      type="checkbox"
-                      checked={v === true}
-                      onChange={(e) => value(f.id, e.target.checked)}
-                    />
-                  ) : f.type === "multiselect" ? (
-                    <select multiple className={input} value={Array.isArray(v)?v:[]} onChange={event=>value(f.id,Array.from(event.target.selectedOptions,option=>option.value))}>
-                      {f.options?.map(option=><option key={option}>{option}</option>)}
-                    </select>
                   ) : f.type === "select" ? (
                     <select className={input} value={String(v ?? "")} onChange={(e) => value(f.id, e.target.value)}>
                       <option value="">—</option>
@@ -841,7 +851,7 @@ function LifeEditor({
                     </select>
                   ) : f.type === "image" || f.type === "attachment" ? (
                     <>
-                      <select
+                      <OutlinedField label={label("既有附件", "Existing attachments")}><select
                         multiple
                         aria-label={f.name + label("：既有附件", ": existing attachments")}
                         className={input}
@@ -860,7 +870,7 @@ function LifeEditor({
                               {a.name}
                             </option>
                           ))}
-                      </select>
+                      </select></OutlinedField>
                       <input
                         aria-label={f.name + label("：上傳", ": upload")}
                         type="file"
@@ -898,7 +908,7 @@ function LifeEditor({
                     </>
                   ) : f.type === "money" ? (
                     <div className="grid grid-cols-[1fr_5rem] gap-2">
-                      <input
+                      <OutlinedField label={label("金額", "Amount")}><input
                         aria-label={f.name + label("金額", " amount")}
                         className={input}
                         inputMode="decimal"
@@ -914,8 +924,8 @@ function LifeEditor({
                               : null,
                           )
                         }
-                      />
-                      <input
+                      /></OutlinedField>
+                      <OutlinedField label={label("幣別", "Currency")}><input
                         aria-label={f.name + label("幣別", " currency")}
                         className={input}
                         maxLength={3}
@@ -926,7 +936,7 @@ function LifeEditor({
                             currency: e.target.value.toUpperCase(),
                           })
                         }
-                      />
+                      /></OutlinedField>
                     </div>
                   ) : (
                     <input
@@ -947,7 +957,7 @@ function LifeEditor({
                       }
                     />
                   )}
-                </label>
+                </Frame>
               );
             })}
         {error && (

@@ -1,3 +1,7 @@
+import { navigateDictionary, useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
+import { OutlinedField } from "../../../components/OutlinedField";
+import { useLifeViewPreference } from "../useLifeViewPreference";
 import { dueStatus, estimateRecurring, personalShare, planAmount, recurringPeriods, scheduledDates } from "./recurringWorkspace";
 import RecurringPaymentDialog from "./RecurringPaymentDialog";
 import RecurringMemberDetails from "./RecurringMemberDetails";
@@ -7,8 +11,8 @@ import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
-import { useEffect, useMemo, useState } from "react";
-import ModalDialog from "../../../components/ModalDialog";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FinanceFilterPanel, FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
 import AddMenu from "../AddMenu";
 import { Eye, EyeOff, Settings } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
@@ -69,29 +73,39 @@ const orderedOverview = (prefs: FinancePayloads["preferences"]) => [
   ...(Object.keys(overviewSections) as OverviewSection[]).filter(id => !prefs.overview?.some(section => section.id === id)).map(id => ({ id, hidden: false })),
 ];
 
-function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCurrencies }: {
-  prefs: FinancePayloads["preferences"]; row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository; hide: boolean; setHide: (hide: boolean) => void; usedCurrencies: string[];
+function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCurrencies, onClose }: {
+  prefs: FinancePayloads["preferences"]; row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository; hide: boolean; setHide: (hide: boolean) => void; usedCurrencies: string[]; onClose: () => void;
 }) {
-  const [draft, setDraft] = useState(prefs);
+  const key = workspaceKey(owner, "finance.preferences", row?.revision);
+  const [temporary] = useState(() => readWorkspaceDraft<{
+    draft: FinancePayloads["preferences"]; extraCurrencies: string[]; historyDate: string; historyCurrency: string; historyRate: string;
+  }>(key));
+  const [draft, setDraft] = useState(temporary?.draft ?? prefs);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [extraCurrencies, setExtraCurrencies] = useState<string[]>([]);
+  const [extraCurrencies, setExtraCurrencies] = useState<string[]>(temporary?.extraCurrencies ?? []);
   const visibleCurrencies = [...new Set([...usedCurrencies, ...Object.keys(draft.rates), ...extraCurrencies])]
     .filter(code => code !== draft.currency).sort();
-  const [historyDate,setHistoryDate]=useState("");
-  const [historyCurrency,setHistoryCurrency]=useState("");
-  const [historyRate,setHistoryRate]=useState("");
-  return <form className={surface + " space-y-4"} onSubmit={async event => {
+  const [historyDate,setHistoryDate]=useState(temporary?.historyDate ?? "");
+  const [historyCurrency,setHistoryCurrency]=useState(temporary?.historyCurrency ?? "");
+  const [historyRate,setHistoryRate]=useState(temporary?.historyRate ?? "");
+  const dirty = JSON.stringify(draft) !== JSON.stringify(prefs) || !!(extraCurrencies.length || historyDate || historyCurrency || historyRate);
+  useUnsavedDraft(dirty, busy, undefined, key ? () => stashWorkspaceDraft(key, { draft, extraCurrencies, historyDate, historyCurrency, historyRate }) : undefined);
+  return <FinancePanel variant="drawer" aria-label="財務偏好設定" busy={busy} onDismiss={()=>navigateDictionary(onClose)}>
+    <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">財務偏好設定</header>
+    <form className="flex min-h-0 flex-1 flex-col" onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     try {
       const payload = { ...draft, rates: Object.fromEntries(Object.entries(draft.rates).filter(([, rate]) => !!rate.trim())) };
       await repository.saveFinance(row ? { ...row, payload } : financeRow(owner, "preferences", payload, preferencesId(owner)));
-      setMessage("已儲存財務設定");
+      discardWorkspaceDraft(key);
+      onClose();
     } catch (error) { setMessage(error instanceof Error ? error.message : "儲存失敗"); }
     finally { setBusy(false); }
   }}>
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
     <details className="space-y-2" open><summary className="font-semibold">顯示與隱私</summary>
     <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={hide}
       onChange={event => setHide(event.target.checked)}/>隱藏財務金額</label>
@@ -110,25 +124,25 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
     </fieldset>
     </details>
     <details className="space-y-2"><summary className="font-semibold">幣別與匯率</summary>
-    <label className="grid gap-1">基準幣別<select className={control} value={draft.currency}
+    <OutlinedField className="grid gap-1" label={"基準幣別"}><select className={control} value={draft.currency}
       onChange={event => setDraft({ ...draft, currency: event.target.value, rates: {} })}>
-      {currencies.map(code => <option key={code}>{code}</option>)}</select></label>
+      {currencies.map(code => <option key={code}>{code}</option>)}</select></OutlinedField>
     <p className="text-sm opacity-75">每 1 單位外幣可換算的 {draft.currency} 金額。切換基準幣別後，請重新填寫所需匯率。</p>
-    <label className="grid gap-1">新增匯率幣別<select className={control} value="" onChange={event => {
+    <OutlinedField className="grid gap-1" label={"新增匯率幣別"}><select className={control} value="" onChange={event => {
       if (event.target.value) setExtraCurrencies([...extraCurrencies, event.target.value]);
     }}><option value="">選擇幣別</option>{currencies.filter(code => code !== draft.currency && !visibleCurrencies.includes(code))
-      .map(code => <option key={code}>{code}</option>)}</select></label>
+      .map(code => <option key={code}>{code}</option>)}</select></OutlinedField>
     <div className="grid gap-2 sm:grid-cols-3">{visibleCurrencies.map(code =>
-      <label className="grid gap-1" key={code}>{code} 匯率<input className={control} inputMode="decimal" placeholder="未設定" value={draft.rates[code] ?? ""}
-        onChange={event => setDraft({ ...draft, rates: { ...draft.rates, [code]: event.target.value } })}/></label>)}</div>
+      <OutlinedField key={code} label={code + " 匯率"}><input className={control} inputMode="decimal" placeholder="未設定" value={draft.rates[code] ?? ""}
+        onChange={event => setDraft({ ...draft, rates: { ...draft.rates, [code]: event.target.value } })}/></OutlinedField>)}</div>
     <details><summary>歷史匯率</summary>
       <p className="my-2 text-sm">同一幣別有歷史匯率時，報表依交易日或結算日採用當日以前最近的一筆。</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1">生效日期<input className={control} type="date" value={historyDate} onChange={event=>setHistoryDate(event.target.value)}/></label>
-        <label className="grid gap-1">外幣<select className={control} value={historyCurrency} onChange={event=>setHistoryCurrency(event.target.value)}>
+        <OutlinedField className="grid gap-1" label={"生效日期"}><input className={control} type="date" value={historyDate} onChange={event=>setHistoryDate(event.target.value)}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"外幣"}><select className={control} value={historyCurrency} onChange={event=>setHistoryCurrency(event.target.value)}>
           <option value="">請選擇</option>{currencies.filter(code=>code!==draft.currency).map(code=><option key={code}>{code}</option>)}
-        </select></label>
-        <label className="grid gap-1">歷史匯率<input className={control} inputMode="decimal" value={historyRate} onChange={event=>setHistoryRate(event.target.value)}/></label>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"歷史匯率"}><input className={control} inputMode="decimal" value={historyRate} onChange={event=>setHistoryRate(event.target.value)}/></OutlinedField>
         <button type="button" className={control} disabled={!historyDate||!historyCurrency||historyCurrency===draft.currency||!historyRate.trim()} onClick={()=>{
           const next={base:draft.currency,currency:historyCurrency,date:historyDate,rate:historyRate.trim()};
           const history=(draft.rateHistory??[]).filter(rate=>rate.base!==next.base||rate.currency!==next.currency||rate.date!==next.date);
@@ -153,8 +167,17 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
     <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft.showCalendarTransactions}
       onChange={event => setDraft({ ...draft, showCalendarTransactions: event.target.checked })}/>在日曆顯示一般已入帳交易</label>
     </details>
-    <button className={control} disabled={busy}>儲存設定</button>{message && <p role="status">{message}</p>}
-  </form>;
+    {message && <p role="status">{message}</p>}
+    </div>
+    <FinancePanelActions>
+      <button type="button" className={control} disabled={busy} onClick={()=>navigateDictionary(onClose)}>返回</button>
+      {dirty && <button type="button" className={control} disabled={busy} onClick={() => {
+        discardWorkspaceDraft(key);
+        setDraft(prefs); setExtraCurrencies([]); setHistoryDate(""); setHistoryCurrency(""); setHistoryRate(""); setMessage("");
+      }}>捨棄修改</button>}
+      <button className={control} disabled={busy}>儲存設定</button>
+    </FinancePanelActions>
+  </form></FinancePanel>;
 }
 
 export default function FinanceWorkspace({ records, repository, owner, anchor, upload, download, requested, focusId, focusDate, selectedMonth, onMonthChange, hideAmounts, onHideChange }: {
@@ -162,19 +185,34 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   records: FinanceRecord[]; repository: LifeRepository; owner: string | null; anchor: Date;
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>; requested?: FinanceTab; focusId?: string; focusDate?: string;
 }) {
-  const [selectedTab, setTab] = useState<FinanceTab>(() => requested ?? (typeof window !== "undefined" ? financeTabFromUrl() : undefined) ?? "overview");
+  const [selectedTab, setTab] = useLifeViewPreference<FinanceTab>(owner, "finance.tab", requested ?? (typeof window !== "undefined" ? financeTabFromUrl() : undefined) ?? "overview", !!requested || (typeof window !== "undefined" && !!financeTabFromUrl()));
+  const workspace = useRef<HTMLElement>(null);
+  const pendingScroll = useRef<number | undefined>(undefined);
+  const [positions, rememberPositions] = useLifeViewPreference<Partial<Record<FinanceTab, number>>>(owner, "finance.scroll", {});
+  const switchTab = (next: FinanceTab) => {
+    if (next === selectedTab) return;
+    const container = workspace.current?.closest("#life-content");
+    if (container) rememberPositions({...positions, [selectedTab]: container.scrollTop});
+    pendingScroll.current = positions[next] ?? 0;
+    setTab(next);
+  };
+  useLayoutEffect(() => {
+    const container = workspace.current?.closest("#life-content");
+    if (container && pendingScroll.current !== undefined) container.scrollTop = pendingScroll.current;
+    pendingScroll.current = undefined;
+  }, [selectedTab]);
   useEffect(() => {
-    const update = () => setTab(financeTabFromUrl() ?? "overview");
+    const update = () => switchTab(financeTabFromUrl() ?? "overview");
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
-  }, []);
-  const navigate = (next: FinanceTab) => {
+  });
+  const navigate = (next: FinanceTab) => navigateDictionary(() => {
     if (next === selectedTab) return;
     const url = new URL(window.location.href);
     url.searchParams.set("finance", next);
     window.history.pushState(null, "", url);
-    setTab(next);
-  };
+    switchTab(next);
+  });
   const [localMonth, setLocalMonth] = useState(()=>localDateInput(new Date()).slice(0, 7));
   const month=selectedMonth??localMonth;
   const setMonth=(next:string)=>{setLocalMonth(next);onMonthChange?.(next);};
@@ -182,28 +220,29 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const hide=hideAmounts??localHide;
   const setHide=(next:boolean)=>{setLocalHide(next);onHideChange?.(next);};
   const [reversing, setReversing] = useState("");
-  const [recurringView, setRecurringView] = useState<"pending"|"plans"|"history">("pending");
+  const [recurringView, setRecurringView] = useLifeViewPreference<"pending"|"plans"|"history">(owner, "finance.recurringView", "pending");
   const [payment, setPayment] = useState<FinanceRecord<"subscription">>();
-  const [recurringDetail, setRecurringDetail] = useState("");
-  const [recurringQuery, setRecurringQuery] = useState("");
-  const [recurringState, setRecurringState] = useState("");
-  const [recurringDirection, setRecurringDirection] = useState("");
-  const [transactionType, setTransactionType] = useState("all");
-  const [analysisRange, setAnalysisRange] = useState("6");
-  const [analysisFrom, setAnalysisFrom] = useState("");
-  const [analysisTo, setAnalysisTo] = useState("");
-  const [transactionPeriod, setTransactionPeriod] = useState("current");
+  const [recurringDetail, setRecurringDetail] = useLifeViewPreference(owner, "finance.recurringDetail", "");
+  const [recurringQuery, setRecurringQuery] = useLifeViewPreference(owner, "finance.recurringQuery", "");
+  const [recurringState, setRecurringState] = useLifeViewPreference(owner, "finance.recurringState", "");
+  const [recurringDirection, setRecurringDirection] = useLifeViewPreference(owner, "finance.recurringDirection", "");
+  const [transactionType, setTransactionType] = useLifeViewPreference(owner, "finance.transactionType", "all");
+  const [analysisRange, setAnalysisRange] = useLifeViewPreference(owner, "finance.analysisRange", "6");
+  const [analysisFrom, setAnalysisFrom] = useLifeViewPreference(owner, "finance.analysisFrom", "");
+  const [analysisTo, setAnalysisTo] = useLifeViewPreference(owner, "finance.analysisTo", "");
+  const [transactionPeriod, setTransactionPeriod] = useLifeViewPreference(owner, "finance.transactionPeriod", "current");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [dateOrder, setDateOrder] = useState("new");
-  const [amountOrder, setAmountOrder] = useState("none");
-  const [visibleDays, setVisibleDays] = useState(30);
-  const [selectedTransactions, setSelectedTransactions] = useState<string[] | undefined>();
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [dateOrder, setDateOrder] = useLifeViewPreference(owner, "finance.dateOrder", "new");
+  const [amountOrder, setAmountOrder] = useLifeViewPreference(owner, "finance.amountOrder", "none");
+  const [visibleDays, setVisibleDays] = useLifeViewPreference(owner, "finance.visibleDays", 30);
+  const [selectedTransactions, setSelectedTransactions] = useLifeViewPreference<string[] | undefined>(owner, "finance.selectedTransactions", undefined);
   const [batchCategory, setBatchCategory] = useState("");
-  const [query, setQuery] = useState("");
-  const [fromDate,setFromDate]=useState("");
-  const [toDate,setToDate]=useState("");
-  const [accountFilter, setAccountFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
+  const [query, setQuery] = useLifeViewPreference(owner, "finance.query", "");
+  const [fromDate,setFromDate]=useLifeViewPreference(owner, "finance.fromDate", "");
+  const [toDate,setToDate]=useLifeViewPreference(owner, "finance.toDate", "");
+  const [accountFilter, setAccountFilter] = useLifeViewPreference(owner, "finance.accountFilter", "");
+  const [categoryFilter, setCategoryFilter] = useLifeViewPreference(owner, "finance.categoryFilter", "");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
     return row&&row.kind!=="preferences"&&!(row.kind==="transaction"&&row.payload.settlement)&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: row.kind === "subscription" && row.payload.state === "active" ? focusDate : undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
@@ -212,6 +251,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [settlementPeriod,setSettlementPeriod] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [detailId, setDetailId] = useLifeViewPreference(owner, "finance.selectedRecord", "");
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [assetQuery, setAssetQuery] = useLifeViewPreference(owner, "finance.assetQuery", "");
   const prefsRow = financeRows(records, "preferences")[0];
   const prefs = prefsRow?.payload ?? defaultPreferences;
   const convert = useMemo(() => financeConverter(prefs), [prefs]);
@@ -225,6 +267,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const shown = (key:FinanceTab)=>!hidden.some(section=>(key === "debt" ? "asset" : key)===section);
   const tab=shown(selectedTab)?selectedTab:"overview";
   const activeGroup = navigation.find(group => group.views.some(view => view === tab));
+  const [lastGroupView, rememberGroupView] = useLifeViewPreference<Partial<Record<string, FinanceTab>>>(owner, "finance.groupView", {});
   const today = localDateInput(new Date());
   const first = month + "-01";
   const last = civilAdvance(civilAdvance(first, "month", 1), "day", -1);
@@ -237,7 +280,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const accounts = useMemo(() => financeRows(records, "account"), [records]);
   const accountsById = useMemo(() => new Map(accounts.map(row => [row.id, row])), [accounts]);
   const subscriptions = financeRows(records, "subscription");
-  const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) =>
+  const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) => !payload.deleted &&
     (!recurringState || payload.state === recurringState)
     && (!recurringDirection || planType(payload) === recurringDirection)
     && [payload.title, ...planPeople(payload)].some(value => value.toLocaleLowerCase().includes(recurringQuery.trim().toLocaleLowerCase()))) : [];
@@ -248,9 +291,48 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       await repository.saveFinance({...row,payload:{...row.payload,state,
         accrualPausedAt:state==="active" || !row.payload.participants?.length ? undefined : row.payload.accrualPausedAt??today}});
     } catch(error) {setProblem(error instanceof Error ? error.message : "無法更新方案");}
+    finally {setBusy(false); }
+  }
+  async function deletePeriod(row: FinanceRecord<"subscription">, date: string, scope: "period" | "through") {
+    if (busy) return;
+    setBusy(true);setProblem("");
+    try {
+      const title=scope==="period"?"刪除本期款項":"刪除此期及未來款項";
+      const message=scope==="period"
+        ? `刪除 ${date} 這一期未付款款項？已入帳或已結算的期別會保留。`
+        : `刪除 ${date} 及之後尚未付款的期別？此前的歷史款項與結算會保留。`;
+      if (!await confirmDialog({title,message,confirmLabel:"刪除",danger:true})) return;
+      await repository.deleteRecurringPeriod(row,date,scope);
+    } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除週期款項");}
     finally {setBusy(false);}
   }
-  const settlement = subscriptions.find(row => row.id === settlementId);
+  async function deletePlan(row: FinanceRecord<"subscription">) {
+    if (busy) return;
+    setBusy(true);setProblem("");
+    try {
+      if (!await confirmDialog({title:"刪除整個週期方案",message:"方案會從清單移除並停止產生新期別；既有實際交易及結算紀錄會保留。",confirmLabel:"刪除方案",danger:true})) return;
+      await repository.deleteRecurringPlan(row);
+      setRecurringDetail("");
+    } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除週期方案");}
+    finally {setBusy(false);}
+  }
+  async function deleteTransaction(row: FinanceRecord<"transaction">) {
+    if (busy) return;
+    setBusy(true);setProblem("");
+    try {
+      const message=row.payload.settlement
+        ? "刪除後會依實際交易重算帳戶餘額，並把這筆分配恢復為待結算。"
+        : "刪除後會依其餘交易重算帳戶餘額；已刪除的週期交易不會再次生成。";
+      if (!await confirmDialog({title:"刪除已入帳交易",message,confirmLabel:"刪除交易",danger:true})) return;
+      const series=row.payload.settlement
+        ? financeRows(records, "subscription").find(item=>row.payload.source.startsWith(item.id+"|settlement|"))
+        : undefined;
+      if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
+      else await repository.saveFinance(row,true);
+    } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除交易");}
+    finally {setBusy(false);}
+  }
+  const settlement = subscriptions.find(row => row.id === settlementId && !row.payload.deleted);
   const budgets = financeRows(records, "budget").filter(row => row.payload.month === month);
   const goals = financeRows(records, "goal");
   const overviewGoals = goals.filter(row => !row.payload.state || row.payload.state === "active");
@@ -347,9 +429,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         ? [] : [{ event, row }];
     }).sort((a, b) => a.event.date - b.event.date).slice(0, 6);
   }, [tab, records, today]);
-  const upcoming = subscriptions.filter(row => row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until)).sort((a,b) => a.payload.next.localeCompare(b.payload.next));
+  const upcoming = subscriptions.filter(row => !row.payload.deleted && row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until)).sort((a,b) => a.payload.next.localeCompare(b.payload.next));
   const withheld = new Set([...totals.missing, ...(isCurrentMonth || tab === "account" || tab === "debt" ? current.missing : [])]);
-  const periods = tab==="subscription" ? subscriptions.flatMap(row=>recurringPeriods(row,records,today)) : [];
+  const periods = tab==="subscription"||tab==="overview" ? subscriptions.filter(row=>!row.payload.deleted).flatMap(row=>recurringPeriods(row,records,today)) : [];
   const pendingPeriods=periods.filter(item=>item.pending).sort((a,b)=>a.date.localeCompare(b.date));
   const recurringHistory=periods.filter(item=>item.skipped || item.receipts.length).sort((a,b)=>b.date.localeCompare(a.date));
   const byCurrency = (values: {currency:string; amount:bigint}[]) => {
@@ -416,15 +498,29 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     const to=Number(cumulative*BigInt(10000)/spendingTotal)/100;
     return `${color} ${from}% ${to}%`;
   }).join(", ");
+  const matchesAssetQuery = (row: FinanceRecord) =>
+    text(row).toLocaleLowerCase().includes(assetQuery.trim().toLocaleLowerCase());
+  const selectedRecord = records.find(row => row.id === detailId && row.deleted_at == null);
+  const openRecord = (row: FinanceRecord) => {
+    setDetailId(row.id);
+    setDetailOpen(true);
+  };
+  const selectedPortfolio = totals.portfolios.find(item => item.instrument.id === detailId);
   const rowList = (items: FinanceRecord[], details: (item: FinanceRecord) => React.ReactNode, label: string) => items.length
-    ? <ul className="divide-y divide-[var(--color-border)]">{items.map(row => <li key={row.id}>
-      <button type="button" className="min-h-11 w-full break-words py-2 text-left" onClick={() => edit(row)}>
+    ? <ul className="divide-y divide-[var(--color-border)]">{items.map(row => <li key={row.id} className="flex min-w-0 items-center gap-2">
+      <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => {
+        if (row.kind === "account" || row.kind === "asset" || row.kind === "transaction") openRecord(row);
+        else edit(row);
+      }}>
         <strong>{text(row)}</strong><div className="text-sm opacity-80">{details(row)}</div>
-      </button></li>)}</ul> : empty(label);
+      </button>
+      {row.kind==="transaction" && <button type="button" className={control+" shrink-0"} disabled={busy}
+        aria-label={"刪除交易 "+text(row)} onClick={()=>void deleteTransaction(row)}>刪除</button>}
+    </li>)}</ul> : empty(label);
   const budgetCards = budgets.length ? <div className="divide-y divide-[var(--color-border)]">{budgets.map(row => {
     const p = row.payload, spent = p.category ? totals.categories.get(p.category) ?? BigInt(0) : totals.expense;
     const max = convertFinance(BigInt(p.amount), p.currency, prefs,last);
-    return <article className="space-y-1 py-2" key={row.id}><button type="button" className="min-h-11 font-semibold" onClick={() => edit(row)}>{p.title}</button>
+    return <article className="space-y-1 py-2" key={row.id}><button type="button" className="min-h-11 font-semibold" onClick={() => openRecord(row)}>{p.title}</button>
       <p>{p.category && categoryLabel(p.category) + " ・"}已用 {write(spent)} ・剩餘 {max === null ? "待設定匯率" : write(max - spent)}</p>
       {max !== null && <Progress value={spent} max={max} hidden={hide}/>}</article>;
   })}</div> : empty("本月預算");
@@ -461,9 +557,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       { label: "新增其他負債", action: () => setEditor({ kind: "asset" }) },
     ] : [];
 
-  return <section aria-label="財務" className="min-w-0 space-y-3">
+  return <section ref={workspace} aria-label="財務" className="min-w-0 space-y-3">
     <header className="flex flex-wrap items-center gap-2">
-      {(tab === "overview" || tab === "budget") && <input aria-label="統計月份" className={control} type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/>}
+      {(tab === "overview" || tab === "budget") && <OutlinedField label="統計月份"><input className={control} type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/></OutlinedField>}
       {tab === "overview" ? button("快速記帳", () => newTransaction("expense", true))
         : tab === "budget" ? button("新增預算", () => setEditor({ kind: "budget", preset: { month } }))
         : tab === "goal" ? button("新增財務目標", () => setEditor({ kind: "goal" }))
@@ -477,7 +573,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </header>
     <nav aria-label="財務功能" className="grid grid-cols-3 gap-1 sm:grid-cols-6 rounded-xl bg-[var(--color-panel-bg)] p-1">
       {navigation.map(group => {
-        const firstView = group.views.find(shown);
+        const previous = lastGroupView[group.title];
+        const firstView = previous && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
           className={`min-h-11 min-w-0 rounded-lg text-sm ${activeGroup === group ? "bg-zinc-500/15 font-semibold" : ""}`}
           onClick={() => { navigate(firstView); setProblem(""); }}>{group.title}</button>;
@@ -485,11 +582,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </nav>
     {activeGroup && activeGroup.views.length > 1 && <nav aria-label={activeGroup.title + "檢視"} className="flex flex-wrap gap-1">
       {activeGroup.views.filter(shown).map(view => <button key={view} type="button" aria-pressed={tab === view}
-        className={control + (tab === view ? " bg-zinc-500/15 font-semibold" : "")} onClick={() => navigate(view)}>{tabs[view]}</button>)}
+        className={control + (tab === view ? " bg-zinc-500/15 font-semibold" : "")} onClick={() => { rememberGroupView({...lastGroupView, [activeGroup.title]: view}); navigate(view); }}>{tabs[view]}</button>)}
     </nav>}
     {withheld.size > 0 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm" role="status">尚缺 {Array.from(withheld).join("、")} 匯率，合計暫未納入這些金額。</p>}
     {(tab === "overview" || tab === "instrument" || tab === "analysis") && totals.portfolios.some(item => item.market === null) && <p className="text-sm opacity-75">未填目前價格的持倉暫不納入淨資產。</p>}
     {problem && <p role="alert">{problem}</p>}
+    {(tab === "account" || tab === "debt" || tab === "instrument") && <OutlinedField label="搜尋資產或帳戶" className="max-w-sm">
+      <input type="search" placeholder=" " value={assetQuery} onChange={event=>setAssetQuery(event.target.value)}/>
+    </OutlinedField>}
     {tab === "overview" && (() => {
       const panels: Record<OverviewSection, React.ReactNode> = {
       net:
@@ -531,11 +631,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
 
       pending: <section className={surface}><h3 className="font-semibold">待處理財務事項</h3>
         {!hidden.includes("subscription") && <>
-        {rowList(upcoming.slice(0,4),row => {
-          if (row.kind !== "subscription") return null;
-          const terms = recurringTerms(row.payload, row.payload.next);
-          return row.payload.next + " ・" + write(BigInt(terms.amount), terms.currency);
-        }, "使用中訂閱")}
+        {pendingPeriods.filter(item=>item.date<=today).slice(0,5).map(item=><div key={item.row.id+":"+item.date} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] py-2">
+          <span className="min-w-0">{item.date} · {item.terms.title} · {write(item.remaining,item.terms.currency)}</span>
+          <button type="button" className={control} disabled={busy} onClick={()=>item.row.payload.participants?.length
+            ? (setSettlementPeriod(item.date),setSettlementId(item.row.id)) : setPayment(item.row)}>
+            {item.row.payload.participants?.length?"結算成員":paymentLabel(item.terms.type)}
+          </button>
+        </div>)}
         {button("查看週期款項", () => navigate("subscription"))}
         </>}
         <ul>{pending.map(({ event, row }) => <li key={event.sourceId + ":" + event.date}>
@@ -547,22 +649,47 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {button("查看財務目標", () => navigate("goal"))}
       </section>,
       };
-      return <div className="grid gap-3 lg:grid-cols-2">
-        {orderedOverview(prefs).filter(item => !item.hidden && panels[item.id]).map(item =>
-          <div key={item.id} className={item.id === "net" || item.id === "cashFlow" ? "lg:col-span-2" : "min-w-0"}>{panels[item.id]}</div>)}
+      return <div className="space-y-3">
+        {panels.cashFlow}
+        <section className={surface+" space-y-3"} aria-label="財務快速操作">
+          <h3 className="font-semibold">快速操作</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {button("記一筆",()=>newTransaction("expense",true))}
+            {button("帳戶轉帳",()=>newTransaction("transfer"))}
+            {button("週期款項",()=>navigate("subscription"))}
+            {button("共同分攤",()=>navigate("subscription"))}
+          </div>
+        </section>
+        {panels.pending}
+        {panels.recent}
+        <section className={surface+" space-y-3"} aria-label="財務功能">
+          <h3 className="font-semibold">財務功能</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {button("收支紀錄",()=>navigate("transaction"))}
+            {button("資金帳戶",()=>navigate("account"))}
+            {button("資產與負債",()=>navigate("instrument"))}
+            {button("預算",()=>navigate("budget"))}
+            {button("分析",()=>navigate("analysis"))}
+            {button("設定",()=>navigate("settings"))}
+          </div>
+        </section>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {orderedOverview(prefs).filter(item => !item.hidden && !["cashFlow","pending","recent"].includes(item.id) && panels[item.id]).map(item =>
+            <div key={item.id} className={item.id === "net" ? "lg:col-span-2" : "min-w-0"}>{panels[item.id]}</div>)}
+        </div>
       </div>;
     })()}
     {tab === "analysis" && <>
-      <div className="flex flex-wrap gap-2">
-        <select aria-label="分析期間" className={control} value={analysisRange} onChange={event => setAnalysisRange(event.target.value)}>
+      <ResponsiveFinanceFilters title="篩選分析期間"><div className="grid gap-2 sm:grid-cols-3">
+        <OutlinedField label="分析期間"><select className={control} value={analysisRange} onChange={event => setAnalysisRange(event.target.value)}>
           <option value="1">本月</option><option value="3">近三個月</option><option value="6">近六個月</option>
           <option value="year">今年至今</option><option value="custom">自訂期間</option>
-        </select>
+        </select></OutlinedField>
         {analysisRange === "custom" && <>
-          <input aria-label="分析起日" className={control} type="date" value={analysisFrom} onChange={event => setAnalysisFrom(event.target.value)}/>
-          <input aria-label="分析迄日" className={control} type="date" value={analysisTo} onChange={event => setAnalysisTo(event.target.value)}/>
+          <OutlinedField label="分析起日"><input className={control} type="date" value={analysisFrom} onChange={event => setAnalysisFrom(event.target.value)}/></OutlinedField>
+          <OutlinedField label="分析迄日"><input className={control} type="date" value={analysisTo} onChange={event => setAnalysisTo(event.target.value)}/></OutlinedField>
         </>}
-      </div>
+      </div></ResponsiveFinanceFilters>
       {report && fixedReport ? <>
       <p className="text-sm opacity-75">{reportFrom} 至 {reportTo} · {prefs.currency}</p>
       {!!report.missing.length && <p role="status">分析未納入缺少匯率的 {report.missing.join("、")}</p>}
@@ -626,46 +753,44 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </>}
     {tab === "transaction" && <>
       <div className="flex flex-wrap gap-2">
-        <select aria-label="交易類型" className={control} value={transactionType} onChange={event => setTransactionType(event.target.value)}>
+        <OutlinedField label="交易類型"><select aria-label="交易類型" className={control} value={transactionType} onChange={event => setTransactionType(event.target.value)}>
           <option value="all">全部</option><option value="expense">支出</option><option value="income">收入</option><option value="transfer">轉帳</option>
-        </select>
-        <input aria-label="搜尋交易" className={control} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/>
-        <select aria-label="交易期間" className={control} value={transactionPeriod} onChange={event=>setTransactionPeriod(event.target.value)}>
+        </select></OutlinedField>
+        <OutlinedField label="搜尋交易"><input className={control} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/></OutlinedField>
+        <OutlinedField label="交易期間"><select aria-label="交易期間" className={control} value={transactionPeriod} onChange={event=>setTransactionPeriod(event.target.value)}>
           <option value="current">本月</option><option value="previous">上月</option><option value="custom">自訂期間</option><option value="all">全部</option>
-        </select>
+        </select></OutlinedField>
         {button("篩選交易", () => setFiltersOpen(true))}
         {button(selectedTransactions ? "結束多選" : "多選", () => {
           setBatchCategory("");
           setSelectedTransactions(selectedTransactions ? undefined : []);
         })}
       </div>
-      {filtersOpen && <ModalDialog aria-label="篩選交易" dismissOnBackdrop onDismiss={() => setFiltersOpen(false)}
-        className={surface + " m-auto w-[min(94vw,28rem)] space-y-3 bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
-        <div className="flex flex-wrap gap-2"><select aria-label="交易帳戶" className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
-          <option value="">所有帳戶</option>{accounts.map(row=><option key={row.id} value={row.id}>{row.payload.title}</option>)}</select>
-        <select aria-label="交易分類" className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
-          <option value="">所有分類</option>{categories.map(category=><option key={category.id} value={category.id}>{categoryLabel(category.id)}</option>)}</select>
+      {filtersOpen && <FinanceFilterPanel title="篩選交易" onClose={() => setFiltersOpen(false)}>
+        <div className="grid gap-3 sm:grid-cols-2"><OutlinedField label="交易帳戶"><select className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
+          <option value="">所有帳戶</option>{accounts.map(row=><option key={row.id} value={row.id}>{row.payload.title}</option>)}</select></OutlinedField>
+        <OutlinedField label="交易分類"><select className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
+          <option value="">所有分類</option>{categories.map(category=><option key={category.id} value={category.id}>{categoryLabel(category.id)}</option>)}</select></OutlinedField>
         </div>
-        <label className="grid gap-1">日期排序<select value={dateOrder} className={control} onChange={event => setDateOrder(event.target.value)}>
+        <OutlinedField className="grid gap-1" label={"日期排序"}><select value={dateOrder} className={control} onChange={event => setDateOrder(event.target.value)}>
           <option value="new">最新優先</option><option value="old">最早優先</option>
-        </select></label>
-        <label className="grid gap-1">同日金額排序<select value={amountOrder} className={control} onChange={event => setAmountOrder(event.target.value)}>
+        </select></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"同日金額排序"}><select value={amountOrder} className={control} onChange={event => setAmountOrder(event.target.value)}>
           <option value="none">依紀錄順序</option><option value="asc">金額由低至高</option><option value="desc">金額由高至低</option>
-        </select></label>
-        {button("完成", () => setFiltersOpen(false))}
-      </ModalDialog>}
+        </select></OutlinedField>
+      </FinanceFilterPanel>}
       {transactionPeriod === "custom" && <div className="flex flex-wrap gap-2">
-       <label className="grid gap-1">交易起日<input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></label>
-       <label className="grid gap-1">交易迄日<input className={control} type="date" value={toDate} onChange={event=>setToDate(event.target.value)}/></label>
+       <OutlinedField className="grid gap-1" label={"交易起日"}><input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></OutlinedField>
+       <OutlinedField className="grid gap-1" label={"交易迄日"}><input className={control} type="date" value={toDate} onChange={event=>setToDate(event.target.value)}/></OutlinedField>
       </div>}
       {selectedTransactions && <div className="flex flex-wrap items-center gap-2">
         <span>已選 {selectedRows.length} 筆</span>
-        <select className={control} aria-label="批次分類" disabled={!batchAvailable || busy} value={batchCategory}
+        <OutlinedField label="批次分類"><select className={control} disabled={!batchAvailable || busy} value={batchCategory}
           onChange={event => setBatchCategory(event.target.value)}>
           <option value="">未指定</option>
           {categories.filter(item => !item.archived && item.type === batchType).map(item =>
             <option key={item.id} value={item.id}>{categoryLabel(item.id)}</option>)}
-        </select>
+        </select></OutlinedField>
         <button className={control} type="button" disabled={!batchAvailable || busy} onClick={() => void updateCategories()}>批次修改分類</button>
       </div>}
       {transactionGroups.size > 0 && <p className="text-sm">查詢期間 · {summarizeCashFlow([...transactionGroups.values()].flat())}</p>}
@@ -679,7 +804,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
               {selectedTransactions && !p.settlement && <input type="checkbox" aria-label={"選取 " + p.title}
                 checked={selectedTransactions.includes(row.id)} onChange={event => setSelectedTransactions(event.target.checked
                   ? [...selectedTransactions, row.id] : selectedTransactions.filter(id => id !== row.id))}/>}
-              <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => edit(row)}>
+              <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => openRecord(row)}>
                 <strong>{p.title}</strong><span className="block text-sm opacity-80">{p.type==="income"&&p.settlement?.originalExpense?"返還款":transactionKinds[p.type]} ・{accountName(p.account)}{p.target && " → " + accountName(p.target)}
                 {p.category && " ・" + categoryLabel(p.category)} ・{write(BigInt(p.amount), account?.payload.currency)}
                 {p.interest && BigInt(p.interest) > BigInt(0) && " ・利息 " + write(BigInt(p.interest), account?.payload.currency)}</span>
@@ -702,10 +827,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </section>
     </>}
     {(tab === "account" || tab === "debt") && <>
-      <dl className="grid grid-cols-3 gap-2">{([["總資產",current.assets],["總負債",current.debts],["淨資產",current.net]] as const).map(([label,value]) =>
-        <div key={label} className={surface}><dt>{label}</dt><dd className="break-words font-semibold">{write(value)}</dd></div>)}</dl>
+      <dl className={surface+" grid grid-cols-3 divide-x divide-[var(--color-border)]"}>{([["總資產",current.assets],["總負債",current.debts],["淨資產",current.net]] as const).map(([label,value]) =>
+        <div key={label} className="min-w-0 px-2 sm:px-4"><dt className="text-sm">{label}</dt><dd className="break-words font-semibold tabular-nums">{write(value)}</dd></div>)}</dl>
       {[tab === "debt"].map(debt => <section key={String(debt)} className={surface}><h3 className="font-semibold">{debt ? "負債帳戶" : "資金帳戶"}</h3>
-        {rowList(accounts.filter(row => isDebt(row.payload.type) === debt), row => {
+        {rowList(accounts.filter(row => isDebt(row.payload.type) === debt && matchesAssetQuery(row)), row => {
           if (row.kind !== "account") return null;
           const p = row.payload, value = current.balances.get(row.id) ?? BigInt(0);
           return <>{accountKinds[p.type]} ・{write(value,p.currency)}{p.archived ? " ・已封存" : ""}
@@ -713,11 +838,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         }, debt ? "負債帳戶" : "資金帳戶")}
       </section>)}
     </>}
-    {tab === "budget" && budgetCards}
+    {tab === "budget" && <section aria-labelledby="finance-budget-heading" className={surface}>
+      <h2 id="finance-budget-heading" className="font-semibold">本月預算</h2>
+      {budgetCards}
+    </section>}
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
       <nav className="flex flex-wrap gap-2" aria-label="週期款項檢視">
-        {([["pending","待處理"],["plans","所有方案"],["history","付款紀錄"]] as const).map(([id,label])=>
-          <button type="button" key={id} className={control} aria-pressed={!recurringDetail && recurringView===id}
+        {([["pending","待處理"],["plans","所有方案"],["history","付款及結算紀錄"]] as const).map(([id,label])=>
+          <button type="button" key={id} className={control} aria-pressed={recurringView===id}
             onClick={()=>{setRecurringView(id);setRecurringDetail("");}}>{label}</button>)}
       </nav>
       {!recurringDetail && <dl className={surface+" grid grid-cols-2 gap-3 sm:grid-cols-3"}>
@@ -728,7 +856,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <div><dt>待收款</dt><dd>{dueAmount("income")}</dd></div>
         <div><dt>逾期款項</dt><dd>{pendingPeriods.filter(item=>item.date<today).length} 筆</dd></div>
       </dl>}
-      {!recurringDetail && recurringView==="pending" && (pendingPeriods.length ? ["已逾期","今日到期","即將到期","其他待處理"].map(label=>{
+      {recurringView==="pending" && (pendingPeriods.length ? ["已逾期","今日到期","即將到期","其他待處理"].map(label=>{
         const group=pendingPeriods.filter(item=>dueStatus(item.date,today)===label);
         return group.length ? <section key={label} className={surface}><h3 className={label==="已逾期"?"font-semibold text-red-700 dark:text-red-300":"font-semibold"}>{label}</h3>
           <ul className="divide-y divide-[var(--color-border)]">{group.map(item=><li key={item.row.id+item.date} className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -742,18 +870,20 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </li>)}</ul>
         </section> : null;
       }) : empty("待處理款項"))}
-      {!recurringDetail && recurringView==="history" && (recurringHistory.length ? <section className={surface}>{recurringHistory.map(historyEntry)}</section> : empty("付款紀錄"))}
-      {!recurringDetail && recurringView==="plans" && <>
+      {recurringView==="history" && (recurringHistory.length ? <section className={surface}>{recurringHistory.map(historyEntry)}</section> : empty("付款紀錄"))}
+      {recurringView==="plans" && <>
       <div className="flex flex-wrap gap-2">
-        <input type="search" className={control} aria-label="搜尋週期款項" placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/>
-        <select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
+        <OutlinedField label="搜尋週期款項"><input type="search" className={control} placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/></OutlinedField>
+        <ResponsiveFinanceFilters title="篩選週期方案"><div className="grid gap-2 sm:grid-cols-2">
+        <OutlinedField label="方案狀態"><select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
           <option value="">所有狀態</option>
           {Object.entries(status).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-        <select className={control} aria-label="款項類型" value={recurringDirection} onChange={event => setRecurringDirection(event.target.value)}>
+        </select></OutlinedField>
+        <OutlinedField label="款項類型"><select className={control} aria-label="款項類型" value={recurringDirection} onChange={event => setRecurringDirection(event.target.value)}>
           <option value="">所有類型</option>
           {Object.entries(recurringType).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+        </select></OutlinedField>
+        </div></ResponsiveFinanceFilters>
       </div>
       {recurringMatches.length ? <ul className="divide-y divide-[var(--color-border)]">{recurringMatches.map(row=>{
         const {payload}=row;
@@ -768,26 +898,42 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </button></li>;
       })}</ul> : subscriptions.length ? <p>沒有符合條件的方案。</p> : empty("週期款項")}
       </>}
-      {subscriptions.filter(row=>row.id===recurringDetail).map(row=>{
+      {!editor && !payment && !settlement && subscriptions.filter(row=>row.id===recurringDetail).map(row=>{
         const {payload}=row, date=payload.participants?.length?today:payload.next, terms=recurringTerms(payload,date);
+        const deletableDate=payload.participants?.length?pendingSettlementDates(row,records,today)[0]:payload.state==="active"&&(!payload.until||payload.next<=payload.until)?payload.next:undefined;
         const advance=linkedAdvanceSummary(row,records,today);
         const summary=payload.participants?.length ? planSettlementSummary(row,records,today) : undefined;
         const next=payload.state==="active"?scheduledDates(payload,1,today)[0]:undefined;
-        return <article key={row.id} className={surface+" space-y-3 break-words"}>
-        <button type="button" className={control} onClick={()=>setRecurringDetail("")}>返回{({pending:"待處理",plans:"所有方案",history:"付款紀錄"})[recurringView]}</button>
-        <h3 className="text-xl font-semibold">{terms.title}</h3>
+        return <FinancePanel key={row.id} variant="drawer" aria-label={terms.title} busy={busy || !!reversing} onDismiss={()=>setRecurringDetail("")}>
+        <header className="shrink-0 border-b border-[var(--color-border)] p-4"><h3 className="break-words text-xl font-semibold">{terms.title}</h3></header>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto break-words p-4">
         <p>{status[payload.state]} · {cycleText(payload)} · 每期 {write(planAmount(payload,date),terms.currency)}</p>
         <p>年度預估 {write(estimateRecurring(payload,date,!payload.participants?.length && terms.type==="income"?"income":"expense",true),terms.currency)}</p>
         {terms.split && <p>每期本人負擔 {write(personalShare(payload,date) ?? BigInt(0),terms.currency)}</p>}
         {next && <p>下一個預定日期 {next}</p>}
-        <details><summary className="min-h-11 cursor-pointer">方案設定</summary>
+        <details><summary className="min-h-11 cursor-pointer">更多操作</summary>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={control} onClick={()=>edit(row)}>編輯方案</button>
+            <button type="button" className={control} onClick={()=>{
+              const draft=populateDraft(row,prefs.currency,anchor,records,prefs.categories);
+              let ids:Record<string,string>={};
+              try {ids=JSON.parse(draft.participantIds||"{}") as Record<string,string>;} catch {}
+              draft.participantIds=JSON.stringify(Object.fromEntries(Object.keys(ids).map(name=>[name,crypto.randomUUID()])));
+              draft.title=payload.title+" 副本";
+              setEditor({kind:"subscription",preset:draft});
+            }}>複製方案</button>
             {payload.state!=="cancelled" && <>
               <button type="button" className={control} disabled={busy} onClick={()=>void updatePlanStatus(row,payload.state==="active"?"paused":"active")}>
                 {payload.state==="active"?"暫停方案":"恢復方案"}</button>
               <button type="button" className={control} disabled={busy} onClick={()=>void updatePlanStatus(row,"cancelled")}>終止方案</button>
             </>}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+          {deletableDate && <>
+            <button type="button" className={control} disabled={busy} onClick={()=>void deletePeriod(row,deletableDate,"period")}>刪除本期未付款款項 · {deletableDate}</button>
+            <button type="button" className={control} disabled={busy} onClick={()=>void deletePeriod(row,deletableDate,"through")}>刪除此期及未來款項</button>
+          </>}
+          <button type="button" className={control} disabled={busy} onClick={()=>void deletePlan(row)}>刪除整個週期方案</button>
           </div>
         </details>
         {advance ? <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -842,13 +988,16 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </>}
         <h4 className="font-semibold">歷史期別</h4>
         {recurringHistory.filter(item=>item.row.id===row.id).map(historyEntry)}
-      </article>;})}
+        {problem && <p role="alert">{problem}</p>}
+        </div>
+        <FinancePanelActions><button type="button" className={control} disabled={busy || !!reversing} onClick={()=>setRecurringDetail("")}>返回{({pending:"待處理",plans:"所有方案",history:"付款紀錄"})[recurringView]}</button></FinancePanelActions>
+      </FinancePanel>;})}
     </section>}
     {tab === "debt" && (() => {
         const type = "liability";
         const rows = latestAssetValues(records, today);
         return <section key={type} className={surface}><h3 className="font-semibold">其他負債</h3>
-          {rowList(rows, row => row.kind === "asset" ? write(BigInt(row.payload.amount), row.payload.currency) + " ・" + row.payload.date : null,
+          {rowList(rows.filter(matchesAssetQuery), row => row.kind === "asset" ? write(BigInt(row.payload.amount), row.payload.currency) + " ・" + row.payload.date : null,
             "其他負債")}
           {rows.map(row => <button key={row.id} type="button" className={control} onClick={() =>
             setEditor({kind:"asset",preset:{series:row.payload.series||row.id,title:row.payload.title,type:row.payload.type,currency:row.payload.currency,due:row.payload.due}})}>
@@ -863,10 +1012,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {settlement && <SettlementDialog row={settlement} records={records} repository={repository} hide={hide} initialPeriod={settlementPeriod || undefined} close={() => {setSettlementId("");setSettlementPeriod("");}}/>}
     {tab === "goal" && goalCards}
     {tab === "instrument" && <>
-      {totals.portfolios.length ? <div className="grid gap-3 sm:grid-cols-2">{totals.portfolios.map(item=>{
+      {totals.portfolios.length ? <div className="grid gap-3 sm:grid-cols-2">{totals.portfolios.filter(item=>matchesAssetQuery(item.instrument)).map(item=>{
         const p=item.instrument.payload, profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;
         return <article className={surface} key={item.instrument.id}>
-          <button type="button" className="min-h-11 font-semibold" onClick={()=>edit(item.instrument)}>{p.title}</button>
+          <button type="button" className="min-h-11 font-semibold" onClick={()=>openRecord(item.instrument)}>{p.title}</button>
           <p>持有 {displayDecimal(item.quantity, 6)} ・購入成本 {write(item.cost,p.currency)}</p>
           <p>目前市值 {item.market===null?"待填價格":write(item.market,p.currency)}</p>
           <p>已實現損益 {write(item.realized,p.currency)} ・未實現損益 {item.unrealized===null?"待估值":write(item.unrealized,p.currency)}</p>
@@ -878,8 +1027,50 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </>}
     {tab === "settings" && <>
       <CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>
-      <PreferenceEditor key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>
+      <button type="button" className={control} onClick={()=>setPreferencesOpen(true)}>財務偏好設定</button>
+      {preferencesOpen&&<PreferenceEditor onClose={()=>setPreferencesOpen(false)} key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>}
     </>}
+    {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)}
+      onDismiss={()=>setDetailOpen(false)}
+      variant="drawer">
+      <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <h2 className="break-words text-xl font-semibold">{text(selectedRecord)}</h2>
+      </header>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        {selectedRecord.kind === "transaction" && (() => {
+          const p = selectedRecord.payload;
+          return <dl className="space-y-2">
+            <div><dt>日期</dt><dd>{p.date}</dd></div>
+            <div><dt>{p.target ? "轉出金額" : "金額"}</dt><dd>{write(BigInt(p.amount), accountsById.get(p.account)?.payload.currency)}</dd></div>
+            {p.target && p.targetAmount && <div><dt>轉入金額</dt><dd>{write(BigInt(p.targetAmount), accountsById.get(p.target)?.payload.currency)}</dd></div>}
+            <div><dt>帳戶</dt><dd>{accountName(p.account)}{p.target && " → " + accountName(p.target)}</dd></div>
+            {p.category && <div><dt>分類</dt><dd>{categoryLabel(p.category)}</dd></div>}
+            {p.settlement && <div><dt>結算對象</dt><dd>{p.settlement.person}</dd></div>}
+          </dl>;
+        })()}
+        {selectedRecord.kind === "account" && <>
+          <p>{accountKinds[selectedRecord.payload.type]} · {selectedRecord.payload.currency}</p>
+          <p>目前餘額 {write(current.balances.get(selectedRecord.id) ?? BigInt(0), selectedRecord.payload.currency)}</p>
+          {selectedRecord.payload.archived && <p>已封存</p>}
+        </>}
+        {selectedRecord.kind === "asset" && <p>估值 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)} · {selectedRecord.payload.date}</p>}
+        {selectedRecord.kind === "budget" && <>
+          <p>{selectedRecord.payload.month} · {selectedRecord.payload.category ? categoryLabel(selectedRecord.payload.category) : "整體預算"}</p>
+          <p>預算 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)}</p>
+          <p>已用 {write(selectedRecord.payload.category ? totals.categories.get(selectedRecord.payload.category) ?? BigInt(0) : totals.expense)}</p>
+        </>}
+        {selectedRecord.kind === "instrument" && selectedPortfolio && <>
+          <p>持有 {displayDecimal(selectedPortfolio.quantity, 6)}</p>
+          <p>購入成本 {write(selectedPortfolio.cost, selectedRecord.payload.currency)}</p>
+          <p>目前市值 {selectedPortfolio.market === null ? "待填價格" : write(selectedPortfolio.market, selectedRecord.payload.currency)}</p>
+        </>}
+      </div>
+      <FinancePanelActions>
+        <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>
+        {selectedRecord.kind === "transaction" && <button type="button" className={control} disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}>刪除</button>}
+        {!(selectedRecord.kind === "transaction" && selectedRecord.payload.settlement) && <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>}
+      </FinancePanelActions>
+    </FinancePanel>}
     {editor && <FinanceEditor key={editor.row?.id??editor.kind} editor={editor} base={prefs.currency} categories={prefs.categories} categorySettings={categories}
       date={anchor} hideAmounts={hide} repository={repository} records={records} owner={owner} close={()=>setEditor(undefined)} upload={upload} download={download}/>}
 

@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import {
   useEffect,
   useMemo,
@@ -990,9 +991,7 @@ export default function CharacterBlockWorkspace({
                         ["race", "種族"],
                       ] as const
                     ).map(([key, label]) => (
-                      <label key={key} className="block text-sm">
-                        {label}
-                        <input
+                      <OutlinedField key={key} className="block text-sm" label={label}><input
                           className={input}
                           value={String(editing.value[key] ?? "")}
                           onChange={(event) =>
@@ -1005,7 +1004,7 @@ export default function CharacterBlockWorkspace({
                             })
                           }
                         />
-                      </label>
+                      </OutlinedField>
                     ))}
                   <button
                     className={control}
@@ -1040,9 +1039,7 @@ export default function CharacterBlockWorkspace({
                     )
                   )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="text-sm">
-                      移動至區塊
-                      <select
+                    <OutlinedField className="text-sm" label={"移動至區塊"}><select
                         className={input}
                         value={editing.block}
                         onChange={(event) =>
@@ -1059,10 +1056,8 @@ export default function CharacterBlockWorkspace({
                           </option>
                         ))}
                       </select>
-                    </label>
-                    <label className="text-sm">
-                      位置
-                      <select
+                    </OutlinedField>
+                    <OutlinedField className="text-sm" label={"位置"}><select
                         className={input}
                         value={editing.before ?? ""}
                         onChange={(event) =>
@@ -1082,10 +1077,8 @@ export default function CharacterBlockWorkspace({
                             </option>
                           ))}
                       </select>
-                    </label>
-                    <label className="text-sm">
-                      寬度（4–12）
-                      <input
+                    </OutlinedField>
+                    <OutlinedField className="text-sm" label={"寬度（4–12）"}><input
                         aria-label="組件寬度"
                         className={input}
                         type="number"
@@ -1105,10 +1098,8 @@ export default function CharacterBlockWorkspace({
                           })
                         }
                       />
-                    </label>
-                    <label className="text-sm">
-                      高度（留白隨內容）
-                      <input
+                    </OutlinedField>
+                    <OutlinedField className="text-sm" label={"高度（留白隨內容）"}><input
                         aria-label="組件高度"
                         className={input}
                         type="number"
@@ -1130,7 +1121,7 @@ export default function CharacterBlockWorkspace({
                           })
                         }
                       />
-                    </label>
+                    </OutlinedField>
                   </div>
                   <button
                     className={control + " text-red-600"}

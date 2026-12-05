@@ -1,3 +1,5 @@
+import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
+import { OutlinedField } from "../../components/OutlinedField";
 import { civilAdvance } from "./civilPeriods";
 import { recurrenceAnchorDay, scheduleOccurrence, type ScheduleRule } from "./scheduleRecurrence";
 import { useState } from "react";
@@ -40,9 +42,9 @@ export function ScheduleForm({ initial, repository, close, occurrence }: {
 }
 
 export function OccurrenceScope({ value, change }: { value: string; change: (value: string) => void }) {
-  return <label className="grid gap-1">套用範圍<select aria-label="套用範圍" className={control} value={value} onChange={event=>change(event.target.value)}>
+  return <OutlinedField className="grid gap-1" label={"套用範圍"}><select aria-label="套用範圍" className={control} value={value} onChange={event=>change(event.target.value)}>
     <option value="series">整個系列</option><option value="single">僅本次</option><option value="future">本次及後續</option>
-  </select></label>;
+  </select></OutlinedField>;
 }
 
 type ScheduleOccurrence = NonNullable<ReturnType<typeof scheduleOccurrence>>;
@@ -84,23 +86,25 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
   initial: ScheduleEvent; close: () => void; persist: (event: ScheduleEvent, remove: boolean)=>Promise<void>;
   scopeOptions?: React.ReactNode; single?: boolean;
 }) {
-  const [draft, setDraft] = useState(initial);
+  const draftKey = workspaceKey(initial.workspace_owner_id, "life.schedule", initial.revision ? initial.id : "new", initial.revision, initial.starts_at, initial.repeat_rule);
+  const [temporary] = useState(() => readWorkspaceDraft<{ event: ScheduleEvent; start: string; end: string; exceptions: string }>(draftKey));
+  const [draft, setDraft] = useState(temporary?.event ?? initial);
   const format = (value: number) => initial.all_day ? new Date(value).toISOString().slice(0, 10) : localDateTimeInput(value);
-  const [start, setStart] = useState(() => format(initial.starts_at));
-  const [end, setEnd] = useState(() => format(initial.ends_at));
+  const [start, setStart] = useState(() => temporary?.start ?? format(initial.starts_at));
+  const [end, setEnd] = useState(() => temporary?.end ?? format(initial.ends_at));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [exceptions,setExceptions]=useState(initial.repeat_rule?.exceptions.join(", ")??"");
+  const [exceptions,setExceptions]=useState(temporary?.exceptions ?? initial.repeat_rule?.exceptions.join(", ") ?? "");
   const repeat=draft.repeat_rule;
   const setRepeat=(patch:Partial<ScheduleRule>)=>setDraft({...draft,repeat_rule:{
     frequency:"week",interval:1,weekdays:[],until:"",count:null,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
     exceptions:[],overrides:{},...repeat,...patch,
   }});
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft) || start !== format(initial.starts_at) || end !== format(initial.ends_at) || exceptions !== (initial.repeat_rule?.exceptions.join(", ")??"");
-  useUnsavedDraft(dirty, busy);
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,{event:draft,start,end,exceptions}) : undefined);
   const dismiss = async () => {
     if (busy) return;
-    if (!dirty || await confirmDialog({ title: "捨棄修改", message: "要關閉行程並捨棄變更嗎？" })) close();
+    if (!dirty || await confirmDialog({ title: "捨棄修改", message: "要關閉行程並捨棄變更嗎？" })) { discardWorkspaceDraft(draftKey); close(); }
   };
   const run = async (remove = false) => {
     if (busy) return;
@@ -111,6 +115,7 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
       await persist(remove ? initial : {
         ...draft, repeat_rule:repeat?{...repeat,anchorDay:start.slice(0,10)===format(initial.starts_at).slice(0,10)?repeat.anchorDay:Number(start.slice(8,10)),exceptions:exceptions.split(/[,，\s]+/).filter(Boolean)}:null, title: draft.title.trim(), starts_at: parse(start), ends_at: parse(end), updated_at: Date.now(),
       }, remove);
+      discardWorkspaceDraft(draftKey);
       close();
     } catch (error) {
       setError(error instanceof Error ? error.message : "行程儲存失敗");
@@ -120,8 +125,8 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
     <h2 className="mb-4 text-xl font-semibold">{initial.revision ? "編輯行程" : "新增行程"}</h2>
     <form className="space-y-4" onSubmit={event => { event.preventDefault(); void run(); }}>
       {scopeOptions}
-      <label className="grid gap-1">名稱<input className={control} autoFocus required maxLength={160} value={draft.title}
-        onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
+      <OutlinedField className="grid gap-1" label={"名稱"}><input className={control} autoFocus required maxLength={160} value={draft.title}
+        onChange={event => setDraft({ ...draft, title: event.target.value })}/></OutlinedField>
       <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={draft.all_day} onChange={event => {
         const allDay = event.target.checked;
         const convert = (value: string) => !value ? "" : allDay ? localDateInput(new Date(value)) : value + "T09:00";
@@ -130,51 +135,51 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
         setDraft({ ...draft, all_day: allDay });
       }}/>全天</label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid min-w-0 gap-1">開始<input className={control} required type={draft.all_day ? "date" : "datetime-local"}
-          value={start} onChange={event => setStart(event.target.value)}/></label>
-        <label className="grid min-w-0 gap-1">結束<input className={control} required type={draft.all_day ? "date" : "datetime-local"}
-          value={end} onChange={event => setEnd(event.target.value)}/></label>
+        <OutlinedField className="grid min-w-0 gap-1" label={<>開始</>}><input className={control} required type={draft.all_day ? "date" : "datetime-local"}
+          value={start} onChange={event => setStart(event.target.value)}/></OutlinedField>
+        <OutlinedField className="grid min-w-0 gap-1" label={<>結束</>}><input className={control} required type={draft.all_day ? "date" : "datetime-local"}
+          value={end} onChange={event => setEnd(event.target.value)}/></OutlinedField>
       </div>
-      <label className="grid gap-1">分類<input className={control} maxLength={80} value={draft.category}
-        onChange={event => setDraft({ ...draft, category: event.target.value })}/></label>
-      <label className="grid gap-1">備註<textarea className={control} rows={3} maxLength={4000} value={draft.notes}
-        onChange={event => setDraft({ ...draft, notes: event.target.value })}/></label>
+      <OutlinedField className="grid gap-1" label={"分類"}><input className={control} maxLength={80} value={draft.category}
+        onChange={event => setDraft({ ...draft, category: event.target.value })}/></OutlinedField>
+      <OutlinedField className="grid gap-1" label={"備註"}><textarea className={control} rows={3} maxLength={4000} value={draft.notes}
+        onChange={event => setDraft({ ...draft, notes: event.target.value })}/></OutlinedField>
       {!single&&<fieldset className="grid gap-3 rounded-xl border border-[var(--color-border)] p-3">
         <legend className="px-1">行程重複</legend>
-        <label className="grid gap-1">頻率<select aria-label="頻率" className={control} value={repeat?.frequency??""} onChange={event=>{
+        <OutlinedField className="grid gap-1" label={"頻率"}><select aria-label="頻率" className={control} value={repeat?.frequency??""} onChange={event=>{
           if(!event.target.value)setDraft({...draft,repeat_rule:null});
           else setRepeat({frequency:event.target.value as ScheduleRule["frequency"]});
         }}><option value="">不重複</option><option value="day">每日</option><option value="week">每週</option>
-          <option value="month">每月</option><option value="year">每年</option></select></label>
+          <option value="month">每月</option><option value="year">每年</option></select></OutlinedField>
         {repeat&&<>
-          <label className="grid gap-1">重複間隔<input type="number" min="1" max="365" required className={control} value={repeat.interval}
-            onChange={event=>setRepeat({interval:Number(event.target.value)})}/></label>
+          <OutlinedField className="grid gap-1" label={"重複間隔"}><input type="number" min="1" max="365" required className={control} value={repeat.interval}
+            onChange={event=>setRepeat({interval:Number(event.target.value)})}/></OutlinedField>
           {repeat.frequency==="week"&&<div className="flex flex-wrap gap-3">{["日","一","二","三","四","五","六"].map((label,day)=>
             <label key={day} className="flex items-center gap-1"><input type="checkbox" checked={repeat.weekdays.includes(day)} onChange={event=>
               setRepeat({weekdays:event.target.checked?[...repeat.weekdays,day]:repeat.weekdays.filter(value=>value!==day)})}/>{label}</label>)}</div>}
           {repeat.frequency==="month"&&<div className="flex flex-wrap gap-2">
-            <label className="grid gap-1">每月依據<select className={control} value={repeat.monthWeekday?"weekday":"date"}
+            <OutlinedField className="grid gap-1" label={"每月依據"}><select className={control} value={repeat.monthWeekday?"weekday":"date"}
               onChange={event=>setRepeat({monthWeekday:event.target.value==="weekday"?{weekday:1,ordinal:1}:undefined})}>
               <option value="date">開始日期</option><option value="weekday">特定星期</option>
-            </select></label>
+            </select></OutlinedField>
             {repeat.monthWeekday&&<>
-              <label className="grid gap-1">第幾次<select className={control} value={repeat.monthWeekday.ordinal}
+              <OutlinedField className="grid gap-1" label={"第幾次"}><select className={control} value={repeat.monthWeekday.ordinal}
                 onChange={event=>setRepeat({monthWeekday:{...repeat.monthWeekday!,ordinal:Number(event.target.value)}})}>
                 {[1,2,3,4,5,-1].map(value=><option key={value} value={value}>{value===-1?"最後一次":`第 ${value} 次`}</option>)}
-              </select></label>
-              <label className="grid gap-1">星期<select className={control} value={repeat.monthWeekday.weekday}
+              </select></OutlinedField>
+              <OutlinedField className="grid gap-1" label={"星期"}><select className={control} value={repeat.monthWeekday.weekday}
                 onChange={event=>setRepeat({monthWeekday:{...repeat.monthWeekday!,weekday:Number(event.target.value)}})}>
                 {["日","一","二","三","四","五","六"].map((label,index)=><option key={label} value={index}>星期{label}</option>)}
-              </select></label>
+              </select></OutlinedField>
             </>}
           </div>}
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="grid gap-1">結束日期<input type="date" className={control} value={repeat.until} onChange={event=>setRepeat({until:event.target.value})}/></label>
-            <label className="grid gap-1">重複次數<input type="number" min="1" max="10000" className={control} value={repeat.count??""}
-              onChange={event=>setRepeat({count:event.target.value?Number(event.target.value):null})}/></label>
+            <OutlinedField className="grid gap-1" label={"結束日期"}><input type="date" className={control} value={repeat.until} onChange={event=>setRepeat({until:event.target.value})}/></OutlinedField>
+            <OutlinedField className="grid gap-1" label={"重複次數"}><input type="number" min="1" max="10000" className={control} value={repeat.count??""}
+              onChange={event=>setRepeat({count:event.target.value?Number(event.target.value):null})}/></OutlinedField>
           </div>
-          <label className="grid gap-1">例外日期（以逗號分隔）<input className={control} placeholder="2026-12-25, 2027-01-01"
-            value={exceptions} onChange={event=>setExceptions(event.target.value)}/></label>
+          <OutlinedField className="grid gap-1" label={"例外日期（以逗號分隔）"}><input className={control} placeholder="2026-12-25, 2027-01-01"
+            value={exceptions} onChange={event=>setExceptions(event.target.value)}/></OutlinedField>
           <p className="text-sm opacity-75">定時系列時區 · {repeat.zone}</p>
         </>}
       </fieldset>}

@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import { useMemo, useState } from "react";
 import type { AssistantBlock, Page } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
@@ -74,8 +75,8 @@ export default function RightPanel({
                 <button type="button" onClick={() => removeAssistantBlock(block.id)} className="rounded px-1 text-xs opacity-45 hover:bg-red-50 hover:text-red-600 hover:opacity-100" aria-label="刪除輔助區塊">×</button>
               </div>
               {isExpanded && <div className="border-t p-2" style={{ borderColor: "var(--color-border)" }}>
-                <input value={block.title} onChange={(event) => updateAssistantBlock(block.id, { title: event.target.value })} placeholder="輔助筆記標題" className="mb-2 w-full bg-transparent text-xs font-medium outline-none" />
-                <textarea value={block.content} onChange={(event) => updateAssistantBlock(block.id, { content: event.target.value })} placeholder="輸入講稿、補充內容或延伸筆記…" rows={6} className="w-full resize-y bg-transparent text-xs leading-5 outline-none" />
+                <OutlinedField label="輔助筆記標題"><input value={block.title} onChange={(event) => updateAssistantBlock(block.id, { title: event.target.value })} placeholder="輔助筆記標題" className="mb-2 w-full bg-transparent text-xs font-medium outline-none" /></OutlinedField>
+                <OutlinedField label="補充內容"><textarea value={block.content} onChange={(event) => updateAssistantBlock(block.id, { content: event.target.value })} placeholder="輸入講稿、補充內容或延伸筆記…" rows={6} className="w-full resize-y bg-transparent text-xs leading-5 outline-none" /></OutlinedField>
               </div>}
             </div>;
           })}</div>}

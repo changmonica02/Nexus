@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../components/OutlinedField";
 import { financeCategories } from "./finance/categories";
 import { useRef,useState } from "react";
 import ModalDialog from "../../components/ModalDialog";
@@ -111,8 +112,8 @@ export default function TaskLinkRunner({slot,task,owner,sources,hideAmounts,repo
   owner={owner} close={close} hideAmounts={hideAmounts} saveLinked={saveFinance}/>;
  return <ModalDialog dismissOnBackdrop aria-label={label} busy={busy} onDismiss={close} className={surface+" m-auto w-[min(94vw,28rem)] bg-[var(--color-bg)] text-[var(--color-text)]"}>
   <div className="grid gap-3"><h2 className="font-semibold">{label}</h2><p>{task.title} · {day}</p>
-   {due.length>0&&<label>預定時段<select className={control} value={time} onChange={event=>setTime(event.target.value)}>
-    {due.map(value=><option key={value}>{value}</option>)}</select></label>}
+   {due.length>0&&<OutlinedField label={"預定時段"}><select className={control} value={time} onChange={event=>setTime(event.target.value)}>
+    {due.map(value=><option key={value}>{value}</option>)}</select></OutlinedField>}
    {!ok(day)&&<p>尚未到可執行日期。</p>}{duplicate&&<p>本次已有正式紀錄。</p>}{!enabled&&<p>請先啟用相關功能。</p>}
    {error&&<p role="alert">{error}</p>}
    <div className="flex gap-2"><button type="button" className={control} disabled={!canExecute||busy} onClick={()=>void execute()}>{action.mode==="form"&&kind==="dose"?"開啟服用表單":"繼續確認"}</button>

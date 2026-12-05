@@ -1,3 +1,4 @@
+import { OutlinedField } from "../../../components/OutlinedField";
 import { useState } from "react";
 import { civilAdvance } from "../civilPeriods";
 import { control, surface } from "../dashboard/styles";
@@ -40,8 +41,8 @@ export default function PhysiologyView({rows,settings,day,today,open,finish,mana
    <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">生理月曆</h3>
     <button type="button" aria-label="上個月" className={control} onClick={()=>setMonth(civilAdvance(month,"month",-1))}>‹</button>
     <span>{month.slice(0,7)}</span><button type="button" aria-label="下個月" className={control} onClick={()=>setMonth(civilAdvance(month,"month",1))}>›</button>
-    <select aria-label="篩選生理分類" className={control} value={filter} onChange={event=>{setFilter(event.target.value);setLimit(30);}}>
-     <option value="">全部分類</option>{options.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+    <OutlinedField label="篩選生理分類"><select aria-label="篩選生理分類" className={control} value={filter} onChange={event=>{setFilter(event.target.value);setLimit(30);}}>
+     <option value="">全部分類</option>{options.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></OutlinedField>
    </div>
    <div className="grid grid-cols-7 gap-1">{[..."日一二三四五六"].map(label=><span key={label} className="text-center text-sm">{label}</span>)}
     {Array.from({length:offset},(_,i)=><span key={"blank"+i}/>)}

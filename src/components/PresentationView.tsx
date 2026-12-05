@@ -1,5 +1,6 @@
 "use client";
-import {SidebarToggle} from "./WorkspaceNavigation";
+import { OutlinedField } from "./OutlinedField";
+import { EditableWorkspaceTitle, SidebarToggle} from "./WorkspaceNavigation";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import type { Page, Slide, PresentationData, PresentationBlock, SlideLayout } from "../lib/types";
 import { createSlide } from "../lib/presentation";
@@ -467,7 +468,7 @@ export default function PresentationView({
       <div className="shrink-0 border-b" style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-sidebar-bg)" }}>
         <div className="flex items-center gap-2 px-4 py-6 flex-wrap">
           <SidebarToggle/>{onBackToInterface && <button type="button" onClick={onBackToInterface} className="rounded px-2 py-1 text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800" title="回到功能介面" aria-label="回到功能介面">←</button>}
-          <input value={page.title} onChange={(e) => onTitleChange(e.target.value)} placeholder="簡報標題" className="bg-transparent font-semibold outline-none text-sm min-w-[120px]" />
+          <EditableWorkspaceTitle key={page.id} title={page.title} placeholder="簡報標題" renameLabel="重新命名" className="max-w-full font-semibold text-sm" onChange={onTitleChange}/>
           <span className="text-[10px] opacity-50">{slides.length} 張</span>
           <div className="h-5 w-px bg-zinc-300 mx-1" />
           {/* ＋ 文字（下拉選單） */}
@@ -1003,7 +1004,7 @@ export default function PresentationView({
               <div className="flex gap-1 mb-1 text-[10px] opacity-50 font-semibold"><span className="flex-1">標籤</span><span className="w-20 text-center">數值</span><span className="w-8"></span></div>
               {(c.data || []).map((d, i) => (
                 <div key={i} className="flex gap-1 mb-1">
-                  <input value={d.label} onChange={(e) => { const nd = [...(c.data || [])]; nd[i] = { ...nd[i], label: e.target.value }; upd({ data: nd }); }} className="flex-1 border rounded px-2 py-1 text-xs" placeholder="標籤" />
+                  <OutlinedField className="min-w-0" label="標籤"><input value={d.label} onChange={(e) => { const nd = [...(c.data || [])]; nd[i] = { ...nd[i], label: e.target.value }; upd({ data: nd }); }} className="flex-1 border rounded px-2 py-1 text-xs" placeholder="標籤" /></OutlinedField>
                   <input type="number" value={d.value} onChange={(e) => { const nd = [...(c.data || [])]; nd[i] = { ...nd[i], value: Number(e.target.value) }; upd({ data: nd }); }} className="w-20 border rounded px-1 py-1 text-xs text-center" />
                   <button onClick={() => upd({ data: (c.data || []).filter((_, idx) => idx !== i) })} className="w-8 text-xs text-red-500 hover:bg-red-50 rounded">✕</button>
                 </div>

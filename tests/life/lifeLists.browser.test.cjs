@@ -166,7 +166,7 @@ test(
       await page.getByRole("button", { name: "編輯項目", exact: true }).click();
       await name().fill("unsaved");
       await dialog().getByRole("button", { name: "取消", exact: true }).click();
-      await page.getByRole("button", { name: "捨棄並離開", exact: true }).click();
+      await page.getByRole("dialog", { name: "捨棄修改", exact: true }).getByRole("button", { name: "捨棄", exact: true }).click();
       await dialog().waitFor({ state: "hidden" });
       await page.getByRole("heading", { name: "Blue polish", exact: true }).waitFor();
       for (const width of [320, 1280]) {
@@ -182,7 +182,6 @@ test(
       await context.setOffline(false);
       await page.reload();
       await open();
-      await page.getByRole("button", { name: "保養品", exact: true }).click();
       await page.getByRole("heading", { name: "Offline polish", exact: true }).waitFor();
       await page.getByRole("button", { name: "返回我的清單", exact: true }).click();
       await page.getByRole("button", { name: "新增清單", exact: true }).click();
@@ -398,6 +397,7 @@ test(
       }
       await page.reload();
       await open();
+      await page.getByRole("button",{name:"返回我的清單",exact:true}).click();
       await page.getByRole("button",{name:"旅行保養品",exact:true}).click();
       const restoredItems=page.locator('[data-life-item]');
       await restoredItems.nth(1).waitFor();

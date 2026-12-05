@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import {applyHeightSession,heightSessionDrawing} from '../features/worldMap/heightSession';
 import GlobalHumanTools from './GlobalHumanTools';
 import {emptyHuman,expandHuman,generateHuman,paintHuman,nearestCell,roadPath,type HumanGeography,type HumanLayer} from '../features/worldMap/humanGeography';
@@ -38,7 +39,7 @@ const mapTools=[
 export default function GlobalWorldMapEditor({map,blob,draftToken,draftConflict,repository,beforeSave,onSaved,onClose,registerFlush,cloudState,editing=true,mapSelector}:{
  map:WorldMapRecord;blob:Blob|null;draftToken?:string;draftConflict?:{token:string;blob:Blob};repository:WorldMapRepository;
  beforeSave:()=>Promise<void>;onSaved:(page:Page)=>Promise<void>;onClose:()=>void;registerFlush?:RegisterMapFlush;
- cloudState?:{status:string;error?:string|null;pendingPushes?:number};editing?:boolean;mapSelector?:ReactNode;
+ cloudState?:{status:string;error?:string|null;pendingPushes?:number};editing?:boolean;mapSelector?:ReactNode|((checkpoint:()=>Promise<void>)=>ReactNode);
 }){
  const {language}=useLanguage(),text=globalMapText(language);
  const [model,setModel]=useState<GlobalMapResult>(),[candidate,setCandidate]=useState<GlobalMapResult>();
@@ -184,10 +185,19 @@ export default function GlobalWorldMapEditor({map,blob,draftToken,draftConflict,
  const draftRivers=baselineRivers?activeRivers.filter(r=>baselineRivers.find(old=>old.id===r.id)?.geometry!==r.geometry):[];
  const hiddenRivers=baselineRivers?.filter(r=>!activeRivers.some(next=>next.id===r.id)).map(r=>r.id)??[];
  const human=model?.project.humanGeography??emptyHuman();
- const changeHuman=(value:HumanGeography)=>{if(!current.current||busy||conflict||replacing)return;const previous=current.current.project;setUndoStack(stack=>[...stack.slice(-11),previous]);setRedoStack([]);const next={...current.current,project:{...previous,humanGeography:value}};current.current=next;setModel(next);unsaved.current=true;setDirty(true);};
+ const changeHuman=(value:HumanGeography)=>{if(!current.current||busy||conflict||replacing)return;const previous=current.current.project;setUndoStack(stack=>[...stack.slice(-11),previous]);setRedoStack([]);const next={...current.current,project:{...previous,humanGeography:value}};current.current=next;setModel(next);unsaved.current=true;setDirty(true);draftCheckpoint.current=draftCheckpoint.current.catch(()=>{}).then(async()=>{token.current=await repository.stageDraft(map.world_id,map.id,revision.current,globalMapBlob(next.project));}).catch(()=>{if(alive.current)setError(true);});};
  const humanPoints=(points:[number,number][])=>{if(!model)return;try{setHumanError('');let h=structuredClone(human);const cell=nearestCell(model.drawing,...points[0]);if(cell<0||model.project.terrain.heights[cell]<0)throw Error('請選擇陸地');if(humanLayer==='roads'){if(roadStart===undefined){setRoadStart(cell);return;}if(roadStart===cell)throw Error('請選擇不同的終點');const cells=roadPath(model.drawing,roadStart,cell),id=Math.max(0,...h.roads.map(x=>x.id))+1;h.roads.push({id,name:`道路 ${id}`,cells});setRoadStart(undefined);}else{if(humanMode==='add'){if(h[humanLayer].length>=512)throw Error('已達數量上限');const parent=humanLayer==='provinces'?h.state[cell]??0:0;if(humanLayer==='provinces'&&!parent)throw Error('請先建立國家，再在國境內建立省份');if(h[humanLayer].some(e=>e.center===cell))throw Error('此地格已有中心');const id=Math.max(0,...h[humanLayer].map(x=>x.id))+1;h[humanLayer].push({id,name:`${humanLayer==='states'?'國家':humanLayer==='cultures'?'文化':'省份'} ${id}`,color:'#'+((id*2654435761)>>>8).toString(16).padStart(6,'0').slice(-6),center:cell,parent});h=expandHuman(h,model.drawing,humanLayer);setHumanSelected(id);}else{h=paintHuman(h,model.drawing,humanLayer,humanMode==='erase'?0:humanSelected,points,humanRadius);}}changeHuman(h);}catch(e){setHumanError(e instanceof Error?e.message:'無法套用人文修改');}};
  const close=async()=>{if(replacing){setDiscardPrompt(true);return;}try{await saveRef.current();setPainting(false);setLineStart(undefined);onClose();}catch{/* Keep the working map and recovery export visible. */}};
  const matches=candidate&&JSON.stringify(candidate.project.settings)===JSON.stringify(settings);
+ const checkpointForSwitch=async()=>{
+  if(newRiverRef.current.length||latest.current.replacing||latest.current.conflict)throw Error('Map edit is incomplete');
+  if(active.current)await active.current;
+  if(!unsaved.current||!current.current)return;
+  if(riverDraftTimer.current)clearTimeout(riverDraftTimer.current);
+  const snapshot=globalMapBlob(current.current.project);
+  await draftCheckpoint.current;
+  token.current=await repository.stageDraft(map.world_id,map.id,revision.current,snapshot);
+ };
  const busy=working||saving;
  useLayoutEffect(()=>{
   if(!editing&&!fullView)return;
@@ -199,8 +209,8 @@ export default function GlobalWorldMapEditor({map,blob,draftToken,draftConflict,
   <header className="flex shrink-0 flex-wrap items-center gap-2 border-b p-2 [&_button]:min-h-11 [&_button]:rounded-lg [&_button]:border [&_button]:px-3 [&_button:disabled]:opacity-40">
    {editing?<button disabled={saving||(working&&!!model)} onClick={()=>void close()}>{text('close')}</button>:fullView&&<button onClick={()=>setFullView(false)}>{text('cancel')}</button>}
    <strong className="mr-auto min-w-0 flex-1 truncate">{map.title}</strong>
-   {mapSelector&&<fieldset disabled={busy||dirty||!!conflict||replacing}>{mapSelector}</fieldset>}
-   {(editing||fullView)&&model&&<details className="relative"><summary className="flex min-h-11 cursor-pointer items-center rounded-lg border px-3">{language==='zh-TW'?'時間':'Time'} · {display.month+1}{language==='zh-TW'?' 月':''}</summary><div className="absolute right-0 top-full z-40 w-48 rounded-lg border bg-[var(--color-bg)] p-3 shadow-lg"><label>{language==='zh-TW'?'月份':'Month'}<select aria-label={language==='zh-TW'?'月份':'Month'} className="min-h-11 w-full bg-transparent" value={display.month} onChange={e=>setDisplay({...display,month:Number(e.target.value)})}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{i+1}{language==='zh-TW'?' 月':''}</option>)}</select></label><p className="text-xs opacity-70">{language==='zh-TW'?'切換月均氣候與河流流量；不推進歷史。':'Monthly climate and discharge; no historical simulation.'}</p></div></details>}
+   {mapSelector&&<fieldset disabled={busy||!!conflict||replacing}>{typeof mapSelector==='function'?mapSelector(checkpointForSwitch):mapSelector}</fieldset>}
+   {(editing||fullView)&&model&&<details className="relative"><summary className="flex min-h-11 cursor-pointer items-center rounded-lg border px-3">{language==='zh-TW'?'時間':'Time'} · {display.month+1}{language==='zh-TW'?' 月':''}</summary><div className="absolute right-0 top-full z-40 w-48 rounded-lg border bg-[var(--color-bg)] p-3 shadow-lg"><OutlinedField label={language==='zh-TW'?'月份':'Month'}><select aria-label={language==='zh-TW'?'月份':'Month'} className="min-h-11 w-full bg-transparent" value={display.month} onChange={e=>setDisplay({...display,month:Number(e.target.value)})}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{i+1}{language==='zh-TW'?' 月':''}</option>)}</select></OutlinedField><p className="text-xs opacity-70">{language==='zh-TW'?'切換月均氣候與河流流量；不推進歷史。':'Monthly climate and discharge; no historical simulation.'}</p></div></details>}
    {model&&<button aria-label={language==='zh-TW'?'詳細資訊':'Map information'} onClick={()=>setInfoOpen(true)}><CircleAlert aria-hidden="true" size={20}/></button>}
    {model&&<details ref={moreMenu} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();moreMenu.current?.removeAttribute('open');}}} onClick={e=>{if((e.target as Element).closest('button'))moreMenu.current?.removeAttribute('open');}} className="relative"><summary aria-label={language==='zh-TW'?'更多操作':'More actions'} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border">⋯</summary><div className="absolute right-0 top-full z-40 grid w-56 gap-2 rounded-xl border bg-[var(--color-bg)] p-2 shadow-lg">
     {editing&&<><button disabled={busy||!!conflict||replacing||dirty} onClick={()=>{setPainting(false);setPanel(null);setSettings(current.current!.project.settings);setReplacing(true);setCandidate(undefined);}}>{text('replace')}</button><button disabled={busy||!!conflict||replacing||!dirty} onClick={()=>void saveRef.current().catch(()=>{})}>{text('save')}</button><button disabled={busy||painting||riverDirty||!!conflict||replacing||!model.project.environmentTerrain} onClick={()=>void naturalAction('recalculateNature').catch(()=>{})}>{language==='zh-TW'?'重新計算自然環境':'Recalculate natural environment'}</button></>}

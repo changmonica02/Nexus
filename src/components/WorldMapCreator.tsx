@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "./OutlinedField";
 import {useEffect,useRef,useState} from 'react';
 import {generationStageLabel,type GenerationProgress} from '../features/worldMap/globalMapProgress';
 import {X} from 'lucide-react';
@@ -47,7 +48,7 @@ export default function WorldMapCreator({initialName,onCancel,onCreate}:{initial
  };
  return <ModalDialog aria-label={language==='zh-TW'?'地圖生成器':'Map generator'} onDismiss={onCancel} busy={creating} className="max-h-[94dvh] w-[min(96vw,64rem)] overflow-y-auto rounded-2xl border bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40 [&_button]:min-h-11 [&_button]:rounded-lg [&_button]:px-3 [&_button:disabled]:opacity-40">
   <header className="mb-4 flex items-center gap-2"><h2 className="flex-1 text-lg font-semibold">{language==='zh-TW'?'地圖生成器':'Map generator'}</h2><button type="button" aria-label={language==='zh-TW'?'關閉視窗':'Close dialog'} disabled={creating} onClick={onCancel}><X size={20}/></button></header>
-  <input autoFocus aria-label={text('name')} disabled={creating} value={name} onChange={e=>setName(e.target.value)} maxLength={200} placeholder={language==='zh-TW'?'輸入地圖名稱':'Enter map name'} className="mb-4 min-h-11 w-full rounded-lg border bg-[var(--color-bg)] px-3 placeholder:text-zinc-400"/>
+  <OutlinedField label={text('name')}><input autoFocus aria-label={text('name')} disabled={creating} value={name} onChange={e=>setName(e.target.value)} maxLength={200} placeholder={language==='zh-TW'?'輸入地圖名稱':'Enter map name'} className="mb-4 min-h-11 w-full rounded-lg border bg-[var(--color-bg)] px-3 placeholder:text-zinc-400"/></OutlinedField>
   <GlobalMapParameters settings={settings} onChange={setSettings} disabled={creating}/>
   <div aria-label={language==='zh-TW'?'海陸分布預覽':'Land distribution preview'} className="relative my-4 h-[min(44dvh,28rem)] min-h-56 overflow-hidden rounded-lg border">
    {ready&&preview?<GlobalMapCanvas drawing={preview.drawing}/>:<div className="grid h-full place-items-center text-sm opacity-70" role="status">{previewing?language==='zh-TW'?'正在產生海陸分布預覽…':'Generating land preview…':text('invalid')}</div>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { OutlinedField } from "../../../components/OutlinedField";
 import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../../lib/LanguageContext";
 import type { StudyEvent, StudySnapshot } from "../studyFSRS";
@@ -32,16 +33,14 @@ export default function StudyReviewHistory({ events, snapshot }: { events: Study
   const memoryLabel = (value: HistoryMemory) => t("study.historyMemory." + value);
   return <section className="mx-auto max-w-3xl">
     <div className="mb-3 flex flex-wrap items-end gap-3">
-      <label className="grid min-w-32 gap-1 text-sm">{t("study.historySort")}
-        <select aria-label={t("study.historySort")} className={control} value={order} onChange={event => { setOrder(event.target.value as HistoryOrder); setLimit(pageSize); }}>
+      <OutlinedField className="grid min-w-32 gap-1 text-sm" label={t("study.historySort")}><select aria-label={t("study.historySort")} className={control} value={order} onChange={event => { setOrder(event.target.value as HistoryOrder); setLimit(pageSize); }}>
           {(["due", "newest", "oldest"] as const).map(value => <option key={value} value={value}>{t("study.historySort." + value)}</option>)}
         </select>
-      </label>
-      <label className="grid min-w-32 gap-1 text-sm">{t("study.historyMemory")}
-        <select aria-label={t("study.historyMemory")} className={control} value={memory} onChange={event => { setMemory(event.target.value as HistoryMemory); setLimit(pageSize); }}>
+      </OutlinedField>
+      <OutlinedField className="grid min-w-32 gap-1 text-sm" label={t("study.historyMemory")}><select aria-label={t("study.historyMemory")} className={control} value={memory} onChange={event => { setMemory(event.target.value as HistoryMemory); setLimit(pageSize); }}>
           {(["all", "forgotten", "fuzzy", "general"] as const).map(value => <option key={value} value={value}>{memoryLabel(value)}</option>)}
         </select>
-      </label>
+      </OutlinedField>
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={dueOnly} onChange={event => { setDueOnly(event.target.checked); setLimit(pageSize); }}/>
         {t("study.historyDueOnly")}

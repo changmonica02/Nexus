@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import {useState} from 'react';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
 import {RelationSelectionDialog,RelationTargetPicker} from './RelationTargetPicker';
@@ -14,8 +15,8 @@ export default function WordSegmentsEditor({entryId,segments,relations,senses=[]
     <output aria-label={t('segments.spelling')} className="block break-all text-xl">{wordSpelling(segments)}</output>
     {segments.map((segment,index)=>{const relation=relations.find(r=>r.id===segment.relation_id);return <div key={segment.id} data-segment-row className="min-w-0">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2">
-        <input className={control} placeholder={t('segments.text')} enterKeyHint="done" aria-label={t('segments.text')+' '+(index+1)} value={segment.text} onChange={e=>update(segment.id,{text:e.target.value})}/>
-        <input className={control} placeholder={t('segments.hint')} enterKeyHint="done" aria-label={t('segments.hint')+' '+(index+1)} value={segment.hint} onChange={e=>update(segment.id,{hint:e.target.value})}/>
+        <OutlinedField label={t('segments.text')+' '+(index+1)}><input className={control} placeholder={t('segments.text')} enterKeyHint="done" aria-label={t('segments.text')+' '+(index+1)} value={segment.text} onChange={e=>update(segment.id,{text:e.target.value})}/></OutlinedField>
+        <OutlinedField label={t('segments.hint')+' '+(index+1)}><input className={control} placeholder={t('segments.hint')} enterKeyHint="done" aria-label={t('segments.hint')+' '+(index+1)} value={segment.hint} onChange={e=>update(segment.id,{hint:e.target.value})}/></OutlinedField>
         <button type="button" className="min-h-11 rounded text-xl disabled:opacity-30" aria-label={t('segments.remove')+' '+(index+1)} disabled={segments.length===1} onClick={()=>onChange(segments.filter(s=>s.id!==segment.id),relations)}>×</button>
       </div>
       {relation?<RelationTargetPicker compact entryId={String(relation.target_entry_id)} senseId={String(relation.target_sense_id)} excludeEntryId={entryId} onUnlink={()=>update(segment.id,{relation_id:null})} onChange={(entry,sense)=>onChange(segments,relations.map(r=>r.id===relation.id?{...r,target_entry_id:entry,target_sense_id:sense}:r))}/>:<details className="min-w-0 text-sm"><summary className="cursor-pointer py-1 text-xs underline">{t('segments.link')}</summary><button type="button" className="min-h-11 px-2 underline" onClick={()=>setLinking(segment.id)}>{t('segments.link')}</button></details>}
@@ -28,10 +29,10 @@ export default function WordSegmentsEditor({entryId,segments,relations,senses=[]
       {otherRelations.map(relation=><div key={String(relation.id)} className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <RelationTargetPicker compact entryId={String(relation.target_entry_id)} senseId={String(relation.target_sense_id)} excludeEntryId={entryId} onChange={(entry,sense)=>onChange(segments,relations.map(r=>r.id===relation.id?{...r,target_entry_id:entry,target_sense_id:sense}:r))}/>
-          <label className="block text-xs">適用義項<select className={control} value={String(relation.sense_id??'')} onChange={e=>onChange(segments,relations.map(r=>r.id===relation.id?{...r,sense_id:e.target.value||null}:r))}>
+          <OutlinedField className="block text-xs" label={"適用義項"}><select className={control} value={String(relation.sense_id??'')} onChange={e=>onChange(segments,relations.map(r=>r.id===relation.id?{...r,sense_id:e.target.value||null}:r))}>
             <option value="">詞條共用</option>
             {senses.map((sense,index)=><option key={String(sense.id)} value={String(sense.id)}>{index+1} · {String(sense.gloss_zh_tw??'')}</option>)}
-          </select></label>
+          </select></OutlinedField>
         </div>
         <button type="button" className="min-h-11 shrink-0 rounded border px-2 text-sm" onClick={()=>onChange(segments,relations.filter(r=>r.id!==relation.id))} aria-label="刪除未指定構詞關聯">刪除</button>
       </div>)}

@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../../components/OutlinedField";
 import {useState} from 'react';
 import ModalDialog from '../../../components/ModalDialog';
 import {useLanguage} from '../../../lib/LanguageContext';
@@ -22,7 +23,7 @@ export default function ClearStudyHistoryDialog({repository,deckId,title,owner,o
     <h2 id="clear-study-title" className="mb-3 text-lg font-semibold">{t('study.clearLearning')}</h2>
     <p className="mb-3 text-sm">{t('study.clearWarning')}</p>
     <p className="mb-3 text-sm">{t('study.clearScope')}</p>
-    <label className="block text-sm">{t('study.clearName',{name:title})}<input autoFocus value={name} disabled={busy} onChange={e=>setName(e.target.value)} className="mt-2 min-h-11 w-full rounded border bg-transparent px-3"/></label>
+    <OutlinedField className="block text-sm" label={<>{t('study.clearName',{name:title})}</>}><input autoFocus value={name} disabled={busy} onChange={e=>setName(e.target.value)} className="mt-2 min-h-11 w-full rounded border bg-transparent px-3"/></OutlinedField>
     {error&&<p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
     <div className="mt-4 flex flex-wrap justify-end gap-2"><button disabled={busy} onClick={onClose} className="min-h-11 rounded border px-3">{t('common.cancel')}</button><button disabled={busy||name!==title} onClick={()=>void clear()} className="min-h-11 rounded border border-red-500 px-3 text-red-600 disabled:opacity-40">{t(busy?'study.clearing':'study.clearConfirm')}</button></div>
   </ModalDialog>;

@@ -20,7 +20,7 @@ import { scheduleLabel } from "../SchedulePanel";
 import { habitPeriodLabel, habitQuantity, habitStats } from "../habits";
 import type { Habit, ScheduleEvent } from "../syncRecords";
 import type { Page } from "../../../lib/types";
-import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
+import { discardWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { emptyLife } from "../lists";
 import { cardRegistry, dateMatches, lifeModules, periods, selectTasks, type LifeDashboardConfig, type LifeModule } from "./model";
 import { control, surface } from "./styles";
@@ -31,8 +31,9 @@ const iconByModule = { finance: Wallet, health: HeartPulse, calendar: CalendarDa
 const cardWidths = { small: "", medium: "@3xl/life:col-span-2", large: "col-span-full" };
 const itemLimits = { small: 2, medium: 5, large: 10 };
 
-export default function LifeOverview({ dashboard, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openRecurring, openTask, toggleTask }: {
+export default function LifeOverview({ dashboard, owner, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openRecurring, openTask, toggleTask }: {
   dashboard: ReturnType<typeof useLifeDashboard>;
+  owner: string | null;
   todos: Page[];
   anchor: Date;
   today: Date;
@@ -65,11 +66,11 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
   const [saveError, setSaveError] = useState("");
   const [life, setLife] = useState(emptyLife);
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "error">("loading");
-  useUnsavedDraft(editing, saving);
+  const draftKey = baseline ? workspaceKey(owner, "life.dashboard", baseline) : undefined;
 
   const board = config.boards.find(board => board.id === selectedId) ?? config.boards.find(board => board.id === config.defaultId) ?? config.boards[0];
   const financeSections = financeRows(finances,"preferences")[0]?.payload.hiddenSections ?? [];
-  const shown = board.cards.filter(card => card.type !== "timer" && (card.type !== "health" || healthShared) && (!isFinanceCard(card.type) || !financeSections.some(section=>section===financeCardSection[card.type as keyof typeof financeCardSection])) && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
+  const shown = board.cards.filter(card => card.type !== "timer" && (card.type !== "health" || healthShared) && !isFinanceCard(card.type) && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
     && (!["lists", "schedule", "milestones", "habits"].includes(card.type) || repository) && (card.type !== "calendar" || !config.hiddenModules.includes("tasks") || events.length > 0 || milestones.length > 0));
   const needsLists = !!repository && (editing || shown.some(card => card.type === "lists"));
 
@@ -123,13 +124,13 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
         }}>{local ? "採用本機設定" : "採用雲端設定"}</button>)}</div>
     </div>}
     {editing && <Suspense fallback={<p role="status">正在載入編輯器…</p>}>
-      <DashboardEditor config={baseline} activeId={board.id} lists={lists} hasLists={!!repository} busy={saving}
+      <DashboardEditor draftKey={draftKey} config={baseline} activeId={board.id} lists={lists} hasLists={!!repository} busy={saving}
         financeSections={financeSections}
         eventSources={{
           schedule: [...new Set(events.map(event => event.category).filter(Boolean))].sort().map(title => ({ id: title, title })),
           milestones, habits,
         }}
-        onCancel={() => { setBaseline(undefined); setSaveError(""); heading.current?.scrollIntoView({ block: "start" }); }}
+        onCancel={() => { discardWorkspaceDraft(draftKey); setBaseline(undefined); setSaveError(""); heading.current?.scrollIntoView({ block: "start" }); }}
         onSave={async (next, activeId) => {
           if (saveInProgress.current) return;
           saveInProgress.current = true;
@@ -137,6 +138,7 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
           setSaveError("");
           try {
             if (baseline) await dashboard.save(next, baseline);
+            discardWorkspaceDraft(draftKey);
             onSelectBoard(activeId);
             setBaseline(undefined);
             heading.current?.scrollIntoView({ block: "start" });
@@ -154,19 +156,13 @@ export default function LifeOverview({ dashboard, todos, anchor, today, events, 
         <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2">
           {!config.hiddenModules.includes("tasks") && <span>待完成 <strong className="text-xl">{todos.filter(todo => !todo.completed && dateMatches(todo.due_date, "day", anchor)).length}</strong></span>}
           {!config.hiddenModules.includes("calendar") && <span>當日事項 <strong className="text-xl">{(config.hiddenModules.includes("tasks") ? 0 : todos.filter(todo => dateMatches(todo.due_date, "day", anchor)).length) + [...events, ...milestones].filter(event => schedulePeriodMatches(event, "day", anchor)).length}</strong></span>}
-          <AddMenu items={[
-            ...(!config.hiddenModules.includes("tasks")?[{label:"新增任務",action:()=>openModule("tasks",true)}]:[]),
-            ...(repository&&!config.hiddenModules.includes("schedule")?[{label:"新增行程",action:()=>openModule("schedule",true)}]:[]),
-            ...(repository&&!config.hiddenModules.includes("milestones")?[{label:"新增重要日期",action:()=>openModule("milestones",true)}]:[]),
-            ...(repository&&!config.hiddenModules.includes("lists")?[{label:"新增清單",action:()=>openModule("lists",true)}]:[]),
-          ]}/>
-          {repository&&!config.hiddenModules.includes("finance")&&<button type="button" className="min-h-11 rounded-lg border border-white/50 px-3" onClick={()=>openModule("finance",true)}>記帳</button>}
-          {repository&&!config.hiddenModules.includes("health")&&<button type="button" className="min-h-11 rounded-lg border border-white/50 px-3" onClick={()=>openModule("health",true)}>記錄飲水</button>}
+          {repository&&!config.hiddenModules.includes("finance")&&<span>待處理款項 <strong className="text-xl">{financeRows(finances,"subscription").filter(row=>row.payload.state==="active"&&!row.payload.deleted&&row.payload.next<=localDateInput(anchor)).length}</strong></span>}
         </div>
       </section>}
       {config.hiddenModules.includes("tasks") && config.hiddenModules.includes("schedule") && repository && !config.hiddenModules.includes("lists") &&
         <button type="button" className={control} onClick={() => openModule("lists", true)}>＋ 新增清單</button>}
       {!shown.length && <p className={surface}>這組儀表板沒有顯示中的卡片。選擇「自訂」即可新增卡片或重新啟用模組。</p>}
+      <h2 className="text-lg font-semibold">今日行程與事項</h2>
       <div className="grid auto-rows-min grid-cols-1 gap-4 @lg/life:grid-cols-2 @3xl/life:grid-cols-4">
         {shown.map(card => {
           const source = cardRegistry[card.type].module;

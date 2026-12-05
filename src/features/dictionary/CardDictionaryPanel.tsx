@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import {lazy,Suspense,useCallback,useEffect,useId,useRef,useState} from 'react';
 import ModalDialog from '../../components/ModalDialog';
 import {useLanguage} from '../../lib/LanguageContext';
@@ -139,7 +140,7 @@ function ReadingSheet({initialHref,rate,onClose,returnFocusRef,editorBackRef}:{i
           </div>
           {detail&&access?.allowed&&<button type="button" aria-label={t('studyDictionary.edit')} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border" onClick={()=>setEditing({id:detail.entry.id,owner:access.owner})}><Pencil size={18}/></button>}
         </div>
-        {list&&<select aria-label={t('studyDictionary.kind')} value={kind} className="min-h-11 max-w-full rounded-lg border bg-[var(--color-sidebar-bg)] px-2" onChange={event=>search(input,event.target.value)}>{['all','word','prefix','root','suffix'].map(value=><option key={value} value={value}>{t('studyDictionary.'+value)}</option>)}</select>}
+        {list&&<OutlinedField label={t('studyDictionary.kind')}><select aria-label={t('studyDictionary.kind')} value={kind} className="min-h-11 max-w-full rounded-lg border bg-[var(--color-sidebar-bg)] px-2" onChange={event=>search(input,event.target.value)}>{['all','word','prefix','root','suffix'].map(value=><option key={value} value={value}>{t('studyDictionary.'+value)}</option>)}</select></OutlinedField>}
         {!current&&<p role="status">{t('common.loading')}</p>}
         {current?.error&&<div role="alert"><p>{current.error}</p><button type="button" className="min-h-11 underline" onClick={retry}>{t('studyDictionary.retry')}</button></div>}
         {current?.reading&&entryId&&!detail&&<div role="status"><p>{t('studyDictionary.missing')}</p><button type="button" className="min-h-11 underline" onClick={retry}>{t('studyDictionary.retry')}</button></div>}

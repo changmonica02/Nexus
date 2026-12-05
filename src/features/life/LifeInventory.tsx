@@ -1,4 +1,5 @@
 "use client";
+import { OutlinedField } from "../../components/OutlinedField";
 import { confirmDialog } from "../../lib/confirmDialog";
 
 import { StockQuickActions } from "./StockQuickActions";
@@ -77,15 +78,15 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
   {error&&<p role="alert" className="text-red-500">{error}</p>}
   <button className={control} onClick={()=>{receipt.current=crypto.randomUUID();setReceiving(true);}}>新增庫存</button>
   {receiving&&<form onSubmit={receive} className="grid gap-2 sm:grid-cols-2">
-   <label className="grid">容器數<input name="count" className={control} type="number" min="1" max="100" defaultValue="1" required/></label>
-   <label className="grid">每個容器容量<input name="capacity" className={control} type="number" min="0.000001" step="0.000001" defaultValue="1" required/></label>
-   <label className="grid">計量單位<input name="unit" className={control} list="stock-unit" defaultValue="件" maxLength={20} required/></label>
+   <OutlinedField className="grid" label={"容器數"}><input name="count" className={control} type="number" min="1" max="100" defaultValue="1" required/></OutlinedField>
+   <OutlinedField className="grid" label={"每個容器容量"}><input name="capacity" className={control} type="number" min="0.000001" step="0.000001" defaultValue="1" required/></OutlinedField>
+   <OutlinedField className="grid" label={"計量單位"}><input name="unit" className={control} list="stock-unit" defaultValue="件" maxLength={20} required/></OutlinedField>
    <datalist id="stock-unit">{stockUnits.map(unit=><option key={unit} value={unit}/>)}</datalist>
-   <label className="grid">購入日<input name="date" className={control} type="date" defaultValue={today()} required/></label>
-   <label className="grid">保存期限<input name="expiry" className={control} type="date"/></label>
+   <OutlinedField className="grid" label={"購入日"}><input name="date" className={control} type="date" defaultValue={today()} required/></OutlinedField>
+   <OutlinedField className="grid" label={"保存期限"}><input name="expiry" className={control} type="date"/></OutlinedField>
    <label className="grid">位置<PositionSelect positions={positions}/></label>
-   <label className="grid">單件購入價格<input name="price" className={control} type="number" min="0" step="0.0001"/></label>
-   <label className="grid">幣別<input name="currency" className={control} defaultValue="TWD" maxLength={3}/></label>
+   <OutlinedField className="grid" label={"單件購入價格"}><input name="price" className={control} type="number" min="0" step="0.0001"/></OutlinedField>
+   <OutlinedField className="grid" label={"幣別"}><input name="currency" className={control} defaultValue="TWD" maxLength={3}/></OutlinedField>
    <div className="flex flex-wrap gap-2"><button className={control} disabled={busy}>確認入庫</button><button className={control} type="button" onClick={()=>setReceiving(false)}>取消</button></div>
   </form>}
   <section className="space-y-2">
@@ -105,10 +106,10 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
     </div>
     {current?.id===row.id&&<form key={row.id} onSubmit={change} className="flex flex-wrap items-center gap-1">
      {mode==="move"?<PositionSelect positions={positions} value={row.position_id??""}/>:<>
-      <select aria-label="記錄方式" className={control} value={mode} onChange={event=>setMode(event.target.value as typeof mode)}>
+      <OutlinedField label="記錄方式"><select aria-label="記錄方式" className={control} value={mode} onChange={event=>setMode(event.target.value as typeof mode)}>
        <option value="use">實際使用（{row.unit}）</option><option value="adjust">盤點剩餘（{row.unit}）</option><option value="estimate">估算剩餘（%）</option>
-      </select>
-      <input key={mode} aria-label="用量" name="amount" className={control+" w-28"} type="number" min={mode==="use"?"0.000001":"0"} max={mode==="use"?row.remaining:mode==="estimate"?100:row.capacity} step="0.000001" required/>
+      </select></OutlinedField>
+      <OutlinedField key={mode} label="用量"><input aria-label="用量" name="amount" className={control+" w-28"} type="number" min={mode==="use"?"0.000001":"0"} max={mode==="use"?row.remaining:mode==="estimate"?100:row.capacity} step="0.000001" required/></OutlinedField>
      </>}
      <button className={control} disabled={busy}>儲存異動</button><button className={control} type="button" onClick={()=>setSelected("")}>取消</button>
     </form>}
@@ -133,9 +134,9 @@ export function LifeInventory({item,stock,repo,onChange,onClose,onEdit,onPrefere
 }
 
 function PositionSelect({positions,value="",exclude}:{positions:StockPosition[];value?:string;exclude?:string}){
- return <select name="position" aria-label="存放位置" className={control} defaultValue={value}><option value="">未指定</option>
+ return <OutlinedField label="存放位置"><select name="position" aria-label="存放位置" className={control} defaultValue={value}><option value="">未指定</option>
   {positions.filter(row=>row.id!==exclude).map(row=><option key={row.id} value={row.id}>{stockPath(positions,row.id)}</option>)}
- </select>;
+ </select></OutlinedField>;
 }
 
 export function StockPositions({stock,owner,repo,onChange,onClose}:{
@@ -157,14 +158,14 @@ export function StockPositions({stock,owner,repo,onChange,onClose}:{
  return <ModalDialog dismissOnBackdrop onDismiss={onClose} aria-label="共用存放位置" className="m-auto max-h-[85dvh] w-[min(95vw,40rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
   <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">共用存放位置</h2><button className={control} onClick={onClose}>關閉</button></header>
   <div className="space-y-3">
-   <div className="flex flex-wrap gap-2"><input aria-label="搜尋位置" className={control} value={search} onChange={event=>setSearch(event.target.value)}/>
+   <div className="flex flex-wrap gap-2"><OutlinedField label="搜尋位置"><input aria-label="搜尋位置" className={control} value={search} onChange={event=>setSearch(event.target.value)}/></OutlinedField>
     <button className={control} onClick={()=>setDraft({...lifeBase(owner,""),parent_id:null})}>新增位置</button></div>
    {error&&<p role="alert">{error}</p>}
    {draft&&<form className="flex flex-wrap gap-2" key={draft.id} onSubmit={event=>{
     event.preventDefault();const data=new FormData(event.currentTarget);
     void save({...draft,title:String(data.get("title")??"").trim(),parent_id:String(data.get("position")??"")||null});
    }}>
-    <input aria-label="位置名稱" name="title" className={control} defaultValue={draft.title} maxLength={120} required/>
+    <OutlinedField label="位置名稱"><input aria-label="位置名稱" name="title" className={control} defaultValue={draft.title} maxLength={120} required/></OutlinedField>
     <label className="flex items-center gap-1">上層<PositionSelect positions={positions} value={draft.parent_id??""} exclude={draft.id}/></label>
     <button className={control}>儲存</button>
    </form>}

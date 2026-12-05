@@ -290,7 +290,7 @@ test(
             const before=await page.evaluate(()=>({writes:window.saveAttempts.length,reads:window.navMetrics.reads.length,flush:window.navMetrics.flush.length,renders:window.navMetrics.renders.length}));
             const note=await visit('Sample note',()=>page.locator('.ProseMirror').first().waitFor());
             const study=await visit('Sample study_set',()=>page.getByRole('table',{name:'單字列表',exact:true}).waitFor());
-            const web=await visit('Sample web',()=>page.waitForFunction(()=>[...document.querySelectorAll('input')].some(n=>n.value==='Sample web')));
+            const web=await visit('Sample web',()=>page.locator('[data-title-switch]').filter({hasText:'Sample web'}).waitFor());
             const stats=await page.evaluate(b=>({writes:window.saveAttempts.length-b.writes,reads:window.navMetrics.reads.slice(b.reads),flush:window.navMetrics.flush.slice(b.flush),renders:window.navMetrics.renders.slice(b.renders)}),before);
             if(i>1)samples.push({note,study,web,...stats});
           }
@@ -653,8 +653,10 @@ test(
           .getByRole("heading", { name: "網頁", exact: true })
           .waitFor();
         await page.getByRole("button", { name: /^Sample web/ }).click();
-        const title = page.locator("input").filter({ visible: true }).first();
+        await page.getByRole("button", { name: "重新命名", exact: true }).click();
+        const title = page.getByRole("textbox", { name: "未命名網頁", exact: true });
         await title.fill("Saved web");
+        await title.press("Enter");
         await opener.click();
         const features = drawer.getByRole("button", {
           name: "功能總覽",
