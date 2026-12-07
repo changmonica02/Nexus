@@ -75,4 +75,4 @@ node tests/tools/run-full-extras.mjs --group dictionary --mode browser
 3. 修改 CI 工作分配時，檢查 `run-full-extras.mjs --audit`，避免重複執行或漏跑必要測試。
 4. 以最新提交的 GitHub Actions 實際結果判定是否通過；本機或舊提交的成功不代表最新 PR 已驗證。
 
-產品行為以 `docs/SPEC.md` 為準，技術架構以 `docs/ARCHITECTURE.md` 為準。
+產品行為以 [ORDO-DOCS 的 NEXUS 正式規格](https://github.com/changmonica02/ORDO-DOCS/tree/main/NEXUS) 為準；實際技術契約由原始碼、正式 Migration 與測試維護。Life 升級測試使用 `tests/fixtures/life-upgrade/` 的驗證 SQL，原始遷移仍位於 `supabase/migrations/`。

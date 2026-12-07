@@ -23,11 +23,11 @@ test('fresh main Life baseline upgrades through all nine original migrations, pr
   const tables=(await db.query("select tablename from pg_tables where schemaname='public' and (tablename like 'life_%' or tablename in ('pages','workspace_operation_receipts','workspace_tombstones')) order by tablename")).rows.map(r=>r.tablename);
   const snapshot={};
   for(const t of tables){const cols=(await db.query('select column_name from information_schema.columns where table_schema=\'public\' and table_name=$1 order by ordinal_position',[t])).rows.map(r=>'"'+r.column_name+'"').join(',');snapshot[t]={cols,rows:(await db.query(`select ${cols} from public.${t} order by 1,2`)).rows};}
-  await db.exec(fs.readFileSync("docs/life-release/sql/00-preflight.sql","utf8"));
-  await db.exec(fs.readFileSync("docs/life-release/sql/02-data-conflicts.sql","utf8"));
+  await db.exec(fs.readFileSync("tests/fixtures/life-upgrade/00-preflight.sql","utf8"));
+  await db.exec(fs.readFileSync("tests/fixtures/life-upgrade/02-data-conflicts.sql","utf8"));
   assert.equal(pending.length,9);
-  for(const [i,f] of pending.entries()){await db.exec(fs.readFileSync(dir+f,'utf8'));await db.exec(fs.readFileSync(`docs/life-release/sql/${String(i+3).padStart(2,'0')}-after-${f.slice(0,14)}.sql`,'utf8'));await db.exec(fs.readFileSync('docs/life-release/sql/02-data-conflicts.sql','utf8'));for(const t of tables)assert.deepEqual((await db.query(`select ${snapshot[t].cols} from public.${t} order by 1,2`)).rows,snapshot[t].rows,f+': '+t);}
-  await db.exec(fs.readFileSync("docs/life-release/sql/12-final-integrity.sql","utf8"));
+  for(const [i,f] of pending.entries()){await db.exec(fs.readFileSync(dir+f,'utf8'));await db.exec(fs.readFileSync(`tests/fixtures/life-upgrade/${String(i+3).padStart(2,'0')}-after-${f.slice(0,14)}.sql`,'utf8'));await db.exec(fs.readFileSync('tests/fixtures/life-upgrade/02-data-conflicts.sql','utf8'));for(const t of tables)assert.deepEqual((await db.query(`select ${snapshot[t].cols} from public.${t} order by 1,2`)).rows,snapshot[t].rows,f+': '+t);}
+  await db.exec(fs.readFileSync("tests/fixtures/life-upgrade/12-final-integrity.sql","utf8"));
   // Same main-era payloads remain writable after upgrade, without new keys.
   await op('pages',{id:'legacy-task',title:'舊版更新',kind:'todo',device_id:'old',content_json:{},content_text:'原文',task_repeat:'daily',task_repeat_day:1},1);
   await op('life_items',{id:'legacy-item',title:'舊版物品更新',list_id:'legacy-list',category_id:null,values:{},attachment_ids:[],schema_version:1,sort_order:0},1);
