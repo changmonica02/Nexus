@@ -1,9 +1,0 @@
-✔ fresh main Life baseline upgrades through all nine original migrations, preserves rows and old RPC writes (3804.834966ms)
-ℹ tests 1
-ℹ suites 0
-ℹ pass 1
-ℹ fail 0
-ℹ cancelled 0
-ℹ skipped 0
-ℹ todo 0
-ℹ duration_ms 3991.757491
