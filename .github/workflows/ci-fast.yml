@@ -3,6 +3,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, converted_to_draft]
     branches: [main]
+  push:
+    branches: [develop]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   fast:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == true
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == true
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -34,13 +36,20 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             git diff --name-only -z HEAD~1 HEAD > .fast-changed
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            if git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+              git diff --name-only -z "$BEFORE_SHA" HEAD > .fast-changed
+            else
+              git diff --name-only -z "$(git merge-base origin/main HEAD)" HEAD > .fast-changed
+            fi
           else
             git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" > .fast-changed
           fi
-          test -s .fast-changed
+          if [ ! -s .fast-changed ]; then printf '%s\0' package.json > .fast-changed; fi
       - name: Resolve required tests
         run: node tests/tools/select-fast-tests.mjs --changed-file .fast-changed
       - name: Typecheck application
