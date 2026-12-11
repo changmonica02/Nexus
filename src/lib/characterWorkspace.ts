@@ -44,6 +44,7 @@ export function snapshotCharacterTemplate(
         label: item.label,
         color: "",
       }));
+    if (s.type === "tendency" && s.tendencyColumns === 2) next.tendencyColumns = 2;
     if (s.tendency)
       next.tendency = s.tendency.map((item) => ({
         left: item.left,

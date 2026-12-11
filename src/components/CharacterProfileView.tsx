@@ -499,10 +499,21 @@ function CharacterContentEditor({
         {/* 5. 偏向組件 (Tendency - 可滑動豎直線滑桿，中央磁吸，無單側填色) */}
         {sec.type === "tendency" && (
           <div className="space-y-4">
+            {viewMode === "edit" && (
+            <div className="flex items-center gap-2 text-xs" role="group" aria-label="偏向欄數">
+              <span>欄數</span>
+              {([1, 2] as const).map((count) => (
+                <button key={count} type="button" aria-pressed={(sec.tendencyColumns ?? 1) === count}
+                  className={`rounded border px-3 py-1 ${(sec.tendencyColumns ?? 1) === count ? "border-current font-semibold" : "opacity-60"}`}
+                  onClick={() => updateSection(sec.id, { tendencyColumns: count })}>{count}</button>
+              ))}
+            </div>
+            )}
+            <div className={sec.tendencyColumns === 2 ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-4"}>
             {(sec.tendency || []).map((item, index) => {
               const list = sec.tendency || [];
               return (
-                <div key={index} className="p-3 rounded-xl border text-xs space-y-2" style={{ borderColor: "var(--color-border)" }}>
+                <div key={index} className="min-w-0 p-3 rounded-xl border text-xs space-y-2" style={{ borderColor: "var(--color-border)" }}>
                   <div className="flex items-center justify-between gap-3">
                     <input
                       value={item.left}
@@ -515,8 +526,8 @@ function CharacterContentEditor({
                       className="font-medium text-left bg-transparent outline-none border-b border-dashed border-zinc-400 flex-1 min-w-0"
                       placeholder="左端特性"
                     />
-                    <span className="text-[10px] font-mono opacity-60 shrink-0">
-                      {item.value === 50 ? "中立 (50%)" : item.value < 50 ? `偏向左 (${item.value}%)` : `偏向右 (${item.value}%)`}
+                    <span className="text-[10px] font-mono opacity-60 shrink-0" title={item.value === 50 ? "中立" : item.value < 50 ? "偏向左" : "偏向右"}>
+                      {sec.tendencyColumns === 2 ? `${item.value}%` : item.value === 50 ? "中立 (50%)" : item.value < 50 ? `偏向左 (${item.value}%)` : `偏向右 (${item.value}%)`}
                     </span>
                     <input
                       value={item.right}
@@ -556,6 +567,7 @@ function CharacterContentEditor({
                 </div>
               );
             })}
+            </div>
             {viewMode === "edit" && (
               <button
                 onClick={() =>

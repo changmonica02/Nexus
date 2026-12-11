@@ -273,6 +273,7 @@ export interface CharacterSection {
   ratings?: CharacterRatingItem[];
   relations?: CharacterRelationItem[];
   palette?: CharacterPaletteItem[];
+  tendencyColumns?: 1 | 2;
   tendency?: { left: string; right: string; value: number }[];
   statistics?: CharacterStatisticItem[];
   gallery?: string[];

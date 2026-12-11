@@ -168,6 +168,11 @@ export function mergeCharacterTemplate(
     old: CharacterSection | undefined,
     upstream: CharacterSection,
   ) => {
+    if (node.type === "tendency" && old && (node.tendencyColumns ?? 1) === (old.tendencyColumns ?? 1)) {
+      node.tendencyColumns = upstream.tendencyColumns;
+    } else if (node.type === "tendency" && (node.tendencyColumns ?? 1) !== (upstream.tendencyColumns ?? 1)) {
+      summary.preservedOverrides++;
+    }
     for (const key of ["title", "size"] as const) {
       if (old && equal(node[key], old[key])) {
         if (!equal(node[key], upstream[key])) {

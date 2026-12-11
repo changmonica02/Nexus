@@ -99,7 +99,15 @@ export default function CharacterTemplateStructureEditor({
         </div>
       )}
       {value.tendency && (
-        <div>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs" role="group" aria-label="偏向欄數">
+              <span>欄數</span>
+              {([1, 2] as const).map((count) => (
+                <button key={count} type="button" aria-pressed={(value.tendencyColumns ?? 1) === count}
+                  className={`rounded border px-3 py-1 ${(value.tendencyColumns ?? 1) === count ? "border-current font-semibold" : "opacity-60"}`}
+                  onClick={() => onChange({ ...value, tendencyColumns: count })}>{count}</button>
+              ))}
+            </div>
           {value.tendency.map((item, i) => (
             <div className="flex flex-wrap gap-2" key={i}>
               {(["left", "right"] as const).map((key) => (
