@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   fast:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == true
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == true && !(github.event.action == 'synchronize' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -51,7 +51,10 @@ jobs:
           fi
           if [ ! -s .fast-changed ]; then printf '%s\0' package.json > .fast-changed; fi
       - name: Resolve required tests
-        run: node tests/tools/select-fast-tests.mjs --changed-file .fast-changed
+        id: plan
+        run: |
+          node tests/tools/select-fast-tests.mjs --changed-file .fast-changed
+          node -e 'const p=require("./.fast-plan.json");console.log("browser="+Boolean(p.browser.length));console.log("production="+p.browser.some(f=>f.includes(".production.browser.")))' >> "$GITHUB_OUTPUT"
       - name: Typecheck application
         run: npx tsc --noEmit
       - name: Lint application
@@ -75,11 +78,13 @@ jobs:
           }
           NODE
       - name: Restore Playwright browser cache
+        if: steps.plan.outputs.browser == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Install browser only for selected checks
+        if: steps.plan.outputs.browser == 'true'
         timeout-minutes: 8
         run: |
           if node -e "process.exit(require('./.fast-plan.json').browser.length ? 0 : 1)"; then
@@ -88,6 +93,7 @@ jobs:
             node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
           fi
       - name: Build and start isolated production fixture when selected
+        if: steps.plan.outputs.production == 'true'
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://pwa-fixture.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-pwa-public-key
@@ -104,6 +110,7 @@ jobs:
             exit 1
           fi
       - name: Run affected browser tests
+        if: steps.plan.outputs.browser == 'true'
         run: |
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
@@ -116,7 +123,7 @@ jobs:
           }
           NODE
       - name: Stop isolated production fixture
-        if: always()
+        if: always() && steps.plan.outputs.production == 'true'
         run: |
           if test -f /tmp/nexus-fast-pwa.pid; then
             cat /tmp/nexus-fast-pwa.log

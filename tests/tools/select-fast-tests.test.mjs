@@ -52,3 +52,13 @@ test('Life calendar, migration, batch and task tests stay in Life and execute wh
   assert.equal(plan.node.filter(p=>p===file).length,1,file);
  }
 });
+
+test('known CI routing files rely on unconditional tooling checks, not product smoke groups',()=>{
+ const plan=selectFastTests(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs']);
+ assert.deepEqual(plan.groups,[]);assert.equal(plan.expanded,false);assert.deepEqual(plan.browser,[]);
+});
+test('deployment settings select workspace checks and mixed changes keep safety expansion',()=>{
+ assert.deepEqual(selectFastTests(['vercel.json']).groups,['workspace']);
+ const plan=selectFastTests(['.github/workflows/ci-fast.yml','supabase/migrations/new.sql']);
+ assert.equal(plan.expanded,true);assert.equal(plan.groups.length,8);
+});

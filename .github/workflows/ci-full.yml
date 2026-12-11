@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   inventory:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +25,7 @@ jobs:
       - run: node tests/tools/run-full-extras.mjs --audit
 
   note:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -80,7 +80,7 @@ jobs:
 
 
   dictionary-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -151,7 +151,7 @@ jobs:
         run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/DictionaryArticle.tsx src/features/dictionary/WordSegmentsEditor.tsx src/features/dictionary/RelationTargetPicker.tsx src/features/dictionary/reader.ts src/features/dictionary/studyComposition.ts src/components/DataSourcesAndCopyright.tsx src/features/dictionary/DictionaryAI.tsx src/features/dictionary/aiDictionary.ts
 
   study-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -201,7 +201,7 @@ jobs:
         run: npx eslint src/features/study/StudyRepository.ts src/features/study/officialContent.ts src/features/study/useOfficialContent.ts src/features/study/components/StudySetView.tsx src/features/study/components/ScheduledStudySession.tsx src/features/study/components/StudyCompositionSummary.tsx
 
   production-fixture-build:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -230,7 +230,7 @@ jobs:
           retention-days: 1
 
   shared-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -249,7 +249,7 @@ jobs:
           npm run lint
 
   world-map-core:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -266,7 +266,7 @@ jobs:
       - run: npx eslint src/features/worldMap/globalMap*.ts src/components/GlobalMapCanvas.tsx src/components/GlobalMapParameters.tsx
 
   study-b:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -310,7 +310,7 @@ jobs:
           STUDY_BROWSER=webkit node tests/study/studyVisibility.browser.test.cjs
 
   dictionary-c:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -355,7 +355,7 @@ jobs:
       - run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/adminNavigation.ts src/features/dictionary/adminQueries.ts src/features/dictionary/deleteEntry.ts src/features/dictionary/morphemeContract.ts src/features/dictionary/readerNavigation.ts src/lib/i18n.ts
 
   additional-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     needs: [inventory, production-fixture-build]
     runs-on: ubuntu-24.04
     timeout-minutes: 90

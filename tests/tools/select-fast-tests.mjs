@@ -24,6 +24,9 @@ export function selectFastTests(paths){
   if(typeof raw!=='string'||!raw||raw.includes('\0'))throw Error('Invalid path');
   const p=raw.replaceAll('\\','/'),add=(...g)=>g.forEach(x=>affected.add(x));
   if(p.startsWith('docs/')||/^(?:README|HISTORY|SPEC|HANDOFF|ARCHITECTURE)\.md$/.test(p))continue;
+  // These exact CI files have their routing/inventory checks run unconditionally.
+  if(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs'].includes(p)){reasons.push('CI routing checks: '+p);continue;}
+  if(p==='vercel.json'){add('workspace');continue;}
   if(owners.has(p)){add(owners.get(p));selected.add(p);}
   else if(p.startsWith('tests/')){expanded=true;reasons.push(p);}
   else if(p.startsWith('experiments/spherical-grid/')||p.startsWith('src/features/worldMap/')||p.startsWith('integrations/azgaar/')||p.startsWith('vendor/azgaar/')||p.startsWith('public/world-map/'))add('world-map');
