@@ -1,3 +1,5 @@
+import { isSharedBilling } from "./sharedBalance";
+import { SharedPlanEditor } from "./SharedPlanDialogs";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
@@ -41,6 +43,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         account.id === item.payload.account && !account.payload.archived))?.payload.account ?? "" }),
       ...preset });
   const isRecurring = kind==="subscription";
+  const recurringRow = row?.kind === "subscription" ? row : undefined;
+  const canSwitch = !!recurringRow && !occurrence && ["shared","expense","subscription",undefined].includes(recurringRow.payload.scenario)
+    && (isSharedBilling(recurringRow.payload) || recurringRow.payload.participants?.length || (recurringRow.payload.type??"expense")==="expense");
   const formId = useId();
   const [scenario,setScenario] = useState(() => temporary?.scenario ?? (row?.kind==="subscription" ? row.payload.scenario ??
     (row.payload.participants?.length?"shared":row.payload.trial||row.payload.url?"subscription":row.payload.type??"expense")
@@ -143,6 +148,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           ? { ...draft, title: options?.find(item => item.id === draft.category)?.name ?? (draft.type === "transfer" ? "轉帳" : draft.type === "income" ? "收入" : "支出") }
           : draft;
         const payload = encodeDraft(kind, namedDraft, fields, { previousNext });
+        if (kind === "subscription" && payload.billingMode === "automatic" && !financeRows(records,"account").some(account=>
+          account.id===payload.account && !account.payload.archived && account.payload.currency===payload.currency)) {
+          throw Error("請為自動續費選擇有效的入帳帳戶");
+        }
         if (kind === "instrument") {
           const date = String(payload.priceDate);
           delete payload.priceDate;
@@ -158,7 +167,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           : financeRow(owner, kind, payload as never,
             newId);
         if (row?.kind === "subscription" && next.kind === "subscription") {
-          await repository.editRecurringFinance(row, next.payload, scope === "all" ? row.payload.next : occurrence ?? row.payload.next, scope);
+          if (scope === "all" && !next.payload.participants?.length && (isSharedBilling(row.payload) || row.payload.participants?.length)) {
+            await repository.saveSharedPlan(row,next.payload);
+          } else await repository.editRecurringFinance(row, next.payload, scope === "all" ? row.payload.next : occurrence ?? row.payload.next, scope);
         } else if(saveLinked)await saveLinked(next);
         else await repository.saveFinance(next);
       }
@@ -222,11 +233,15 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     }
     impact += "已有結算紀錄的期別保留原條件。";
   }
+  if(isRecurring&&scenario==="shared"&&!occurrence) return <SharedPlanEditor row={recurringRow} records={records} repository={repository} close={close} owner={owner} base={base} hide={hideAmounts}
+    onPersonal={canSwitch?()=>{
+      const shared=recurringRow?.payload.sharedBalance;
+      chooseScenario("subscription");
+      setDraft(current=>({...current,amount:shared?decimalText(BigInt(shared.total),currencyDigits(current.currency)):current.amount,
+        account:current.account||shared?.debitAccount||"",billingMode:shared?.mode??current.billingMode}));
+    }:undefined}/>;
   return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    className={"" + (isRecurring
-      ? "sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-[46rem] sm:rounded-s-2xl "
-      : "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,42rem)] sm:rounded-2xl ") +
-      "open:flex open:flex-col overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
+    size={isRecurring?"editor":"wide"}>
     <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
       <h2 className="text-xl font-semibold">{title}</h2>
     </header>
@@ -248,6 +263,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       {scenarios.map(([id,label,hint])=><button type="button" key={id} className={control+" min-h-16 text-left"} onClick={()=>chooseScenario(id)}>
         <strong>{label}</strong><span className="block">{hint}</span></button>)}
     </fieldset>}
+    {canSwitch&&scenario!=="shared"&&<label className="grid gap-1">負擔方式
+      <select aria-label="負擔方式" className={control} value="personal" onChange={()=>chooseScenario("shared")}><option value="personal">個人負擔</option><option value="shared">共同分攤</option></select>
+    </label>}
     {(!isRecurring || scenario) &&
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
         {row?.kind === "subscription" && occurrence && <OutlinedField label="套用範圍">

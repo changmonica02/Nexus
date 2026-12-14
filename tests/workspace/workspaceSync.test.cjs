@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const { openDB, deleteDB } = require('idb');
 const { WorkspacePersistence, WORKSPACE_STORES, withoutRetiredStudyItems } = require('../../src/infrastructure/sync/workspacePersistence.ts');
 const { pullWorkspace, flushWorkspace, readWorkspaceRows, remoteResult } = require('../../src/infrastructure/sync/workspaceSync.ts');
+const { financeSyncStatus } = require('../../src/features/life/finance/financeSyncStatus.ts');
 const { IndexedDBAdapter } = require('../../src/infrastructure/storage/IndexedDBAdapter.ts');
 const { SyncEngine } = require('../../src/infrastructure/sync/syncEngine.ts');
 
@@ -44,6 +45,7 @@ class Server {
         try {
           server.calls.push(`pull:${table}`);
           if (server.offline) return resolve({ data: null, error: { message: 'offline' } });
+          if (server.failTable === table) return resolve({data:null,error:{message:'table unavailable',code:'42501'}});
           const data = [...server.rows[table].values()].filter(row => filters.every(([k, v]) => row[k] === v)
             && (!state.cursor || String(row[state.cursor[0]]).localeCompare(state.cursor[1]) > 0)).sort((a, b) => a.id.localeCompare(b.id))
             .slice(0, Math.min(state.limit, server.limit));
@@ -108,11 +110,12 @@ async function create(d, s, value = page(), type = 'pages') {
 
 test('retired Page fields never leave new or old queued operations and never enter backups',async t=>{
  const d=await device(t),server=new Server();
- const old={...page(),study_items:[{front:'legacy',back:'ignored'}]};
+ const old={...page(),study_items:[{front:'legacy',back:'ignored'}],creative_type:'world',character_data:{old:true},novel_settings:{}};
  await d.local.mutate(owner,[{type:'pages',kind:'save',value:old}]);
  let [batch]=await d.local.pending(owner);
  assert.equal(Object.hasOwn(batch.operations[0].value,'default_mode'),false);
  assert.equal(Object.hasOwn(batch.operations[0].value,'study_items'),false);
+ for(const field of ['creative_type','character_data','novel_settings'])assert.equal(Object.hasOwn(batch.operations[0].value,field),false);
  // Simulate an outbox that was persisted before this release.
  const queued={...batch,operations:batch.operations.map(op=>({...op,value:{...op.value,default_mode:'note',study_items:[{front:'obsolete'}]}}))};
  await d.db.put('workspace_outbox',queued);
@@ -126,9 +129,43 @@ test('retired Page fields never leave new or old queued operations and never ent
  assert.equal((await d.local.pending(owner)).length,0);
  // The backup exporter uses the same sanitizer; verify its projection directly.
  // This fixture intentionally omits study_cards and cannot run a full backup.
- const backupPage=withoutRetiredStudyItems({...saved,default_mode:'note',study_items:[{front:'legacy'}]});
+ const backupPage=withoutRetiredStudyItems({...saved,default_mode:'note',study_items:[{front:'legacy'}],creative_type:'world',character_data:{old:true},novel_settings:{}});
+ for(const field of ['creative_type','character_data','novel_settings'])assert.equal(Object.hasOwn(backupPage,field),false);
  assert.equal(Object.hasOwn(backupPage,'default_mode'),false);
  assert.equal(Object.hasOwn(backupPage,'study_items'),false);
+});
+
+test('retired creative pages reject new saves and restores without altering existing records or outbox', async t => {
+ const d=await device(t);
+ for (const kind of ['creative','novel_chapter']) {
+   const retired={...page('retired-'+kind),kind};
+   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:retired}]),/Retired creative page/);
+   assert.equal(await d.db.get('pages',retired.id),undefined);
+   await d.db.put('pages',retired);
+   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:{...retired,kind:'note'}}]),/Retired creative page/);
+   await d.db.put('pages',{...retired,deleted_at:10});
+   await assert.rejects(d.adapter.restorePage(retired.id),/Retired creative page/);
+   assert.equal((await d.db.get('pages',retired.id)).deleted_at,10);
+ }
+ assert.equal((await d.local.pending(owner)).length,0);
+ await d.adapter.savePage(page('active-note'));
+ assert.equal((await d.local.pending(owner)).length,1);
+});
+
+test('finance hydration completes before unrelated metadata failures and reports its own failure', async t=>{
+ const d=await device(t),s=new Server();
+ const value={id:'finance-existing',owner_id:owner,kind:'account',payload:{title:'Existing account',type:'cash',currency:'TWD',opening:'10000',color:'',archived:false},revision:1,created_at:1,updated_at:1,deleted_at:null};
+ s.rows.life_finance_records.set(value.id,value);
+ s.failTable='pages';
+ await assert.rejects(pullWorkspace(s,d.local,owner),/pages: table unavailable/);
+ assert.equal(financeSyncStatus(owner).state,'ready');
+ assert.equal((await d.adapter.getLifeRepository().readFinance())[0].id,value.id);
+ assert.equal(s.calls[0],'pull:workspace_tombstones');
+ assert.ok(s.calls.indexOf('pull:life_finance_records')<s.calls.indexOf('pull:pages'));
+ s.failTable='life_finance_records';
+ await assert.rejects(pullWorkspace(s,d.local,owner),/life_finance_records: table unavailable/);
+ assert.equal(financeSyncStatus(owner).state,'error');
+ assert.equal((await d.adapter.getLifeRepository().readFinance())[0].id,value.id,'cached records remain');
 });
 
 test('hard delete: stale offline device cannot resurrect a page; tombstone wins locally and blocks RPC', async t => {
@@ -560,17 +597,18 @@ test('offline realtime waits for online and reconnect installs one channel', asy
   engine.destroy(); window.dispatchEvent(new Event('online')); assert.equal(channels, 1);
 });
 
-test('map tools keep native project queued offline, then flush through the existing engine',async t=>{
- const {WorldMapRepository}=require('../../src/features/worldMap/worldMapRepository.ts');
- const d=await device(t),server=new Server(),engine=new SyncEngine(server, d.adapter, owner);engine.syncStudyNow=async()=>{};t.after(()=>engine.destroy());
- const original=Object.getOwnPropertyDescriptor(globalThis,'navigator');t.after(()=>{if(original)Object.defineProperty(globalThis,'navigator',original);else delete globalThis.navigator;});
- Object.defineProperty(globalThis,'navigator',{configurable:true,value:{onLine:false}});
- const world={...page('map-world'),kind:'creative',creative_type:'world',character_data:{},attachment_ids:[]};await d.adapter.savePage(world);
- const native=new Blob([['1.154.2|File can be loaded in azgaar.github.io/Fantasy-Map-Generator|2026-10-20|seed|100|100|1','{}','','[]','','<svg id="map"><g id="viewbox"/></svg>','{"points":[[0,0]],"spacing":1}','1','2','3','4','5'].join('\r\n')]);
- const repo=new WorldMapRepository(d.adapter),created=await repo.create(world.id,'Offline map',native);
- await engine.pushPage(await d.adapter.getPage(world.id));assert.equal(server.calls.length,0);assert.ok((await d.local.pending(owner)).length>0);
- Object.defineProperty(globalThis,'navigator',{configurable:true,value:{onLine:true}});await engine.fullSync(false);
- const saved=server.rows.pages.get(world.id),map=saved.character_data.world_maps[0];
- assert.equal(Buffer.from(server.rows.binaries.get(map.attachment_id).data,'base64').toString(),await native.text(),'native bytes use the existing binary outbox');
- assert.equal((await d.local.pending(owner)).length,0);assert.equal((await repo.read(world.id,map.id)).map.id,map.id);
+
+test('retirement removes cached creation content but retains authenticated operation bytes',async t=>{
+ const d=await device(t);
+ const retired={...page('legacy-creation'),kind:'creative'};
+ await d.db.put('pages',retired);
+ await d.db.put('pages',page('keep-note'));
+ const batch={id:'legacy-batch',owner_id:owner,sequence:1,operations:[{id:crypto.randomUUID(),entity_type:'pages',entity_id:retired.id,kind:'save',expected_revision:0,value:retired}]};
+ await d.db.put('workspace_outbox',batch);
+ await d.local.purgeRetiredCreation();
+ assert.equal(await d.db.get('pages',retired.id),undefined);
+ assert.ok(await d.db.get('pages','keep-note'));
+ assert.deepEqual(await d.local.pending(owner),[batch]);
+ await d.local.merge(owner,[{entity_type:'pages',entity_id:retired.id,revision:1,deleted_at:10,hard_deleted:true}],batch.id);
+ assert.equal((await d.local.pending(owner)).length,0);
 });

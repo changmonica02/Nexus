@@ -1,6 +1,6 @@
 import { sharedAmounts } from "./sharedAmounts";
 import { recurringTerms, subscriptionNext } from "./ledger";
-import { financeDate, financeRows, type FinanceRecord } from "./model";
+import { financeDate, financeRows, settlementPlan, type FinanceRecord } from "./model";
 
 export function planPeople(series: FinanceRecord<"subscription">["payload"]) {
   return [...new Set([...(series.participants ?? []), ...Object.values(series.versions ?? {}).flatMap(terms => terms.participants ?? []),
@@ -10,7 +10,7 @@ export function planPeople(series: FinanceRecord<"subscription">["payload"]) {
 export function memberPeriods(
   row: FinanceRecord<"subscription">, records: FinanceRecord[], through: string, person: string,
 ) {
-  const series = row.payload;
+  const series = settlementPlan(row).payload;
 
   const paid = new Map<string, bigint>();
   for (const { payload } of financeRows(records, "transaction")) {
@@ -19,7 +19,7 @@ export function memberPeriods(
       paid.set(date, (paid.get(date) ?? BigInt(0)) + BigInt(amount));
     }
   }
-  const cutoff = series.accrualPausedAt && series.accrualPausedAt < through ? series.accrualPausedAt : through;
+  const cutoff = [through, series.accrualPausedAt, series.legacyAccrualThrough].filter((date): date is string => !!date).sort()[0];
   const skipped = new Set(series.skipped);
   const periods = [];
   for (let date = series.next; financeDate(date) && date <= cutoff && (!series.until || date <= series.until); date = subscriptionNext({ ...series, next: date })) {
@@ -39,7 +39,7 @@ export function settlementPeriods(row: FinanceRecord<"subscription">, records: F
 }
 
 export function pendingSettlementDates(row: FinanceRecord<"subscription">, records: FinanceRecord[], through: string) {
-  return [...new Set(planPeople(row.payload).flatMap(person =>
+  return [...new Set(planPeople(settlementPlan(row).payload).flatMap(person =>
     settlementPeriods(row, records, through, person).map(period => period.date)) ?? [])].sort();
 }
 
@@ -59,7 +59,7 @@ export function allocateSettlement(periods: ReturnType<typeof settlementPeriods>
 
 // All totals are in the plan currency. Cash follows the payment date and debt follows the due date.
 export function planSettlementSummary(row: FinanceRecord<"subscription">, records: FinanceRecord[], asOf: string) {
-  const series = row.payload;
+  const series = settlementPlan(row).payload;
   const receipts = financeRows(records,"transaction").filter(item => item.payload.settlement &&
     item.payload.date <= asOf && item.payload.source.startsWith(row.id + "|settlement|"));
   let cash = BigInt(0), prepaid = BigInt(0), outstanding = BigInt(0), ownCost = BigInt(0);
@@ -80,4 +80,12 @@ export function planSettlementSummary(row: FinanceRecord<"subscription">, record
     ownCost += sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt))[0];
   }
   return {cash,prepaid,outstanding,ownCost:shared ? ownCost : undefined};
+}
+
+/** Amounts are allocated to real periods, never treated as a free-floating credit. */
+export function memberSettlementSummary(row: FinanceRecord<"subscription">, records: FinanceRecord[], asOf: string, person: string) {
+  const receipts=financeRows(records,"transaction").filter(item=>item.payload.date<=asOf&&item.payload.source.startsWith(row.id+"|settlement|")&&item.payload.settlement?.person===person);
+  const due=memberPeriods(row,receipts,asOf,person).filter(period=>period.remaining>BigInt(0));
+  const future=receipts.flatMap(item=>item.payload.settlement?.allocations??[]).filter(part=>part.date>asOf);
+  return {due, outstanding:due.reduce((sum,period)=>sum+period.remaining,BigInt(0)),prepaid:future.reduce((sum,part)=>sum+BigInt(part.amount),BigInt(0))};
 }

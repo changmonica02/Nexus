@@ -1,3 +1,4 @@
+import { setFinanceSyncStatus } from "../../features/life/finance/financeSyncStatus";
 import { LIFE_SYNC_STORES } from "../../features/life/syncRecords";
 import {LIFE_STORES} from '../../features/life/lists';
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -38,19 +39,34 @@ export async function pullWorkspaceMetadata(client: SupabaseClient, local: Works
       revision: Number(row.revision), deleted_at: Number(row.deleted_at), hard_deleted: true,
     })));
   };
-  await pullTombstones();
-  for (const type of ["pages", "attachments",...LIFE_STORES,...LIFE_SYNC_STORES] as const) {
+  // Pull finance immediately after authoritative deletions, rather than waiting for unrelated modules.
+  setFinanceSyncStatus(owner, { state: "loading" });
+  try { await pullTombstones(); } catch (error) {
+    if (alive()) setFinanceSyncStatus(owner, { state: "error", message: error instanceof Error ? error.message : String(error) });
+    throw error;
+  }
+  const stores: EntityType[] = ["life_finance_records", "pages", "attachments", ...LIFE_STORES, ...LIFE_SYNC_STORES.filter(type => type !== "life_finance_records")];
+  for (const type of stores) {
     let rows:Record<string,unknown>[];
     try { rows = await readWorkspaceRows(client, type, owner, "*", alive); }
     catch(error) {
       // An early frontend release must not disable the existing workspace.
       // Only a missing new relation/schema-cache entry is optional; permission,
       // connectivity and all legacy-table errors remain visible failures.
+      if (type === "life_finance_records" && alive()) setFinanceSyncStatus(owner, { state: "error", message: error instanceof Error ? error.message : String(error) });
       if([...LIFE_STORES,...LIFE_SYNC_STORES].some(store => store === type) && ['42P01','PGRST205'].includes(String((error as {code?:string}).code)))continue;
       throw error;
     }
     if (!alive()) return attachments;
-    await local.merge(owner, rows.map(row => remoteResult(type, row)));
+    try { await local.merge(owner, rows.map(row => remoteResult(type, row))); }
+    catch (error) {
+      if (type === "life_finance_records" && alive()) setFinanceSyncStatus(owner, { state: "error", message: error instanceof Error ? error.message : String(error) });
+      throw error;
+    }
+    if (type === "life_finance_records" && alive()) {
+      setFinanceSyncStatus(owner, { state: "ready" });
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("nexus-workspace-refreshed"));
+    }
     if (type === "life_dashboard_configs" && alive()) await local.migrateDashboard(owner);
     if (type === "attachments") for (const row of rows) attachments.set(String(row.id), row);
   }

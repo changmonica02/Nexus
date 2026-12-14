@@ -49,9 +49,6 @@ const page = (id) => ({
   completed: false,
   color: "#fff",
   assistant_blocks: [],
-  creative_type: "world",
-  character_data: { basic: { name: "World" }, sections: [] },
-  novel_settings: {},
 });
 const attachment = {
   id: "attachment",
@@ -177,7 +174,8 @@ test("real workspace migration preserves existing rows, old receipts, complete P
     assert.equal((await apply(pg, [doomed]))[0].hard_deleted, true);
     await assert.rejects(apply(pg, [op("pages", "doomed", "save", 0, page("doomed"))]), /permanently deleted/);
     const saved = await apply(pg, [op("pages", "page", "save", 1, { ...page("page"), title: "legacy updated" })]);
-    assert.equal(saved[0].row.character_data.basic.name, "World");
+    assert.equal(saved[0].row.title, "legacy updated");
+    assert.deepEqual(saved[0].row.assistant_blocks, []);
     await apply(pg, [op("pages", "page", "soft_delete", 2)]);
     await assert.rejects(apply(pg, [op("pages", "page", "save", 3, page("page"))]), /explicit restore/);
     await apply(pg, [op("pages", "page", "restore", 3)]);

@@ -1,9 +1,7 @@
-name: Ready for review full regression (pilot)
+name: Release full regression
 on:
   pull_request:
     types: [opened, ready_for_review, synchronize, reopened]
-    branches: [main]
-  push:
     branches: [main]
   workflow_dispatch:
 permissions:
@@ -13,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   inventory:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +23,7 @@ jobs:
       - run: node tests/tools/run-full-extras.mjs --audit
 
   note:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -37,7 +35,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -68,10 +66,11 @@ jobs:
         run: node tests/note/noteEditor.browser.test.cjs
       - run: npx eslint src/components/NoteExportPreview.tsx src/lib/noteExportLayout.ts src/lib/noteTablePagination.ts
       - name: Synthetic export evidence
-        if: always()
+        if: failure() || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: note-export-evidence
+          retention-days: 1
           path: |
             test-results/note-export
             test-results/note-pagination
@@ -80,7 +79,7 @@ jobs:
 
 
   dictionary-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -92,7 +91,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Dictionary admin behavior preflight
         run: node --test tests/dictionary/dictionaryAdminUI.test.cjs
       - name: Restore Playwright browser cache
@@ -151,7 +150,7 @@ jobs:
         run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/DictionaryArticle.tsx src/features/dictionary/WordSegmentsEditor.tsx src/features/dictionary/RelationTargetPicker.tsx src/features/dictionary/reader.ts src/features/dictionary/studyComposition.ts src/components/DataSourcesAndCopyright.tsx src/features/dictionary/DictionaryAI.tsx src/features/dictionary/aiDictionary.ts
 
   study-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -163,7 +162,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -201,7 +200,7 @@ jobs:
         run: npx eslint src/features/study/StudyRepository.ts src/features/study/officialContent.ts src/features/study/useOfficialContent.ts src/features/study/components/StudySetView.tsx src/features/study/components/ScheduledStudySession.tsx src/features/study/components/StudyCompositionSummary.tsx
 
   production-fixture-build:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -215,7 +214,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Build production PWA fixture once
         run: npm run build
       - name: Publish production assets for isolated browser jobs
@@ -224,13 +223,13 @@ jobs:
           name: nexus-production-fixture
           path: |
             .next/
-            public/world-map/core/
+            !.next/cache/**
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
   shared-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -242,31 +241,14 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Shared lint and typing
         run: |
           npx tsc --noEmit
           npm run lint
 
-  world-map-core:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Build reusable global map engine
-        run: npm run map:global
-      - name: Core engine and data safety regression
-        run: node --test tests/world-map/globalMap.test.cjs tests/world-map/globalMapClientVersion.test.cjs tests/world-map/worldMap.test.cjs
-      - run: npx eslint src/features/worldMap/globalMap*.ts src/components/GlobalMapCanvas.tsx src/components/GlobalMapParameters.tsx
-
   study-b:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -275,7 +257,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -310,7 +292,7 @@ jobs:
           STUDY_BROWSER=webkit node tests/study/studyVisibility.browser.test.cjs
 
   dictionary-c:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -319,7 +301,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -355,14 +337,14 @@ jobs:
       - run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/adminNavigation.ts src/features/dictionary/adminQueries.ts src/features/dictionary/deleteEntry.ts src/features/dictionary/morphemeContract.ts src/features/dictionary/readerNavigation.ts src/lib/i18n.ts
 
   additional-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || (github.event.pull_request.number == 244 && github.head_ref == 'feature/life-v3-ux-overhaul' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     needs: [inventory, production-fixture-build]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        group: [dictionary, study, creation, life, workspace, shared, world-map]
+        group: [dictionary, study, score, life, workspace, shared]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -377,35 +359,53 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Build global map Worker and static assets
-        if: matrix.group == 'world-map'
-        run: npm run map:global
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Additional non-browser tests
         run: node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode node
-      - name: Restore shared production assets for map / PWA browser suites
+      - name: Restore shared production assets for PWA browser suites
         if: matrix.group == 'dictionary' || matrix.group == 'workspace'
         uses: actions/download-artifact@v4
         with:
           name: nexus-production-fixture
-          path: .
+          path: .next
+      - name: Verify restored production build
+        if: matrix.group == 'dictionary' || matrix.group == 'workspace'
+        run: test -s .next/BUILD_ID
+      - name: Determine browser requirements
+        id: browser-plan
+        run: |
+          if node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode browser --has-tests || [ "${{ matrix.group }}" = "life" ]; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            if [ "${{ matrix.group }}" = "life" ]; then
+              echo "engines=chromium webkit" >> "$GITHUB_OUTPUT"
+              echo "cache-id=chromium-webkit" >> "$GITHUB_OUTPUT"
+            else
+              echo "engines=chromium" >> "$GITHUB_OUTPUT"
+              echo "cache-id=chromium" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore Playwright browser cache
+        if: steps.browser-plan.outputs.required == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Chromium only for groups with browser tests
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.browser-plan.outputs.cache-id }}-1.62.1-${{ hashFiles('package-lock.json') }}
+      - name: Install required browsers and system dependencies
         timeout-minutes: 8
+        env:
+          BROWSER_ENGINES: ${{ steps.browser-plan.outputs.engines }}
         run: |
-          if node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode browser --has-tests; then
+          if [ '${{ steps.browser-plan.outputs.required }}' = 'true' ]; then
             # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
             for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
               if test -f "$apt_source"; then
                 sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
               fi
             done
-            npx playwright install-deps chromium
-            npx playwright install chromium
+            npx playwright install-deps $BROWSER_ENGINES
+            npx playwright install $BROWSER_ENGINES
             node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
           fi
       - name: Life Chromium and WebKit responsive regression
@@ -414,8 +414,6 @@ jobs:
           LIFE_UX_SCREENSHOTS: test-results/life-ux
         run: |
           node tests/life/lifeUx.browser.test.cjs
-          npx playwright install-deps webkit
-          npx playwright install webkit
           LIFE_BROWSER=webkit node tests/life/lifeUx.browser.test.cjs
           LIFE_BROWSER=webkit node tests/tools/run-full-extras.mjs --group life --mode browser
       - name: Start isolated production fixture for dictionary PWA
@@ -436,8 +434,9 @@ jobs:
         run: |
           if test -f /tmp/nexus-full-dictionary-pwa.pid; then kill "$(cat /tmp/nexus-full-dictionary-pwa.pid)" || true; fi
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure() || github.event_name == 'workflow_dispatch'
         with:
           name: full-extra-${{ matrix.group }}-evidence
+          retention-days: 1
           path: test-results/
           if-no-files-found: ignore

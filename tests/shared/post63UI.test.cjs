@@ -16,7 +16,7 @@ require.extensions[".tsx"] = (m, f) =>
     f,
   );
 const { formatEditedTime, localDate } = require("../../src/lib/editedTime.ts");
-const { isCreativeCharacterPage, isNovelPage } = require("../../src/lib/types.ts");
+const { isSupportedPage } = require("../../src/lib/types.ts");
 test("shared time formatting: minute/hour/local calendar days through day three, day four YYYY/MM/DD, future and invalid values", () => {
   const previous = process.env.TZ;
   process.env.TZ = "Asia/Taipei";
@@ -61,48 +61,7 @@ test("time cutoff follows local midnight rather than UTC and remains stable acro
     else process.env.TZ = previous;
   }
 });
-test("explicit creative types are authoritative; historical characters/worlds and missing-type novels stay disjoint without modifying records", () => {
-  const data = [
-    {
-      id: "character",
-      kind: "creative",
-      creative_type: "character",
-      character_data: { basic: { name: "角色😀" }, sections: [] },
-    },
-    {
-      id: "world",
-      kind: "creative",
-      creative_type: "world",
-      character_data: { basic: { name: "世界" }, sections: [] },
-    },
-    {
-      id: "novel",
-      kind: "creative",
-      creative_type: "novel",
-      character_data: { basic: { name: "" }, sections: [] },
-      novel_settings: { chaptersEnabled: true },
-    },
-    {
-      id: "legacy-novel",
-      kind: "creative",
-      content_json: { type: "doc" },
-      novel_settings: { theme: "cream" },
-    },
-    {
-      id: "legacy-character",
-      kind: "creative",
-      character_data: { basic: { name: "舊角色" }, sections: [] },
-    },
-    { id: "note", kind: "note" },
-  ];
-  const original = structuredClone(data);
-  assert.deepEqual(
-    data.filter(isCreativeCharacterPage).map((p) => p.id),
-    ["character", "world", "legacy-character"],
-  );
-  assert.deepEqual(
-    data.filter(isNovelPage).map((p) => p.id),
-    ["novel", "legacy-novel"],
-  );
-  assert.deepEqual(data, original);
+test("retired creative pages are excluded from active workspaces", () => {
+  for (const kind of ["creative", "novel_chapter"]) assert.equal(isSupportedPage({ kind }), false);
+  for (const kind of ["note", "study_set", "score", "document"]) assert.equal(isSupportedPage({ kind }), true);
 });

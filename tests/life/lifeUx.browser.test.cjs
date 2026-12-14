@@ -244,7 +244,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
       for(const destination of ['總覽','日曆','財務']){
         await navigateLife(page,destination);
         if(destination==='財務'){
-          await page.getByRole('button',{name:'快速記帳',exact:true}).click();
+          await page.getByRole('button',{name:'記一筆',exact:true}).click();
           await page.getByRole('dialog',{name:'新增交易'}).waitFor();
           await page.keyboard.press('Escape');
           await page.getByRole('dialog',{name:'新增交易'}).waitFor({state:'hidden'});

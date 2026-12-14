@@ -11,14 +11,17 @@ import type { IDBPTransaction } from "idb";
 import { LIFE_SYNC_STORES, dashboardId, combineDashboardConfigs, validateLifeSyncRecord, type LifeSyncStore, type DashboardRecord, type ScheduleEvent, type Habit, type TimerResult, type AutomationRunRecord } from "../../features/life/syncRecords";
 import {LIFE_STORES,emptyLife,validateLife,validateRequiredFields,validateFieldChange,type LifeRecord,type LifeList,type LifeItem,type LifeStore} from '../../features/life/lists';
 import type { IDBPDatabase } from "idb";
-import type { Attachment, Page } from "../../lib/types";
+import { isSupportedPage, type Attachment, type Page } from "../../lib/types";
 import {OFFICIAL_CLEANUP_STORES,purgeOfficialDeck} from '../../features/study/officialPackCleanup';
 
 /** Retired Page fields are read-only compatibility inputs, never persisted or sent again. */
 export function withoutRetiredStudyItems<T extends object>(row:T):T {
-  const clean={...row} as T & {study_items?:unknown;default_mode?:unknown};
+  const clean={...row} as T & {study_items?:unknown;default_mode?:unknown;creative_type?:unknown;character_data?:unknown;novel_settings?:unknown};
   delete clean.study_items;
   delete clean.default_mode;
+  delete clean.creative_type;
+  delete clean.character_data;
+  delete clean.novel_settings;
   return clean;
 }
 export const WORKSPACE_STORES = ["workspace_outbox", "workspace_sync_meta"] as const;
@@ -26,7 +29,7 @@ export type EntityType = "pages" | "attachments" | LifeStore | LifeSyncStore;
 export type WorkspaceRecord = Page | Attachment | LifeRecord | DashboardRecord | ScheduleEvent | Habit | FinanceRecord | TimerResult | HealthRecord | AutomationRunRecord | TaskExecution | StockEvent | StockPosition;
 export type OperationKind = "save" | "soft_delete" | "restore" | "hard_delete" | "binary";
 export type WorkspaceChange = { type: EntityType; kind: OperationKind; value: WorkspaceRecord; data?: string; blob?: Blob;
-  moveFromList?:string; createOnce?: boolean; automationField?:"title"|"priority"|"completed" };
+  moveFromList?:string; createOnce?: boolean; operationId?: string; automationField?:"title"|"priority"|"completed" };
 export interface WorkspaceOperation {
   id: string;
   entity_type: EntityType;
@@ -70,6 +73,26 @@ const storesFor = (db:IDBPDatabase) => [...baseStores,...[...LIFE_STORES,...LIFE
 /** Local records and immutable upload intents commit together. Remote merges never enqueue. */
 export class WorkspacePersistence {
   constructor(private db: IDBPDatabase) {}
+
+  /** Delete retired cache content; retain authenticated operation bytes until the server acknowledges them. */
+  async purgeRetiredCreation(): Promise<void> {
+    const tx=this.db.transaction(["pages","workspace_outbox","workspace_sync_meta"],"readwrite");
+    const pages=tx.objectStore("pages");
+    for(const page of await pages.getAll() as Page[]){
+      if(!isSupportedPage(page)){await pages.delete(page.id);continue;}
+      if(["creative_type","character_data","novel_settings"].some(field=>Object.hasOwn(page,field)))await pages.put(withoutRetiredStudyItems(page));
+    }
+    // Anonymous operations have never been sent to a server, so may be removed safely.
+    for(const batch of await tx.objectStore("workspace_outbox").getAll() as WorkspaceBatch[]){
+      if(batch.owner_id!==null)continue;
+      const retired=new Set(batch.operations.filter(op=>op.entity_type==="pages"&&op.value&&!isSupportedPage(op.value as Page)).map(op=>op.entity_id));
+      const operations=batch.operations.filter(op=>op.entity_type!=="pages"||!retired.has(op.entity_id));
+      if(operations.length===batch.operations.length)continue;
+      if(operations.length)await tx.objectStore("workspace_outbox").put({...batch,operations});
+      else await tx.objectStore("workspace_outbox").delete(batch.id);
+    }
+    await tx.done;
+  }
 
   async pending(owner: string): Promise<WorkspaceBatch[]> {
     return (await this.db.getAll("workspace_outbox") as WorkspaceBatch[])
@@ -160,6 +183,10 @@ export class WorkspacePersistence {
         const store = tx.objectStore(type);
         const old = await store.get(value.id) as WorkspaceRecord | undefined;
         if (old && (old.workspace_owner_id ?? null) !== owner) throw new Error("Workspace ownership mismatch");
+        if (type === "pages" && (kind === "save" || kind === "restore") &&
+            (!isSupportedPage(value as Page) || (old && !isSupportedPage(old as Page)))) {
+          throw Error("Retired creative page cannot be saved or restored in Nexus");
+        }
         if(change.createOnce&&(old||(await metadata.get(key(owner,type,value.id)))?.hard_deleted))continue;
         if (type==="pages" && kind==="save" && (value as Page).task_plan) {
           if ((value as Page).kind!=="todo") throw Error("僅任務可設定週期");
@@ -240,7 +267,7 @@ export class WorkspacePersistence {
         const previous=pendingByEntity.get(metaId);
         // Existing, pre-outbox caches are not new objects: a missing cloud row must conflict.
         const revision = previous ? previous.expected_revision + 1 : meta?.revision ?? (old ? ("revision" in old ? old.revision ?? 1 : 1) : 0);
-        const op: WorkspaceOperation = { id: crypto.randomUUID(), entity_type: type, entity_id: value.id, kind, expected_revision: revision };
+        const op: WorkspaceOperation = { id: change.operationId ?? crypto.randomUUID(), entity_type: type, entity_id: value.id, kind, expected_revision: revision };
         if (kind === "save") op.value = value;
         if(change.moveFromList)op.move_from_list=change.moveFromList;
         if(change.automationField)op.automation_field=change.automationField;
@@ -359,6 +386,8 @@ export class WorkspacePersistence {
           if(result.hard_deleted&&result.entity_type==='pages'&&await purgeOfficialDeck(tx,owner,result.entity_id,!!local?.official_pack_id))await tx.objectStore('workspace_sync_meta').put({...nextMeta,official_deck_deleted:true});
           await store.delete(result.entity_id);
           if (result.entity_type === "attachments") await tx.objectStore("binaries").delete(result.entity_id);
+        } else if (result.entity_type==="pages" && result.row && !isSupportedPage(result.row as unknown as Page)) {
+          await store.delete(result.entity_id);
         } else if (result.row && (!related.length || result.deleted_at != null)) {
           const { owner_id: _owner, ...row } = result.row;
           await store.put({ ...(result.entity_type==='pages'?withoutRetiredStudyItems(row):withoutCustomIcons(result.entity_type,row)), workspace_owner_id: owner });
@@ -416,37 +445,6 @@ export class WorkspacePersistence {
       await tx.objectStore("binaries").put({ id, owner_id: owner, server_revision: revision, verified_size: blob.size,
         blob: blob.slice(0, blob.size, attachment.mime_type || "application/octet-stream"), updated_at: Date.now() });
     }
-    await tx.done;
-  }
-  /** Local-only recovery snapshots. Never enqueued or uploaded with map brush input. */
-  async writeMapDraft(owner: string, worldId: string, mapId: string, revision: number, blob: Blob): Promise<string> {
-    const tx = this.db.transaction(["pages", "workspace_sync_meta"], "readwrite", {durability:"strict"});
-    const world = await tx.objectStore("pages").get(worldId) as Page | undefined;
-    const map = world?.character_data?.world_maps?.find(m => m.id === mapId);
-    if (world?.workspace_owner_id !== owner || world.deleted_at != null || world.creative_type !== "world"
-      || !map || map.world_id !== worldId || map.deleted_at != null || map.revision !== revision) {
-      tx.abort(); await tx.done.catch(() => undefined); throw Error("Map draft ownership or revision changed");
-    }
-    const id = JSON.stringify(["world-map-draft", owner, worldId, mapId]);
-    const existing = await tx.objectStore("workspace_sync_meta").get(id);
-    if(existing && existing.base_revision !== revision) {tx.abort();await tx.done.catch(()=>undefined);throw Error("An older recovery draft must be exported or explicitly discarded first");}
-    const token = crypto.randomUUID();
-    await tx.objectStore("workspace_sync_meta").put({id, owner_id:owner, world_id:worldId, map_id:mapId,
-      base_revision:revision, token, blob, updated_at:Date.now()});
-    await tx.done;
-    return token;
-  }
-
-  async readMapDraft(owner: string, worldId: string, mapId: string): Promise<{base_revision:number;token:string;blob:Blob} | null> {
-    const record = await this.db.get("workspace_sync_meta", JSON.stringify(["world-map-draft", owner, worldId, mapId]));
-    return record?.owner_id === owner && record.blob instanceof Blob ? record : null;
-  }
-
-  async clearMapDraft(owner: string, worldId: string, mapId: string, token: string): Promise<void> {
-    const tx = this.db.transaction("workspace_sync_meta", "readwrite");
-    const id = JSON.stringify(["world-map-draft", owner, worldId, mapId]);
-    const draft = await tx.store.get(id);
-    if (draft?.owner_id === owner && draft.token === token) await tx.store.delete(id);
     await tx.done;
   }
 

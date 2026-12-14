@@ -1,7 +1,9 @@
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeCalendarEvent } from "../calendarSources";
-import { financeRows, type FinanceRecord } from "./model";
+import { financeRows, settlementPlan, type FinanceRecord } from "./model";
+import { automaticBilling } from "./recurringWorkspace";
+import { reversedSharedSources } from "./ledger";
 import { pendingSettlementDates } from "./settlement";
 import { latestAssetValues, recurringTerms, subscriptionNext } from "./ledger";
 
@@ -21,16 +23,17 @@ export function financeCalendarEvents(records: FinanceRecord[], days: Date[]): L
   for (const row of hidden.includes("subscription")?[]:financeRows(records, "subscription")) {
     if (row.payload.deleted) continue;
     for (const date of row.payload.skipped ?? []) add(row, date, "已跳過 · " + row.payload.title, true);
-    if (row.payload.participants?.length) {
-      for (const date of pendingSettlementDates(row, records, today)) add(row, date, "待結算 · " + recurringTerms(row.payload, date).title);
-      continue;
+    const legacy=settlementPlan(row);
+    if (legacy.payload.participants?.length) {
+      for (const date of pendingSettlementDates(legacy, records, today)) add(row, date, "待結算 · " + recurringTerms(legacy.payload, date).title);
+      if (row.payload.participants?.length) continue;
     }
     if (row.payload.state !== "active") continue;
     let next = row.payload.next;
     for (let count = 0; next <= last && (!row.payload.until || next <= row.payload.until) && count < 50000; count++) {
       if (next >= first && !row.payload.skipped?.includes(next)) {
         const terms = recurringTerms(row.payload, next);
-        const label = next === row.payload.next && next <= today ? "待確認" :
+        const label = next === row.payload.next && next <= today && !automaticBilling(row.payload) ? "待確認" :
           terms.type === "income" ? "預計收入" : terms.type === "transfer" ? "預計轉帳" : "預計扣款";
         add(row, next, label + " · " + terms.title);
       }
@@ -52,7 +55,14 @@ export function financeCalendarEvents(records: FinanceRecord[], days: Date[]): L
   }
   for (const row of hidden.includes("asset")?[]:latestAssetValues(records, today)) if (row.payload.type==="liability"&&row.payload.due) add(row,row.payload.due,"負債到期 · "+row.payload.title);
   for (const row of hidden.includes("goal")?[]:financeRows(records,"goal")) if (row.payload.due && row.payload.state !== "archived" && row.payload.state !== "completed") add(row,row.payload.due,"目標日期 · "+row.payload.title);
+  const reversed=reversedSharedSources(records);
+  for(const {payload} of financeRows(records,"shared_event")){
+    const event=payload.event;
+    const row=financeRows(records,"subscription").find(plan=>plan.id===payload.plan);
+    if(row&&event.kind==="charge"&&!reversed.has(row.id+"|shared|"+event.id)&&!hidden.includes("subscription")) add(row,event.occurrence,"已入帳 · "+row.payload.title,true);
+  }
   for (const row of financeRows(records, "transaction")) {
+    if(row.payload.source.includes("|shared|"))continue;
     const scheduledDate = row.payload.settlement ? row.payload.date : row.payload.source.split("|")[1];
     if (scheduledDate && !hidden.includes("subscription")) add(row, scheduledDate, "已入帳 · " + row.payload.title, true);
     else if (preferences?.showCalendarTransactions) add(row, row.payload.date, "已入帳 · " + row.payload.title, true);

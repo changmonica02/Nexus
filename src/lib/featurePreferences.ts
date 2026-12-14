@@ -6,8 +6,6 @@ export type FeatureFilter =
   | "study"
   | "calendar"
   | "quicknotes"
-  | "creative"
-  | "novels"
   | "web"
   | "counter"
   | "draw"
@@ -23,8 +21,6 @@ export const DEFAULT_FEATURE_ITEMS: { id: FeatureFilter; label: string }[] = [
   { id: "presentations", label: "簡報" },
   { id: "study", label: "字卡" },
   { id: "quicknotes", label: "隨手記" },
-  { id: "creative", label: "創作" },
-  { id: "novels", label: "小說" },
   { id: "web", label: "網頁" },
   { id: "score", label: "製譜" },
   { id: "tools", label: "工具" },
@@ -54,7 +50,7 @@ export function getStoredRecentFeatureIds(): FeatureFilter[] {
     const raw = window.localStorage.getItem("nexus-recent-features");
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return [...new Set(parsed.filter((id): id is FeatureFilter => typeof id === "string").map(id=>TOOL_FEATURES.includes(id)?"tools" as const:id))];
+      if (Array.isArray(parsed)) return [...new Set(parsed.filter((id): id is FeatureFilter => typeof id === "string" && (DEFAULT_FEATURE_ITEMS.some(item=>item.id===id) || TOOL_FEATURES.some(item=>item===id))).map(id=>TOOL_FEATURES.includes(id)?"tools" as const:id))];
     }
   } catch {}
   return [];

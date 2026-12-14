@@ -1,47 +1,33 @@
 import { useState } from "react";
-import { civilAdvance } from "../civilPeriods";
-import { control } from "../dashboard/styles";
+import { UserRound } from "lucide-react";
 import type { FinanceRecord } from "./model";
 import { money } from "./money";
-import { planPeople, memberPeriods } from "./settlement";
+import { planPeople, memberSettlementSummary } from "./settlement";
+import { moneyValue, expenseColor } from "./FinancePresentation";
 
-const views = { current: "當期", history: "歷史期別", future: "未來期別", total: "累計" } as const;
+import { control } from "../dashboard/styles";
 
-export default function RecurringMemberDetails({ row, records, today, hide }: {
-  row: FinanceRecord<"subscription">; records: FinanceRecord[]; today: string; hide: boolean;
+export default function RecurringMemberDetails({ row, records, today, hide, onSettle }: {
+  row: FinanceRecord<"subscription">; records: FinanceRecord[]; today: string; hide: boolean; onSettle:(person:string)=>void;
 }) {
-  const [view, setView] = useState<keyof typeof views>("current");
-  const through = view === "future" ? civilAdvance(today, "year", 1) : today;
-  const display = (value: bigint) => hide ? "••••" : money(value, row.payload.currency);
-  const people = planPeople(row.payload).map(person => ({
-    person,
-    periods: memberPeriods(row, records, through, person),
-  }));
-  const current = people.map(({periods}) => periods.at(-1)?.date ?? "").sort().at(-1);
-  return <div className="space-y-2">
-    <div className="flex flex-wrap gap-1" role="group" aria-label="結算期別檢視">
-      {Object.entries(views).map(([key, label]) => <button key={key} type="button"
-        className={control + " aria-pressed:bg-zinc-500/15"} aria-pressed={view === key}
-        onClick={() => setView(key as keyof typeof views)}>{label}</button>)}
-    </div>
-    {view === "future" && <p className="text-sm opacity-75">未來一年預估</p>}
-    {people.map(({person,periods}) => {
-      const filtered = periods.filter(period => view === "history" ? period.date !== current :
-        view === "future" ? period.date > today : view === "current" ? period.date === current : true);
-      return <section key={person} className="rounded border border-[var(--color-border)] p-2 text-sm">
-        <h5 className="font-semibold">{person}</h5>
-        {!filtered.length ? <p>沒有期別</p> : view === "total" ? <p>
-          應結算 {display(filtered.reduce((sum, period) => sum + period.amount, BigInt(0)))} ·
-          已結算 {display(filtered.reduce((sum, period) => sum + period.settled, BigInt(0)))} ·
-          剩餘 {display(filtered.reduce((sum, period) => sum + period.remaining, BigInt(0)))}
-        </p> : <ul className="max-h-40 overflow-auto">
-          {filtered.toReversed().map(period => <li className="py-1" key={period.date}>
-            {period.date} · {display(period.amount)} · {period.date > today ? (period.settled > BigInt(0) ? "提前結算" : "未到期") :
-              period.remaining === BigInt(0) ? "已結清" : period.settled > BigInt(0) ? "部分結算" : "未結算"}
-            {period.date <= today && period.remaining > BigInt(0) && <> · 剩餘 {display(period.remaining)}</>}
-          </li>)}
-        </ul>}
-      </section>;
-    })}
-  </div>;
+  const [expanded,setExpanded]=useState<string>();
+  const display=(value:bigint)=>hide?"••••":money(value,row.payload.currency);
+  const action=row.payload.type==="income"?"收款":"付款";
+  const people=planPeople(row.payload).map(person=>({person,...memberSettlementSummary(row,records,today,person)}))
+    .sort((a,b)=>a.outstanding===b.outstanding?0:a.outstanding>b.outstanding?-1:1);
+  return <section aria-label="成員收付款" className="space-y-2">
+    <h4 className="font-semibold">成員</h4>
+    <ul className="divide-y divide-[var(--color-border)]">{people.map(({person,due,outstanding,prepaid})=><li key={person} className="py-2">
+      <div className="flex min-h-11 items-center gap-2">
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={expanded===person} onClick={()=>setExpanded(expanded===person?undefined:person)}>
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-zinc-500/10"><UserRound size={16}/></span>
+          <span className="min-w-0 flex-1"><strong className="block break-words">{person}</strong>{prepaid>BigInt(0)&&<span className="block text-xs opacity-70">已預繳 {display(prepaid)}</span>}</span>
+          <strong className={moneyValue+" "+(outstanding>BigInt(0)?expenseColor:"opacity-70")}>{display(outstanding)}</strong>
+        </button>
+        <button type="button" className={control} onClick={()=>onSettle(person)}>{action}</button>
+      </div>
+      {!!due.length&&<>
+      {expanded===person&&<ul className="ml-12 space-y-1 py-2 text-xs">{due.map(period=><li key={period.date} className="flex justify-between gap-2"><span>{period.date}</span><span>{display(period.remaining)}</span></li>)}</ul>}</>}
+    </li>)}</ul>
+  </section>;
 }

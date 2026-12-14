@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Build production PWA fixture once
         run: npm run build
       - name: Publish production assets for isolated browser jobs
@@ -30,7 +30,7 @@ jobs:
           name: nexus-production-fixture
           path: |
             .next/
-            public/world-map/core/
+            !.next/cache/**
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -44,7 +44,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - run: node tests/dictionary/dictionarySenseDerivations.test.cjs && node tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs && node tests/dictionary/dictionarySenseReview.test.cjs && node tests/dictionary/dictionarySenseExchange.test.cjs && node tests/dictionary/dictionaryExchangeB2Scope.test.cjs && node tests/dictionary/dictionarySharedWordContent.test.cjs && node tests/dictionary/dictionarySafeMarkdown.test.cjs && node tests/dictionary/dictionaryStudyBack.test.cjs && node tests/dictionary/dictionarySenseEditor.test.cjs && node tests/dictionary/currentImportBoundary.test.cjs && node tests/dictionary/morphemeContract.test.cjs && node tests/dictionary/morphemeDatabase.test.cjs
       - name: Native isolated morphology RPC and transaction tests
         run: |
@@ -71,6 +71,7 @@ jobs:
         if: always()
         with:
           name: morpheme-editor-evidence
+          retention-days: 1
           path: test-results/morpheme-editor/**/*.png
           if-no-files-found: ignore
       - name: Remove isolated database
@@ -89,7 +90,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore production PWA fixture
         uses: actions/download-artifact@v4
         with:
@@ -133,5 +134,6 @@ jobs:
         if: always()
         with:
           name: workspace-interface-evidence
+          retention-days: 1
           path: test-results/interface-a/**/*.png
           if-no-files-found: ignore

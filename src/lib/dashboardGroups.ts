@@ -1,4 +1,4 @@
-import { isNovelPage, type Page } from "./types";
+import { isSupportedPage, type Page } from "./types";
 import type { FeatureFilter } from "./featurePreferences";
 export type DashboardGrouping = "none" | "folder" | "feature";
 export function dashboardGrouping(value: string | null): DashboardGrouping {
@@ -6,8 +6,7 @@ export function dashboardGrouping(value: string | null): DashboardGrouping {
 }
 /** Navigation grouping only; never changes page kind, IDs or folder membership. */
 export function dashboardFeature(page: Page): FeatureFilter {
-  if (page.kind === "creative")
-    return isNovelPage(page) ? "novels" : "creative";
+  if (!isSupportedPage(page)) throw new Error("Retired page kind");
   switch (page.kind) {
     case "document":
       return "documents";
@@ -42,7 +41,7 @@ export function dashboardGroups(
   const sorted = pages
     .filter(
       (p) =>
-        (includeNested || !p.parent_id) &&
+        isSupportedPage(p) && (includeNested || !p.parent_id) &&
         !p.deleted_at &&
         (!needle ||
           `${p.title}\n${p.content_text ?? ""}`

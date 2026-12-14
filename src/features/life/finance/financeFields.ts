@@ -3,7 +3,7 @@ import { localDateInput } from "../../../lib/todoCalendar";
 import { accountKinds, financeRows, isTransfer, tradeAmount, transactionKinds, type FinanceKind, type FinanceRecord } from "./model";
 import { currencies, currencyDigits, decimalText, decimalUnits, minorUnits } from "./money";
 
-export type EditableKind = Exclude<FinanceKind, "preferences">;
+export type EditableKind = Exclude<FinanceKind, "preferences" | "shared_event">;
 type Field = { key: string; label: string; type?: "date" | "month" | "check" | "money" | "quantity" | "number" | "textarea" | "url" | "color";
   options?: [string, string][]; required?: boolean; currency?: string; lock?: boolean };
 export type Draft = Record<string, string>;
@@ -36,7 +36,7 @@ export function initialDraft(kind: EditableKind, base: string, anchor: Date): Dr
     opening: "0", limit: "0", statementDay: "1", paymentDay: "1", archived: "",
     type: { account: "cash", transaction: "expense", subscription: "expense", asset: "liability", instrument: "stock", trade: "buy" }[kind as "account"] ?? "",
     account: "", target: "", targetAmount: "", interest: "0", category: "", attachment: "", source: "",
-    cycle: "month", interval: "1", anchorDay: date.slice(8, 10), next: date, state: "active", trial: "", url: "", until: "",
+    billingMode: "manual", cycle: "month", interval: "1", anchorDay: date.slice(8, 10), next: date, state: "active", trial: "", url: "", until: "",
     participants: "", allocation: "", originalExpense: "", series: "", progress: "manual", opened: date, priceDate: date, goal: "", instrument: "", quantity: "", price: "", fee: "0",
   };
 }
@@ -87,7 +87,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
         ...financeRows(records, "transaction").filter(row => row.payload.type === "expense" && !row.payload.settlement &&
           accounts.some(account => account.id === row.payload.account && account.payload.currency === unit))
           .map((row): [string, string] => [row.id, row.payload.date + " · " + row.payload.title])])] : []),
-      classification, select("cycle", "費用發生週期", [["week","每週"],["month","每月"],["quarter","每季"],["year","每年"],["custom","自訂天數"]], true),
+      classification, ...(!draft.participants.trim()&&draft.type==="expense"?[select("billingMode","計費方式",[["manual","手動計費"],["automatic","自動續費"]],true)]:[]), select("cycle", "費用發生週期", [["week","每週"],["month","每月"],["quarter","每季"],["year","每年"],["custom","自訂天數"]], true),
       field("interval", "週期間隔", "number", true), field("next", "下次預定日期", "date", true), field("until", "結束日期", "date"),
       ...(draft.type === "expense" ? [field("trial", "試用截止", "date"), field("url", "取消訂閱連結", "url")] : []),
       select("state", "狀態", [["active","使用中"],["paused","暫停"],["cancelled","已取消"]], true), note];
@@ -117,7 +117,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
 }
 
 export function populateDraft(row: FinanceRecord, base: string, anchor: Date, records: FinanceRecord[], categories: string[]) {
-  if (row.kind === "preferences") throw Error("請由財務設定編輯偏好");
+  if (row.kind === "preferences" || row.kind === "shared_event") throw Error("請由財務設定編輯偏好");
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
   if (row.kind === "subscription") {
@@ -138,7 +138,7 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   if (row.kind === "trade") draft.amount = tradeAmount(row.payload).toString();
   if (row.kind==="instrument"&&row.payload.prices) draft.priceDate=Object.keys(row.payload.prices).sort().at(-1)??draft.priceDate;
   for (const item of fieldsFor(row.kind, draft, records, categories, true)) {
-    if (item.type === "money" && draft[item.key] !== "") draft[item.key] = decimalText(BigInt(draft[item.key]), currencyDigits(item.currency ?? base));
+    if (item.type === "money" && draft[item.key]) draft[item.key] = decimalText(BigInt(draft[item.key]), currencyDigits(item.currency ?? base));
     if (item.type === "quantity" && draft[item.key]) draft[item.key] = decimalText(BigInt(draft[item.key]), 6).replace(/\.?0+$/, "");
   }
   return draft;

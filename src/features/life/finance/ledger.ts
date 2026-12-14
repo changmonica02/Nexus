@@ -1,14 +1,21 @@
+import {decodeSharedEvent,isSharedBilling,sharedBalances,sharedEventCash} from "./sharedBalance";
 import { civilAdvance } from "../civilPeriods";
-import { defaultPreferences, financeRows, isTransfer, tradeAmount, type FinanceRecord, type FinancePayloads, type RecurringTerms } from "./model";
+import { defaultPreferences, financeRows, settlementPlan, isTransfer, tradeAmount, type FinanceRecord, type FinancePayloads, type RecurringTerms } from "./model";
 import { exchange, roundRatio } from "./money";
+
+export function reversedSharedSources(records: FinanceRecord[]) {
+  return new Set(financeRows(records, "shared_event").flatMap(({ payload }) =>
+    payload.event.kind === "reverse" ? [payload.plan + "|shared|" + payload.event.target] : []));
+}
 
 export function accountBalances(records: FinanceRecord[], through = "9999-12-31") {
   const balances = new Map(financeRows(records, "account").filter(account=>!account.payload.opened||account.payload.opened<=through).map(account => [account.id, BigInt(account.payload.opening)]));
   const add = (id: string, value: bigint) => {
     if (balances.has(id)) balances.set(id, balances.get(id)! + value);
   };
+  const reversed = reversedSharedSources(records);
   for (const { payload: tx } of financeRows(records, "transaction")) {
-    if (tx.date > through) continue;
+    if (tx.date > through || reversed.has(tx.source)) continue;
     const amount = BigInt(tx.amount);
     if (isTransfer(tx.type)) {
       add(tx.account, -amount - BigInt(tx.interest ?? "0"));
@@ -132,12 +139,12 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   const expensesById = new Map(transactions.filter(row => row.payload.type === "expense" && !row.payload.settlement).map(row => [row.id, row.payload]));
   const knownShares = new Map<string, bigint>();
   const references = new Map<string,number>();
-  for (const {payload} of financeRows(records,"subscription")) {
+  for (const {payload} of financeRows(records,"subscription").map(settlementPlan)) {
     for (const id of [payload.originalExpense,...Object.values(payload.expenseByPeriod ?? {})]) {
       if (id) references.set(id,(references.get(id) ?? 0)+1);
     }
   }
-  for (const plan of financeRows(records, "subscription")) {
+  for (const plan of financeRows(records, "subscription").map(settlementPlan)) {
     const advance = linkedAdvanceSummary(plan, records, end);
     for (const [day,id] of Object.entries(plan.payload.expenseByPeriod ?? {})) {
       const original = expensesById.get(id);
@@ -149,14 +156,39 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
     }
     if (advance && plan.payload.originalExpense && references.get(plan.payload.originalExpense) === 1) knownShares.set(plan.payload.originalExpense, advance.personal);
   }
-  const plans = new Map(financeRows(records,"subscription").map(row => [row.id,row.payload]));
+  const plans = new Map(financeRows(records,"subscription").map(settlementPlan).map(row => [row.id,row.payload]));
+  const reversed = reversedSharedSources(records);
+  const sharedEvents = new Map(financeRows(records,"shared_event").map(({payload}) =>
+    [payload.plan + "|shared|" + payload.event.id, payload] as const));
+  for (const [source, { plan, event }] of sharedEvents) {
+    if (reversed.has(source) || event.kind !== "charge" || !event.snapshot || event.date < start || event.date > end) continue;
+    const series = plans.get(plan);
+    if (!series) continue;
+    const cost = convert(BigInt(event.snapshot.selfShare), series.currency, event.date);
+    expense += cost;
+    const category = event.snapshot.category || "未分類";
+    categories.set(category, (categories.get(category) ?? BigInt(0)) + cost);
+  }
   for (const { id, payload } of transactions) {
-    if (recurringOnly && !payload.source || payload.date < start || payload.date > end || payload.type !== "income" && payload.type !== "expense" && !(payload.type === "repayment" && payload.interest)) continue;
+    if (reversed.has(payload.source) || recurringOnly && !payload.source || payload.date < start || payload.date > end || payload.type !== "income" && payload.type !== "expense" && !(payload.type === "repayment" && payload.interest)) continue;
     const account = accountById.get(payload.account);
     if (!account) continue;
     const value = convert(BigInt(payload.type === "repayment" ? payload.interest ?? "0" : payload.amount), account.currency,payload.date);
     if (payload.type === "income") cashIn += value;
     else cashOut += value;
+    const shared = sharedEvents.get(payload.source)?.event;
+    if (shared) {
+      if (shared.kind === "receipt") reimbursements += value;
+      if (shared.kind === "charge") {
+        advanceOutflow += value;
+        if (!shared.snapshot) {
+          expense += value;
+          const category = payload.category || "未分類";
+          categories.set(category, (categories.get(category) ?? BigInt(0)) + value);
+        }
+      }
+      continue;
+    }
     const originalId = payload.settlement?.originalExpense;
     const originalExpense = originalId ? expensesById.get(originalId) : undefined;
     const personal = knownShares.get(id);
@@ -296,7 +328,8 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
     if (payload.type === "repayment" && target?.type !== "loan") throw Error("請選擇貸款帳戶");
     if (payload.settlement) {
       const id = payload.source.split("|")[0];
-      const series = seriesById.get(id);
+      const current = seriesById.get(id);
+      const series = current?.legacySettlement ?? current;
       if (!series || !payload.source.startsWith(id+"|settlement|") || series.type !== payload.type ||
         series.currency !== account.currency) throw Error("結算交易與週期方案不符");
       const {person,allocations} = payload.settlement;
@@ -327,7 +360,7 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
       sources.add(payload.source);
     }
   }
-  for (const { payload: series } of subscriptionRows) {
+  for (const { payload: series } of [...subscriptionRows,...subscriptionRows.filter(row=>row.payload.legacySettlement).map(settlementPlan)]) {
     for (const id of Object.values(series.expenseByPeriod ?? {})) {
       if (!id) continue;
       const original = expenses.get(id);
@@ -346,6 +379,31 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
         }
       }
     }
+  }
+  const sharedEvents=financeRows(records,"shared_event");
+  for(const event of sharedEvents)if(!seriesById.get(event.payload.plan)?.sharedBalance)throw Error("共同分攤方案不存在");
+  for(const row of subscriptionRows){
+    const settings=row.payload.sharedBalance;
+    if(!settings)continue;
+    if(isSharedBilling(row.payload)&&settings.payTotal&&accounts.get(settings.debitAccount)?.currency!==row.payload.currency)throw Error("共同分攤扣款帳戶無效");
+    const events=sharedEvents.filter(e=>e.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence);
+    if(events.length!==row.payload.sharedSequence||events.some((e,i)=>e.payload.sequence!==i+1))throw Error("共同分攤異動序號不連續");
+    const decoded=events.map(e=>decodeSharedEvent(e.payload.event));
+    const reversed=sharedBalances(decoded).reversed;
+    const memberIds=new Set(settings.members.map(member=>member.id));
+    for(const e of decoded){
+      if (e.kind==="charge" && (e.shares.some(share=>!memberIds.has(share.id)) || e.payable&&!memberIds.has(e.payable.id)) ||
+          "member" in e && !memberIds.has(e.member)) throw Error("找不到共同分攤異動的成員");
+      const cash=sharedEventCash(e);
+      const tx=transactions.find(t=>t.payload.source===row.id+"|shared|"+e.id);
+      if(!cash){if(tx)throw Error("此異動沒有帳戶金流");continue;}
+      if(!tx && reversed.has(e.id)) continue;
+      if(!tx||tx.payload.account!==cash.account||tx.payload.date!==e.date||tx.payload.type!==(cash.delta< BigInt(0)?"expense":"income")||BigInt(tx.payload.amount)!==(cash.delta<BigInt(0)?-cash.delta:cash.delta)||accounts.get(cash.account)?.currency!==row.payload.currency)throw Error("共同分攤帳務紀錄不符");
+    }
+  }
+  const sharedSources = new Set(sharedEvents.map(e => e.payload.plan + "|shared|" + e.id));
+  if (transactions.some(t => t.payload.source.includes("|shared|") && !sharedSources.has(t.payload.source))) {
+    throw Error("找不到共同分攤交易來源");
   }
   const allocatedAccounts = new Set<string>();
   for (const { payload } of financeRows(records, "goal")) {

@@ -1,8 +1,10 @@
-name: Draft PR fast checks (pilot)
+name: Development fast checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, converted_to_draft]
     branches: [main]
+  push:
+    branches: [develop]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   fast:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == true
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == true && !(github.event.action == 'synchronize' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -34,25 +36,27 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             git diff --name-only -z HEAD~1 HEAD > .fast-changed
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            if git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+              git diff --name-only -z "$BEFORE_SHA" HEAD > .fast-changed
+            else
+              git diff --name-only -z "$(git merge-base origin/main HEAD)" HEAD > .fast-changed
+            fi
           else
             git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" > .fast-changed
           fi
-          test -s .fast-changed
+          if [ ! -s .fast-changed ]; then printf '%s\0' package.json > .fast-changed; fi
       - name: Resolve required tests
-        run: node tests/tools/select-fast-tests.mjs --changed-file .fast-changed
+        run: |
+          node tests/tools/select-fast-tests.mjs --changed-file .fast-changed
       - name: Typecheck application
         run: npx tsc --noEmit
       - name: Lint application
         run: npm run lint
-      - name: Build required map test assets
-        run: |
-          if node -e "const p=require('./.fast-plan.json');process.exit(p.groups.includes('world-map') || [...p.node,...p.browser].some(f=>f.startsWith('tests/world-map/')||f.startsWith('experiments/spherical-grid/'))?0:1)"; then
-            npm run map:global
-          fi
-
       - name: Run affected non-browser tests
         run: |
           node --input-type=module <<'NODE'
@@ -65,51 +69,3 @@ jobs:
             if(r.status!==0)process.exit(r.status??1);
           }
           NODE
-      - name: Restore Playwright browser cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install browser only for selected checks
-        timeout-minutes: 8
-        run: |
-          if node -e "process.exit(require('./.fast-plan.json').browser.length ? 0 : 1)"; then
-            npx playwright install-deps chromium
-            npx playwright install chromium
-            node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
-          fi
-      - name: Build and start isolated production fixture when selected
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://pwa-fixture.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-pwa-public-key
-        run: |
-          if node -e "process.exit(require('./.fast-plan.json').browser.some(f=>f.includes('.production.browser.'))?0:1)"; then
-            npm run build
-            npx next start --hostname 127.0.0.1 --port 32131 > /tmp/nexus-fast-pwa.log 2>&1 &
-            echo $! > /tmp/nexus-fast-pwa.pid
-            for attempt in $(seq 1 60); do
-              if curl -fsS http://127.0.0.1:32131 >/dev/null; then exit 0; fi
-              sleep 1
-            done
-            cat /tmp/nexus-fast-pwa.log
-            exit 1
-          fi
-      - name: Run affected browser tests
-        run: |
-          node --input-type=module <<'NODE'
-          import {readFileSync} from 'node:fs';
-          import {spawnSync} from 'node:child_process';
-          const plan=JSON.parse(readFileSync('.fast-plan.json','utf8'));
-          for(const file of plan.browser){
-            console.log('Running',file);
-            const r=spawnSync(process.execPath,[file],{stdio:'inherit'});
-            if(r.status!==0)process.exit(r.status??1);
-          }
-          NODE
-      - name: Stop isolated production fixture
-        if: always()
-        run: |
-          if test -f /tmp/nexus-fast-pwa.pid; then
-            cat /tmp/nexus-fast-pwa.log
-            kill "$(cat /tmp/nexus-fast-pwa.pid)" || true
-          fi

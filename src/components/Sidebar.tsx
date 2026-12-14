@@ -10,7 +10,7 @@ import {confirmDialog} from '../lib/confirmDialog';
 
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { isCreativeCharacterPage, isNovelPage, type Page } from "../lib/types";
+import { isSupportedPage, type Page } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
 import PageItemMenu, { type PageMenuItem } from "./PageItemMenu";
 import {CollectionItemMenu} from "./PageCollection";
@@ -45,9 +45,7 @@ type SidebarProps = {
   isHomeMode: boolean;
   isQuickNoteMode?: boolean;
   isTodoMode?: boolean;
-  isCreativeMode?: boolean;
   isStudySetMode?: boolean;
-  isNovelMode?: boolean;
   isDocumentMode?: boolean;
   isNoteMode?: boolean;
   isPresentationMode?: boolean;
@@ -63,9 +61,7 @@ type SidebarProps = {
   onExitTrash?: () => void;
   onShowQuickNotes?: () => void;
   onShowTodoList?: () => void;
-  onShowCreative?: () => void;
   onShowStudySets?: () => void;
-  onShowNovels?: () => void;
   onShowDocuments?: () => void;
   onShowNotesOverview?: () => void;
   onShowPresentations?: () => void;
@@ -113,17 +109,13 @@ export default function Sidebar({
   onShowTrash, onOpenTrash, onExitTrash,
   onShowQuickNotes,
   onShowTodoList,
-  onShowCreative,
   onShowStudySets,
-  onShowNovels,
   onShowDocuments,
   onShowNotesOverview,
   onShowPresentations,
   isQuickNoteMode,
   isTodoMode,
-  isCreativeMode,
   isStudySetMode,
-  isNovelMode,
   isDocumentMode,
   isNoteMode,
   isPresentationMode,
@@ -195,8 +187,6 @@ export default function Sidebar({
 
   const currentPage = pages.find((page) => page.id === activePageId);
   const editorFeature: FeatureFilter | null = isHomeMode || isTrashMode || !currentPage ? null
-    : isNovelPage(currentPage) ? "novels"
-    : currentPage.kind === "creative" ? "creative"
     : currentPage.kind === "study_set" ? "study"
     : currentPage.kind === "document" ? "documents"
     : currentPage.kind === "presentation" ? "presentations"
@@ -210,8 +200,6 @@ export default function Sidebar({
     : isPresentationMode ? "presentations"
     : isDocumentMode ? "documents"
     : isNoteMode ? "notes"
-    : isNovelMode ? "novels"
-    : isCreativeMode ? (editorFeature ?? "creative")
     : (editorFeature ?? featureFilter));
   // Clicking a feature only filters the list, even while another type of
   // editor (such as a study set) is open in a split pane.
@@ -226,8 +214,6 @@ export default function Sidebar({
     study: "尚無字卡",
     calendar: "尚無日曆項目",
     quicknotes: "尚無隨手記",
-    creative: "尚無創作項目",
-    novels: "尚無小說",
     web: "尚無網頁項目",
     score: "尚無樂譜",
     counter: "尚無計數項目",
@@ -325,6 +311,7 @@ export default function Sidebar({
 
 
   const filteredPages = pages.filter((page) => {
+    if (!isSupportedPage(page)) return false;
     const query = searchQuery.trim().toLowerCase();
     const matchQuery = !query || (page.title || "").toLowerCase().includes(query) || (page.content_text || "").toLowerCase().includes(query);
     // Every feature owns its list. The fallback is the explicit「所有項目」view.
@@ -336,8 +323,6 @@ export default function Sidebar({
     if (activeFeatureFilter === "presentations") return page.kind === "presentation" && matchQuery;
     if (activeFeatureFilter === "documents") return page.kind === "document" && matchQuery;
     if (activeFeatureFilter === "notes") return (!page.kind || page.kind === "note") && matchQuery;
-    if (activeFeatureFilter === "novels") return isNovelPage(page) && matchQuery;
-    if (activeFeatureFilter === "creative") return isCreativeCharacterPage(page) && matchQuery;
     if (activeFeatureFilter === "web" || activeFeatureFilter === "counter" || activeFeatureFilter === "draw" || activeFeatureFilter === "score") return page.kind === activeFeatureFilter && matchQuery;
     return matchQuery;
   });
@@ -624,8 +609,6 @@ export default function Sidebar({
             { id: "presentations" as const, label: "簡報", onOpen: () => onShowPresentations?.() },
             { id: "study" as const, label: "字卡", onOpen: () => onShowStudySets?.() },
             { id: "quicknotes" as const, label: t("sidebar.nav.quickNote"), onOpen: () => onShowQuickNotes?.() },
-            { id: "creative" as const, label: t("sidebar.nav.creative"), onOpen: () => onShowCreative?.() },
-            { id: "novels" as const, label: "小說", onOpen: () => onShowNovels?.() },
             { id: "web" as const, label: "網頁", onOpen: () => window.dispatchEvent(new CustomEvent("nexus-open-utility", { detail: "web" })) },
             { id: "score" as const, label: "製譜", onOpen: () => window.dispatchEvent(new CustomEvent("nexus-open-utility", { detail: "score" })) },
             { id: "dictionary" as const, label: t("ui.dictionary"), onOpen: () => window.dispatchEvent(new Event("nexus-open-dictionary")) },

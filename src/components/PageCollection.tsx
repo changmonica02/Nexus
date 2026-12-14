@@ -178,10 +178,6 @@ export function pagePreview(page: Page): string {
   if (page.kind === "presentation")
     return `${page.presentation_data?.slides?.length ?? 0} ▰`;
   if (page.kind === "study_set") return "▤"; // Schedules and answers are never embedded in Page previews.
-  if (page.kind === "creative")
-    return (
-      page.character_data?.basic?.name || page.content_text?.slice(0, 180) || ""
-    );
   return (page.content_text ?? "").slice(0, 180);
 }
 export default function PageCollection({
@@ -225,8 +221,8 @@ export default function PageCollection({
         : sort === "title"
           ? a.title.localeCompare(b.title)
           : sort === "kind"
-            ? (a.creative_type ?? a.kind ?? "").localeCompare(
-                b.creative_type ?? b.kind ?? "",
+            ? (a.kind ?? "").localeCompare(
+                b.kind ?? "",
               )
             : sort === "created_at"
               ? a.created_at - b.created_at

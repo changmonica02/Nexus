@@ -506,6 +506,43 @@ test("finance records, timer history and subscription receipts sync with two dev
   }finally{await a.close();await b.close();await pg.close();}
 });
 
+test("two offline devices reconcile identical recurring catch-up batches without duplicate charges",async()=>{
+  const {financeRow,financeRows}=require("../../src/features/life/finance/model.ts");
+  const pg=await setup(),a=await device(),b=await device();
+  const server=client(pg);
+  const localA=a.getWorkspacePersistence(),localB=b.getWorkspacePersistence();
+  const source=a.getLifeRepository(),target=b.getLifeRepository();
+  try{
+    for(const file of fs.readdirSync("supabase/migrations").filter(f=>/^202612.*life_finance/.test(f)).sort()){
+      await pg.exec(fs.readFileSync("supabase/migrations/"+file,"utf8"));
+    }
+    const common={title:"驗證",notes:"",currency:"TWD"};
+    await source.saveFinance(financeRow(owner,"account",{...common,type:"bank",opening:"1000",color:"#000000",archived:false,
+      limit:"0",statementDay:1,paymentDay:1,due:""},"billing-bank"));
+    const base={...common,type:"expense",billingMode:"automatic",amount:"100",account:"billing-bank",category:"",cycle:"month",interval:1,anchorDay:31,
+      next:"2025-01-31",state:"active",trial:"",url:""};
+    await source.saveFinance(financeRow(owner,"subscription",{...base,scenario:"subscription"},"billing-personal"));
+    await source.saveFinance(financeRow(owner,"subscription",{...base,scenario:"shared",sharedSequence:0,sharedBalance:{
+      mode:"automatic",payTotal:true,debitAccount:"billing-bank",total:"100",selfShare:"40",members:[{id:"member",name:"甲",amount:"60"}]
+    }},"billing-shared"));
+    await flushWorkspace(server,localA,owner);
+    await pullWorkspace(server,localA,owner);
+    await pullWorkspace(server,localB,owner);
+    await Promise.all([source.catchUpSharedBalance("2025-03-31"),target.catchUpSharedBalance("2025-03-31")]);
+    assert.equal((await localA.pending(owner)).length,6);
+    assert.equal((await localB.pending(owner)).length,6);
+    await flushWorkspace(server,localA,owner);
+    await flushWorkspace(server,localB,owner);
+    assert.equal((await localA.pending(owner)).length,0);
+    assert.equal((await localB.pending(owner)).length,0);
+    await pullWorkspace(server,localB,owner);
+    const records=await target.readFinance();
+    assert.equal(financeRows(records,"shared_event").length,3);
+    assert.equal(financeRows(records,"transaction").length,6);
+    assert.ok(financeRows(records,"subscription").every(row=>row.payload.next==="2025-04-30"));
+  }finally{await a.close();await b.close();await pg.close();}
+});
+
 test("health records sync between devices, isolate owners and delete without retaining the payload", async () => {
   const { makeHealth } = require("../../src/features/life/health/model.ts");
   const pg = await setup(), a = await device(), b = await device();

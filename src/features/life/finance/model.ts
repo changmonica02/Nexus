@@ -1,3 +1,4 @@
+import { isSharedBilling, decodeSharedSettings, validateSharedSettings, type StoredSharedSettings, type StoredSharedEvent } from "./sharedBalance";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import type { TaskLink } from "../taskLink";
 import type { LifeSyncBase } from "../syncRecords";
@@ -25,6 +26,14 @@ export type RecurringTerms = Common & {
   amount: string; currency: string; account: string; category: string;
   type?: "expense" | "income" | "transfer"; target?: string; targetAmount?: string;
 };
+type RecurringPlan = RecurringTerms & {
+  billingMode?: "manual" | "automatic"; sharedBalance?: StoredSharedSettings; sharedSequence?: number;
+  scenario?: "subscription" | "expense" | "shared" | "income";
+  cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number; anchorDay: number; next: string;
+  state: "active" | "paused" | "cancelled"; trial: string; url: string; billingPausedOn?: string; accrualPausedAt?: string; originalExpense?: string;
+  until?: string; skipped?: string[]; deleted?: boolean; expenseByPeriod?: Record<string,string>;
+  versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms>;
+};
 export type FinancePayloads = {
   account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; color: string; archived: boolean; opened?: string;
     limit: string; statementDay: number; paymentDay: number; due: string };
@@ -33,9 +42,8 @@ export type FinancePayloads = {
   estimate: Common & { date: string; amount: string; currency: string; category: string };
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & { month: string; category: string; amount: string; currency: string };
-  subscription: RecurringTerms & { scenario?: "subscription"|"expense"|"shared"|"income"; cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
-    anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
-    trial: string; url: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; deleted?: boolean; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
+  shared_event: { plan: string; sequence: number; event: StoredSharedEvent };
+  subscription: RecurringPlan & { legacySettlement?: RecurringPlan; legacyAccrualThrough?: string };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
@@ -52,7 +60,10 @@ export function tradeAmount(trade: FinancePayloads["trade"]): bigint {
 export type FinanceKind = keyof FinancePayloads;
 export type FinanceRecord<K extends FinanceKind = FinanceKind> = K extends FinanceKind
   ? LifeSyncBase & { kind: K; payload: FinancePayloads[K] } : never;
-export const financeKinds: FinanceKind[] = ["account", "transaction", "estimate", "preferences", "budget", "subscription", "asset", "goal", "contribution", "instrument", "trade"];
+export function settlementPlan(row: FinanceRecord<"subscription">): FinanceRecord<"subscription"> {
+  return row.payload.legacySettlement ? {...row,payload:{...row.payload.legacySettlement,legacyAccrualThrough:row.payload.legacyAccrualThrough}} : row;
+}
+export const financeKinds: FinanceKind[] = ["account", "transaction", "estimate", "preferences", "budget", "subscription", "asset", "goal", "contribution", "instrument", "trade", "shared_event"];
 export const preferencesId = (owner: string | null) => "finance-preferences:" + JSON.stringify(owner);
 export const defaultPreferences: FinancePayloads["preferences"] = { currency: "TWD", rates: {}, categories: defaultCategories };
 
@@ -118,8 +129,39 @@ export function validateFinance(row: FinanceRecord) {
         && Object.entries(row.payload.rates).every(([currency, rate]) => currencies.includes(currency) && decimalUnits(rate, 8) > BigInt(0));
       break;
     case "budget": valid = financeDate(row.payload.month + "-01") && units(row.payload.amount); break;
+    case "shared_event": {
+      const p=row.payload, e=p.event;
+      valid=!!p.plan && Number.isSafeInteger(p.sequence) && p.sequence>0 && !!e && !!e.id && row.id===e.id && financeDate(e.date);
+      if(!valid) break;
+      switch(e.kind) {
+        case "charge": valid=financeDate(e.occurrence) && (e.snapshot===undefined||units(e.snapshot.total)&&units(e.snapshot.selfShare)&&BigInt(e.snapshot.selfShare)<=BigInt(e.snapshot.total)) && Array.isArray(e.shares) && e.shares.length<=30 && new Set(e.shares.map(s=>s.id)).size===e.shares.length && e.shares.every(s=>!!s.id&&units(s.amount)) && (e.cash===null||!!e.cash.account&&units(e.cash.delta,true)&&BigInt(e.cash.delta)<BigInt(0))
+          && (e.payable===undefined||e.cash===null&&!e.shares.length&&!!e.payable.id&&units(e.payable.amount)&&e.payable.amount===e.snapshot?.selfShare)
+          && (!e.snapshot||!e.cash||BigInt(e.snapshot.total)===BigInt(e.snapshot.selfShare)+e.shares.reduce((sum, share)=>sum+BigInt(share.amount),BigInt(0)))
+          && (!e.snapshot||!e.cash||BigInt(e.snapshot.total)===-BigInt(e.cash.delta)); break;
+        case "receipt": case "payment": valid=!!e.member&&!!e.account&&units(e.amount)&&BigInt(e.amount)>BigInt(0)&&(e.notes===undefined||typeof e.notes==="string"&&e.notes.length<=4000); break;
+        case "adjustment": valid=!!e.member&&units(e.delta,true)&&BigInt(e.delta)!==BigInt(0)&&(e.payable===undefined||typeof e.payable==="boolean"); break;
+        case "reverse": valid=!!e.target; break;
+        default: valid=false;
+      }
+      break;
+    }
     case "subscription": {
       const p = row.payload;
+      if (p.legacySettlement) {
+        if (p.participants?.length || !p.legacySettlement.participants?.length || p.currency !== p.legacySettlement.currency ||
+            !financeDate(p.legacyAccrualThrough ?? "") || "legacySettlement" in p.legacySettlement) throw Error("舊分攤條件無效");
+        validateFinance({...row,payload:p.legacySettlement});
+      }
+      if(p.sharedBalance) {
+        const s=p.sharedBalance;
+        if(typeof s.payTotal!=="boolean" || !units(s.total)||!units(s.selfShare)||!Array.isArray(s.members)||!s.members.length||s.members.length>30||!s.members.some(member=>!member.archived)||
+          s.members.some(member=>!member.id||!member.name.trim()||member.name.length>80||!units(member.amount)||member.archived!==undefined&&typeof member.archived!=="boolean") ||
+          new Set(s.members.map(member=>member.id)).size!==s.members.length ||
+          new Set(s.members.filter(member=>!member.archived).map(member=>member.name.trim())).size!==s.members.filter(member=>!member.archived).length ||
+          !Number.isSafeInteger(p.sharedSequence)||p.sharedSequence!<0 || !["shared","subscription","expense"].includes(p.scenario??"")) throw Error("共同分攤設定無效");
+        validateSharedSettings(decodeSharedSettings(s));
+        if (!isSharedBilling(p) && p.type !== "expense") throw Error("個人負擔須為支出");
+      }
       const validShares = (terms: RecurringTerms) => {
         const names = terms.participants ?? p.participants;
         if (names && (!Array.isArray(names) || !names.length || names.length > 30 ||
@@ -137,7 +179,7 @@ export function validateFinance(row: FinanceRecord) {
         if (payer && (!names.includes(payer) || terms.type !== "expense") || !payer && terms.type !== "income") return false;
         return names.every((name,index) => amounts[name] === (payer ? (payer === name ? shares[0] : BigInt(0)) : shares[index+1]).toString());
       };
-      valid = (!p.expenseByPeriod || Object.entries(p.expenseByPeriod).every(([day,id]) => financeDate(day) && typeof id === "string" && id.length <= 200)) && validShares(p) && ([...Object.entries(p.overrides ?? {}), ...Object.entries(p.versions ?? {})].every(([date, terms]) =>
+      valid = (p.billingMode===undefined||p.billingMode==="manual"||p.billingMode==="automatic") && (!p.expenseByPeriod || Object.entries(p.expenseByPeriod).every(([day,id]) => financeDate(day) && typeof id === "string" && id.length <= 200)) && validShares(p) && ([...Object.entries(p.overrides ?? {}), ...Object.entries(p.versions ?? {})].every(([date, terms]) =>
         financeDate(date) && validShares(terms) && !!terms.title.trim() && terms.title.length <= 160 && terms.notes.length <= 4000
         && currencies.includes(terms.currency) && units(terms.amount)
         && (terms.type === undefined || ["expense", "income", "transfer"].includes(terms.type))
@@ -147,7 +189,7 @@ export function validateFinance(row: FinanceRecord) {
           && Array.isArray(p.participants) && p.participants.length > 0 && p.participants.length <= 30
           && p.participants.every(name => typeof name === "string" && !!name.trim() && name.length <= 80)
           && new Set(p.participants.map(name => name.trim())).size === p.participants.length)
-        && (p.deleted === undefined || typeof p.deleted === "boolean") && (!p.accrualPausedAt || financeDate(p.accrualPausedAt))
+        && (p.deleted === undefined || typeof p.deleted === "boolean") && (!p.accrualPausedAt || financeDate(p.accrualPausedAt)) && (!p.billingPausedOn || financeDate(p.billingPausedOn))
         && units(p.amount) && financeDate(p.next) && (!p.until || financeDate(p.until))
         && (p.type === undefined || ["expense", "income", "transfer"].includes(p.type))
         && (p.type !== "transfer" || !!p.account && !!p.target && p.account !== p.target && units(p.targetAmount ?? "") && BigInt(p.targetAmount!) > BigInt(0))

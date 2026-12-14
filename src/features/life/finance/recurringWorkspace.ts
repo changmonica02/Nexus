@@ -1,14 +1,32 @@
+import { isSharedBilling } from "./sharedBalance";
 import { civilAdvance } from "../civilPeriods";
 import { recurringTerms, recurringTotal, subscriptionNext } from "./ledger";
 import { financeDate, financeRows, type FinanceRecord } from "./model";
 import { roundRatio } from "./money";
-import { memberPeriods, planPeople } from "./settlement";
 import { sharedAmounts } from "./sharedAmounts";
 
 type Plan = FinanceRecord<"subscription">;
 type Series = Plan["payload"];
 type Receipt = FinanceRecord<"transaction">;
 const zero = BigInt(0);
+
+export function automaticBilling(series: Series) {
+  return isSharedBilling(series) ? series.sharedBalance?.mode === "automatic"
+    : !series.participants?.length && (series.type ?? "expense") === "expense" && series.billingMode === "automatic";
+}
+
+export function billingDue(series: Series, today: string) {
+  return automaticBilling(series) && series.state === "active" && !series.deleted && series.next <= today
+    && (!series.until || series.next <= series.until);
+}
+
+/** Both offline devices must send the same operation ID for an identical renewal. */
+export async function automaticFinanceId(row: Plan, entity: string) {
+  const key = JSON.stringify(["finance-renewal",row.workspace_owner_id,row.id,row.revision,row.payload.next,entity]);
+  const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+  const hex = Array.from(new Uint8Array(hash), value=>value.toString(16).padStart(2,"0")).join("");
+  return [hex.slice(0,8),hex.slice(8,12),"8"+hex.slice(13,16),"8"+hex.slice(17,20),hex.slice(20,32)].join("-");
+}
 
 export const dueStatus = (date: string, today: string) => date < today ? "已逾期" :
   date === today ? "今日到期" : date <= civilAdvance(today,"day",7) ? "即將到期" : "其他待處理";
@@ -27,11 +45,13 @@ export function scheduledDates(series: Pick<Series,"cycle"|"interval"|"anchorDay
 }
 
 export function planAmount(series: Series, date: string) {
+  if(isSharedBilling(series))return BigInt(series.sharedBalance!.total);
   const terms=recurringTerms(series,date);
   return terms.split ? BigInt(terms.split.total) : recurringTotal(series,date);
 }
 
 export function personalShare(series: Series, date: string) {
+  if(isSharedBilling(series))return BigInt(series.sharedBalance!.selfShare);
   const {split}=recurringTerms(series,date);
   return split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt))[0] : undefined;
 }
@@ -46,7 +66,7 @@ export function estimateRecurring(series: Series, date: string, direction: "expe
     roundRatio(value*BigInt(365),BigInt((series.cycle==="week"?7:1)*series.interval*(annual?1:12)));
 }
 
-export function recurringPeriods(row: Plan, records: FinanceRecord[], today: string) {
+export function recurringPeriods(row: Plan, records: FinanceRecord[]) {
   const {payload}=row;
   const receipts=financeRows(records,"transaction").filter(item=>item.payload.source.startsWith(row.id+"|"));
   const periods=new Map<string,{date:string; amount:bigint; paid:bigint; skipped:boolean; receipts:Receipt[]}>();
@@ -55,30 +75,20 @@ export function recurringPeriods(row: Plan, records: FinanceRecord[], today: str
     periods.set(date,entry);
     return entry;
   }
-  const shared=!!payload.participants?.length;
-  if (shared) {
-    const through=receipts.flatMap(item=>item.payload.settlement?.allocations.map(part=>part.date)??[])
-      .reduce((latest,date)=>date>latest?date:latest,today);
-    for (const person of planPeople(payload)) for (const entry of memberPeriods(row,receipts,through,person)) {
-      const target=period(entry.date);
-      target.amount+=entry.amount;
-      target.paid+=entry.settled;
-    }
-  }
   for (const receipt of receipts) for (const date of receipt.payload.settlement?.allocations.map(part=>part.date)??[receipt.payload.source.slice(row.id.length+1)]) {
     if (!financeDate(date)) continue;
     const target=period(date);
     target.receipts.push(receipt);
-    if (!shared) target.paid=target.amount=BigInt(receipt.payload.amount);
+    const amount = receipt.payload.settlement?.allocations.find(part => part.date === date)?.amount ?? receipt.payload.amount;
+    target.amount = target.paid += BigInt(amount);
   }
   for (const date of payload.skipped??[]) period(date).skipped=true;
-  const actionable=payload.state==="active" && (!payload.until || payload.next<=payload.until);
-  if (!shared && actionable) {
+  const actionable=!isSharedBilling(payload) && !payload.participants?.length && payload.state==="active" && (!payload.until || payload.next<=payload.until);
+  if (actionable) {
     const next=period(payload.next);
     if (!next.skipped && !next.receipts.length) next.amount=BigInt(recurringTerms(payload,payload.next).amount);
   }
   return [...periods.values()].map(entry=>({...entry,row,terms:recurringTerms(payload,entry.date),
     remaining:entry.amount>entry.paid ? entry.amount-entry.paid : zero,
-    pending:!entry.skipped && (shared ? entry.date<=today && entry.amount>entry.paid :
-      actionable && entry.date===payload.next && !entry.receipts.length)}));
+    pending:!entry.skipped && actionable && entry.date===payload.next && !entry.receipts.length}));
 }

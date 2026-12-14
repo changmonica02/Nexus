@@ -1,13 +1,13 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode, type CSSProperties } from "react";
 import { control } from "../dashboard/styles";
 import ModalDialog from "../../../components/ModalDialog";
 
 const surface = "life-finance-editor open:flex open:flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40";
-const drawer = "sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-lg";
+const widths = { compact: "28rem", small: "32rem", standard: "35rem", wide: "42rem", editor: "46rem" } as const;
 
-export function FinancePanel({ variant = "center", className = "", ...props }:
-  ComponentProps<typeof ModalDialog> & { variant?: "center" | "drawer" }) {
-  return <ModalDialog {...props} className={surface + " " + (variant === "drawer" ? drawer : "") + " " + className}/>;
+export function FinancePanel({ size = "standard", className = "", style, ...props }:
+  ComponentProps<typeof ModalDialog> & { size?: keyof typeof widths }) {
+  return <ModalDialog {...props} style={{...style, "--finance-panel-width": widths[size]} as CSSProperties} className={surface + " " + className}/>;
 }
 
 export function FinancePanelActions({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -16,7 +16,7 @@ export function FinancePanelActions({ children, className = "" }: { children: Re
 
 export function FinanceFilterPanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <FinancePanel aria-label={title} dismissOnBackdrop onDismiss={onClose}
-    className="m-auto max-h-[90dvh] w-[min(94vw,28rem)] rounded-xl">
+    size="compact">
     <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">{title}</header>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">{children}</div>
     <FinancePanelActions><button type="button" className={control} onClick={onClose}>完成</button></FinancePanelActions>

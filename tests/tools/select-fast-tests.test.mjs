@@ -5,12 +5,6 @@ test('dictionary edit stays within dictionary and tests atomic example writes',(
  const plan=selectFastTests(['src/features/dictionary/DictionarySenseEditor.tsx']);
  assert.deepEqual(plan.groups,['dictionary']);
  assert.ok(plan.node.includes('tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs'));
- assert.ok(!plan.groups.includes('world-map'));
-});
-test('map generation selects spherical land test',()=>{
- const plan=selectFastTests(['experiments/spherical-grid/land-generator.mjs']);
- assert.deepEqual(plan.groups,['world-map']);
- assert.ok(plan.node.includes('experiments/spherical-grid/land-generator.test.mjs'));
 });
 test('speech edits include browser and unit regression',()=>{
  const plan=selectFastTests(['src/features/study/StudySpeechPlayer.tsx']);
@@ -21,7 +15,7 @@ test('shared infrastructure and unknown paths expand conservatively',()=>{
  for(const file of ['src/infrastructure/storage/IndexedDBAdapter.ts','supabase/migrations/new.sql','src/lib/i18n.ts','unknown/feature.ts']){
   const plan=selectFastTests([file]);
   assert.equal(plan.expanded,true,file);
-  assert.equal(plan.groups.length,8,file);
+  assert.equal(plan.groups.length,7,file);
  }
 });
 test('explicit test changes are included once',()=>{
@@ -51,4 +45,52 @@ test('Life calendar, migration, batch and task tests stay in Life and execute wh
   assert.equal(plan.expanded,false,file);
   assert.equal(plan.node.filter(p=>p===file).length,1,file);
  }
+});
+
+test('known CI routing files rely on unconditional tooling checks, not product smoke groups',()=>{
+ const plan=selectFastTests(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs']);
+ assert.deepEqual(plan.groups,[]);assert.equal(plan.expanded,false);assert.deepEqual(plan.browser,[]);
+});
+test('deployment settings select workspace checks and mixed changes keep safety expansion',()=>{
+ assert.deepEqual(selectFastTests(['vercel.json']).groups,['workspace']);
+ const plan=selectFastTests(['.github/workflows/ci-fast.yml','supabase/migrations/new.sql']);
+ assert.equal(plan.expanded,true);assert.equal(plan.groups.length,7);
+});
+
+test('score edits and moved score tests select only the score group',()=>{
+ for(const file of ['src/features/score/score.ts','tests/score/score.test.cjs']){
+  const plan=selectFastTests([file]);
+  assert.deepEqual(plan.groups,['score']);
+  assert.deepEqual(plan.node,['tests/score/score.test.cjs']);
+  assert.deepEqual(plan.browser,[]);
+ }
+});
+
+import {workflowNodeCommands,workflowTestPaths,coverage} from './run-full-extras.mjs';
+test('full coverage recognizes YAML list run, named run and literal script commands',()=>{
+ const workflow=[
+  '      - run: node --test tests/tools/one.test.mjs',
+  '      - name: node tests/tools/ignored-name.test.mjs',
+  '        run: node tests/study/two.test.cjs',
+  '      - run: |',
+  '          ENGINE=webkit node tests/study/three.browser.test.cjs',
+  '          node --test tests/study/four.test.cjs # tests/ignored.test.cjs',
+  '          # node tests/ignored-comment.test.cjs',
+  '          echo node tests/ignored-echo.test.cjs',
+  '      - name: next step',
+  '        env:',
+  '          VALUE: node tests/ignored-env.test.cjs',
+  '        run: npm run build'
+ ].join('\n');
+ assert.deepEqual([...workflowTestPaths(workflowNodeCommands(workflow))],[
+  'tests/tools/one.test.mjs','tests/study/two.test.cjs',
+  'tests/study/three.browser.test.cjs','tests/study/four.test.cjs'
+ ]);
+});
+test('actual full workflow covers every inventory test or explicit performance deferral',()=>{
+ const c=coverage();
+ assert.equal(c.explicit.length+c.extra.length+c.deferred.length,c.all.length);
+ assert.ok(c.explicit.includes('tests/note/lessonDocument.test.cjs'));
+ assert.ok(c.extra.includes('tests/life/lifeUpgrade.test.cjs'));
+ assert.ok(c.extra.includes('tests/workspace/dashboard.browser.test.cjs'));
 });
