@@ -1,9 +1,7 @@
-name: Ready for review full regression (pilot)
+name: Release full regression
 on:
   pull_request:
     types: [opened, ready_for_review, synchronize, reopened]
-    branches: [main]
-  push:
     branches: [main]
   workflow_dispatch:
 permissions:

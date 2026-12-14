@@ -37,17 +37,18 @@ node --test tests/dictionary/dictionaryAdminUI.test.cjs
 npm run test:dictionary
 ```
 
-部分測試依賴 Chromium／WebKit、實際 PostgreSQL 或產生後的地圖資源；請依測試檔案與 CI 工作流程提供所需環境，不要把本機缺少測試環境視為功能錯誤。
+部分測試依賴 Chromium／WebKit或實際 PostgreSQL；請依測試檔案與 CI 工作流程提供所需環境，不要把本機缺少測試環境視為功能錯誤。
 
 ## CI 與測試範圍
 
 | 工作流程 | 用途 |
 | --- | --- |
-| `.github/workflows/ci-fast.yml` | Draft PR 的變更範圍快速檢查 |
-| `.github/workflows/ci-full.yml` | 非 Draft PR、main 推送及手動觸發的完整回歸 |
+| `.github/workflows/ci-fast.yml` | develop 推送、Draft PR 或手動觸發：型別、Lint、受影響的非瀏覽器測試 |
+| `.github/workflows/ci-full.yml` | 非 Draft PR（合併 main 前）及手動觸發的完整回歸；main 推送不重跑 |
+| `.github/workflows/ci-manual-full.yml` | 手動字典及工作區回歸 |
 | `.github/workflows/performance-manual.yml` | 手動啟動大型資料與效能檢查 |
 
-快速檢查依 `tests/tools/select-fast-tests.mjs` 選出需要執行的測試；完整回歸由工作流程明確執行主要測試，`tests/tools/run-full-extras.mjs` 補足其餘清冊項目。快速與完整流程都使用同一份測試檔案，不另外複製。
+快速檢查依 `tests/tools/select-fast-tests.mjs` 選出需要執行的測試，只執行非瀏覽器部分；不安裝 Playwright 瀏覽器、不建置正式 PWA。瀏覽器測試保留於完整回歸及手動工作流程；固定 Preview 的建置與驗收獨立進行。完整回歸由工作流程明確執行主要測試，`tests/tools/run-full-extras.mjs` 補足其餘清冊項目。快速與完整流程都使用同一份測試檔案，不另外複製。
 
 檢查快速測試選取規則及完整 CI 的補充涵蓋範圍：
 
