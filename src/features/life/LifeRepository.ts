@@ -529,9 +529,10 @@ export class LifeRepository {
     for(let i=0;i<limit;i++){
       if(this.owner()!==owner)return;
       const records=await this.readFinance();
-      const due=financeRows(records,"subscription").filter(r=>r.payload.sharedBalance?.mode==="automatic"&&r.payload.state==="active"&&!r.payload.deleted&&r.payload.next<=today&&(!r.payload.until||r.payload.next<=r.payload.until)).sort((a,b)=>a.payload.next.localeCompare(b.payload.next))[0];
+      const due=financeRows(records,"subscription").filter(r=>(r.payload.sharedBalance?.mode==="automatic"||!r.payload.sharedBalance&&!r.payload.participants?.length&&r.payload.billingMode==="automatic"&&(r.payload.type??"expense")==="expense")&&r.payload.state==="active"&&!r.payload.deleted&&r.payload.next<=today&&(!r.payload.until||r.payload.next<=r.payload.until)).sort((a,b)=>a.payload.next.localeCompare(b.payload.next))[0];
       if(!due)return;
-      await this.chargeSharedBalance(due,due.payload.next);
+      if(due.payload.sharedBalance) await this.chargeSharedBalance(due,due.payload.next);
+      else await this.confirmSubscription(due,due.payload.next);
     }
   }
 
