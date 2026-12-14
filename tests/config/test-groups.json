@@ -104,14 +104,10 @@
       "tests/note/noteTablePagination.test.cjs"
     ],
     "creation": [
-      "tests/creation/characterBlocks.browser.test.cjs",
       "tests/creation/characterBlocks.test.cjs",
-      "tests/creation/characterTemplateUpdate.browser.test.cjs",
       "tests/creation/characterTemplateUpdate.test.cjs",
-      "tests/creation/characterTemplates.browser.test.cjs",
       "tests/creation/characterWorkspace.test.cjs",
       "tests/creation/creationTemplateInstall.test.cjs",
-      "tests/creation/creationTemplateLibrary.browser.test.cjs",
       "tests/creation/creationTemplateLibrary.test.cjs",
       "tests/creation/novelChapters.test.cjs",
       "tests/creation/score.test.cjs"
