@@ -26,7 +26,7 @@ export type EntityType = "pages" | "attachments" | LifeStore | LifeSyncStore;
 export type WorkspaceRecord = Page | Attachment | LifeRecord | DashboardRecord | ScheduleEvent | Habit | FinanceRecord | TimerResult | HealthRecord | AutomationRunRecord | TaskExecution | StockEvent | StockPosition;
 export type OperationKind = "save" | "soft_delete" | "restore" | "hard_delete" | "binary";
 export type WorkspaceChange = { type: EntityType; kind: OperationKind; value: WorkspaceRecord; data?: string; blob?: Blob;
-  moveFromList?:string; createOnce?: boolean; automationField?:"title"|"priority"|"completed" };
+  moveFromList?:string; createOnce?: boolean; operationId?: string; automationField?:"title"|"priority"|"completed" };
 export interface WorkspaceOperation {
   id: string;
   entity_type: EntityType;
@@ -240,7 +240,7 @@ export class WorkspacePersistence {
         const previous=pendingByEntity.get(metaId);
         // Existing, pre-outbox caches are not new objects: a missing cloud row must conflict.
         const revision = previous ? previous.expected_revision + 1 : meta?.revision ?? (old ? ("revision" in old ? old.revision ?? 1 : 1) : 0);
-        const op: WorkspaceOperation = { id: crypto.randomUUID(), entity_type: type, entity_id: value.id, kind, expected_revision: revision };
+        const op: WorkspaceOperation = { id: change.operationId ?? crypto.randomUUID(), entity_type: type, entity_id: value.id, kind, expected_revision: revision };
         if (kind === "save") op.value = value;
         if(change.moveFromList)op.move_from_list=change.moveFromList;
         if(change.automationField)op.automation_field=change.automationField;

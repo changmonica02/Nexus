@@ -392,3 +392,74 @@ test("member summary separates overdue debt from actual future allocations and r
  assert.deepEqual(allocateSettlement(periods,periods.map(p=>p.date),100n),[{date:"2026-02-01",amount:"60"},{date:"2026-03-01",amount:"30"},{date:"2026-04-01",amount:"10"}]);
  assert.throws(()=>allocateSettlement(periods,periods.map(p=>p.date),151n));
 });
+
+test("shared period expense, payment direction, reversals and both conversions keep distinct totals and one plan",async()=>{
+ const db=new IndexedDBAdapter();await db.init();db.setWorkspaceOwner("finance-conversion-test");
+ const id="conversion";const owner="finance-conversion-test";
+ const bank={...account("conversion-bank","bank","TWD","10000"),workspace_owner_id:owner};
+ const personal={...common,title:"影音",amount:"300",currency:"TWD",account:bank.id,category:"訂閱",type:"expense",
+   scenario:"subscription",cycle:"month",interval:1,anchorDay:31,next:"2025-01-31",state:"active",trial:"",url:""};
+ const settings={mode:"manual",payTotal:true,debitAccount:bank.id,total:"300",selfShare:"75",
+   members:[{id:"other",name:"甲",amount:"225"}]};
+ const repo=db.getLifeRepository();
+ const rows=()=>repo.readFinance();
+ const plan=async()=>financeRows(await rows(),"subscription").find(row=>row.id===id);
+ const events=async()=>financeRows(await rows(),"shared_event").sort((a,b)=>a.payload.sequence-b.payload.sequence);
+ const {decodeSharedEvent,sharedBalances}=require("../../src/features/life/finance/sharedBalance.ts");
+ const balances=async()=>sharedBalances((await events()).map(row=>decodeSharedEvent(row.payload.event)));
+ try{
+  await repo.saveFinance(bank);
+  await repo.saveFinance(financeRow(owner,"subscription",personal,id));
+  await repo.confirmSubscription(await plan(),"2025-01-31");
+  await repo.saveSharedPlan(await plan(),{...(await plan()).payload,scenario:"shared",sharedBalance:settings,sharedSequence:0});
+  await repo.chargeSharedBalance(await plan(),"2025-02-28");
+  await repo.receiveSharedBalance(await plan(),"other",50n,bank.id,"2025-03-01");
+  assert.equal((await balances()).outstanding,175n);
+  let totals=financeTotals(await rows(),"2025-02-01","2025-03-01");
+  assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[75n,0n,300n,50n]);
+  await repo.saveSharedPlan(await plan(),{...personal,next:"2025-03-31"});
+  await repo.receiveSharedBalance(await plan(),"other",175n,bank.id,"2025-03-02");
+  assert.equal((await balances()).outstanding,0n);
+  await repo.confirmSubscription(await plan(),"2025-03-31");
+  const out={...settings,payTotal:false,debitAccount:"",payer:"other"};
+  await repo.saveSharedPlan(await plan(),{...(await plan()).payload,scenario:"shared",sharedBalance:out});
+  await repo.receiveSharedBalance(await plan(),"other",30n,bank.id,"2025-04-01","預付",true);
+  await repo.chargeSharedBalance(await plan(),"2025-04-30");
+  assert.equal((await balances()).payable,45n);
+  await repo.adjustSharedBalance(await plan(),"other",5n,"2025-05-01",true);
+  assert.equal((await balances()).payable,40n);
+  await repo.receiveSharedBalance(await plan(),"other",40n,bank.id,"2025-05-01","尾款",true);
+  assert.equal((await balances()).payable,0n);
+  const payment=(await events()).at(-1);
+  await repo.reverseSharedBalance(await plan(),payment.id,"2025-05-02");
+  assert.equal((await balances()).payable,40n);
+  totals=financeTotals(await rows(),"2025-04-01","2025-05-02");
+  assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[75n,0n,30n,0n]);
+  assert.ok(financeRows(await rows(),"transaction").some(t=>t.payload.source.endsWith(payment.id)));
+  assert.deepEqual(financeRows(await rows(),"subscription").map(row=>row.id),[id]);
+  assert.equal(financeRows(await rows(),"transaction").filter(t=>t.payload.source===id+"|2025-01-31").length,1);
+ }finally{await db.close();}
+});
+
+test("automatic billing catches up individual and shared months without duplicate periods or manual confirmation",async()=>{
+ const db=new IndexedDBAdapter();await db.init();const owner="finance-automatic-test";db.setWorkspaceOwner(owner);
+ const repo=db.getLifeRepository();
+ const bank={...account("automatic-bank","bank","TWD","10000"),workspace_owner_id:owner};
+ const personal={...common,amount:"300",currency:"TWD",account:bank.id,category:"訂閱",type:"expense",scenario:"subscription",
+   billingMode:"automatic",cycle:"month",interval:1,anchorDay:31,next:"2025-01-31",state:"active",trial:"",url:"",skipped:["2025-02-28"]};
+ try{
+  await repo.saveFinance(bank);
+  await repo.saveFinance(financeRow(owner,"subscription",personal,"auto-personal"));
+  await repo.saveFinance(financeRow(owner,"subscription",{...personal,scenario:"shared",sharedSequence:0,sharedBalance:{
+    mode:"automatic",payTotal:false,payer:"me",debitAccount:"",total:"300",selfShare:"100",members:[{id:"me",name:"代墊者",amount:"200"}]
+  }},"auto-shared"));
+  const find=async(id)=>financeRows(await repo.readFinance(),"subscription").find(row=>row.id===id);
+  await assert.rejects(repo.confirmSubscription(await find("auto-personal"),"2025-01-31"),/計費方式/);
+  await Promise.all([repo.catchUpSharedBalance("2025-04-30"),repo.catchUpSharedBalance("2025-04-30")]);
+  await repo.catchUpSharedBalance("2025-04-30");
+  const rows=await repo.readFinance();
+  assert.deepEqual(financeRows(rows,"transaction").map(t=>t.payload.date).sort(),["2025-01-31","2025-03-31","2025-04-30"]);
+  assert.deepEqual(financeRows(rows,"shared_event").map(t=>t.payload.event.occurrence).sort(),["2025-01-31","2025-03-31","2025-04-30"]);
+  for(const row of financeRows(rows,"subscription"))assert.equal(row.payload.next,"2025-05-31");
+ }finally{await db.close();}
+});

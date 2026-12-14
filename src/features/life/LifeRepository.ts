@@ -1,4 +1,5 @@
-import { chargeEvent, receiptEvent, sharedBalances, storeSharedEvent, decodeSharedEvent, decodeSharedSettings, validateSharedSettings, type StoredSharedSettings, type SharedEvent } from "./finance/sharedBalance";
+import { automaticBilling, automaticFinanceId, billingDue, scheduledDates } from "./finance/recurringWorkspace";
+import { chargeEvent, receiptEvent, sharedEventCash, isSharedBilling, sharedBalances, storeSharedEvent, decodeSharedEvent, decodeSharedSettings, type SharedEvent } from "./finance/sharedBalance";
 import { withoutCustomIcons } from "./withoutCustomIcons";
 import { categoryReferences, moveCategoryReference } from "./finance/categories";
 import {prepareListMove} from "./listMove";
@@ -10,7 +11,7 @@ import { convertHabit, makeExecution, sameTaskData, type TaskExecution, type Tas
 import { automationRunId, automationScheduleId, validAutomationAction, type Reminder, type ReminderRule, type AutomationRun, type AutomationRunStatus } from "./reminderModel";
 import { previewFieldConversion } from "./listConfiguration";
 import type { HealthRecord } from "./health/model";
-import { financeDate, financeRow, financeRows, type FinanceRecord } from "./finance/model";
+import { financeDate, financeRow, financeRows, settlementPlan, type FinanceRecord } from "./finance/model";
 import { minorUnits } from "./finance/money";
 import { planPeople, allocateSettlement, settlementPeriods } from "./finance/settlement";
 import { localDateInput } from "../../lib/todoCalendar";
@@ -482,7 +483,7 @@ export class LifeRepository {
       const accrualPausedAt = payload.participants?.length && payload.state !== "active"
         ? series.payload.accrualPausedAt ?? localDateInput(new Date())
         : undefined;
-      await this.saveFinance({ ...series, payload: { ...payload, expenseByPeriod: series.payload.expenseByPeriod, versions: series.payload.versions, accrualPausedAt, skipped: series.payload.skipped, overrides: series.payload.overrides } });
+      await this.saveFinance({ ...series, payload: { ...payload, sharedBalance:series.payload.sharedBalance, sharedSequence:series.payload.sharedSequence, legacySettlement:series.payload.legacySettlement, legacyAccrualThrough:series.payload.legacyAccrualThrough, billingPausedOn:series.payload.billingPausedOn, expenseByPeriod: series.payload.expenseByPeriod, versions: series.payload.versions, accrualPausedAt, skipped: series.payload.skipped, overrides: series.payload.overrides } });
       return;
     }
     const earlier = Object.entries(series.payload.overrides ?? {}).filter(([key]) => key < date);
@@ -491,7 +492,7 @@ export class LifeRepository {
       ...series.payload, until: civilAdvance(date, "day", -1), skipped: series.payload.skipped?.filter(day => day < date), overrides: Object.fromEntries(earlier),
     } };
     const next = financeRow(owner, "subscription", {
-      ...payload, skipped: series.payload.skipped?.filter(day => day >= date), overrides: Object.fromEntries(later),
+      ...payload, sharedBalance:undefined, sharedSequence:undefined, legacySettlement:undefined, legacyAccrualThrough:undefined, skipped: series.payload.skipped?.filter(day => day >= date), overrides: Object.fromEntries(later),
     });
     await new WorkspacePersistence(this.db).mutate(owner, [
       { type: "life_finance_records", kind: "save", value: previous },
@@ -499,51 +500,128 @@ export class LifeRepository {
     ], [{ type: "life_finance_records", id: series.id, revision: series.revision }]);
   }
 
-  /** Dedicated signed-balance operations. The plan revision serializes every event. */
-  async configureSharedBalance(row: FinanceRecord<"subscription">, settings: StoredSharedSettings) {
-    const owner=this.owner();
-    if(row.workspace_owner_id!==owner || row.payload.deleted || row.payload.scenario!=="shared") throw Error("找不到共同分攤方案");
-    validateSharedSettings(decodeSharedSettings(settings));
-    const records=await this.readFinance();
-    if(settings.payTotal && !financeRows(records,"account").some(a=>a.id===settings.debitAccount&&!a.payload.archived&&a.payload.currency===row.payload.currency)) throw Error("請選擇有效扣款帳戶");
-    if(!row.payload.sharedBalance && financeRows(records,"transaction").some(t=>t.payload.source.startsWith(row.id+"|"))) throw Error("舊方案已有帳務紀錄，請建立新方案");
-    await this.saveFinance({...row,payload:{...row.payload,sharedBalance:settings,sharedSequence:row.payload.sharedSequence??0}});
+  async saveSharedPlan(row: FinanceRecord<"subscription">, proposed: FinanceRecord<"subscription">["payload"]) {
+    const previous = row.payload;
+    if (previous.currency !== proposed.currency || previous.deleted) throw Error("請保留既有方案的幣別");
+    if (!financeDate(proposed.next) || !Number.isInteger(proposed.interval) || proposed.interval < 1 || proposed.interval > 3650) {
+      throw Error("請確認下次計費日期及間隔");
+    }
+    let payload = {...proposed,sharedBalance:proposed.sharedBalance??previous.sharedBalance,sharedSequence:previous.sharedSequence??proposed.sharedSequence,
+      legacySettlement:previous.legacySettlement,legacyAccrualThrough:previous.legacyAccrualThrough,skipped:previous.skipped};
+    if (previous.participants?.length) {
+      const records = await this.readFinance();
+      const latestAllocation = financeRows(records,"transaction").filter(t=>t.payload.source.startsWith(row.id+"|settlement|"))
+        .flatMap(t=>t.payload.settlement?.allocations.map(part=>part.date)??[]).sort().at(-1);
+      const today = localDateInput(new Date());
+      const cutoff = latestAllocation && latestAllocation>today ? latestAllocation : today;
+      let next = payload.next;
+      while (next <= cutoff) {
+        const later=subscriptionNext({...payload,next});
+        if (!financeDate(later) || later<=next) throw Error("請確認改用新計費方式的日期");
+        next=later;
+      }
+      payload = {...payload,next,legacySettlement:previous,legacyAccrualThrough:cutoff,
+        participants:undefined,participantIds:undefined,memberAmounts:undefined,split:undefined,
+        originalExpense:undefined,expenseByPeriod:undefined,overrides:undefined,versions:undefined,accrualPausedAt:undefined};
+    } else if (isSharedBilling(previous) && !isSharedBilling(payload)) {
+      payload = {...payload,versions:undefined,overrides:undefined};
+    }
+    await this.saveFinance({...row,payload});
   }
 
-  async chargeSharedBalance(row: FinanceRecord<"subscription">, date: string) {
+  /** Dedicated signed-balance operations. The plan revision serializes every event. */
+  async chargeSharedBalance(row: FinanceRecord<"subscription">, date: string, automatic = false) {
     const p=row.payload;
-    if(!p.sharedBalance||p.state!=="active"||p.deleted||p.until&&p.next>p.until) throw Error("此方案目前無法扣款");
-    if(p.sharedBalance.mode==="automatic"&&date<p.next) throw Error("尚未到扣款日期");
-    const event=chargeEvent(decodeSharedSettings(p.sharedBalance),crypto.randomUUID(),p.next,date);
+    if(!p.sharedBalance||!isSharedBilling(p)||p.state!=="active"||p.deleted||p.until&&p.next>p.until) throw Error("此方案目前無法扣款");
+    if (automaticBilling(p) !== automatic) throw Error("請依方案的計費方式入帳");
+    if (automatic && date !== p.next) throw Error("自動入帳須使用原計費日期");
+    const records=await this.readFinance();
+    if (p.skipped?.includes(p.next) || financeRows(records,"transaction").some(t=>t.payload.source===row.id+"|"+p.next)) {
+      throw Error("本期已處理");
+    }
+    const event=chargeEvent(decodeSharedSettings(p.sharedBalance),automatic?await automaticFinanceId(row,"event"):crypto.randomUUID(),p.next,date);
     let next=subscriptionNext(p);
     while(p.skipped?.includes(next)) next=subscriptionNext({...p,next});
-    return this.appendSharedBalance(row,event,{...p,next,state:p.until&&next>p.until?"cancelled":p.state});
+    return this.appendSharedBalance(row,event,{...p,next,state:p.until&&next>p.until?"cancelled":p.state},"",automatic);
   }
 
   /** Catch up due occurrences when the authenticated workspace is opened.
    * Each iteration rereads the revision; concurrent tabs are guarded by mutate.
    */
-  async catchUpSharedBalance(today: string, limit=60) {
-    const owner=this.owner();
-    if(!financeDate(today)||today>localDateInput(new Date()))throw Error("日期無效");
-    for(let i=0;i<limit;i++){
-      if(this.owner()!==owner)return;
-      const records=await this.readFinance();
-      const due=financeRows(records,"subscription").filter(r=>(r.payload.sharedBalance?.mode==="automatic"||!r.payload.sharedBalance&&!r.payload.participants?.length&&r.payload.billingMode==="automatic"&&(r.payload.type??"expense")==="expense")&&r.payload.state==="active"&&!r.payload.deleted&&r.payload.next<=today&&(!r.payload.until||r.payload.next<=r.payload.until)).sort((a,b)=>a.payload.next.localeCompare(b.payload.next))[0];
-      if(!due)return;
-      if(due.payload.sharedBalance) await this.chargeSharedBalance(due,due.payload.next);
-      else await this.confirmSubscription(due,due.payload.next);
+  private async automaticFinanceChanges(row: FinanceRecord<"subscription">, changes: WorkspaceChange[]) {
+    const stamp=Date.parse(row.payload.next+"T00:00:00Z");
+    return Promise.all(changes.map(async change=>{
+      const plan=change.value.id===row.id;
+      return {...change,operationId:await automaticFinanceId(row,change.value.id),
+        value:{...change.value,created_at:plan?row.created_at:stamp,updated_at:plan?Math.max(stamp,row.created_at):stamp}};
+    }));
+  }
+
+  private billingCatchUp?: Promise<void>;
+
+  catchUpSharedBalance(today: string): Promise<void> {
+    if (!this.billingCatchUp) {
+      this.billingCatchUp = (async()=>{
+        while (await this.postDueFinance(today)) { /* Continue through older due periods. */ }
+      })().finally(() => { this.billingCatchUp = undefined; });
     }
+    return this.billingCatchUp;
   }
 
-  async receiveSharedBalance(row: FinanceRecord<"subscription">, member: string, amount: bigint, account: string, date: string, notes="") {
-    if(!row.payload.sharedBalance?.members.some(m=>m.id===member)) throw Error("找不到成員");
-    return this.appendSharedBalance(row,receiptEvent(crypto.randomUUID(),date,member,amount,account),row.payload,notes);
+  private async postDueFinance(today: string) {
+    const owner = this.owner();
+    if (!financeDate(today) || today > localDateInput(new Date())) throw Error("日期無效");
+    const blocked = new Set<string>();
+    const errors: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      if (this.owner() !== owner) return;
+      const due = financeRows(await this.readFinance(), "subscription")
+        .filter(row => !blocked.has(row.id) && billingDue(row.payload, today))
+        .sort((a, b) => a.payload.next.localeCompare(b.payload.next) || a.id.localeCompare(b.id))[0];
+      if (!due) break;
+      try {
+        if (due.payload.skipped?.includes(due.payload.next)) {
+          let next=subscriptionNext(due.payload);
+          while (due.payload.skipped.includes(next)) next=subscriptionNext({...due.payload,next});
+          const updated={...due,payload:{...due.payload,next,state:due.payload.until&&next>due.payload.until?"cancelled" as const:due.payload.state}};
+          const changes=await this.automaticFinanceChanges(due,[{type:"life_finance_records",kind:"save",value:updated}]);
+          await new WorkspacePersistence(this.db).mutate(owner,changes,[{type:"life_finance_records",id:due.id,revision:due.revision}]);
+        }
+        else if (isSharedBilling(due.payload)) await this.chargeSharedBalance(due, due.payload.next, true);
+        else await this.resolveRecurringFinance(due, due.payload.next, undefined, undefined, true);
+      } catch (error) {
+        const current = financeRows(await this.readFinance(), "subscription").find(row => row.id === due.id);
+        if (current?.revision !== due.revision) continue;
+        blocked.add(due.id);
+        errors.push(due.payload.title + "：" + (error instanceof Error ? error.message : "無法入帳"));
+      }
+    }
+    if (errors.length) throw Error(errors.join("、"));
+    return financeRows(await this.readFinance(),"subscription").some(row=>billingDue(row.payload,today));
   }
 
-  async adjustSharedBalance(row: FinanceRecord<"subscription">, member: string, delta: bigint, date: string) {
-    if(!row.payload.sharedBalance?.members.some(m=>m.id===member)||delta===BigInt(0)) throw Error("請確認成員與調整金額");
-    return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"adjustment",member,delta},row.payload);
+  async receiveSharedBalance(row: FinanceRecord<"subscription">, member: string, amount: bigint, account: string, date: string, notes="", payable=false) {
+    const name=await this.checkSharedMember(row, member, payable);
+    return this.appendSharedBalance(row,receiptEvent(crypto.randomUUID(),date,member,amount,account,payable,name),row.payload,notes);
+  }
+
+  async adjustSharedBalance(row: FinanceRecord<"subscription">, member: string, delta: bigint, date: string, payable=false) {
+    const name=await this.checkSharedMember(row, member, payable);
+    if (delta === BigInt(0)) throw Error("請輸入調整金額");
+    return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"adjustment",member,delta,name,...(payable?{payable}: {})},row.payload);
+  }
+
+  private async checkSharedMember(row: FinanceRecord<"subscription">, member: string, payable: boolean) {
+    const settings = row.payload.sharedBalance;
+    const person=settings?.members.find(item=>item.id===member);
+    if (!settings || !person) throw Error("找不到成員");
+    const activeDirection = isSharedBilling(row.payload) && !person.archived && (payable ? settings.payer === member : !settings.payer);
+    if (activeDirection) return person.name;
+    const events = financeRows(await this.readFinance(),"shared_event").filter(e => e.payload.plan === row.id)
+      .sort((a,b) => a.payload.sequence-b.payload.sequence).map(e => decodeSharedEvent(e.payload.event));
+    const balances = sharedBalances(events);
+    if (!(payable ? balances.payables : balances.members).get(member)) throw Error("這個方向已結清");
+    return person.name;
   }
 
   async reverseSharedBalance(row: FinanceRecord<"subscription">, target: string, date: string) {
@@ -554,14 +632,14 @@ export class LifeRepository {
     const latest=events.filter(e=>e.kind==="charge"&&!reversed.has(e.id)).at(-1);
     // Reopen only the latest occurrence; never rewind past a still-active charge.
     const p=row.payload;
-    const reopen=original?.kind==="charge"&&latest?.id===target&&subscriptionNext({...p,next:original.occurrence})===p.next;
+    const reopen=isSharedBilling(p)&&original?.kind==="charge"&&latest?.id===target&&subscriptionNext({...p,next:original.occurrence})===p.next;
     const payload=reopen?{...p,next:original.occurrence,state:"paused" as const}:p;
     return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"reverse",target},payload);
   }
 
-  private async appendSharedBalance(row: FinanceRecord<"subscription">, event: SharedEvent, payload: FinanceRecord<"subscription">["payload"], notes="") {
+  private async appendSharedBalance(row: FinanceRecord<"subscription">, event: SharedEvent, payload: FinanceRecord<"subscription">["payload"], notes="", automatic=false) {
     const owner=this.owner();
-    if(row.workspace_owner_id!==owner||!row.payload.sharedBalance||row.payload.deleted||!financeDate(event.date)||event.date>localDateInput(new Date())) throw Error("請確認方案及日期");
+    if(row.workspace_owner_id!==owner||!row.payload.sharedBalance||row.payload.deleted&&event.kind==="charge"||!financeDate(event.date)||event.date>localDateInput(new Date())) throw Error("請確認方案及日期");
     const records=await this.readFinance();
     const prior=financeRows(records,"shared_event").filter(item=>item.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence);
     const events=prior.map(item=>decodeSharedEvent(item.payload.event));
@@ -569,34 +647,24 @@ export class LifeRepository {
     const sequence=(row.payload.sharedSequence??0)+1;
     if(prior.length!==sequence-1||prior.some((item,index)=>item.payload.sequence!==index+1)) throw Error("異動紀錄不同步，請重新整理");
     const stored=storeSharedEvent(event);
-    const record=financeRow(owner,"shared_event",{plan:row.id,sequence,event:stored.kind==="receipt"?{...stored,notes:notes.trim()}:stored},event.id);
+    const record=financeRow(owner,"shared_event",{plan:row.id,sequence,event:(stored.kind==="receipt"||stored.kind==="payment")?{...stored,notes:notes.trim()}:stored},event.id);
     const changes:WorkspaceChange[]=[{type:"life_finance_records",kind:"save",value:record,createOnce:true}];
     const guards:{type:"life_finance_records";id:string;revision:number|null}[]=[{type:"life_finance_records",id:row.id,revision:row.revision},{type:"life_finance_records",id:record.id,revision:null}];
-    const cash=event.kind==="charge"?event.cash:event.kind==="receipt"?{account:event.account,delta:event.amount}:null;
+    const cash=sharedEventCash(event);
     if(cash) {
       const account=financeRows(records,"account").find(a=>a.id===cash.account&&!a.payload.archived&&a.payload.currency===row.payload.currency);
       if(!account) throw Error("請選擇有效且幣別相同的帳戶");
       const source=row.id+"|shared|"+event.id;
-      const member=event.kind==="receipt"?row.payload.sharedBalance.members.find(m=>m.id===event.member):undefined;
+      const member=(event.kind==="receipt"||event.kind==="payment")?row.payload.sharedBalance.members.find(m=>m.id===event.member):undefined;
       const transaction=financeRow(owner,"transaction",{title:row.payload.title+(member?" · "+member.name:" · 扣款"),notes:notes.trim(),date:event.date,
         type:cash.delta<BigInt(0)?"expense":"income",amount:(cash.delta<BigInt(0)?-cash.delta:cash.delta).toString(),account:cash.account,
-        target:"",targetAmount:"0",category:"",attachment:"",source},"subscription:"+source);
+        target:"",targetAmount:"0",category:event.kind==="charge"?event.snapshot?.category??"":"",attachment:"",source},"subscription:"+source);
       changes.push({type:"life_finance_records",kind:"save",value:transaction,createOnce:true});
       guards.push({type:"life_finance_records",id:transaction.id,revision:null});
     }
-    if(event.kind==="reverse") {
-      const source=row.id+"|shared|"+event.target;
-      const tx=financeRows(records,"transaction").find(t=>t.payload.source===source);
-      const target=events.find(e=>e.id===event.target);
-      if((target?.kind==="receipt"||target?.kind==="charge"&&target.cash)&&!tx) throw Error("找不到原始帳務紀錄");
-      if(tx) {
-        changes.push({type:"life_finance_records",kind:"soft_delete",value:{...tx,updated_at:Date.now()}});
-        guards.push({type:"life_finance_records",id:tx.id,revision:tx.revision});
-      }
-    }
     changes.push({type:"life_finance_records",kind:"save",value:{...row,updated_at:Date.now(),payload:{...payload,sharedSequence:sequence}}});
     if(this.owner()!==owner) throw Error("帳號已切換");
-    await new WorkspacePersistence(this.db).mutate(owner,changes,guards);
+    await new WorkspacePersistence(this.db).mutate(owner,automatic?await this.automaticFinanceChanges(row,changes):changes,guards);
   }
 
   async settleRecurringFinance(row: FinanceRecord<"subscription">, person: string, dates: string[], paidDate: string, amount: bigint,
@@ -607,7 +675,9 @@ export class LifeRepository {
   async settleRecurringBatch(row: FinanceRecord<"subscription">, payments: { person: string; dates: string[]; amount: bigint }[],
     paidDate: string, account = row.payload.account, notes = "", advance = false) {
     const owner = this.owner();
-    const series = row.payload;
+    const current = financeRows(await this.readFinance(),"subscription").find(plan=>plan.id===row.id);
+    if (!current || current.revision!==row.revision) throw Error("方案已變更，請重新整理");
+    const series = settlementPlan(current).payload;
     if (row.workspace_owner_id !== owner || !payments.length || new Set(payments.map(payment => payment.person)).size !== payments.length ||
       payments.some(payment => !planPeople(series).includes(payment.person)) || !account ||
       (series.type !== "income" && series.type !== "expense") || paidDate > localDateInput(new Date())) {
@@ -620,7 +690,7 @@ export class LifeRepository {
     const transactions = payments.flatMap(({ person, dates, amount }) => {
       if (!financeDate(paidDate) || !dates.length || !dates.every(financeDate)) throw Error("請指定有效的日期");
       const through = advance ? dates.reduce((end, date) => date > end ? date : end, paidDate) : paidDate;
-      const periods = settlementPeriods(row, records, through, person);
+      const periods = settlementPeriods(current, records, through, person);
       if (dates.some(date => date > paidDate && !periods.some(period => period.date === date))) throw Error("請指定有效的提前結算期別");
       const allocations = allocateSettlement(periods, dates, amount);
       const byExpense = new Map<string,typeof allocations>();
@@ -642,7 +712,7 @@ export class LifeRepository {
     if (this.owner() !== owner) throw Error("帳號已切換");
     await new WorkspacePersistence(this.db).mutate(owner, [
       ...transactions.map(value => ({ type: "life_finance_records" as const, kind: "save" as const, value, createOnce: true })),
-      { type: "life_finance_records", kind: "save", value: { ...row, updated_at: Date.now() } },
+      { type: "life_finance_records", kind: "save", value: { ...current, updated_at: Date.now() } },
     ], [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
   }
 
@@ -650,10 +720,12 @@ export class LifeRepository {
     const owner = this.owner();
     if (series.workspace_owner_id !== owner || receipt.workspace_owner_id !== owner || !receipt.payload.settlement ||
       !receipt.payload.source.startsWith(series.id + "|settlement|")) throw Error("找不到這筆週期結算");
+    const current = financeRows(await this.readFinance(),"subscription").find(plan=>plan.id===series.id);
+    if (!current || current.revision!==series.revision) throw Error("方案已變更，請重新整理");
     const now = Date.now();
     await new WorkspacePersistence(this.db).mutate(owner, [
       { type: "life_finance_records", kind: "soft_delete", value: { ...receipt, updated_at: now } },
-      { type: "life_finance_records", kind: "save", value: { ...series, updated_at: now } },
+      { type: "life_finance_records", kind: "save", value: { ...current, updated_at: now } },
     ], [
       { type: "life_finance_records", id: receipt.id, revision: receipt.revision },
       { type: "life_finance_records", id: series.id, revision: series.revision },
@@ -661,12 +733,12 @@ export class LifeRepository {
   }
 
   async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
-    if (row.payload.sharedBalance||row.payload.participants?.length) throw Error("請從共同分攤方案扣款");
+    if (isSharedBilling(row.payload)||row.payload.participants?.length) throw Error("請從共同分攤方案扣款");
     return this.resolveRecurringFinance(row, paidDate, undefined, details);
   }
 
   async skipRecurringFinance(row: FinanceRecord<"subscription">, date: string) {
-    if (date === row.payload.next && !row.payload.participants?.length) return this.resolveRecurringFinance(row);
+    if (date === row.payload.next && !row.payload.participants?.length) return isSharedBilling(row.payload) ? this.deleteRecurringPeriod(row, date, "period") : this.resolveRecurringFinance(row);
     return this.deleteRecurringPeriod(row, date, "period");
   }
 
@@ -683,7 +755,12 @@ export class LifeRepository {
       return item.payload.source.startsWith(row.id + "|settlement|") &&
         item.payload.settlement?.allocations.some(part => part.date === date);
     });
-    if (transactions.length) throw Error("本期已有實際入帳或結算，請先刪除該筆交易");
+    const events=financeRows(records,"shared_event").filter(event=>event.payload.plan===row.id)
+      .sort((a,b)=>a.payload.sequence-b.payload.sequence).map(event=>decodeSharedEvent(event.payload.event));
+    const reversed=sharedBalances(events).reversed;
+    if (transactions.length || events.some(event=>event.kind==="charge" && event.occurrence===date && !reversed.has(event.id))) {
+      throw Error("本期已有實際入帳或結算，請先撤銷");
+    }
     const skipped = [...new Set([...(series.skipped ?? []), date])];
     let payload = { ...series, skipped };
     if (scope === "through") {
@@ -696,22 +773,51 @@ export class LifeRepository {
     await this.saveFinance({ ...row, updated_at: Date.now(), payload });
   }
 
+  async setRecurringBillingState(row: FinanceRecord<"subscription">, state: "active"|"paused"|"cancelled", catchUpPaused = false) {
+    const current=row.payload;
+    const today=localDateInput(new Date());
+    let payload={...current,state};
+    if(current.participants?.length) {
+      payload.accrualPausedAt=state==="active"?undefined:current.accrualPausedAt??today;
+    } else if (state==="paused") {
+      payload.billingPausedOn=today;
+    } else if (state==="active") {
+      const skipped=new Set(current.skipped);
+      if (current.billingPausedOn && !catchUpPaused) {
+        for (const day of scheduledDates(current, 50000, current.billingPausedOn)) {
+          if (day>=today) break;
+          skipped.add(day);
+        }
+      }
+      let next=current.next;
+      while(skipped.has(next)) next=subscriptionNext({...current,next});
+      payload={...payload,next,billingPausedOn:undefined,skipped:[...skipped],
+        state:current.until&&next>current.until?"cancelled":state};
+    }
+    await this.saveFinance({...row,payload});
+  }
+
   async deleteRecurringPlan(row: FinanceRecord<"subscription">) {
     if (row.workspace_owner_id !== this.owner() || row.payload.deleted) throw Error("這個週期方案已無法使用");
     await this.saveFinance({ ...row, updated_at: Date.now(), payload: { ...row.payload, deleted: true, state: "cancelled" } });
   }
 
-  async resolveRecurringFinance(row: FinanceRecord<"subscription">, paidDate?: string, taskLink?:TaskLink, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
+  async resolveRecurringFinance(row: FinanceRecord<"subscription">, paidDate?: string, taskLink?:TaskLink, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">, automatic = false) {
     const owner = this.owner();
     if (row.workspace_owner_id !== owner || row.payload.state !== "active" || row.payload.until && row.payload.next > row.payload.until) {
       throw Error("這筆週期交易目前無法處理");
     }
     const p = row.payload;
-    if (p.sharedBalance||p.participants?.length) throw Error("請從共同分攤方案扣款");
+    if (paidDate && automaticBilling(p) !== automatic) throw Error("請依方案的計費方式入帳");
+    if (isSharedBilling(p)||p.participants?.length) throw Error("請從共同分攤方案扣款");
     const source = row.id + "|" + p.next;
     const txId = "subscription:" + source;
     const existing = await this.db.get("life_finance_records", txId);
-    if (existing) throw Error("本期已入帳");
+    const events = p.sharedBalance ? financeRows(await this.readFinance(),"shared_event")
+      .filter(event=>event.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence)
+      .map(event=>decodeSharedEvent(event.payload.event)) : [];
+    const reversed = sharedBalances(events).reversed;
+    if (existing || events.some(event=>event.kind==="charge" && event.occurrence===p.next && !reversed.has(event.id))) throw Error("本期已入帳");
     if (this.owner() !== owner) throw Error("帳號已切換");
     let next = subscriptionNext(p);
     const alreadySkipped = new Set(p.skipped);
@@ -730,10 +836,12 @@ export class LifeRepository {
       title: terms.title, notes: terms.notes, type: terms.type ?? "expense", date: paidDate, amount: terms.amount, account: terms.account,
       target: terms.target ?? "", targetAmount: terms.targetAmount ?? "0", category: terms.category, source, attachment: "", ...taskLink, ...details,
     }, txId);
-    await persistence.mutate(owner, [
+    const changes:WorkspaceChange[] = [
       { type: "life_finance_records", kind: "save", value: transaction, createOnce: true },
       { type: "life_finance_records", kind: "save", value: updated },
-    ], [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
+    ];
+    await persistence.mutate(owner, automatic?await this.automaticFinanceChanges(row,changes):changes,
+      [{ type: "life_finance_records", id: row.id, revision: row.revision }]);
   }
 
   async readTimerStudySessions() {

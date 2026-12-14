@@ -138,7 +138,7 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
   if (row.kind === "trade") draft.amount = tradeAmount(row.payload).toString();
   if (row.kind==="instrument"&&row.payload.prices) draft.priceDate=Object.keys(row.payload.prices).sort().at(-1)??draft.priceDate;
   for (const item of fieldsFor(row.kind, draft, records, categories, true)) {
-    if (item.type === "money" && draft[item.key] !== "") draft[item.key] = decimalText(BigInt(draft[item.key]), currencyDigits(item.currency ?? base));
+    if (item.type === "money" && draft[item.key]) draft[item.key] = decimalText(BigInt(draft[item.key]), currencyDigits(item.currency ?? base));
     if (item.type === "quantity" && draft[item.key]) draft[item.key] = decimalText(BigInt(draft[item.key]), 6).replace(/\.?0+$/, "");
   }
   return draft;

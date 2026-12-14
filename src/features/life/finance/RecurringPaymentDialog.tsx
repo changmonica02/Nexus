@@ -17,7 +17,7 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
 }) {
   const terms=recurringTerms(row.payload,row.payload.next);
   const transfer=terms.type==="transfer";
-  const title=terms.type==="income"?"確認收款":transfer?"確認轉帳":"確認付款";
+  const title=terms.type==="income"?"確認收款":transfer?"確認轉帳":"確認扣款";
   const accounts=financeRows(records,"account").filter(item=>item.payload.currency===terms.currency && item.id!==terms.target &&
     (!item.payload.archived || item.id===terms.account));
   const categories=financeCategories(financeRows(records,"preferences")[0]?.payload??defaultPreferences,records)

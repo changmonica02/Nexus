@@ -1,22 +1,8 @@
 begin;
--- Preserve account history; only convert the supported, unposted test plans.
-do $convert$
-begin
- if exists(select 1 from public.life_finance_records p where p.kind='subscription' and p.deleted_at is null and p.payload?'participants' and not(p.payload?'sharedBalance') and (
- p.payload->>'type' is distinct from 'income' or p.payload#>>'{split,method}' is distinct from 'fixed' or p.payload->'split'?'payer' or
- exists(select 1 from public.life_finance_records t where t.owner_id=p.owner_id and t.kind='transaction' and t.deleted_at is null and split_part(t.payload->>'source','|',1)=p.id))) then raise exception 'Unsupported legacy plan; conversion aborted'; end if;
-end $convert$;
-update public.life_finance_records p set payload=(p.payload - array['participants','participantIds','memberAmounts','split','originalExpense','expenseByPeriod','versions','overrides','accrualPausedAt']) || jsonb_build_object(
- 'account','','scenario','shared','amount','0','sharedSequence',0,
- 'sharedBalance',jsonb_build_object('mode','manual','payTotal',true,'debitAccount',p.payload->>'account','total',p.payload#>>'{split,total}','selfShare',p.payload#>>'{split,inputs,0}',
- 'members',(select jsonb_agg(jsonb_build_object('id',coalesce(p.payload->'participantIds'->>m.name,gen_random_uuid()::text),'name',m.name,'amount',p.payload->'memberAmounts'->>m.name) order by m.n) from jsonb_array_elements_text(p.payload->'participants') with ordinality m(name,n)))),
- revision=revision+1,updated_at=(extract(epoch from clock_timestamp())*1000)::bigint
- where p.kind='subscription' and p.deleted_at is null and p.payload?'participants' and not(p.payload?'sharedBalance');
-
+-- Existing plans and settlements keep their original payloads.
 create or replace function public.validate_shared_finance(actor uuid) returns void language plpgsql set search_path='' as $fn$
 declare p record; e record; t record; s jsonb; v jsonb; c jsonb; k text; a text; delta numeric; reversed text[]; occurrences text[]; seen text[]; n bigint; member_ids text[]; event_ids text[]; total numeric;
 begin
- if exists(select 1 from public.life_finance_records f where f.owner_id=actor and f.deleted_at is null and ((f.kind='subscription' and f.payload?'participants') or (f.kind='transaction' and (f.payload?'settlement' or f.payload->>'source' like '%|settlement|%')))) then raise exception 'Legacy recurring settlement is retired'; end if;
  if exists(select 1 from public.life_finance_records f where f.owner_id=actor and f.deleted_at is null and f.kind='shared_event' and not exists(select 1 from public.life_finance_records q where q.owner_id=actor and q.id=f.payload->>'plan' and q.kind='subscription' and q.deleted_at is null and q.payload?'sharedBalance')) then raise exception 'Shared plan missing'; end if;
  for p in select * from public.life_finance_records where owner_id=actor and kind='subscription' and deleted_at is null and payload?'sharedBalance' loop
   s:=p.payload->'sharedBalance';
