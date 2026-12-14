@@ -70,6 +70,7 @@ jobs:
         if: always()
         with:
           name: morpheme-editor-evidence
+          retention-days: 1
           path: test-results/morpheme-editor/**/*.png
           if-no-files-found: ignore
       - name: Remove isolated database
@@ -132,5 +133,6 @@ jobs:
         if: always()
         with:
           name: workspace-interface-evidence
+          retention-days: 1
           path: test-results/interface-a/**/*.png
           if-no-files-found: ignore
