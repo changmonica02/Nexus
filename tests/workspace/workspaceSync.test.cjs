@@ -133,6 +133,23 @@ test('retired Page fields never leave new or old queued operations and never ent
  assert.equal(Object.hasOwn(backupPage,'study_items'),false);
 });
 
+test('retired creative pages reject new saves and restores without altering existing records or outbox', async t => {
+ const d=await device(t);
+ for (const kind of ['creative','novel_chapter']) {
+   const retired={...page('retired-'+kind),kind};
+   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:retired}]),/Retired creative page/);
+   assert.equal(await d.db.get('pages',retired.id),undefined);
+   await d.db.put('pages',retired);
+   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:{...retired,kind:'note'}}]),/Retired creative page/);
+   await d.db.put('pages',{...retired,deleted_at:10});
+   await assert.rejects(d.adapter.restorePage(retired.id),/Retired creative page/);
+   assert.equal((await d.db.get('pages',retired.id)).deleted_at,10);
+ }
+ assert.equal((await d.local.pending(owner)).length,0);
+ await d.adapter.savePage(page('active-note'));
+ assert.equal((await d.local.pending(owner)).length,1);
+});
+
 test('finance hydration completes before unrelated metadata failures and reports its own failure', async t=>{
  const d=await device(t),s=new Server();
  const value={id:'finance-existing',owner_id:owner,kind:'account',payload:{title:'Existing account',type:'cash',currency:'TWD',opening:'10000',color:'',archived:false},revision:1,created_at:1,updated_at:1,deleted_at:null};

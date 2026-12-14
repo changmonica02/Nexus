@@ -14,6 +14,7 @@ import {getSupabase} from '../supabase/client';
 import {syncStudy,StudyRecoveryNotice} from '../../features/study/studySync';
 import { openDB, type IDBPDatabase } from "idb";
 import { nanoid } from "nanoid";
+import { isSupportedPage } from "../../lib/types";
 import type {
   ID, Page, PageQuery, CreatePageInput, Attachment,
   WorkspaceBackup, WorkspaceBackupAttachmentEntry,
@@ -489,7 +490,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       if(page.task_plan)validateTaskPlan(page.task_plan);
     }
     if(this.workspaceOwnerId!==owner)throw Error("Account changed during backup validation");
-    backup.pages=backup.pages.map(page=>{const clean={...page} as Page & {study_items?:unknown};delete clean.study_items;return clean;});
+    backup = { ...backup, pages: backup.pages.filter(isSupportedPage).map(withoutRetiredStudyItems) };
     if (backup.study) {
       const study = backup.study;
       if (![study.cards, study.states, study.events, study.settings].every(Array.isArray)) throw new Error("字卡備份格式不完整。");
@@ -631,7 +632,7 @@ export class IndexedDBAdapter implements StorageAdapter {
     // A backup is not an explicit restore of a deleted cloud object. Preserve
     // delete barriers and unacknowledged local work even when replacing the cache.
     const queued = (await tx.objectStore("workspace_outbox").getAll() as WorkspaceBatch[]).flatMap(batch => batch.operations);
-    const preservedPages = (await tx.objectStore("pages").getAll()).filter(row => (row.workspace_owner_id??null)!==owner || row.deleted_at != null || queued.some(op => op.entity_type === "pages" && op.entity_id === row.id));
+    const preservedPages = (await tx.objectStore("pages").getAll()).filter(row => (row.workspace_owner_id??null)!==owner || !isSupportedPage(row) || row.deleted_at != null || queued.some(op => op.entity_type === "pages" && op.entity_id === row.id));
     const lifeAttachmentIds=new Set((await tx.objectStore("life_items").getAll()).flatMap(r=>r.attachment_ids));
     const preservedAttachments = (await tx.objectStore("attachments").getAll()).filter(row => (row.workspace_owner_id??null)!==owner || row.deleted_at != null || lifeAttachmentIds.has(row.id) || queued.some(op => op.entity_type === "attachments" && op.entity_id === row.id));
     const preservedBinaries = (await tx.objectStore("binaries").getAll()).filter(row => preservedAttachments.some(att => att.id === row.id));

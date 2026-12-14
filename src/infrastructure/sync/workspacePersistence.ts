@@ -11,7 +11,7 @@ import type { IDBPTransaction } from "idb";
 import { LIFE_SYNC_STORES, dashboardId, combineDashboardConfigs, validateLifeSyncRecord, type LifeSyncStore, type DashboardRecord, type ScheduleEvent, type Habit, type TimerResult, type AutomationRunRecord } from "../../features/life/syncRecords";
 import {LIFE_STORES,emptyLife,validateLife,validateRequiredFields,validateFieldChange,type LifeRecord,type LifeList,type LifeItem,type LifeStore} from '../../features/life/lists';
 import type { IDBPDatabase } from "idb";
-import type { Attachment, Page } from "../../lib/types";
+import { isSupportedPage, type Attachment, type Page } from "../../lib/types";
 import {OFFICIAL_CLEANUP_STORES,purgeOfficialDeck} from '../../features/study/officialPackCleanup';
 
 /** Retired Page fields are read-only compatibility inputs, never persisted or sent again. */
@@ -160,6 +160,10 @@ export class WorkspacePersistence {
         const store = tx.objectStore(type);
         const old = await store.get(value.id) as WorkspaceRecord | undefined;
         if (old && (old.workspace_owner_id ?? null) !== owner) throw new Error("Workspace ownership mismatch");
+        if (type === "pages" && (kind === "save" || kind === "restore") &&
+            (!isSupportedPage(value as Page) || (old && !isSupportedPage(old as Page)))) {
+          throw Error("Retired creative page cannot be saved or restored in Nexus");
+        }
         if(change.createOnce&&(old||(await metadata.get(key(owner,type,value.id)))?.hard_deleted))continue;
         if (type==="pages" && kind==="save" && (value as Page).task_plan) {
           if ((value as Page).kind!=="todo") throw Error("僅任務可設定週期");
