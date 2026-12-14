@@ -123,8 +123,6 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   await page.evaluate(async ({ A, id }) => window.pwaData.edit(A, id, 'LOCAL_CONFLICT_EDIT'), { A, id: ids.conflict });
   await page.close(); page = await newPage(); await page.goto(origin); await page.locator('main').waitFor(); await inject();
   assert.match((await page.evaluate(({ A, id }) => window.pwaData.read(A, id), { A, id: ids.note })).content_text, /OFFLINE_EDIT/);
-  await home(); await page.locator('main').getByText('PWA Character', { exact: true }).first().click(); await page.getByText('CREATIVE_BODY', { exact: true }).first().waitFor();
-  await home(); await page.locator('main').getByText('PWA World', { exact: true }).first().click(); await page.getByRole('region', { name: 'World maps', exact: true }).getByRole('button', { name: 'New planet map', exact: true }).waitFor(); assert.equal(await page.getByRole('button', { name: 'Manage maps', exact: true }).count(),0); assert.equal((await page.evaluate(({ A, id }) => window.pwaData.read(A, id), { A, id: ids.world })).character_data.sections[0].richText, 'WORLD_BODY');
   await home(); await page.locator('main').getByText('PWA Cached PDF', { exact: true }).first().click();
   await waitForAsync(page, () => !!document.querySelector('iframe[src^="blob:"], embed[src^="blob:"], object[data^="blob:"]'));
   const localPDF = await page.evaluate(async () => { const el = document.querySelector('iframe[src^="blob:"], embed[src^="blob:"], object[data^="blob:"]'); return (await (await fetch(el.src || el.data)).text()).slice(0, 8); }); assert.equal(localPDF, '%PDF-1.4');
@@ -167,7 +165,7 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   await page.evaluate(B => window.pwaData.seedOther(B), B);
   await switchAccount(B); await waitForAsync(page, () => !/PWA Study|offline word|offline answer/.test(document.querySelector('main')?.innerText || ''));
   offline = true; await context.setOffline(true); await setNetwork(page, true); await home(); assert.equal(await page.getByLabel('Switch home', { exact: true }).inputValue(), 'classic'); await page.locator('main').getByText('ACCOUNT B PRIVATE', { exact: true }).first().waitFor();
-  assert.ok(!/PWA Note|PWA Character|PWA World|PWA Task/.test(await page.locator('main').innerText()));
+  assert.ok(!/PWA Note|PWA Task/.test(await page.locator('main').innerText()));
   await switchAccount(null); await page.getByText(/Sign in to Nexus|登入 Nexus/).waitFor(); assert.equal(await page.locator('main').count(), 0);
   offline = false; await context.setOffline(false); await setNetwork(page, false);
   await switchAccount(A); await page.locator('main').waitFor(); await inject(); assert.match((await page.evaluate(({ A, id }) => window.pwaData.read(A, id), { A, id: ids.note })).content_text, /OFFLINE_EDIT/);

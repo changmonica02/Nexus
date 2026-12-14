@@ -10,7 +10,7 @@ const smoke={
  dictionary:['tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs','tests/dictionary/dictionarySenseEditor.test.cjs'],
  study:['tests/study/studyIntervals.test.cjs','tests/study/studySync.test.cjs','tests/study/studySpeech.test.cjs'],
  note:['tests/note/noteExportLayout.test.cjs','tests/note/lessonDocument.test.cjs'],
- creation:['tests/creation/characterBlocks.test.cjs','tests/creation/characterTemplateUpdate.test.cjs'],
+ creation:['tests/creation/score.test.cjs'],
  life:['tests/life/lifeViews.test.cjs','tests/life/todoCalendar.test.cjs'],
  workspace:['tests/workspace/workspaceSync.test.cjs','tests/workspace/workspaceDeployment.test.cjs'],
  shared:['tests/shared/confirmDialog.test.cjs','tests/shared/uiInteractions.test.cjs']
