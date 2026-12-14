@@ -3,11 +3,12 @@ import { control } from "../dashboard/styles";
 import ModalDialog from "../../../components/ModalDialog";
 
 const surface = "life-finance-editor open:flex open:flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40";
-const drawer = "sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-lg";
+const centered = "fixed inset-0 m-auto h-auto max-h-[90dvh] w-[min(94vw,35rem)] rounded-2xl border border-[var(--color-border)]";
 
-export function FinancePanel({ variant = "center", className = "", ...props }:
+export function FinancePanel({ variant: _variant = "center", className = "", ...props }:
   ComponentProps<typeof ModalDialog> & { variant?: "center" | "drawer" }) {
-  return <ModalDialog {...props} className={surface + " " + (variant === "drawer" ? drawer : "") + " " + className}/>;
+  void _variant;
+  return <ModalDialog {...props} className={surface + " " + centered + " " + className}/>;
 }
 
 export function FinancePanelActions({ children, className = "" }: { children: ReactNode; className?: string }) {

@@ -71,10 +71,10 @@ export default function SettlementDialog({ row, records, repository, hide, close
       close();
     }
   }
-  return <FinancePanel aria-label="結算週期交易" busy={busy} onDismiss={()=>void dismiss()}
+  return <FinancePanel aria-label="週期收付款" busy={busy} onDismiss={()=>void dismiss()}
     className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] open:flex open:flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4">
-      <h2 className="min-w-0 break-words font-semibold">結算{row.payload.type==="income"?"應收":"應付"} · {row.payload.title}</h2>
+      <h2 className="min-w-0 break-words font-semibold">{row.payload.type==="income"?"收款":"付款"} · {row.payload.title}</h2>
 
     </header>
     <form id={formId} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" onSubmit={async event => {
@@ -98,17 +98,17 @@ export default function SettlementDialog({ row, records, repository, hide, close
       } finally { submitting.current = false; setBusy(false); }
     }}>
       <fieldset disabled={busy} className="space-y-3">
-        <label><input type="checkbox" checked={batch} onChange={event => setBatch(event.target.checked)}/> 批次結算</label>
-        {!batch && <OutlinedField className="grid gap-1" label={"結算對象"}><select className={control} value={person} onChange={event => {
+        <label><input type="checkbox" checked={batch} onChange={event => setBatch(event.target.checked)}/> 批次收付款</label>
+        {!batch && <OutlinedField className="grid gap-1" label={"成員"}><select className={control} value={person} onChange={event => {
           setPerson(event.target.value); select(settlementPeriods(row,records,date,event.target.value).map(period=>period.date)); setPart("");
         }}>{planPeople(row.payload).map(name => <option key={name}>{name}</option>)}</select></OutlinedField>}
-        <OutlinedField className="grid gap-1" label={"實際結算日"}><input type="date" required max={today} className={control} value={date} onChange={event => {
+        <OutlinedField className="grid gap-1" label={"日期"}><input type="date" required max={today} className={control} value={date} onChange={event => {
           setDate(event.target.value); setBatchDates({}); setBatchAmounts({}); select(settlementPeriods(row,records,event.target.value,person).map(period=>period.date)); setPart("");
         }}/></OutlinedField>
         <details><summary className="cursor-pointer py-2 text-sm">預繳未來期別</summary><OutlinedField className="grid gap-1" label={"提前結算至指定期別（選填）"}><input type="date" min={date} className={control} value={advanceThrough} onChange={event => {
             setAdvanceThrough(event.target.value); select(settlementPeriods(row,records,event.target.value>date?event.target.value:date,person).map(period=>period.date)); setBatchDates({}); setBatchAmounts({});
           }}/></OutlinedField></details>
-        <OutlinedField className="grid gap-1" label={"結算帳戶"}><select required className={control} value={usableAccount ? account : ""} onChange={event => setAccount(event.target.value)}>
+        <OutlinedField className="grid gap-1" label={"收付款帳戶"}><select required className={control} value={usableAccount ? account : ""} onChange={event => setAccount(event.target.value)}>
           <option value="" disabled>請選擇帳戶</option>
           {accounts.map(row => <option key={row.id} value={row.id}>{row.payload.title} · {currency}</option>)}
         </select></OutlinedField>
@@ -133,13 +133,13 @@ export default function SettlementDialog({ row, records, repository, hide, close
             {period.date} · {hide ? "••••" : money(period.remaining, currency)}
           </label>)}
         </fieldset></details>
-        <label className="grid gap-1">實際收付款／部分結算金額（{currency}，選填）
+        <label className="grid gap-1">金額（{currency}，選填）
           <input className={control} type="text" inputMode="decimal" autoCorrect="off" value={part}
             placeholder={decimalText(amount, currencyDigits(currency))} onChange={event => setPart(event.target.value)}/>
         </label>
         </>}
         <OutlinedField className="grid gap-1" label={"備註"}><textarea className={control} maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)}/></OutlinedField>
-        <section className="space-y-2 rounded-xl bg-zinc-500/5 p-3"><h3 className="text-sm font-semibold">本次分配預覽</h3>
+        <section className="space-y-2 rounded-xl bg-zinc-500/5 p-3"><h3 className="text-sm font-semibold">收付款摘要</h3>
           {preview?<><div className="flex justify-between gap-2 text-sm"><span>到期款項</span><strong>{display(previewTotal-prepaidTotal)}</strong></div>{prepaidTotal>BigInt(0)&&<div className="flex justify-between gap-2 text-sm"><span>預繳款項</span><strong>{display(prepaidTotal)}</strong></div>}
           <details><summary className="cursor-pointer text-xs">查看分配期別</summary><ul className="text-xs">{preview.map((p,i)=><li key={i} className="flex justify-between gap-2 py-1"><span>{batch?p.person+" · ":""}{p.date}{p.date>date?" · 預繳":""}</span><span>{display(BigInt(p.amount))}</span></li>)}</ul></details></>:<p className="text-xs opacity-75">請選擇期別並輸入有效金額，不得超過所選期別餘額。</p>}
         </section>
@@ -148,7 +148,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
     </form>
     <FinancePanelActions><div className="mr-auto"><p className="text-xs opacity-70">本次入帳</p><strong className="text-lg tabular-nums">{display(previewTotal)}</strong></div>
         <button className={control} type="button" disabled={busy} onClick={()=>void dismiss()}>取消</button>
-        <button className={control} form={formId} disabled={busy || !usableAccount || !preview || previewTotal<=BigInt(0)}>確認結算</button>
+        <button className={control} form={formId} disabled={busy || !usableAccount || !preview || previewTotal<=BigInt(0)}>確認{row.payload.type==="income"?"收款":"付款"}</button>
       </FinancePanelActions>
   </FinancePanel>;
 }

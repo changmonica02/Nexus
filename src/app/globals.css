@@ -581,23 +581,11 @@ dialog[data-keyboard-viewport] {
 }
 
 
-@media (max-width: 639px) {
-  dialog.life-finance-editor {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    margin: 0;
-    border-radius: 0;
-  }
-  dialog.life-finance-editor[data-keyboard-viewport] {
-    inset-block: var(--dialog-viewport-top) auto;
-    height: var(--dialog-viewport-height);
-    max-height: var(--dialog-viewport-height);
-    overflow: hidden;
-  }
+dialog.life-finance-editor[data-keyboard-viewport] {
+  inset-block: var(--dialog-viewport-top) auto;
+  height: auto;
+  max-height: calc(var(--dialog-viewport-height) - 1rem);
+  overflow: hidden;
 }
 .nexus-outlined-field {
   position: relative;

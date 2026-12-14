@@ -677,7 +677,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <strong className={moneyValue+" max-w-[45%] text-right"}>{write(item.remaining,item.terms.currency)}</strong>
           <button type="button" className={financeLink+" w-full text-right"} disabled={busy} onClick={()=>item.row.payload.participants?.length
             ? (setSettlementPeriod(item.date),setSettlementId(item.row.id)) : setPayment(item.row)}>
-            {item.row.payload.participants?.length?"結算成員":paymentLabel(item.terms.type)}
+            {item.row.payload.participants?.length?"成員收付款":paymentLabel(item.terms.type)}
           </button>
         </div>)}
         {!pendingPeriods.some(item=>item.date<=today)&&<FinanceEmpty title={unavailable?"等待財務資料":"目前沒有到期待處理款項"} loading={unavailable&&!localError&&cloudStatus?.state==="loading"}/>}
@@ -878,26 +878,28 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </section>}
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
       <nav className="flex flex-wrap gap-1 rounded-lg bg-zinc-500/5 p-1" aria-label="週期款項檢視">
-        {([["pending","待處理"],["plans","所有方案"],["history","付款及結算紀錄"]] as const).map(([id,label])=>
+        {([["pending","待處理"],["plans","所有方案"],["history","歷史紀錄"]] as const).map(([id,label])=>
           <button type="button" key={id} className={financeTabClass(recurringView===id)} aria-pressed={recurringView===id}
             onClick={()=>{setRecurringView(id);setRecurringDetail("");}}>{label}</button>)}
       </nav>
-      {!recurringDetail && <div className="space-y-2"><dl className={financeSoft+" grid grid-cols-2 gap-3"}>
+      {!recurringDetail && recurringView==="pending" && <dl className={financeSoft+" grid grid-cols-2 gap-3"}>
+        <FinanceMetric label="到期待付款">{dueAmount("expense")}</FinanceMetric>
+        <FinanceMetric label="到期待收款">{dueAmount("income")}</FinanceMetric>
+      </dl>}
+      {!recurringDetail && recurringView==="plans" && <details className="px-2 py-1"><summary className="cursor-pointer text-sm">收支預估</summary><dl className="mt-2 grid grid-cols-2 gap-3">
         <FinanceMetric label="每月固定支出預估">{forecast("expense")}</FinanceMetric>
         <FinanceMetric label="每年預估支出">{forecast("expense",true)}</FinanceMetric>
-      </dl><details className="px-2 py-1"><summary className="cursor-pointer text-sm opacity-75">其他週期統計</summary><dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <div><dt>每月收入預估</dt><dd className={moneyValue}>{forecast("income")}</dd></div><div><dt>到期待付款</dt><dd className={moneyValue}>{dueAmount("expense")}</dd></div>
-        <div><dt>待收款</dt><dd className={moneyValue}>{dueAmount("income")}</dd></div><div><dt>逾期款項</dt><dd className={moneyValue}>{pendingPeriods.filter(item=>item.date<today).length} 筆</dd></div>
-      </dl></details></div>}
+        <FinanceMetric label="每月收入預估">{forecast("income")}</FinanceMetric>
+      </dl></details>}
       {recurringView==="pending" && (pendingPeriods.length ? ["已逾期","今日到期","即將到期","其他待處理"].map(label=>{
-        const group=pendingPeriods.filter(item=>dueStatus(item.date,today)===label);
+        const group=pendingPeriods.filter(item=>dueStatus(item.date,today)===label).sort((a,b)=>String(a.terms.type).localeCompare(String(b.terms.type))||a.date.localeCompare(b.date));
         return group.length ? <section key={label} className="space-y-2"><h3 className={label==="已逾期"?"font-semibold text-red-700 dark:text-red-300":"font-semibold"}>{label}</h3>
           <ul className="divide-y divide-[var(--color-border)]">{group.map(item=><li key={item.row.id+item.date} className="min-w-0 space-y-2 py-3">
-            <div className="flex min-w-0 items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><CalendarClock size={21}/></span><div className="min-w-0 flex-1 break-words"><strong>{item.terms.title}</strong><p className="text-xs opacity-70">{cycleText(item.row.payload)} · {item.date}</p></div><div className="max-w-[46%] text-right"><strong className={moneyValue+" text-lg"}>{write(item.remaining,item.terms.currency)}</strong><p className="text-xs opacity-70">{item.terms.type==="income"?"待收款":item.terms.type==="transfer"?"待轉帳":"待付款"}</p></div></div>
+            <button type="button" onClick={()=>setRecurringDetail(item.row.id)} className="flex w-full min-w-0 items-center gap-3 text-left"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><CalendarClock size={21}/></span><div className="min-w-0 flex-1 break-words"><strong>{item.terms.title}</strong><p className="text-xs opacity-70">{cycleText(item.row.payload)} · {item.date}</p></div><div className="max-w-[46%] text-right"><strong className={moneyValue+" text-lg"}>{write(item.remaining,item.terms.currency)}</strong><p className="text-xs opacity-70">{item.terms.type==="income"?"待收款":item.terms.type==="transfer"?"待轉帳":"待付款"}</p></div></button>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className={control} onClick={()=>item.row.payload.participants?.length ? (setSettlementPeriod(item.date),setSettlementId(item.row.id)):setPayment(item.row)}>
-                {item.row.payload.participants?.length?"結算成員":paymentLabel(item.terms.type)}</button>
-              <button type="button" className={control} onClick={()=>setRecurringDetail(item.row.id)}>詳細資訊</button>
+                {item.row.payload.participants?.length?"成員收付款":paymentLabel(item.terms.type)}</button>
+              
             </div>
           </li>)}</ul>
         </section> : null;
@@ -940,7 +942,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </header>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto break-words p-4">
           <section className={financeNet+" space-y-2"}>
-            <p className="text-sm opacity-75">{summary?(payload.type==="income"?"目前累積待收款":"目前累積待付款"):deletableDate?"本期待處理金額":"每期金額"}</p>
+            <p className="text-sm opacity-75">{summary?(payload.type==="income"?"未收款":"未付款"):deletableDate?"本期待付款金額":"每期金額"}</p>
             <p className={moneyValue+" text-3xl"}>{write(summary?.outstanding??BigInt(terms.amount),terms.currency)}</p>
             <div className="flex flex-wrap justify-between gap-2 text-sm">
               {terms.split&&<span>每期本人負擔 {write(personalShare(payload,date)??BigInt(0),terms.currency)}</span>}
@@ -949,13 +951,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
             </div>
           </section>
           <nav className="flex gap-1 rounded-lg bg-zinc-500/5 p-1" aria-label="方案詳情檢視">
-            <button type="button" className={financeTabClass(recurringDetailView==="settle")} aria-pressed={recurringDetailView==="settle"} onClick={()=>setRecurringDetailView("settle")}>待結算</button>
-            <button type="button" className={financeTabClass(recurringDetailView==="history")} aria-pressed={recurringDetailView==="history"} onClick={()=>setRecurringDetailView("history")}>結算紀錄</button>
+            <button type="button" className={financeTabClass(recurringDetailView==="settle")} aria-pressed={recurringDetailView==="settle"} onClick={()=>setRecurringDetailView("settle")}>收付款</button>
+            <button type="button" className={financeTabClass(recurringDetailView==="history")} aria-pressed={recurringDetailView==="history"} onClick={()=>setRecurringDetailView("history")}>歷史紀錄</button>
           </nav>
           {recurringDetailView==="settle"?<>
             {summary?<RecurringMemberDetails row={row} records={records} today={today} hide={hide} onSettle={person=>{setSettlementPerson(person);setSettlementPeriod("");setSettlementId(row.id);}}/>:
               <p className="text-sm opacity-75">{next?"下一個預定日期 "+next:"目前沒有新的預定期別。"}</p>}
-            <details className="border-t border-[var(--color-border)] pt-2"><summary className="min-h-10 cursor-pointer text-sm opacity-75">方案設定與其他資訊</summary>
+            <details className="border-t border-[var(--color-border)] pt-2"><summary className="min-h-10 cursor-pointer text-sm opacity-75">方案資訊</summary>
               <dl className="space-y-2 text-sm"><div className="flex justify-between gap-2"><dt>每期總額</dt><dd>{write(planAmount(payload,date),terms.currency)}</dd></div><div className="flex justify-between gap-2"><dt>年度預估</dt><dd>{write(estimateRecurring(payload,date,!summary&&terms.type==="income"?"income":"expense",true),terms.currency)}</dd></div>
               {summary&&<div className="flex justify-between gap-2"><dt>實際累計收付款</dt><dd>{write(summary.cash,payload.currency)}</dd></div>}
               {advance&&<div className="space-y-1">{([["實際淨流出",advance.netOutflow],["方案個人負擔",advance.personal],["已收返還款",advance.received],["待收款",advance.outstanding]] as const).map(([label,amount])=><div key={label} className="flex justify-between gap-2"><dt>{label}</dt><dd>{write(amount,payload.currency)}</dd></div>)}</div>}</dl>
@@ -987,7 +989,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </div>
 
               {summary?<><button type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:currentPlanPeriod(payload,today)})}>管理成員與分攤</button>
-                <details><summary>調整尚未結算的期數</summary>{pendingSettlementDates(row,records,today).map(date=><button key={date} type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:date})}>{date}</button>)}</details></>:deletableDate&&<>
+                <details><summary>調整欠款期別</summary>{pendingSettlementDates(row,records,today).map(date=><button key={date} type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:date})}>{date}</button>)}</details></>:deletableDate&&<>
           <button type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:payload.next})}>調整本期</button>
           <button type="button" className={control} disabled={busy} onClick={async () => {
             if (!await confirmDialog({ title: "跳過本期", message: `跳過 ${row.payload.next} 的預定交易？` })) return;
@@ -1019,8 +1021,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </>}
           {problem&&<p role="alert">{problem}</p>}
         </div>
-        <FinancePanelActions><button type="button" className={control} disabled={busy||!!reversing} onClick={()=>setRecurringDetail("")}>返回{({pending:"待處理",plans:"所有方案",history:"付款紀錄"})[recurringView]}</button>
-          {recurringDetailView==="settle"&&(summary||deletableDate)&&<button type="button" className={control+" bg-[#344a43] !text-white"} disabled={busy} onClick={()=>summary?(setSettlementPerson(""),setSettlementPeriod(""),setSettlementId(row.id)):setPayment(row)}>{summary?"結算":paymentLabel(terms.type)}</button>}
+        <FinancePanelActions>
+          {recurringDetailView==="settle"&&(summary||deletableDate)&&<button type="button" className={control+" bg-[#344a43] !text-white"} disabled={busy} onClick={()=>summary?(setSettlementPerson(""),setSettlementPeriod(""),setSettlementId(row.id)):setPayment(row)}>{summary?"批次／其他收付款":paymentLabel(terms.type)}</button>}
         </FinancePanelActions>
       </FinancePanel>;})}
     </section>}
