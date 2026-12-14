@@ -1,3 +1,4 @@
+import { SharedPlanDetail, sharedPlanBalance } from "./SharedPlanDialogs";
 import { navigateDictionary, useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
@@ -249,7 +250,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [categoryFilter, setCategoryFilter] = useLifeViewPreference(owner, "finance.categoryFilter", "");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
-    return row&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="transaction"&&row.payload.settlement)&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: row.kind === "subscription" && row.payload.state === "active" ? focusDate : undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
+    return row&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="transaction"&&(row.payload.settlement||row.payload.source.includes("|shared|")))&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: row.kind === "subscription" && row.payload.state === "active" ? focusDate : undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
   });
   const [settlementId, setSettlementId] = useState("");
   const [settlementPerson,setSettlementPerson]=useState("");
@@ -347,7 +348,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const unavailable = records.length===0 && (!localReady || !!localError || (!!owner && cloudStatus?.state!=="ready" && cloudStatus!==undefined));
   const write = (value: bigint, currency = prefs.currency) => hide ? "••••" : unavailable ? "—" : money(value, currency);
   const text = (row: FinanceRecord) => "title" in row.payload ? row.payload.title : "";
-  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event" && !(row.kind === "transaction" && row.payload.settlement)) setEditor({ kind: row.kind, row }); };
+  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event" && !(row.kind === "transaction" && (row.payload.settlement||row.payload.source.includes("|shared|")))) setEditor({ kind: row.kind, row }); };
   const accountName = (id: string) => accountsById.get(id)?.payload.title ?? "未指定";
   const empty = (label: string) => <FinanceEmpty title={unavailable?"財務資料尚未就緒":"尚無"+label+"。"} description={unavailable?"請確認同步狀態後再查看。":undefined} loading={unavailable&&!localError&&cloudStatus?.state==="loading"}/>;
   const button = (title: string, action: () => void) => <button type="button" className={control} onClick={action}>{title}</button>;
@@ -466,8 +467,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     if (!next) return [];
     return [{currency:recurringTerms(payload,next).currency,amount:estimateRecurring(payload,next,direction,annual)}];
   }));
-  const dueAmount = (direction:"expense"|"income") => byCurrency(pendingPeriods.filter(item=>item.date<=today && (item.terms.type??"expense")===direction)
-    .map(item=>({currency:item.terms.currency,amount:item.remaining})));
+  const dueAmount = (direction:"expense"|"income") => byCurrency([...pendingPeriods.filter(item=>item.date<=today && (item.terms.type??"expense")===direction).map(item=>({currency:item.terms.currency,amount:item.remaining})), ...(direction==="income"?subscriptions.filter(row=>row.payload.sharedBalance&&!row.payload.deleted).map(row=>({currency:row.payload.currency,amount:sharedPlanBalance(row,records).outstanding})):[])]);
   const paymentLabel = (type?: string) => type==="income" ? "確認收款" : type==="transfer" ? "確認轉帳" : "確認付款";
   const historyEntry = (item: typeof recurringHistory[number]) => <details key={item.row.id+item.date}>
     <summary className="min-h-11 cursor-pointer break-words">{item.receipts[0]?.payload.title ?? item.terms.title} · {item.date} · {
@@ -891,6 +891,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <FinanceMetric label="每年預估支出">{forecast("expense",true)}</FinanceMetric>
         <FinanceMetric label="每月收入預估">{forecast("income")}</FinanceMetric>
       </dl></details>}
+      {recurringView==="pending" && subscriptions.filter(row=>row.payload.sharedBalance&&!row.payload.deleted).map(row=><button key={row.id} className={control+" flex w-full items-center justify-between"} onClick={()=>setRecurringDetail(row.id)}><span>{row.payload.title}</span><span>未收款 {write(sharedPlanBalance(row,records).outstanding,row.payload.currency)}</span></button>)}
       {recurringView==="pending" && (pendingPeriods.length ? ["已逾期","今日到期","即將到期","其他待處理"].map(label=>{
         const group=pendingPeriods.filter(item=>dueStatus(item.date,today)===label).sort((a,b)=>String(a.terms.type).localeCompare(String(b.terms.type))||a.date.localeCompare(b.date));
         return group.length ? <section key={label} className="space-y-2"><h3 className={label==="已逾期"?"font-semibold text-red-700 dark:text-red-300":"font-semibold"}>{label}</h3>
@@ -931,6 +932,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       })}</ul> : subscriptions.length ? <p>沒有符合條件的方案。</p> : empty("週期款項")}
       </>}
       {!editor && !payment && !settlement && subscriptions.filter(row=>row.id===recurringDetail).map(row=>{
+        if(row.payload.sharedBalance) return <SharedPlanDetail key={row.id} row={row} records={records} repository={repository} close={()=>setRecurringDetail("")} hide={hide}/>;
         const {payload}=row, date=payload.participants?.length?today:payload.next, terms=recurringTerms(payload,date);
         const deletableDate=payload.participants?.length?pendingSettlementDates(row,records,today)[0]:payload.state==="active"&&(!payload.until||payload.next<=payload.until)?payload.next:undefined;
         const advance=linkedAdvanceSummary(row,records,today);

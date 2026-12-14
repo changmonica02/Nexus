@@ -1,3 +1,4 @@
+import { SharedPlanEditor } from "./SharedPlanDialogs";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
@@ -222,6 +223,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     }
     impact += "已有結算紀錄的期別保留原條件。";
   }
+  if(isRecurring&&scenario==="shared"&&(!row||row.kind==="subscription"&&!!row.payload.sharedBalance)) return <SharedPlanEditor row={row?.kind==="subscription"?row:undefined} records={records} repository={repository} close={close} owner={owner} base={base}/>;
   return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
     className={"" + (isRecurring
       ? "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,46rem)] sm:max-w-[46rem] sm:rounded-2xl "

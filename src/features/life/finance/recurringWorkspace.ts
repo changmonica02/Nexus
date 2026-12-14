@@ -27,11 +27,13 @@ export function scheduledDates(series: Pick<Series,"cycle"|"interval"|"anchorDay
 }
 
 export function planAmount(series: Series, date: string) {
+  if(series.sharedBalance)return BigInt(series.sharedBalance.total);
   const terms=recurringTerms(series,date);
   return terms.split ? BigInt(terms.split.total) : recurringTotal(series,date);
 }
 
 export function personalShare(series: Series, date: string) {
+  if(series.sharedBalance)return BigInt(series.sharedBalance.selfShare);
   const {split}=recurringTerms(series,date);
   return split ? sharedAmounts(BigInt(split.total),split.method,split.inputs.map(BigInt))[0] : undefined;
 }
@@ -48,6 +50,7 @@ export function estimateRecurring(series: Series, date: string, direction: "expe
 
 export function recurringPeriods(row: Plan, records: FinanceRecord[], today: string) {
   const {payload}=row;
+  if(payload.sharedBalance)return [];
   const receipts=financeRows(records,"transaction").filter(item=>item.payload.source.startsWith(row.id+"|"));
   const periods=new Map<string,{date:string; amount:bigint; paid:bigint; skipped:boolean; receipts:Receipt[]}>();
   function period(date:string) {

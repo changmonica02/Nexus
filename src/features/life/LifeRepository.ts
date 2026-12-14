@@ -395,6 +395,7 @@ export class LifeRepository {
   async saveFinance(row: FinanceRecord, remove = false) {
     const owner = this.owner();
     if (row.workspace_owner_id !== owner) throw Error("帳號已切換");
+    if(row.kind==="shared_event"||row.kind==="transaction"&&row.payload.source.includes("|shared|"))throw Error("請從共同分攤方案操作此筆紀錄");
     const stored = await this.db.get("life_finance_records", row.id) as FinanceRecord | undefined;
     if (this.owner() !== owner) throw Error("帳號已切換");
     if (stored && stored.kind !== row.kind) throw Error("財務資料類型不可變更");

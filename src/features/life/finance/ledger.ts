@@ -1,3 +1,4 @@
+import {decodeSharedEvent,sharedBalances} from "./sharedBalance";
 import { civilAdvance } from "../civilPeriods";
 import { defaultPreferences, financeRows, isTransfer, tradeAmount, type FinanceRecord, type FinancePayloads, type RecurringTerms } from "./model";
 import { exchange, roundRatio } from "./money";
@@ -345,6 +346,24 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
           throw Error("請確認週期轉帳的目的帳戶與金額");
         }
       }
+    }
+  }
+  const sharedEvents=financeRows(records,"shared_event");
+  for(const event of sharedEvents)if(!seriesById.get(event.payload.plan)?.sharedBalance)throw Error("共同分攤方案不存在");
+  for(const row of subscriptionRows){
+    const settings=row.payload.sharedBalance;
+    if(!settings)continue;
+    if(settings.payTotal&&accounts.get(settings.debitAccount)?.currency!==row.payload.currency)throw Error("共同分攤扣款帳戶無效");
+    const events=sharedEvents.filter(e=>e.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence);
+    if(events.length!==row.payload.sharedSequence||events.some((e,i)=>e.payload.sequence!==i+1))throw Error("共同分攤異動序號不連續");
+    const decoded=events.map(e=>decodeSharedEvent(e.payload.event));
+    sharedBalances(decoded);
+    const reversed=new Set(decoded.flatMap(e=>e.kind==="reverse"?[e.target]:[]));
+    for(const e of decoded){
+      const cash=e.kind==="charge"?e.cash:e.kind==="receipt"?{account:e.account,delta:e.amount}:null;
+      const tx=transactions.find(t=>t.payload.source===row.id+"|shared|"+e.id);
+      if(!cash||reversed.has(e.id)){if(tx)throw Error("共同分攤交易應已撤銷");continue;}
+      if(!tx||tx.payload.account!==cash.account||tx.payload.date!==e.date||tx.payload.type!==(cash.delta< BigInt(0)?"expense":"income")||BigInt(tx.payload.amount)!==(cash.delta<BigInt(0)?-cash.delta:cash.delta)||accounts.get(cash.account)?.currency!==row.payload.currency)throw Error("共同分攤帳務紀錄不符");
     }
   }
   const allocatedAccounts = new Set<string>();
