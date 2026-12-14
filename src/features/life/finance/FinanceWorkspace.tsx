@@ -889,13 +889,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <FinanceMetric label="每年預估支出">{forecast("expense",true)}</FinanceMetric>
         <FinanceMetric label="每月收入預估">{forecast("income")}</FinanceMetric>
       </dl></details>}
-      {recurringView==="pending" && subscriptions.filter(row=>row.payload.sharedBalance&&!row.payload.deleted).map(row=><button key={row.id} className={control+" flex w-full items-center justify-between"} onClick={()=>setRecurringDetail(row.id)}><span>{row.payload.title}</span><span>未收款 {write(sharedPlanBalance(row,records).outstanding,row.payload.currency)}</span></button>)}
+
       {recurringView==="pending" && (pendingPeriods.length ? ["已逾期","今日到期","即將到期","其他待處理"].map(label=>{
         const group=pendingPeriods.filter(item=>dueStatus(item.date,today)===label).sort((a,b)=>String(a.terms.type).localeCompare(String(b.terms.type))||a.date.localeCompare(b.date));
         return group.length ? <section key={label} className="space-y-2"><h3 className={label==="已逾期"?"font-semibold text-red-700 dark:text-red-300":"font-semibold"}>{label}</h3>
-          <ul className="divide-y divide-[var(--color-border)]">{group.map(item=><li key={item.row.id+item.date} className="min-w-0 space-y-2 py-3">
-            <button type="button" onClick={()=>setRecurringDetail(item.row.id)} className="flex w-full min-w-0 items-center gap-3 text-left"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><CalendarClock size={21}/></span><div className="min-w-0 flex-1 break-words"><strong>{item.terms.title}</strong><p className="text-xs opacity-70">{cycleText(item.row.payload)} · {item.date}</p></div><div className="max-w-[46%] text-right"><strong className={moneyValue+" text-lg"}>{write(item.remaining,item.terms.currency)}</strong><p className="text-xs opacity-70">{item.terms.type==="income"?"待收款":item.terms.type==="transfer"?"待轉帳":"待付款"}</p></div></button>
-            <div className="flex flex-wrap justify-end gap-2">
+          <ul className="space-y-3">{group.map(item=><li key={item.row.id+item.date} className="min-w-0 space-y-3 rounded-xl border border-[var(--color-border)] p-4">
+            <button type="button" onClick={()=>setRecurringDetail(item.row.id)} className="flex w-full min-w-0 items-center gap-3 text-left"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><CalendarClock size={21}/></span><div className="min-w-0 flex-1 break-words"><strong>{item.terms.title}</strong><p className="text-xs opacity-70">{recurringType[planType(item.row.payload)]} · {cycleText(item.row.payload)} · 手動計費</p><p className={label==="已逾期"?"text-xs text-red-700 dark:text-red-300":"text-xs opacity-70"}>{item.date} 到期</p></div><div className="max-w-[46%] text-right"><strong className={moneyValue+" text-lg"}>{write(item.remaining,item.terms.currency)}</strong><p className="text-xs opacity-70">{item.terms.type==="income"?"待收款":item.terms.type==="transfer"?"待轉帳":"待付款"}</p></div></button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" className={control} onClick={()=>setRecurringDetail(item.row.id)}>查看詳情 <ChevronRight size={14} className="inline"/></button>
               <button type="button" className={control} onClick={()=>setPayment(item.row)}>
                 {paymentLabel(item.terms.type)}</button>
               
@@ -903,6 +904,25 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </li>)}</ul>
         </section> : null;
       }) : empty("待處理款項"))}
+      {recurringView==="pending" && subscriptions.some(row=>row.payload.sharedBalance&&!row.payload.deleted) && <section className="space-y-3">
+        <h3 className="font-semibold">共同分攤</h3>
+        {subscriptions.filter(row=>row.payload.sharedBalance&&!row.payload.deleted).map(row=>{
+          const p=row.payload,s=p.sharedBalance!,balance=sharedPlanBalance(row,records);
+          return <article key={row.id} className="min-w-0 space-y-3 rounded-xl border border-[var(--color-border)] p-4">
+            <button type="button" className="flex w-full min-w-0 items-center gap-3 text-left" onClick={()=>setRecurringDetail(row.id)}>
+              <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><CalendarClock size={21}/></span>
+              <span className="min-w-0 flex-1 break-words"><strong>{p.title}</strong><span className="block text-xs opacity-70">共同分攤 · {cycleText(p)} · {s.mode==="automatic"?"自動續費":"手動計費"}</span><span className="block text-xs opacity-70">{s.payTotal?"本人付款":"不扣本人帳戶"} · {status[p.state]}</span></span>
+              <span className="text-right"><strong className={moneyValue+" text-lg"}>{write(BigInt(s.total),p.currency)}</strong><span className="block text-xs opacity-70">每期費用</span></span>
+            </button>
+            <dl className="grid grid-cols-2 gap-3 border-t border-[var(--color-border)] pt-3"><FinanceMetric label="本人分攤">{write(BigInt(s.selfShare),p.currency)}</FinanceMetric><FinanceMetric label="未收款">{write(balance.outstanding,p.currency)}</FinanceMetric></dl>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs opacity-70">{p.state==="active"?"下次計費 "+p.next:status[p.state]}</span><div className="flex flex-wrap gap-2">
+              {s.mode==="manual"&&p.state==="active"&&(!p.until||p.next<=p.until)&&<button className={control} disabled={busy} onClick={async()=>{if(busy||!await confirmDialog({title:"確認扣款",message:"記錄本期共同費用並更新成員餘額？"}))return;setBusy(true);setProblem("");try{await repository.chargeSharedBalance(row,today);}catch(e){setProblem(e instanceof Error?e.message:"扣款失敗");}finally{setBusy(false);}}}>確認扣款</button>}
+              <button className={control} onClick={()=>setRecurringDetail(row.id)}>查看詳情 <ChevronRight size={14} className="inline"/></button>
+            </div></div>
+          </article>;
+        })}
+        {problem&&<p role="alert">{problem}</p>}
+      </section>}
       {recurringView==="history" && (recurringHistory.length ? <section className={surface}>{recurringHistory.map(historyEntry)}</section> : empty("付款紀錄"))}
       {recurringView==="plans" && <>
       <div className="flex flex-wrap gap-2">
