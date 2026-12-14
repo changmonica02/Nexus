@@ -17,6 +17,8 @@ test('permanent creation retirement: purge, mixed batch, immutable receipt, ordi
   await post(historical,op('legacy-chapter','novel_chapter'),op('kept-study','study_set'));
   await db.exec('reset role');
   await db.exec(fs.readFileSync(dir+'20261214120000_retire_creative_page_writes.sql','utf8'));
+  await db.exec(fs.readFileSync(dir+'20261214130000_remove_retired_creation_columns.sql','utf8'));
+  assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_schema='public' and table_name='pages' and column_name in ('creative_type','character_data','novel_settings')")).rows[0].n,0);
   await db.exec('set role authenticated');
   assert.deepEqual((await db.query('select id from public.pages order by id')).rows,[{id:'kept-study'}]);
   assert.equal((await post(historical))[0].hard_deleted,true);
@@ -26,7 +28,13 @@ test('permanent creation retirement: purge, mixed batch, immutable receipt, ordi
   assert.deepEqual(receipts.map(r=>r.hard_deleted),[true,false,true]);
   assert.deepEqual(await post(...mixed),receipts);
   assert.equal((await post(op('new-world','creative',1,'restore')))[0].hard_deleted,true);
-  await post(op('valid-note','note',1));
+  const legacyNote=op('valid-note','note',1);
+  Object.assign(legacyNote.value,{creative_type:'world',character_data:{old:true},novel_settings:{},assistant_blocks:[]});
+  const saved=(await post(legacyNote))[0];
+  assert.equal(saved.row.title,'valid-note');
+  assert.deepEqual(saved.row.assistant_blocks,[]);
+  for(const field of ['creative_type','character_data','novel_settings'])assert.equal(Object.hasOwn(saved.row,field),false);
+  assert.deepEqual(await post(legacyNote),[saved]);
   await assert.rejects(post(op('valid-note','creative',2)),/pages_no_retired_creation/);
   assert.deepEqual((await db.query('select id from public.pages order by id')).rows,[{id:'kept-study'},{id:'valid-note'}]);
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);

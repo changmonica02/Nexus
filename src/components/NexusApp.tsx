@@ -1026,32 +1026,14 @@ function NexusAppInner({
     syncEngineRef.current?.pushPage(restored);
   }, [storageRef]);
 
-  const permanentlyDeleteNovelChapters = useCallback(async (novelIds: string[]) => {
-    const storage = storageRef.current;
-    if (!storage) return;
-    const chapters = (await storage.listPages({ includeDeleted: true })).filter((page) => page.kind === "novel_chapter" && novelIds.includes(page.parent_id || ""));
-    for (const chapter of chapters) {
-      const timer = saveTimersRef.current.get(chapter.id);
-      if (timer) clearTimeout(timer);
-      saveTimersRef.current.delete(chapter.id);
-      pendingSavesRef.current.delete(chapter.id);
-      await storage.permanentDeletePage(chapter.id);
-      await syncEngineRef.current?.flushPendingWorkspaceChanges();
-    }
-    const ids = new Set(chapters.map((chapter) => chapter.id));
-    setPages((prev) => prev.filter((page) => !ids.has(page.id)));
-    setTrashPages((prev) => prev.filter((page) => !ids.has(page.id)));
-  }, []);
-
   const handlePermanentDeletePage = useCallback(async (id: string) => {
     if (!storageRef.current) return;
     const page = trashPages.find((item) => item.id === id);
-    const attachmentIds = new Set([page?.primary_attachment_id, ...(page?.attachment_ids || []), page?.novel_settings?.coverAttachmentId].filter(Boolean) as string[]);
-    await permanentlyDeleteNovelChapters([id]);
+    const attachmentIds = new Set([page?.primary_attachment_id, ...(page?.attachment_ids || [])].filter(Boolean) as string[]);
     await storageRef.current.permanentDeletePage(id);
     for (const attachmentId of attachmentIds) {
       const referencedElsewhere = [...pages, ...trashPages].some((item) => item.id !== id && (
-        item.primary_attachment_id === attachmentId || item.attachment_ids?.includes(attachmentId) || item.novel_settings?.coverAttachmentId === attachmentId
+        item.primary_attachment_id === attachmentId || item.attachment_ids?.includes(attachmentId)
       ));
       if (!referencedElsewhere) {
         await storageRef.current.permanentDeleteAttachment?.(attachmentId);
@@ -1061,7 +1043,7 @@ function NexusAppInner({
     }
     setTrashPages((prev) => prev.filter((page) => page.id !== id));
     syncEngineRef.current?.flushPendingWorkspaceChanges();
-  }, [pages, storageRef, trashPages, permanentlyDeleteNovelChapters]);
+  }, [pages, storageRef, trashPages]);
 
   const handleDuplicatePage = useCallback(async (id: string) => {
     if (!storageRef.current) return;
@@ -1428,12 +1410,11 @@ function NexusAppInner({
     if (!storageRef.current || ids.length === 0) return;
     const idSet = new Set(ids);
     const deletedPages = trashPages.filter((page) => idSet.has(page.id));
-    const candidateAttachmentIds = new Set(deletedPages.flatMap((page) => [page.primary_attachment_id, ...(page.attachment_ids || []), page.novel_settings?.coverAttachmentId].filter(Boolean) as string[]));
-    await permanentlyDeleteNovelChapters(ids);
+    const candidateAttachmentIds = new Set(deletedPages.flatMap((page) => [page.primary_attachment_id, ...(page.attachment_ids || [])].filter(Boolean) as string[]));
     for (const id of ids) { await storageRef.current.permanentDeletePage(id); syncEngineRef.current?.flushPendingWorkspaceChanges(); }
     for (const attachmentId of candidateAttachmentIds) {
       const referencedElsewhere = [...pages, ...trashPages].some((page) => !idSet.has(page.id) && (
-        page.primary_attachment_id === attachmentId || page.attachment_ids?.includes(attachmentId) || page.novel_settings?.coverAttachmentId === attachmentId
+        page.primary_attachment_id === attachmentId || page.attachment_ids?.includes(attachmentId)
       ));
       if (!referencedElsewhere) {
         await storageRef.current.permanentDeleteAttachment?.(attachmentId);
@@ -1442,7 +1423,7 @@ function NexusAppInner({
       }
     }
     setTrashPages((prev) => prev.filter((p) => !idSet.has(p.id)));
-  }, [pages, storageRef, trashPages, permanentlyDeleteNovelChapters]);
+  }, [pages, storageRef, trashPages]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

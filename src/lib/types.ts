@@ -165,10 +165,6 @@ export interface Page {
   priority?: "low" | "medium" | "high" | null;
   completed?: boolean;
   color?: string | null; // for quick note
-  // Creative specific
-  creative_type?: "novel" | "character" | "world";
-  character_data?: Record<string, unknown>;
-  novel_settings?: { coverAttachmentId?: ID | null; [key: string]: unknown };
   /** Local-only workspace boundary. Cloud ownership is stored in Supabase owner_id. */
   workspace_owner_id?: ID | null;
 }

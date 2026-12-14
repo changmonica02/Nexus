@@ -110,11 +110,12 @@ async function create(d, s, value = page(), type = 'pages') {
 
 test('retired Page fields never leave new or old queued operations and never enter backups',async t=>{
  const d=await device(t),server=new Server();
- const old={...page(),study_items:[{front:'legacy',back:'ignored'}]};
+ const old={...page(),study_items:[{front:'legacy',back:'ignored'}],creative_type:'world',character_data:{old:true},novel_settings:{}};
  await d.local.mutate(owner,[{type:'pages',kind:'save',value:old}]);
  let [batch]=await d.local.pending(owner);
  assert.equal(Object.hasOwn(batch.operations[0].value,'default_mode'),false);
  assert.equal(Object.hasOwn(batch.operations[0].value,'study_items'),false);
+ for(const field of ['creative_type','character_data','novel_settings'])assert.equal(Object.hasOwn(batch.operations[0].value,field),false);
  // Simulate an outbox that was persisted before this release.
  const queued={...batch,operations:batch.operations.map(op=>({...op,value:{...op.value,default_mode:'note',study_items:[{front:'obsolete'}]}}))};
  await d.db.put('workspace_outbox',queued);
@@ -128,7 +129,8 @@ test('retired Page fields never leave new or old queued operations and never ent
  assert.equal((await d.local.pending(owner)).length,0);
  // The backup exporter uses the same sanitizer; verify its projection directly.
  // This fixture intentionally omits study_cards and cannot run a full backup.
- const backupPage=withoutRetiredStudyItems({...saved,default_mode:'note',study_items:[{front:'legacy'}]});
+ const backupPage=withoutRetiredStudyItems({...saved,default_mode:'note',study_items:[{front:'legacy'}],creative_type:'world',character_data:{old:true},novel_settings:{}});
+ for(const field of ['creative_type','character_data','novel_settings'])assert.equal(Object.hasOwn(backupPage,field),false);
  assert.equal(Object.hasOwn(backupPage,'default_mode'),false);
  assert.equal(Object.hasOwn(backupPage,'study_items'),false);
 });

@@ -16,9 +16,12 @@ import {OFFICIAL_CLEANUP_STORES,purgeOfficialDeck} from '../../features/study/of
 
 /** Retired Page fields are read-only compatibility inputs, never persisted or sent again. */
 export function withoutRetiredStudyItems<T extends object>(row:T):T {
-  const clean={...row} as T & {study_items?:unknown;default_mode?:unknown};
+  const clean={...row} as T & {study_items?:unknown;default_mode?:unknown;creative_type?:unknown;character_data?:unknown;novel_settings?:unknown};
   delete clean.study_items;
   delete clean.default_mode;
+  delete clean.creative_type;
+  delete clean.character_data;
+  delete clean.novel_settings;
   return clean;
 }
 export const WORKSPACE_STORES = ["workspace_outbox", "workspace_sync_meta"] as const;
@@ -76,8 +79,8 @@ export class WorkspacePersistence {
     const tx=this.db.transaction(["pages","workspace_outbox","workspace_sync_meta"],"readwrite");
     const pages=tx.objectStore("pages");
     for(const page of await pages.getAll() as Page[]){
-      if(isSupportedPage(page))continue;
-      await pages.delete(page.id);
+      if(!isSupportedPage(page)){await pages.delete(page.id);continue;}
+      if(["creative_type","character_data","novel_settings"].some(field=>Object.hasOwn(page,field)))await pages.put(withoutRetiredStudyItems(page));
     }
     // Anonymous operations have never been sent to a server, so may be removed safely.
     for(const batch of await tx.objectStore("workspace_outbox").getAll() as WorkspaceBatch[]){
