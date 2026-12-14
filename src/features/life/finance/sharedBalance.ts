@@ -11,7 +11,7 @@ export type SharedPlanSettings = {
   members: readonly { id: string; amount: bigint }[];
 };
 export type SharedEvent =
-  | { id: string; date: string; kind: "charge"; occurrence: string; shares: readonly { id: string; amount: bigint }[]; cash: { account: string; delta: bigint } | null }
+  | { id: string; date: string; kind: "charge"; occurrence: string; snapshot?: { total: bigint; selfShare: bigint }; shares: readonly { id: string; amount: bigint }[]; cash: { account: string; delta: bigint } | null }
   | { id: string; date: string; kind: "receipt"; member: string; amount: bigint; account: string }
   | { id: string; date: string; kind: "adjustment"; member: string; delta: bigint }
   | { id: string; date: string; kind: "reverse"; target: string };
@@ -29,7 +29,7 @@ export function validateSharedSettings(settings: SharedPlanSettings) {
 export function chargeEvent(settings: SharedPlanSettings, id: string, occurrence: string, date: string): SharedEvent {
   validateSharedSettings(settings);
   if (!id || !occurrence) throw Error("缺少扣款識別碼");
-  return { id, date, kind:"charge", occurrence, shares:settings.members.map(m=>({...m})),
+  return { id, date, kind:"charge", occurrence, snapshot:{total:settings.total,selfShare:settings.selfShare}, shares:settings.members.map(m=>({...m})),
     cash:settings.payTotal ? { account:settings.debitAccount, delta:-settings.total } : null };
 }
 
@@ -85,7 +85,7 @@ export type StoredSharedSettings = {
   total: string; selfShare: string; members: { id: string; name: string; amount: string }[];
 };
 export type StoredSharedEvent =
-  | { id: string; date: string; kind: "charge"; occurrence: string; shares: {id:string;amount:string}[]; cash: {account:string;delta:string} | null }
+  | { id: string; date: string; kind: "charge"; occurrence: string; snapshot?: {total:string;selfShare:string}; shares: {id:string;amount:string}[]; cash: {account:string;delta:string} | null }
   | { id: string; date: string; kind: "receipt"; member: string; amount: string; account: string; notes?: string }
   | { id: string; date: string; kind: "adjustment"; member: string; delta: string }
   | { id: string; date: string; kind: "reverse"; target: string };
@@ -96,7 +96,7 @@ export function decodeSharedSettings(settings: StoredSharedSettings): SharedPlan
 }
 export function storeSharedEvent(event: SharedEvent): StoredSharedEvent {
   switch(event.kind) {
-    case "charge": return {...event,shares:event.shares.map(m=>({...m,amount:m.amount.toString()})),
+    case "charge": return {...event,...(event.snapshot?{snapshot:{total:event.snapshot.total.toString(),selfShare:event.snapshot.selfShare.toString()}}:{snapshot:undefined}),shares:event.shares.map(m=>({...m,amount:m.amount.toString()})),
       cash:event.cash?{...event.cash,delta:event.cash.delta.toString()}:null};
     case "receipt": return {...event,amount:event.amount.toString()};
     case "adjustment": return {...event,delta:event.delta.toString()};
@@ -105,7 +105,7 @@ export function storeSharedEvent(event: SharedEvent): StoredSharedEvent {
 }
 export function decodeSharedEvent(event: StoredSharedEvent): SharedEvent {
   switch(event.kind) {
-    case "charge": return {...event,shares:event.shares.map(m=>({...m,amount:BigInt(m.amount)})),
+    case "charge": return {...event,snapshot:event.snapshot?{total:BigInt(event.snapshot.total),selfShare:BigInt(event.snapshot.selfShare)}:undefined,shares:event.shares.map(m=>({...m,amount:BigInt(m.amount)})),
       cash:event.cash?{...event.cash,delta:BigInt(event.cash.delta)}:null};
     case "receipt": return {...event,amount:BigInt(event.amount)};
     case "adjustment": return {...event,delta:BigInt(event.delta)};
