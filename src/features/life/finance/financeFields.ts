@@ -3,7 +3,7 @@ import { localDateInput } from "../../../lib/todoCalendar";
 import { accountKinds, financeRows, isTransfer, tradeAmount, transactionKinds, type FinanceKind, type FinanceRecord } from "./model";
 import { currencies, currencyDigits, decimalText, decimalUnits, minorUnits } from "./money";
 
-export type EditableKind = Exclude<FinanceKind, "preferences">;
+export type EditableKind = Exclude<FinanceKind, "preferences" | "shared_event">;
 type Field = { key: string; label: string; type?: "date" | "month" | "check" | "money" | "quantity" | "number" | "textarea" | "url" | "color";
   options?: [string, string][]; required?: boolean; currency?: string; lock?: boolean };
 export type Draft = Record<string, string>;
@@ -117,7 +117,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
 }
 
 export function populateDraft(row: FinanceRecord, base: string, anchor: Date, records: FinanceRecord[], categories: string[]) {
-  if (row.kind === "preferences") throw Error("請由財務設定編輯偏好");
+  if (row.kind === "preferences" || row.kind === "shared_event") throw Error("請由財務設定編輯偏好");
   const draft = initialDraft(row.kind, base, anchor);
   for (const [key, value] of Object.entries(row.payload)) draft[key] = typeof value === "boolean" ? value ? "1" : "" : String(value);
   if (row.kind === "subscription") {

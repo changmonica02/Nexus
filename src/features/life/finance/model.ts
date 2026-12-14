@@ -1,3 +1,4 @@
+import { decodeSharedSettings, validateSharedSettings, type StoredSharedSettings, type StoredSharedEvent } from "./sharedBalance";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import type { TaskLink } from "../taskLink";
 import type { LifeSyncBase } from "../syncRecords";
@@ -33,7 +34,8 @@ export type FinancePayloads = {
   estimate: Common & { date: string; amount: string; currency: string; category: string };
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & { month: string; category: string; amount: string; currency: string };
-  subscription: RecurringTerms & { scenario?: "subscription"|"expense"|"shared"|"income"; cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
+  shared_event: { plan: string; sequence: number; event: StoredSharedEvent };
+  subscription: RecurringTerms & { sharedBalance?: StoredSharedSettings; sharedSequence?: number; scenario?: "subscription"|"expense"|"shared"|"income"; cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
     anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
     trial: string; url: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; deleted?: boolean; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
@@ -52,7 +54,7 @@ export function tradeAmount(trade: FinancePayloads["trade"]): bigint {
 export type FinanceKind = keyof FinancePayloads;
 export type FinanceRecord<K extends FinanceKind = FinanceKind> = K extends FinanceKind
   ? LifeSyncBase & { kind: K; payload: FinancePayloads[K] } : never;
-export const financeKinds: FinanceKind[] = ["account", "transaction", "estimate", "preferences", "budget", "subscription", "asset", "goal", "contribution", "instrument", "trade"];
+export const financeKinds: FinanceKind[] = ["account", "transaction", "estimate", "preferences", "budget", "subscription", "asset", "goal", "contribution", "instrument", "trade", "shared_event"];
 export const preferencesId = (owner: string | null) => "finance-preferences:" + JSON.stringify(owner);
 export const defaultPreferences: FinancePayloads["preferences"] = { currency: "TWD", rates: {}, categories: defaultCategories };
 
@@ -118,8 +120,29 @@ export function validateFinance(row: FinanceRecord) {
         && Object.entries(row.payload.rates).every(([currency, rate]) => currencies.includes(currency) && decimalUnits(rate, 8) > BigInt(0));
       break;
     case "budget": valid = financeDate(row.payload.month + "-01") && units(row.payload.amount); break;
+    case "shared_event": {
+      const p=row.payload, e=p.event;
+      valid=!!p.plan && Number.isSafeInteger(p.sequence) && p.sequence>0 && !!e && !!e.id && row.id===e.id && financeDate(e.date);
+      if(!valid) break;
+      switch(e.kind) {
+        case "charge": valid=financeDate(e.occurrence) && Array.isArray(e.shares) && e.shares.length<=30 && new Set(e.shares.map(s=>s.id)).size===e.shares.length && e.shares.every(s=>!!s.id&&units(s.amount)) && (e.cash===null||!!e.cash.account&&units(e.cash.delta,true)&&BigInt(e.cash.delta)<BigInt(0)); break;
+        case "receipt": valid=!!e.member&&!!e.account&&units(e.amount)&&BigInt(e.amount)>BigInt(0)&&(e.notes===undefined||typeof e.notes==="string"&&e.notes.length<=4000); break;
+        case "adjustment": valid=!!e.member&&units(e.delta,true)&&BigInt(e.delta)!==BigInt(0); break;
+        case "reverse": valid=!!e.target; break;
+        default: valid=false;
+      }
+      break;
+    }
     case "subscription": {
       const p = row.payload;
+      if(p.sharedBalance) {
+        const s=p.sharedBalance;
+        if(typeof s.payTotal!=="boolean" || !units(s.total)||!units(s.selfShare)||!Array.isArray(s.members)||!s.members.length||s.members.length>30||
+          s.members.some(member=>!member.id||!member.name.trim()||member.name.length>80||!units(member.amount)) ||
+          new Set(s.members.map(member=>member.name.trim())).size!==s.members.length ||
+          !Number.isSafeInteger(p.sharedSequence)||p.sharedSequence!<0 || p.scenario!=="shared") throw Error("共同分攤設定無效");
+        validateSharedSettings(decodeSharedSettings(s));
+      }
       const validShares = (terms: RecurringTerms) => {
         const names = terms.participants ?? p.participants;
         if (names && (!Array.isArray(names) || !names.length || names.length > 30 ||

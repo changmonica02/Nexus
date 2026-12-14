@@ -249,7 +249,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [categoryFilter, setCategoryFilter] = useLifeViewPreference(owner, "finance.categoryFilter", "");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
-    return row&&row.kind!=="preferences"&&!(row.kind==="transaction"&&row.payload.settlement)&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: row.kind === "subscription" && row.payload.state === "active" ? focusDate : undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
+    return row&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="transaction"&&row.payload.settlement)&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: row.kind === "subscription" && row.payload.state === "active" ? focusDate : undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
   });
   const [settlementId, setSettlementId] = useState("");
   const [settlementPerson,setSettlementPerson]=useState("");
@@ -347,7 +347,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const unavailable = records.length===0 && (!localReady || !!localError || (!!owner && cloudStatus?.state!=="ready" && cloudStatus!==undefined));
   const write = (value: bigint, currency = prefs.currency) => hide ? "••••" : unavailable ? "—" : money(value, currency);
   const text = (row: FinanceRecord) => "title" in row.payload ? row.payload.title : "";
-  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && !(row.kind === "transaction" && row.payload.settlement)) setEditor({ kind: row.kind, row }); };
+  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event" && !(row.kind === "transaction" && row.payload.settlement)) setEditor({ kind: row.kind, row }); };
   const accountName = (id: string) => accountsById.get(id)?.payload.title ?? "未指定";
   const empty = (label: string) => <FinanceEmpty title={unavailable?"財務資料尚未就緒":"尚無"+label+"。"} description={unavailable?"請確認同步狀態後再查看。":undefined} loading={unavailable&&!localError&&cloudStatus?.state==="loading"}/>;
   const button = (title: string, action: () => void) => <button type="button" className={control} onClick={action}>{title}</button>;

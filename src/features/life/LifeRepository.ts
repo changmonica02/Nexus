@@ -1,3 +1,4 @@
+import { chargeEvent, receiptEvent, sharedBalances, storeSharedEvent, decodeSharedEvent, decodeSharedSettings, validateSharedSettings, type StoredSharedSettings, type SharedEvent } from "./finance/sharedBalance";
 import { withoutCustomIcons } from "./withoutCustomIcons";
 import { categoryReferences, moveCategoryReference } from "./finance/categories";
 import {prepareListMove} from "./listMove";
@@ -495,6 +496,81 @@ export class LifeRepository {
       { type: "life_finance_records", kind: "save", value: previous },
       { type: "life_finance_records", kind: "save", value: next, createOnce: true },
     ], [{ type: "life_finance_records", id: series.id, revision: series.revision }]);
+  }
+
+  /** Dedicated signed-balance operations. The plan revision serializes every event. */
+  async configureSharedBalance(row: FinanceRecord<"subscription">, settings: StoredSharedSettings) {
+    const owner=this.owner();
+    if(row.workspace_owner_id!==owner || row.payload.deleted || row.payload.scenario!=="shared") throw Error("找不到共同分攤方案");
+    validateSharedSettings(decodeSharedSettings(settings));
+    const records=await this.readFinance();
+    if(settings.payTotal && !financeRows(records,"account").some(a=>a.id===settings.debitAccount&&!a.payload.archived&&a.payload.currency===row.payload.currency)) throw Error("請選擇有效扣款帳戶");
+    if(!row.payload.sharedBalance && financeRows(records,"transaction").some(t=>t.payload.source.startsWith(row.id+"|"))) throw Error("舊方案已有帳務紀錄，請建立新方案");
+    await this.saveFinance({...row,payload:{...row.payload,sharedBalance:settings,sharedSequence:row.payload.sharedSequence??0}});
+  }
+
+  async chargeSharedBalance(row: FinanceRecord<"subscription">, date: string) {
+    const p=row.payload;
+    if(!p.sharedBalance||p.state!=="active"||p.deleted||p.until&&p.next>p.until) throw Error("此方案目前無法扣款");
+    if(p.sharedBalance.mode==="automatic"&&date<p.next) throw Error("尚未到扣款日期");
+    const event=chargeEvent(decodeSharedSettings(p.sharedBalance),crypto.randomUUID(),p.next,date);
+    let next=subscriptionNext(p);
+    while(p.skipped?.includes(next)) next=subscriptionNext({...p,next});
+    return this.appendSharedBalance(row,event,{...p,next,state:p.until&&next>p.until?"cancelled":p.state});
+  }
+
+  async receiveSharedBalance(row: FinanceRecord<"subscription">, member: string, amount: bigint, account: string, date: string, notes="") {
+    if(!row.payload.sharedBalance?.members.some(m=>m.id===member)) throw Error("找不到成員");
+    return this.appendSharedBalance(row,receiptEvent(crypto.randomUUID(),date,member,amount,account),row.payload,notes);
+  }
+
+  async adjustSharedBalance(row: FinanceRecord<"subscription">, member: string, delta: bigint, date: string) {
+    if(!row.payload.sharedBalance?.members.some(m=>m.id===member)||delta===BigInt(0)) throw Error("請確認成員與調整金額");
+    return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"adjustment",member,delta},row.payload);
+  }
+
+  async reverseSharedBalance(row: FinanceRecord<"subscription">, target: string, date: string) {
+    return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"reverse",target},row.payload);
+  }
+
+  private async appendSharedBalance(row: FinanceRecord<"subscription">, event: SharedEvent, payload: FinanceRecord<"subscription">["payload"], notes="") {
+    const owner=this.owner();
+    if(row.workspace_owner_id!==owner||!row.payload.sharedBalance||row.payload.deleted||!financeDate(event.date)||event.date>localDateInput(new Date())) throw Error("請確認方案及日期");
+    const records=await this.readFinance();
+    const prior=financeRows(records,"shared_event").filter(item=>item.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence);
+    const events=prior.map(item=>decodeSharedEvent(item.payload.event));
+    sharedBalances([...events,event]);
+    const sequence=(row.payload.sharedSequence??0)+1;
+    if(prior.length!==sequence-1||prior.some((item,index)=>item.payload.sequence!==index+1)) throw Error("異動紀錄不同步，請重新整理");
+    const stored=storeSharedEvent(event);
+    const record=financeRow(owner,"shared_event",{plan:row.id,sequence,event:stored.kind==="receipt"?{...stored,notes:notes.trim()}:stored},event.id);
+    const changes:WorkspaceChange[]=[{type:"life_finance_records",kind:"save",value:record,createOnce:true}];
+    const guards:{type:"life_finance_records";id:string;revision:number|null}[]=[{type:"life_finance_records",id:row.id,revision:row.revision},{type:"life_finance_records",id:record.id,revision:null}];
+    const cash=event.kind==="charge"?event.cash:event.kind==="receipt"?{account:event.account,delta:event.amount}:null;
+    if(cash) {
+      const account=financeRows(records,"account").find(a=>a.id===cash.account&&!a.payload.archived&&a.payload.currency===row.payload.currency);
+      if(!account) throw Error("請選擇有效且幣別相同的帳戶");
+      const source=row.id+"|shared|"+event.id;
+      const member=event.kind==="receipt"?row.payload.sharedBalance.members.find(m=>m.id===event.member):undefined;
+      const transaction=financeRow(owner,"transaction",{title:row.payload.title+(member?" · "+member.name:" · 扣款"),notes:notes.trim(),date:event.date,
+        type:cash.delta<BigInt(0)?"expense":"income",amount:(cash.delta<BigInt(0)?-cash.delta:cash.delta).toString(),account:cash.account,
+        target:"",targetAmount:"0",category:"",attachment:"",source},"subscription:"+source);
+      changes.push({type:"life_finance_records",kind:"save",value:transaction,createOnce:true});
+      guards.push({type:"life_finance_records",id:transaction.id,revision:null});
+    }
+    if(event.kind==="reverse") {
+      const source=row.id+"|shared|"+event.target;
+      const tx=financeRows(records,"transaction").find(t=>t.payload.source===source);
+      const target=events.find(e=>e.id===event.target);
+      if((target?.kind==="receipt"||target?.kind==="charge"&&target.cash)&&!tx) throw Error("找不到原始帳務紀錄");
+      if(tx) {
+        changes.push({type:"life_finance_records",kind:"soft_delete",value:{...tx,updated_at:Date.now()}});
+        guards.push({type:"life_finance_records",id:tx.id,revision:tx.revision});
+      }
+    }
+    changes.push({type:"life_finance_records",kind:"save",value:{...row,updated_at:Date.now(),payload:{...payload,sharedSequence:sequence}}});
+    if(this.owner()!==owner) throw Error("帳號已切換");
+    await new WorkspacePersistence(this.db).mutate(owner,changes,guards);
   }
 
   async settleRecurringFinance(row: FinanceRecord<"subscription">, person: string, dates: string[], paidDate: string, amount: bigint,
