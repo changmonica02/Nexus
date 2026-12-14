@@ -125,7 +125,7 @@ export function validateFinance(row: FinanceRecord) {
       valid=!!p.plan && Number.isSafeInteger(p.sequence) && p.sequence>0 && !!e && !!e.id && row.id===e.id && financeDate(e.date);
       if(!valid) break;
       switch(e.kind) {
-        case "charge": valid=financeDate(e.occurrence) && Array.isArray(e.shares) && e.shares.length<=30 && new Set(e.shares.map(s=>s.id)).size===e.shares.length && e.shares.every(s=>!!s.id&&units(s.amount)) && (e.cash===null||!!e.cash.account&&units(e.cash.delta,true)&&BigInt(e.cash.delta)<BigInt(0)); break;
+        case "charge": valid=financeDate(e.occurrence) && (e.snapshot===undefined||units(e.snapshot.total)&&units(e.snapshot.selfShare)&&BigInt(e.snapshot.selfShare)<=BigInt(e.snapshot.total)) && Array.isArray(e.shares) && e.shares.length<=30 && new Set(e.shares.map(s=>s.id)).size===e.shares.length && e.shares.every(s=>!!s.id&&units(s.amount)) && (e.cash===null||!!e.cash.account&&units(e.cash.delta,true)&&BigInt(e.cash.delta)<BigInt(0)); break;
         case "receipt": valid=!!e.member&&!!e.account&&units(e.amount)&&BigInt(e.amount)>BigInt(0)&&(e.notes===undefined||typeof e.notes==="string"&&e.notes.length<=4000); break;
         case "adjustment": valid=!!e.member&&units(e.delta,true)&&BigInt(e.delta)!==BigInt(0); break;
         case "reverse": valid=!!e.target; break;
