@@ -2,7 +2,6 @@ import { civilAdvance } from "../civilPeriods";
 import { recurringTerms, recurringTotal, subscriptionNext } from "./ledger";
 import { financeDate, financeRows, type FinanceRecord } from "./model";
 import { roundRatio } from "./money";
-import { memberPeriods, planPeople } from "./settlement";
 import { sharedAmounts } from "./sharedAmounts";
 
 type Plan = FinanceRecord<"subscription">;
@@ -50,7 +49,7 @@ export function estimateRecurring(series: Series, date: string, direction: "expe
 
 export function recurringPeriods(row: Plan, records: FinanceRecord[], today: string) {
   const {payload}=row;
-  if(payload.sharedBalance)return [];
+  if(payload.sharedBalance||payload.participants?.length)return [];
   const receipts=financeRows(records,"transaction").filter(item=>item.payload.source.startsWith(row.id+"|"));
   const periods=new Map<string,{date:string; amount:bigint; paid:bigint; skipped:boolean; receipts:Receipt[]}>();
   function period(date:string) {
@@ -58,30 +57,19 @@ export function recurringPeriods(row: Plan, records: FinanceRecord[], today: str
     periods.set(date,entry);
     return entry;
   }
-  const shared=!!payload.participants?.length;
-  if (shared) {
-    const through=receipts.flatMap(item=>item.payload.settlement?.allocations.map(part=>part.date)??[])
-      .reduce((latest,date)=>date>latest?date:latest,today);
-    for (const person of planPeople(payload)) for (const entry of memberPeriods(row,receipts,through,person)) {
-      const target=period(entry.date);
-      target.amount+=entry.amount;
-      target.paid+=entry.settled;
-    }
-  }
   for (const receipt of receipts) for (const date of receipt.payload.settlement?.allocations.map(part=>part.date)??[receipt.payload.source.slice(row.id.length+1)]) {
     if (!financeDate(date)) continue;
     const target=period(date);
     target.receipts.push(receipt);
-    if (!shared) target.paid=target.amount=BigInt(receipt.payload.amount);
+    target.paid=target.amount=BigInt(receipt.payload.amount);
   }
   for (const date of payload.skipped??[]) period(date).skipped=true;
   const actionable=payload.state==="active" && (!payload.until || payload.next<=payload.until);
-  if (!shared && actionable) {
+  if (actionable) {
     const next=period(payload.next);
     if (!next.skipped && !next.receipts.length) next.amount=BigInt(recurringTerms(payload,payload.next).amount);
   }
   return [...periods.values()].map(entry=>({...entry,row,terms:recurringTerms(payload,entry.date),
     remaining:entry.amount>entry.paid ? entry.amount-entry.paid : zero,
-    pending:!entry.skipped && (shared ? entry.date<=today && entry.amount>entry.paid :
-      actionable && entry.date===payload.next && !entry.receipts.length)}));
+    pending:!entry.skipped && actionable && entry.date===payload.next && !entry.receipts.length}));
 }

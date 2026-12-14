@@ -660,7 +660,7 @@ export class LifeRepository {
   }
 
   async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
-    if (row.payload.participants?.length) throw Error("請從待結算明細選取期數");
+    if (row.payload.sharedBalance||row.payload.participants?.length) throw Error("請從共同分攤方案扣款");
     return this.resolveRecurringFinance(row, paidDate, undefined, details);
   }
 
@@ -706,7 +706,7 @@ export class LifeRepository {
       throw Error("這筆週期交易目前無法處理");
     }
     const p = row.payload;
-    if (p.participants?.length) throw Error("請從待結算明細處理此項目");
+    if (p.sharedBalance||p.participants?.length) throw Error("請從共同分攤方案扣款");
     const source = row.id + "|" + p.next;
     const txId = "subscription:" + source;
     const existing = await this.db.get("life_finance_records", txId);
