@@ -222,7 +222,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [localHide, setLocalHide] = useState(false);
   const hide=hideAmounts??localHide;
   const setHide=(next:boolean)=>{setLocalHide(next);onHideChange?.(next);};
-  const [reversing, setReversing] = useState("");
   const [recurringView, setRecurringView] = useLifeViewPreference<"pending"|"plans"|"history">(owner, "finance.recurringView", "pending");
   const [payment, setPayment] = useState<FinanceRecord<"subscription">>();
   const [recurringDetail, setRecurringDetail] = useLifeViewPreference(owner, "finance.recurringDetail", "");

@@ -47,7 +47,7 @@ export function estimateRecurring(series: Series, date: string, direction: "expe
     roundRatio(value*BigInt(365),BigInt((series.cycle==="week"?7:1)*series.interval*(annual?1:12)));
 }
 
-export function recurringPeriods(row: Plan, records: FinanceRecord[], today: string) {
+export function recurringPeriods(row: Plan, records: FinanceRecord[], _today: string) {
   const {payload}=row;
   if(payload.sharedBalance||payload.participants?.length)return [];
   const receipts=financeRows(records,"transaction").filter(item=>item.payload.source.startsWith(row.id+"|"));
