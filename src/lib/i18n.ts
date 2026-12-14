@@ -1,4 +1,3 @@
-import {worldMapEn,worldMapZhTW} from "./worldMapTranslations";
 export type Language = "en" | "zh-TW";
 export const DEFAULT_LANGUAGE: Language = "en";
 export const SUPPORTED_LANGUAGES: { value: Language; label: string }[] = [
@@ -214,8 +213,6 @@ const en: Dictionary = {
   "noteExport.warning.assets": "Some images or fonts could not finish loading. Check the preview before printing; the source note is unchanged.",
   "noteExport.warning.overflow": "Some content exceeds a paper or cannot be safely split yet. Preview sheets may span more printed pages; check PDF output, especially tables and columns. No source content was removed.",
   "noteExport.error": "Export or saving failed. The source note is unchanged. Retry saving/printing, or close and reopen the preview.",
-
-  ...worldMapEn,
  "ui.sort.due_date":"Due date",
  "trash.back":"Back", "trash.empty":"Trash is empty.", "trash.restore":"Restore", "trash.permanent":"Delete permanently",
  "ui.noteColor":"Note color {{color}}",
@@ -1387,8 +1384,6 @@ const zhTW: Dictionary = {
   "noteExport.warning.assets": "部分圖片或字型未能完成載入，請檢查預覽後再列印；原筆記未更動。",
   "noteExport.warning.overflow": "部分內容超出紙張或尚無法安全分割。預覽紙張可能跨越更多列印頁，請檢查 PDF，尤其表格與雙欄；原內容未刪除。",
   "noteExport.error": "匯出或儲存失敗，原筆記未更動。請重試儲存／列印，或關閉後重新開啟預覽。",
-
-  ...worldMapZhTW,
  "ui.sort.due_date":"到期日期",
  "trash.back":"返回", "trash.empty":"垃圾桶是空的。", "trash.restore":"復原", "trash.permanent":"永久刪除",
  "ui.noteColor":"筆記顏色 {{color}}",

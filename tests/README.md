@@ -5,9 +5,8 @@
 ## 測試結構
 
 - `tests/config/test-groups.json` 是正式測試清冊，每個測試檔案只歸屬一個群組。
-- 測試按功能放在 `tests/dictionary/`、`tests/study/`、`tests/world-map/`、`tests/note/`、`tests/creation/`、`tests/life/`、`tests/workspace/`、`tests/shared/`。
+- 測試按功能放在 `tests/dictionary/`、`tests/study/`、`tests/note/`、`tests/creation/`、`tests/life/`、`tests/workspace/`、`tests/shared/`。
 - `tests/fixtures/` 為測試資料，`tests/helpers/` 為共用輔助程式，`tests/tools/` 為執行與清冊工具。
-- `experiments/spherical-grid/` 的獨立測試及效能基準依其專用工作流程執行。
 
 ## 本機使用
 
@@ -36,7 +35,6 @@ node --test tests/dictionary/dictionaryAdminUI.test.cjs
 
 ```sh
 npm run test:dictionary
-npm run test:world-map
 ```
 
 部分測試依賴 Chromium／WebKit、實際 PostgreSQL 或產生後的地圖資源；請依測試檔案與 CI 工作流程提供所需環境，不要把本機缺少測試環境視為功能錯誤。
@@ -47,7 +45,6 @@ npm run test:world-map
 | --- | --- |
 | `.github/workflows/ci-fast.yml` | Draft PR 的變更範圍快速檢查 |
 | `.github/workflows/ci-full.yml` | 非 Draft PR、main 推送及手動觸發的完整回歸 |
-| `.github/workflows/spherical-grid-prototype.yml` | 球面網格專用驗證 |
 | `.github/workflows/performance-manual.yml` | 手動啟動大型資料與效能檢查 |
 
 快速檢查依 `tests/tools/select-fast-tests.mjs` 選出需要執行的測試；完整回歸由工作流程明確執行主要測試，`tests/tools/run-full-extras.mjs` 補足其餘清冊項目。快速與完整流程都使用同一份測試檔案，不另外複製。

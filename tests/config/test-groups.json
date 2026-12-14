@@ -95,49 +95,6 @@
       "tests/study/unifiedStudy.browser.test.cjs",
       "tests/study/unifiedStudySync.test.cjs"
     ],
-    "world-map": [
-      "experiments/spherical-grid/azgaar-command-geography.test.mjs",
-      "experiments/spherical-grid/azgaar-original-continent.test.mjs",
-      "experiments/spherical-grid/azgaar-template.test.mjs",
-      "experiments/spherical-grid/coast-index.test.mjs",
-      "experiments/spherical-grid/continent-layout-v2.test.mjs",
-      "experiments/spherical-grid/emergent-islands.test.mjs",
-      "experiments/spherical-grid/geography.test.mjs",
-      "experiments/spherical-grid/geology-stages.test.mjs",
-      "experiments/spherical-grid/grid.geometry.test.mjs",
-      "experiments/spherical-grid/grid.test.mjs",
-      "experiments/spherical-grid/height-brush.test.mjs",
-      "experiments/spherical-grid/indexed-terrain.test.mjs",
-      "experiments/spherical-grid/island-layout-v2.test.mjs",
-      "experiments/spherical-grid/land-generator.test.mjs",
-      "experiments/spherical-grid/monthly-climate.test.mjs",
-      "experiments/spherical-grid/natural-morphology.test.mjs",
-      "experiments/spherical-grid/natural-planet.test.mjs",
-      "experiments/spherical-grid/pack-incremental.test.mjs",
-      "experiments/spherical-grid/pack-mesh.test.mjs",
-      "experiments/spherical-grid/pack-middle-replay.test.mjs",
-      "experiments/spherical-grid/pack-nature.test.mjs",
-      "experiments/spherical-grid/pack-update-comparison.test.mjs",
-      "experiments/spherical-grid/pack.test.mjs",
-      "experiments/spherical-grid/plate-seafloor.test.mjs",
-      "experiments/spherical-grid/simplified-seafloor-v2.test.mjs",
-      "experiments/spherical-grid/snapshot.test.mjs",
-      "experiments/spherical-grid/spherical-terrain-refinement.test.mjs",
-      "experiments/spherical-grid/tectonic-plates.test.mjs",
-      "experiments/spherical-grid/terrain-edits.test.mjs",
-      "experiments/spherical-grid/terrain-foundation.test.mjs",
-      "experiments/spherical-grid/world-simulation.test.mjs",
-      "tests/world-map/globalMap.test.cjs",
-      "tests/world-map/globalMapClientVersion.test.cjs",
-      "tests/world-map/globalMapCreator.browser.test.cjs",
-      "tests/world-map/globalMapDisplay.test.cjs",
-      "tests/world-map/globalMapSession.browser.test.cjs",
-      "tests/world-map/globalMapWorkspace.ui.test.cjs",
-      "tests/world-map/heightBrushWorker.test.cjs",
-      "tests/world-map/humanGeography.test.cjs",
-      "tests/world-map/riverSession.test.cjs",
-      "tests/world-map/worldMap.test.cjs"
-    ],
     "note": [
       "tests/note/lessonDocument.test.cjs",
       "tests/note/noteEditor.browser.test.cjs",
@@ -206,14 +163,5 @@
       "tests/shared/unifiedUI.test.cjs"
     ]
   },
-  "benchmarks": [
-    "experiments/spherical-grid/benchmark.mjs",
-    "experiments/spherical-grid/coast-index-benchmark.mjs",
-    "experiments/spherical-grid/edit-benchmark.mjs",
-    "experiments/spherical-grid/indexed-terrain-benchmark.mjs",
-    "experiments/spherical-grid/pack-incremental-benchmark.mjs",
-    "experiments/spherical-grid/pack-middle-replay-benchmark.mjs",
-    "experiments/spherical-grid/pack-shrink-benchmark.mjs",
-    "experiments/spherical-grid/pack-update-benchmark.mjs"
-  ]
+  "benchmarks": []
 }

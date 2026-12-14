@@ -1,9 +1,5 @@
 "use client";
 import CharacterBlockWorkspace from "./CharacterBlockWorkspace";
-import {WorldMapRepository} from "../features/worldMap/worldMapRepository";
-import WorldMapManager, {WorldMapUnavailable} from "./WorldMapManager";
-import type {StorageAdapter} from "../infrastructure/storage/StorageAdapter";
-import type {RegisterMapFlush} from "./WorldMapSyncStatus";
 import React, { useEffect, useState } from "react";
 import { nanoid } from "nanoid";
 import type {
@@ -892,33 +888,11 @@ export type CharacterProfileProps = CharacterMediaProps & {
   onCommitCharacterData?: (data: CharacterProfileData) => Promise<void>;
   readOnly?: boolean;
   templateActions?: React.ReactNode;
-  worldMapStorage?: StorageAdapter;
-  beforeWorldMapSave?: () => Promise<void>;
-  onWorldMapSaved?: (page: Page) => Promise<void>;
-  registerWorldMapFlush?: RegisterMapFlush;
-  worldMapCloudState?: { status: string; error?: string | null };
 };
 
 export default function CharacterProfileView(props: CharacterProfileProps) {
-  const { page, worldMapStorage, beforeWorldMapSave, onWorldMapSaved } = props;
+  const { page } = props;
   const isWorld = page.creative_type === "world";
-
-  if (isWorld && !page.character_data?.isTemplate) {
-    if (!worldMapStorage || !beforeWorldMapSave || !onWorldMapSaved) {
-      return <WorldMapUnavailable onBack={props.onBackToCreativeOverview} />;
-    }
-    return <WorldMapManager
-      key={page.id}
-      world={page}
-      storage={worldMapStorage}
-      beforeSave={beforeWorldMapSave}
-      onSaved={onWorldMapSaved}
-      registerFlush={props.registerWorldMapFlush}
-      cloudState={props.worldMapCloudState}
-      readOnly={props.readOnly}
-      onBack={props.onBackToCreativeOverview}
-    />;
-  }
 
   return <CharacterBlockWorkspace
     page={page}
@@ -927,11 +901,7 @@ export default function CharacterProfileView(props: CharacterProfileProps) {
     onBack={isWorld ? undefined : props.onBackToCreativeOverview}
     onSaveTemplate={props.onSaveTemplate}
     onCommit={async data => {
-      if (isWorld && worldMapStorage && onWorldMapSaved) {
-        await beforeWorldMapSave?.();
-        const repository = new WorldMapRepository(worldMapStorage);
-        await onWorldMapSaved(await repository.saveWorldContent(page.id, page.revision, data));
-      } else if (props.onCommitCharacterData) {
+      if (props.onCommitCharacterData) {
         await props.onCommitCharacterData(data);
       } else {
         await props.onUpdateCharacterData(data);

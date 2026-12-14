@@ -30,7 +30,6 @@ jobs:
           name: nexus-production-fixture
           path: |
             .next/
-            public/world-map/core/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1

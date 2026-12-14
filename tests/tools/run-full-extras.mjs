@@ -9,7 +9,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const inv=JSON.parse(readFileSync(path.join(root,'tests/config/test-groups.json'),'utf8'));
 const baseline=['ci-full.yml']
  .map(n=>readFileSync(path.join(root,'.github/workflows',n),'utf8')).join('\n');
-const explicit=new Set([...baseline.matchAll(/(?:tests|experiments\/spherical-grid)\/[\w./-]+(?:\.test\.cjs|\.test\.mjs)/g)].map(m=>m[0]));
+const explicit=new Set([...baseline.matchAll(/(?:tests)\/[\w./-]+(?:\.test\.cjs|\.test\.mjs)/g)].map(m=>m[0]));
 // Heavy, independently runnable performance / large-dataset suites are not PR gates.
 const deferred=new Set([
  'tests/dictionary/dictionaryExchangeScale.test.cjs',

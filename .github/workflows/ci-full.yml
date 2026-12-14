@@ -224,7 +224,6 @@ jobs:
           name: nexus-production-fixture
           path: |
             .next/
-            public/world-map/core/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -247,23 +246,6 @@ jobs:
         run: |
           npx tsc --noEmit
           npm run lint
-
-  world-map-core:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Build reusable global map engine
-        run: npm run map:global
-      - name: Core engine and data safety regression
-        run: node --test tests/world-map/globalMap.test.cjs tests/world-map/globalMapClientVersion.test.cjs tests/world-map/worldMap.test.cjs
-      - run: npx eslint src/features/worldMap/globalMap*.ts src/components/GlobalMapCanvas.tsx src/components/GlobalMapParameters.tsx
 
   study-b:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -362,7 +344,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [dictionary, study, creation, life, workspace, shared, world-map]
+        group: [dictionary, study, creation, life, workspace, shared]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -378,12 +360,9 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Build global map Worker and static assets
-        if: matrix.group == 'world-map'
-        run: npm run map:global
       - name: Additional non-browser tests
         run: node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode node
-      - name: Restore shared production assets for map / PWA browser suites
+      - name: Restore shared production assets for PWA browser suites
         if: matrix.group == 'dictionary' || matrix.group == 'workspace'
         uses: actions/download-artifact@v4
         with:

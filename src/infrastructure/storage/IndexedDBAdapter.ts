@@ -5,7 +5,6 @@ import { dashboardSettingsKey, isDashboardConfig, isDashboardSettingsKey } from 
 import {mergeCardVisibility,validateCardVisibility} from '../../features/study/cardVisibility';
 import {LifeRepository} from '../../features/life/LifeRepository';
 import {LIFE_STORES,validateLife,type LifeRecord,type LifeData} from '../../features/life/lists';
-import { validateWorldEntities } from "../../features/worldMap/worldMapRepository";
 import {validateStudyStyle} from '../../features/study/studyStyles';
 import {createScore} from "../../features/score/score";
 import { sameStudyRecord } from "../../features/study/studyFSRS";
@@ -437,21 +436,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       const binaryBase64 = binaryRecord?.blob ? await blobToBase64(binaryRecord.blob) : null;
       attachmentEntries.push({ attachment, binary_base64: binaryBase64 });
     }
-    const world_map_drafts: NonNullable<WorkspaceBackup["world_map_drafts"]> = [];
-    for(const draft of await this.db.getAll("workspace_sync_meta")) {
-      if(draft.owner_id!==owner || !draft.world_id || !draft.map_id || !(draft.blob instanceof Blob))continue;
-      world_map_drafts.push({owner_id:draft.owner_id,world_id:draft.world_id,map_id:draft.map_id,base_revision:draft.base_revision,binary_base64:await blobToBase64(draft.blob)});
-    }
     if(this.workspaceOwnerId !== owner)throw Error("Account changed during backup");
-    // A map backup must never silently omit the native project needed for editing.
-    for(const page of allPages.filter(row => (row.workspace_owner_id??null)===owner)) {
-      validateWorldEntities(page);
-      for(const map of page.character_data?.world_maps??[]) {
-        if(!map.attachment_id)continue;
-        const entry=attachmentEntries.find(item=>item.attachment.id===map.attachment_id);
-        if(!entry?.binary_base64)throw Error("Map project is missing from this device; synchronize it before backup");
-      }
-    }
     const lifeRepo = this.getLifeRepository();
     const [life, dashboard, schedule, habits, executions] = await Promise.all([lifeRepo.read(), lifeRepo.readDashboard(), lifeRepo.readSchedule(), lifeRepo.readHabits(), lifeRepo.readTaskExecutions()]);
     validateLife(life,owner,allAttachments);
@@ -461,7 +446,6 @@ export class IndexedDBAdapter implements StorageAdapter {
       life_schedule_events: schedule,
       life_habits: habits,
       life_task_executions: executions,
-      world_map_drafts,
       schema_version: BACKUP_SCHEMA_VERSION,
       exported_at: snapshotTime,
       device_id: this.deviceId,
@@ -502,23 +486,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       }
     }
     for(const page of backup.pages) {
-      validateWorldEntities(page);
       if(page.task_plan)validateTaskPlan(page.task_plan);
-    }
-    for(const page of backup.pages)for(const map of page.character_data?.world_maps??[]){
-      if(map.world_id!==page.id)throw Error("Invalid world map membership in backup");
-      if(!map.attachment_id)continue;
-      const entry=backup.attachments.find(item=>item.attachment.id===map.attachment_id);
-      if(!entry?.binary_base64)throw Error("Backup is missing an editable map project");
-      const raw=base64ToBlob(entry.binary_base64,entry.attachment.mime_type);
-      const digest=await crypto.subtle.digest("SHA-256",await raw.arrayBuffer());
-      const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
-      if(raw.size!==entry.attachment.size_bytes||hash!==map.project_sha256)throw Error("Map project integrity check failed; no data was changed");
-    }
-    for(const draft of backup.world_map_drafts??[]) {
-      const page=backup.pages.find(page=>page.id===draft.world_id);
-      const map=page?.character_data?.world_maps?.find(map=>map.id===draft.map_id);
-      if(draft.owner_id!==owner || !map || map.world_id!==draft.world_id || !Number.isSafeInteger(draft.base_revision)||draft.base_revision<1||!draft.binary_base64)throw Error("Invalid map recovery draft in backup");
     }
     if(this.workspaceOwnerId!==owner)throw Error("Account changed during backup validation");
     backup.pages=backup.pages.map(page=>{const clean={...page} as Page & {study_items?:unknown};delete clean.study_items;return clean;});
@@ -728,11 +696,6 @@ export class IndexedDBAdapter implements StorageAdapter {
       const sequence=((await meta.get("sequence"))?.value??0)+1;
       await meta.put({id:"sequence",value:sequence});
       await outbox.put({id:crypto.randomUUID(),owner_id:owner,sequence,operations:executionOps});
-    }
-    for(const draft of backup.world_map_drafts??[]){
-      const id=JSON.stringify(["world-map-draft",owner,draft.world_id,draft.map_id]);
-      // Existing local recovery work wins; the imported file retains any alternative draft.
-      if(!await tx.objectStore("workspace_sync_meta").get(id))await tx.objectStore("workspace_sync_meta").put({...draft,id,token:crypto.randomUUID(),blob:base64ToBlob(draft.binary_base64,"application/octet-stream"),updated_at:Date.now()});
     }
     const lifeData=await this.readLifeInTransaction(tx,owner);
     validateLife(lifeData,owner,await tx.objectStore('attachments').getAll());

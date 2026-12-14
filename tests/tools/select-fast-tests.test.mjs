@@ -5,12 +5,6 @@ test('dictionary edit stays within dictionary and tests atomic example writes',(
  const plan=selectFastTests(['src/features/dictionary/DictionarySenseEditor.tsx']);
  assert.deepEqual(plan.groups,['dictionary']);
  assert.ok(plan.node.includes('tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs'));
- assert.ok(!plan.groups.includes('world-map'));
-});
-test('map generation selects spherical land test',()=>{
- const plan=selectFastTests(['experiments/spherical-grid/land-generator.mjs']);
- assert.deepEqual(plan.groups,['world-map']);
- assert.ok(plan.node.includes('experiments/spherical-grid/land-generator.test.mjs'));
 });
 test('speech edits include browser and unit regression',()=>{
  const plan=selectFastTests(['src/features/study/StudySpeechPlayer.tsx']);
@@ -21,7 +15,7 @@ test('shared infrastructure and unknown paths expand conservatively',()=>{
  for(const file of ['src/infrastructure/storage/IndexedDBAdapter.ts','supabase/migrations/new.sql','src/lib/i18n.ts','unknown/feature.ts']){
   const plan=selectFastTests([file]);
   assert.equal(plan.expanded,true,file);
-  assert.equal(plan.groups.length,8,file);
+  assert.equal(plan.groups.length,7,file);
  }
 });
 test('explicit test changes are included once',()=>{
@@ -60,5 +54,5 @@ test('known CI routing files rely on unconditional tooling checks, not product s
 test('deployment settings select workspace checks and mixed changes keep safety expansion',()=>{
  assert.deepEqual(selectFastTests(['vercel.json']).groups,['workspace']);
  const plan=selectFastTests(['.github/workflows/ci-fast.yml','supabase/migrations/new.sql']);
- assert.equal(plan.expanded,true);assert.equal(plan.groups.length,8);
+ assert.equal(plan.expanded,true);assert.equal(plan.groups.length,7);
 });

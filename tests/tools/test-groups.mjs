@@ -17,8 +17,8 @@ function walk(directory,pattern){
  return found;
 }
 function check(){
- const actual=[...walk('tests',/\.test\.cjs$/),...walk('experiments/spherical-grid',/\.test\.mjs$/)];
- const benchmarkActual=walk('experiments/spherical-grid',/benchmark\.mjs$/);
+ const actual=walk('tests',/\.test\.cjs$/);
+ const benchmarkActual=[];
  const missing=actual.filter(p=>!tracked.includes(p)),stale=tracked.filter(p=>!actual.includes(p));
  const duplicate=tracked.filter((p,i)=>tracked.indexOf(p)!==i);
  const benchMissing=benchmarkActual.filter(p=>!config.benchmarks.includes(p));
