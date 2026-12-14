@@ -63,7 +63,6 @@ export default function CategoryManager({ categories, records, prefs, row, owner
     }
   };
   const update = (category: FinanceCategory) => categories.map(item => item.id === category.id ? category : item);
-  const dialogClass = "m-auto max-h-[90dvh] w-[min(94vw,30rem)] rounded-xl border border-[var(--color-border)]";
   return <section className={surface + " space-y-3"} aria-label="分類管理">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">分類管理</h3>
@@ -108,7 +107,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
       })}
     </ul>
     {problem && !draft && !transfer && <p role="alert">{problem}</p>}
-    {draft && <FinancePanel className={dialogClass} aria-label="編輯分類" dismissOnBackdrop busy={busy} onDismiss={() => void dismiss()}>
+    {draft && <FinancePanel size="small" aria-label="編輯分類" dismissOnBackdrop busy={busy} onDismiss={() => void dismiss()}>
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={event => {
         event.preventDefault();
         const name = draft.name.trim();
@@ -132,7 +131,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         </FinancePanelActions>
       </form>
     </FinancePanel>}
-    {transfer && <FinancePanel className={dialogClass} aria-label="轉移分類引用" busy={busy} onDismiss={() => setTransfer(undefined)}>
+    {transfer && <FinancePanel size="small" aria-label="轉移分類引用" busy={busy} onDismiss={() => setTransfer(undefined)}>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
       <h4 className="font-semibold">轉移「{transfer.name}」</h4>
       <p>將更新 {references(transfer.id).length} 筆交易、週期交易、預算或預估支出紀錄。</p>

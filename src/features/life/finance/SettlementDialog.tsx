@@ -72,7 +72,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
     }
   }
   return <FinancePanel aria-label="週期收付款" busy={busy} onDismiss={()=>void dismiss()}
-    className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] open:flex open:flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+    size="standard">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4">
       <h2 className="min-w-0 break-words font-semibold">{row.payload.type==="income"?"收款":"付款"} · {row.payload.title}</h2>
 

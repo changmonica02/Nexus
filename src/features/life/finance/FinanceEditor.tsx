@@ -225,10 +225,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   }
   if(isRecurring&&scenario==="shared"&&(!row||row.kind==="subscription"&&!!row.payload.sharedBalance)) return <SharedPlanEditor row={row?.kind==="subscription"?row:undefined} records={records} repository={repository} close={close} owner={owner} base={base}/>;
   return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    className={"" + (isRecurring
-      ? "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,46rem)] sm:max-w-[46rem] sm:rounded-2xl "
-      : "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,42rem)] sm:rounded-2xl ") +
-      "open:flex open:flex-col overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
+    size={isRecurring?"editor":"wide"}>
     <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
       <h2 className="text-xl font-semibold">{title}</h2>
     </header>

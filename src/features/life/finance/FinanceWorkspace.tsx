@@ -95,7 +95,7 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
   const [historyRate,setHistoryRate]=useState(temporary?.historyRate ?? "");
   const dirty = JSON.stringify(draft) !== JSON.stringify(prefs) || !!(extraCurrencies.length || historyDate || historyCurrency || historyRate);
   useUnsavedDraft(dirty, busy, undefined, key ? () => stashWorkspaceDraft(key, { draft, extraCurrencies, historyDate, historyCurrency, historyRate }) : undefined);
-  return <FinancePanel variant="drawer" aria-label="財務偏好設定" busy={busy} onDismiss={()=>navigateDictionary(onClose)}>
+  return <FinancePanel aria-label="財務偏好設定" busy={busy} onDismiss={()=>navigateDictionary(onClose)}>
     <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">財務偏好設定</header>
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={async event => {
     event.preventDefault();
@@ -944,7 +944,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         const advance=linkedAdvanceSummary(row,records,today);
         const summary=payload.participants?.length ? planSettlementSummary(row,records,today) : undefined;
         const next=payload.state==="active"?scheduledDates(payload,1,today)[0]:undefined;
-        return <FinancePanel key={row.id} variant="drawer" className="sm:!max-w-[35rem]" aria-label={terms.title} busy={busy || !!reversing} onDismiss={()=>setRecurringDetail("")}>
+        return <FinancePanel key={row.id} aria-label={terms.title} busy={busy || !!reversing} onDismiss={()=>setRecurringDetail("")}>
         <header className="shrink-0 border-b border-[var(--color-border)] p-4">
           <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><h3 className="break-words text-xl font-semibold">{terms.title}</h3><p className="text-xs opacity-70">{recurringType[planType(payload)]} · {cycleText(payload)} · {status[payload.state]}</p></div><button type="button" className={control} aria-label="關閉方案詳情" disabled={busy||!!reversing} onClick={()=>setRecurringDetail("")}>×</button></div>
         </header>
@@ -1073,8 +1073,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {preferencesOpen&&<PreferenceEditor onClose={()=>setPreferencesOpen(false)} key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>}
     </>}
     {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)}
-      onDismiss={()=>setDetailOpen(false)}
-      variant="drawer">
+      onDismiss={()=>setDetailOpen(false)}>
       <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <h2 className="break-words text-xl font-semibold">{text(selectedRecord)}</h2>
       </header>

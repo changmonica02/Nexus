@@ -51,8 +51,8 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
     finally {submitting.current=false;setBusy(false);}
   }
   return <FinancePanel aria-label={title} busy={busy} onDismiss={()=>void dismiss()}
-    className="m-auto max-h-[90dvh] w-[min(94vw,32rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
-    <form onSubmit={event=>{event.preventDefault();void submit();}} className="flex h-full min-h-0 max-h-[90dvh] flex-col max-sm:max-h-none">
+    size="small">
+    <form onSubmit={event=>{event.preventDefault();void submit();}} className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] p-4">
         <h2 className="text-xl font-semibold">{title}</h2>
   
