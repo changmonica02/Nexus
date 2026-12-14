@@ -65,14 +65,21 @@ export class SyncEngine {
     if (typeof document !== "undefined" && document.hidden && Date.now() - this.lastWorkspaceAttempt < 300000) return;
     void this.fullSync();
   };
+  // Answers are already durable in IndexedDB. Coalesce bursts of answers
+  // before competing with foreground transactions, but never postpone forever.
+  private studyBurstStarted = 0;
+  private studyRetryDelay = 0;
   private studyChanged = () => {
-    if (this.destroyed || this.studySyncTimer) return;
+    if (this.destroyed || this.studySync) return;
+    const now = Date.now();
+    if (!this.studyBurstStarted) this.studyBurstStarted = now;
+    if (this.studySyncTimer) clearTimeout(this.studySyncTimer);
+    const delay = Math.max(this.studyRetryDelay, Math.min(1500, Math.max(0, 5000 - (now - this.studyBurstStarted))));
     this.studySyncTimer = setTimeout(() => {
       this.studySyncTimer = null;
-      void this.storage.getStudyRepository().pending().then(pending => {
-        if (pending.length) void this.syncStudyNow();
-      });
-    }, 300);
+      this.studyBurstStarted = 0;
+      void this.syncStudyNow();
+    }, delay);
   };
   async syncStudyNow(): Promise<void> {
     if (this.destroyed) return;
@@ -82,16 +89,19 @@ export class SyncEngine {
       return;
     }
     if (this.studySync) return this.studySync;
+    if (this.studySyncTimer) { clearTimeout(this.studySyncTimer); this.studySyncTimer = null; }
+    this.studyBurstStarted = 0;
     this.studySync = (async () => {
       try {
         await syncStudy(this.storage.getStudyRepository(), this.supabase, this.userId, () => !this.destroyed);
         if (!this.destroyed) {
           const previousError = this.studyError;
           this.studyError = null;
+          this.studyRetryDelay = 0;
           const repository=this.storage.getStudyRepository();
           const pendingPushes = (await repository.pending()).length;
           this.setState({ pendingPushes, ...(previousError && this.state.error === previousError ? { status: "connected" as const, error: null } : {}) });
-          if (pendingPushes) this.studyChanged();
+
         }
       } catch (error) {
         if (!this.destroyed) {
@@ -99,12 +109,16 @@ export class SyncEngine {
           if(this.destroyed)return;
           const language:Language=saved==='en'||saved==='zh-TW'?saved:typeof navigator!=='undefined'&&navigator.language?.startsWith('zh')?'zh-TW':'en';
           this.studyError = studyErrorMessage(error,key=>translate(language,key));
+          this.studyRetryDelay = Math.min(60000, Math.max(2000, this.studyRetryDelay * 2));
           const repository=this.storage.getStudyRepository();
           this.setState({ status: "error", error: this.studyError, pendingPushes: (await repository.pending()).length });
         }
       }
     })();
-    try { await this.studySync; } finally { this.studySync = null; }
+    try { await this.studySync; } finally {
+      this.studySync = null;
+      if (!this.destroyed && this.state.pendingPushes && (typeof navigator === "undefined" || navigator.onLine !== false)) this.studyChanged();
+    }
   }
   private destroyed: boolean = false;
   private realtimeChannel: RealtimeChannel | null = null;
