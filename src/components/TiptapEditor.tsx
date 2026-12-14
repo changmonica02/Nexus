@@ -43,7 +43,7 @@ interface TiptapEditorProps {
   onNavigateLesson?: (id: string) => void;
   content: any;
   onChange: (payload: { json: any; text: string; cursor?: CursorAnchor }) => void;
-  variant?: "rich" | "plain" | "novel";
+  variant?: "rich" | "plain";
   toolbarTarget?: HTMLElement | null;
   onFocus?: () => void;
   showToolbar?: boolean;
@@ -378,20 +378,11 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
         StarterKit.configure({
           link: false,
           underline: false,
-          // Novels deliberately stay a writing surface: only body text and
-          // chapter/subchapter headings are part of its document model.
-          heading: variant === "novel" ? { levels: [1, 2] } : undefined,
-          bulletList: variant === "novel" ? false : undefined,
-          orderedList: variant === "novel" ? false : undefined,
-          blockquote: variant === "novel" ? false : undefined,
-          codeBlock: variant === "novel" ? false : undefined,
-          horizontalRule: variant === "novel" ? false : undefined,
         }),
         StableBlockId,
         Placeholder.configure({ placeholder: t("tiptap.placeholder") }),
         Typography,
         Underline,
-        ...(variant !== "novel" ? [
           Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true, HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" } }),
           TaskList,
           TaskItem.configure({ nested: true }),
@@ -414,10 +405,9 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
           InlineMath.extend({ addNodeView() { return createObsidianMathNodeView(true); }, addInputRules() { return []; } }).configure({ katexOptions: { throwOnError: false } }),
           ObsidianMathInput,
           NodeRange,
-        ] : []),
         // A fixed Floating UI anchor keeps the block handle aligned when the
         // editor lives inside a scrolling pane or a resized split editor.
-        ...(variant !== "novel" && !readOnly ? [DragHandle.configure({
+        ...(!readOnly ? [DragHandle.configure({
           computePositionConfig: { placement: "left-start", strategy: "fixed" },
           nested: true,
           onElementDragStart: (event) => {
@@ -518,21 +508,9 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
             return true;
           },
         },
-        // Rich clipboard HTML can otherwise recreate table/image/list nodes
-        // even though the novel toolbar does not expose them.
-        handlePaste: (view, event) => {
-          if (variant !== "novel") return false;
-          const plainText = event.clipboardData?.getData("text/plain") ?? "";
-          if (!plainText) return true;
-          event.preventDefault();
-          const blocks = plainText.replace(/\r/g, "").split("\n").map((text) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] }));
-          editor.commands.insertContentAt(view.state.selection, blocks);
-          return true;
-        },
         handleDrop: (view, event) => {
           sideDropPreviewRef.current?.classList.remove("nexus-side-drop-preview");
           sideDropPreviewRef.current = null;
-          if (variant === "novel") return true;
           const draggedId = draggedBlockIdRef.current;
           if (variant !== "rich" || !draggedId) return false;
           let sourcePos = -1;
@@ -1194,11 +1172,7 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
         if (!html && !plain) { setClipboardMessage("剪貼簿沒有可貼上的文字；圖片請使用系統貼上。"); return; }
         ed.view.dispatch(ed.state.tr.setSelection(bookmark.resolve(ed.state.doc)));
         ed.view.focus();
-        if (variant === "novel") {
-          if (!plain && html) plain = new DOMParser().parseFromString(html, "text/html").body.textContent || "";
-          const blocks = plain.replace(/\r/g, "").split("\n").map((text) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] }));
-          ed.commands.insertContent(blocks);
-        } else if (html) ed.view.pasteHTML(html);
+        if (html) ed.view.pasteHTML(html);
         else ed.view.pasteText(plain);
       }
     } catch {
@@ -1446,13 +1420,6 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
           <option value="justify">兩端對齊</option>
         </select>
       </>)}
-      {variant === "novel" && (
-        <select value={toolbarState.h1 ? "h1" : toolbarState.h2 ? "h2" : "normal"} disabled={disabled} title="章節樣式"
-          onChange={(e) => { const ed = editorRef.current; if (!ed) return; const value = e.target.value; if (value === "normal" && ed.isActive("heading")) ed.chain().focus().toggleHeading({ level: ed.getAttributes("heading").level || 1 }).run(); else if (value === "h1" && !ed.isActive("heading", { level: 1 })) ed.chain().focus().toggleHeading({ level: 1 }).run(); else if (value === "h2" && !ed.isActive("heading", { level: 2 })) ed.chain().focus().toggleHeading({ level: 2 }).run(); }}
-          className="rounded px-1 py-0.5 text-[11px] bg-transparent disabled:cursor-not-allowed disabled:opacity-40 max-w-[88px]" style={{ border: "1px solid transparent", color: "var(--color-text)" }}>
-          <option value="normal">內文</option><option value="h1">章節標題</option><option value="h2">小節標題</option>
-        </select>
-      )}
       <TB label="B" title={t("tiptap.bold")} active={toolbarState.bold} disabled={disabled} onClick={() => editorRef.current?.chain().focus().toggleBold().run()} />
       <TB label="I" title={t("tiptap.italic")} active={toolbarState.italic} disabled={disabled} onClick={() => editorRef.current?.chain().focus().toggleItalic().run()} />
       <TB icon={<span style={{ textDecoration: "underline" }}>U</span>} title={t("tiptap.underline")} active={toolbarState.underline} disabled={disabled} onClick={() => editorRef.current?.chain().focus().toggleUnderline().run()} />
@@ -1461,7 +1428,7 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
         <ColorPaletteButton icon={<span className="text-[11px] font-bold leading-none">A</span>} title={t("tiptap.textColor")} currentColor={toolbarState.color || ""} onColorChange={(color: string) => { if (color) editorRef.current?.chain().focus().setColor(color).run(); else editorRef.current?.chain().focus().unsetColor().run(); }} disabled={disabled} />
         <ColorPaletteButton icon={<span className="text-[11px] leading-none">🖍</span>} title={t("tiptap.highlight")} currentColor={toolbarState.highlightColor || ""} onColorChange={(color: string) => { if (color) editorRef.current?.chain().focus().toggleHighlight({ color }).run(); else editorRef.current?.chain().focus().unsetHighlight().run(); }} disabled={disabled} />
       </>)}
-      {variant !== "novel" && <>
+      <>
         <Sep />
         <TB icon="•" title={t("tiptap.bulletList")} active={toolbarState.bulletList} disabled={disabled} onClick={() => editorRef.current?.chain().focus().toggleBulletList().run()} />
         <TB icon="1." title={t("tiptap.orderedList")} active={toolbarState.orderedList} disabled={disabled} onClick={() => editorRef.current?.chain().focus().toggleOrderedList().run()} />
@@ -1472,7 +1439,7 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
         <TB icon="{ }" title={t("tiptap.codeBlock")} active={toolbarState.codeBlock} disabled={disabled} onClick={() => editorRef.current?.chain().focus().toggleCodeBlock().run()} />
         <TB icon="√x" title="插入行內公式 (Ctrl+M)" disabled={disabled} onClick={handleInsertInlineMath} />
         <TB icon="∑" title="插入區塊公式 (Ctrl+Shift+M)" disabled={disabled} onClick={handleInsertBlockMath} />
-      </>}
+      </>
       <Sep />
       <TB icon="Tx" title={t("tiptap.clear")} disabled={disabled} onClick={() => editorRef.current?.chain().focus().unsetAllMarks().clearNodes().run()} />
     </>

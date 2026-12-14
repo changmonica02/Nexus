@@ -6,8 +6,6 @@ export type FeatureFilter =
   | "study"
   | "calendar"
   | "quicknotes"
-  | "creative"
-  | "novels"
   | "web"
   | "counter"
   | "draw"
@@ -52,7 +50,7 @@ export function getStoredRecentFeatureIds(): FeatureFilter[] {
     const raw = window.localStorage.getItem("nexus-recent-features");
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return [...new Set(parsed.filter((id): id is FeatureFilter => typeof id === "string" && id !== "creative" && id !== "novels").map(id=>TOOL_FEATURES.includes(id)?"tools" as const:id))];
+      if (Array.isArray(parsed)) return [...new Set(parsed.filter((id): id is FeatureFilter => typeof id === "string" && (DEFAULT_FEATURE_ITEMS.some(item=>item.id===id) || TOOL_FEATURES.some(item=>item===id))).map(id=>TOOL_FEATURES.includes(id)?"tools" as const:id))];
     }
   } catch {}
   return [];

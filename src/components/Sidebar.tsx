@@ -10,7 +10,7 @@ import {confirmDialog} from '../lib/confirmDialog';
 
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import type { Page } from "../lib/types";
+import { isSupportedPage, type Page } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
 import PageItemMenu, { type PageMenuItem } from "./PageItemMenu";
 import {CollectionItemMenu} from "./PageCollection";
@@ -214,8 +214,6 @@ export default function Sidebar({
     study: "尚無字卡",
     calendar: "尚無日曆項目",
     quicknotes: "尚無隨手記",
-    creative: "尚無創作項目",
-    novels: "尚無小說",
     web: "尚無網頁項目",
     score: "尚無樂譜",
     counter: "尚無計數項目",
@@ -313,7 +311,7 @@ export default function Sidebar({
 
 
   const filteredPages = pages.filter((page) => {
-    if (page.kind === "creative" || page.kind === "novel_chapter") return false;
+    if (!isSupportedPage(page)) return false;
     const query = searchQuery.trim().toLowerCase();
     const matchQuery = !query || (page.title || "").toLowerCase().includes(query) || (page.content_text || "").toLowerCase().includes(query);
     // Every feature owns its list. The fallback is the explicit「所有項目」view.

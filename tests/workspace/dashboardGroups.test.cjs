@@ -36,13 +36,12 @@ test("all groupings retain each eligible top-level item once, no mutation of IDs
     assert.deepEqual(groups.flatMap((g) => g.items.map((p) => p.id)).sort(), [
       "1",
       "2",
-      "3",
       "4",
       "5",
     ]);
     assert.equal(
       new Set(groups.flatMap((g) => g.items.map((p) => p.id))).size,
-      5,
+      4,
     );
   }
   assert.deepEqual(pages, before);
@@ -55,21 +54,8 @@ test("all groupings retain each eligible top-level item once, no mutation of IDs
   );
   assert.deepEqual(tools.items.map((p) => p.kind).sort(), ["counter", "draw"]);
 });
-test("feature grouping reuses creative/novel legacy semantics and existing function kinds", () => {
-  assert.equal(
-    dashboardFeature(page("novel", "creative", { creative_type: "novel" })),
-    "novels",
-  );
-  assert.equal(
-    dashboardFeature(page("world", "creative", { creative_type: "world" })),
-    "creative",
-  );
-  assert.equal(
-    dashboardFeature(
-      page("character", "creative", { creative_type: "character" }),
-    ),
-    "creative",
-  );
+test("feature grouping rejects retired pages and retains supported kinds", () => {
+  for (const kind of ["creative", "novel_chapter"]) assert.throws(() => dashboardFeature(page(kind, kind)), /Retired page kind/);
   for (const [kind, key] of [
     ["document", "documents"],
     ["presentation", "presentations"],

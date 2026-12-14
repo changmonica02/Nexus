@@ -29,6 +29,7 @@ import type {
   CreatePageInput,
   PageKind,
 } from "../lib/types";
+import { isSupportedPage } from "../lib/types";
 import type { StorageAdapter } from "../infrastructure/storage/StorageAdapter";
 import { createResearchNoteContent, titleFromPdfFileName } from "../lib/pdfNote";
 import { titleFromMarkdownFileName, createMarkdownContent, pageToMarkdown } from "../lib/markdown";
@@ -70,8 +71,6 @@ import AccountButton from "./AccountButton";
 import FloatingSidebar from "./FloatingSidebar";
 import {navigateDictionary} from "../features/dictionary/useUnsavedDraft";
 
-// Retired creative records must not be opened by an old saved workspace ID.
-const isSupportedPage = (page: Page) => page.kind !== "creative" && page.kind !== "novel_chapter";
 function getWorkspaceEntryPage(pages: Page[], preferredId?: string | null): Page | null {
   const visible = pages.filter(page => page.deleted_at === null && isSupportedPage(page));
   return visible.find(page => page.id === preferredId) ?? visible[0] ?? null;
@@ -764,7 +763,6 @@ function NexusAppInner({
   }, [storageRef, pages]);
 
   const handleCreateItem = useCallback(async (type: CreateItemType) => {
-    if (type === "character" || type === "novel" || type === "world") return;
     if (type === "note_flow" || type === "note_paged") {
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
@@ -1626,7 +1624,7 @@ function NexusAppInner({
 
       <FloatingSidebar docked={isDockedNoteSidebar} open={isDockedNoteSidebar ? noteSidebarOpen : isNavigationOpen} onClose={() => isDockedNoteSidebar ? toggleNoteSidebar(false) : setIsNavigationOpen(false)}>
         <Sidebar
-          pages={((isTrashMode||trashRoute) ? trashPages : pages).filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && (isTrashMode || !page.character_data?.isTemplate))}
+          pages={((isTrashMode||trashRoute) ? trashPages : pages).filter(isSupportedPage)}
           activePageId={trashRoute || isTrashMode || isHomeMode ? null : activePageId}
           isTrashMode={isTrashMode||trashRoute}
           isHomeMode={!trashRoute&&isHomeMode}
@@ -1697,13 +1695,13 @@ function NexusAppInner({
       <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${showWorkspaceHeader?"mt-14 h-[calc(100dvh-3.5rem)]":"h-full"}`}>
       {managementActive&&<>{managementPage?<StudySetView key={`${deckManagement.owner}:${managementPage.id}`} managementOnly registerSettingsSave={registerStudySettingsFlush} page={managementPage} repository={storageRef.current!.getStudyRepository()} onOfficialChanged={refreshStudyPages} backLabel={t(deckManagement.from==='home'?'deck.backHome':'study.backToStudySets')} onBackToInterface={async()=>{await flushAllSaves();setDeckManagement(null);}}/>:<main className="flex-1 p-6"><p role="alert">{t('study.noDeck')}</p><button onClick={()=>setDeckManagement(null)}>{t('home.close')}</button></main>}</>}
       <div style={{display:managementActive?'none':'contents'}}>
-      {trashRoute ? <TrashPage pages={trashPages.filter(p=>p.kind!=='novel_chapter')} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
+      {trashRoute ? <TrashPage pages={trashPages.filter(isSupportedPage)} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
         <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()}
           suspended={!!managementActive} onCreateStudySet={()=>void createManagedStudySet()} onStudy={(id, mode) => {if(mode==='manage')void openDeckManagement(id);else void handleSelectPage(id, mode, 'home');}} onOpenPage={id => void handleSelectPage(id)} onOpenTodos={date=>navigate(()=>{handleShowTodoList();const day=date??new Date();setLifeState({...initialLifeView(),date:day.getTime(),month:new Date(day.getFullYear(),day.getMonth(),1).getTime()});})}
-          classic={<Dashboard onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} onSelectPage={handleSelectPage} onDeletePages={handleBulkDeletePages} onPinPages={handlePinPages} onReorderPages={handleReorderPages} onSetFolder={handleSetPagesFolder} />} />
+          classic={<Dashboard onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(isSupportedPage)} onSelectPage={handleSelectPage} onDeletePages={handleBulkDeletePages} onPinPages={handlePinPages} onReorderPages={handleReorderPages} onSetFolder={handleSetPagesFolder} />} />
       ) : isQuickNoteMode ? (
         <QuickNotesView onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
-          pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)}
+          pages={pages.filter(isSupportedPage)}
           onCreate={(txt) => {
             const title = txt.slice(0, 30) || "隨手記";
             void createAndOpenPage({ title, kind: "quick_note" as any, folder: "QuickNotes" }).then((p) => {
@@ -1827,20 +1825,20 @@ function NexusAppInner({
         <>
           {!isRightPanelCollapsed && <button type="button" className="fixed inset-0 z-40 cursor-default bg-black/25" onClick={() => setIsRightPanelCollapsed(true)} aria-label="關閉輔助頁" />}
           <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} collapsedWidth={0} isCollapsed={isRightPanelCollapsed} overlay>
-            <RightPanel page={activePage} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
+            <RightPanel page={activePage} pages={pages.filter(isSupportedPage)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
           </ResizablePanel>
         </>
       )}
 
       {showAssistantPanel && !isTabletViewport && (
         <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} isCollapsed={isRightPanelCollapsed}>
-          <RightPanel page={activePage} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
+          <RightPanel page={activePage} pages={pages.filter(isSupportedPage)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
         </ResizablePanel>
       )}
       </div></div>
 
       {initialFeature==='study'&&isAuthenticated&&storageRef.current&&<DictionaryAddRequest storage={storageRef.current} onChanged={async()=>{setPages(await storageRef.current!.listPages());}}/>}
-      <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} actions={commandPaletteActions} onSelectPage={handleSelectPage} />
+      <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} pages={pages.filter(isSupportedPage)} actions={commandPaletteActions} onSelectPage={handleSelectPage} />
       {isDevicePreviewOpen && <DevicePreview onClose={() => setIsDevicePreviewOpen(false)} />}
 
       <NewPageDialog

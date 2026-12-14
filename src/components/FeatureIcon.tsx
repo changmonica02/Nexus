@@ -15,8 +15,6 @@ import {
   PencilLine,
   NotebookTabs,
   CalendarDays,
-  Sparkles,
-  BookOpen,
   Wrench,
   Music,
   BookA,
@@ -25,8 +23,6 @@ import {
   Globe,
   Calculator,
   Shuffle,
-  Map,
-  ContactRound,
   Inbox,
   Folder,
   Home,
@@ -35,7 +31,7 @@ import {
   Layers,
   type LucideIcon,
 } from "lucide-react";
-import { isNovelPage, type Page } from "../lib/types";
+import type { Page } from "../lib/types";
 /** Replace a component here to adopt a custom SVG without changing stored identifiers. */
 export const featureIcons: Record<string, LucideIcon> = {
   account: UserRound,
@@ -62,9 +58,6 @@ export const featureIcons: Record<string, LucideIcon> = {
   study_set: NotebookTabs,
   calendar: CalendarDays,
   todo: CalendarDays,
-  creative: Sparkles,
-  novels: BookOpen,
-  novel: BookOpen,
   tools: Wrench,
   score: Music,
   dictionary: BookA,
@@ -75,8 +68,6 @@ export const featureIcons: Record<string, LucideIcon> = {
   web: Globe,
   counter: Calculator,
   draw: Shuffle,
-  world: Map,
-  character: ContactRound,
   quicknotes: StickyNote,
   quick_note: StickyNote,
   all: Layers,
@@ -88,14 +79,9 @@ export const featureIcons: Record<string, LucideIcon> = {
   note_paged: PencilLine,
 };
 export function featureForPage(
-  page: Pick<Page, "kind" | "creative_type" | "character_data">,
+  page: Pick<Page, "kind">,
 ) {
-  if (isNovelPage(page as Page)) return "novels";
-  return page.kind === "creative"
-    ? page.creative_type === "world"
-      ? "world"
-      : "character"
-    : (page.kind ?? "notes");
+  return page.kind ?? "notes";
 }
 export default function FeatureIcon({
   feature,
@@ -104,7 +90,7 @@ export default function FeatureIcon({
   className = "",
 }: {
   feature?: string;
-  page?: Pick<Page, "kind" | "creative_type" | "character_data">;
+  page?: Pick<Page, "kind">;
   size?: number;
   className?: string;
 }) {
