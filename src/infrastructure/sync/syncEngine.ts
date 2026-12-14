@@ -1,3 +1,4 @@
+import { setFinanceSyncStatus } from "../../features/life/finance/financeSyncStatus";
 import { flushWorkspace, pullWorkspaceBinaries, pullWorkspaceMetadata, remoteResult } from "./workspaceSync";
 import type { EntityType } from "./workspacePersistence";
 import { syncStudy,studyErrorMessage } from "../../features/study/studySync";
@@ -128,6 +129,7 @@ export class SyncEngine {
     this.supabase = supabase;
     this.storage = storage;
     this.userId = userId;
+    setFinanceSyncStatus(userId, { state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "loading" });
   }
 
   subscribe(listener: SyncListener): () => void {
@@ -239,6 +241,7 @@ export class SyncEngine {
 
   private async runFullSync(pull: boolean): Promise<void> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      if (pull) setFinanceSyncStatus(this.userId, { state: "offline" });
       const pendingPushes = (await this.storage.getWorkspacePersistence().pending(this.userId)).length;
       this.setState({ status: "offline", error: null, pendingPushes });
       return;

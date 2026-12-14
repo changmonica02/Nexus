@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const { openDB, deleteDB } = require('idb');
 const { WorkspacePersistence, WORKSPACE_STORES, withoutRetiredStudyItems } = require('../../src/infrastructure/sync/workspacePersistence.ts');
 const { pullWorkspace, flushWorkspace, readWorkspaceRows, remoteResult } = require('../../src/infrastructure/sync/workspaceSync.ts');
+const { financeSyncStatus } = require('../../src/features/life/finance/financeSyncStatus.ts');
 const { IndexedDBAdapter } = require('../../src/infrastructure/storage/IndexedDBAdapter.ts');
 const { SyncEngine } = require('../../src/infrastructure/sync/syncEngine.ts');
 
@@ -44,6 +45,7 @@ class Server {
         try {
           server.calls.push(`pull:${table}`);
           if (server.offline) return resolve({ data: null, error: { message: 'offline' } });
+          if (server.failTable === table) return resolve({data:null,error:{message:'table unavailable',code:'42501'}});
           const data = [...server.rows[table].values()].filter(row => filters.every(([k, v]) => row[k] === v)
             && (!state.cursor || String(row[state.cursor[0]]).localeCompare(state.cursor[1]) > 0)).sort((a, b) => a.id.localeCompare(b.id))
             .slice(0, Math.min(state.limit, server.limit));
@@ -129,6 +131,22 @@ test('retired Page fields never leave new or old queued operations and never ent
  const backupPage=withoutRetiredStudyItems({...saved,default_mode:'note',study_items:[{front:'legacy'}]});
  assert.equal(Object.hasOwn(backupPage,'default_mode'),false);
  assert.equal(Object.hasOwn(backupPage,'study_items'),false);
+});
+
+test('finance hydration completes before unrelated metadata failures and reports its own failure', async t=>{
+ const d=await device(t),s=new Server();
+ const value={id:'finance-existing',owner_id:owner,kind:'account',payload:{title:'Existing account',type:'cash',currency:'TWD',opening:'10000',color:'',archived:false},revision:1,created_at:1,updated_at:1,deleted_at:null};
+ s.rows.life_finance_records.set(value.id,value);
+ s.failTable='pages';
+ await assert.rejects(pullWorkspace(s,d.local,owner),/pages: table unavailable/);
+ assert.equal(financeSyncStatus(owner).state,'ready');
+ assert.equal((await d.adapter.getLifeRepository().readFinance())[0].id,value.id);
+ assert.equal(s.calls[0],'pull:workspace_tombstones');
+ assert.ok(s.calls.indexOf('pull:life_finance_records')<s.calls.indexOf('pull:pages'));
+ s.failTable='life_finance_records';
+ await assert.rejects(pullWorkspace(s,d.local,owner),/life_finance_records: table unavailable/);
+ assert.equal(financeSyncStatus(owner).state,'error');
+ assert.equal((await d.adapter.getLifeRepository().readFinance())[0].id,value.id,'cached records remain');
 });
 
 test('hard delete: stale offline device cannot resurrect a page; tombstone wins locally and blocks RPC', async t => {

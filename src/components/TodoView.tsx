@@ -14,6 +14,7 @@ import SettlementDialog from "../features/life/finance/SettlementDialog";
 import { planPeople, settlementPeriods } from "../features/life/finance/settlement";
 import { money } from "../features/life/finance/money";
 import { recurringTerms } from "../features/life/finance/ledger";
+import { FINANCE_SYNC_EVENT, financeSyncStatus, type FinanceSyncStatus } from "../features/life/finance/financeSyncStatus";
 import FinanceWorkspace,{type FinanceTab} from '../features/life/finance/FinanceWorkspace';
 import {isDebt} from '../features/life/finance/model';
 import {financeCalendarEvents} from '../features/life/finance/financeCalendar';
@@ -65,6 +66,8 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [healthOccurrence,setHealthOccurrence]=useState<{day:string;time?:string}>();
  const [healthTask,setHealthTask]=useState<{id:string;kind:TaskHealthKind}>();
  const [finances,setFinances]=useState<FinanceRecord[]>([]);
+ const [financeRead,setFinanceRead]=useState<{owner:string|null;ready:boolean;error:string}>();
+ const [financeCloud,setFinanceCloud]=useState<{owner:string|null;status:FinanceSyncStatus|undefined}>();
  const [financeTab,setFinanceTab]=useState<FinanceTab>();
  const [financeFocus,setFinanceFocus]=useState<string>();
  const [financeDate,setFinanceDate]=useState<string>();
@@ -129,14 +132,18 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   let active=true,sequence=0;
   const load=()=>{
    const request=++sequence;
-   void Promise.all([repository.readSchedule(),repository.readHabits(),repository.readFinance(),repository.readHealth(),repository.read(),repository.readTaskExecutions()]).then(([rows,habits,finances,health,lists,executions])=>{
-    if(active&&request===sequence){setAutomationSourcesOwner(owner);setReminderLists(lists);setExecutions(executions);setHealth(health);setEvents(rows);setHabits(habits);setFinances(finances);setEventError('');}
+   const finance=repository.readFinance();
+   void finance.then(rows=>{if(active&&request===sequence){setFinances(rows);setFinanceRead({owner,ready:true,error:""});setFinanceCloud({owner,status:financeSyncStatus(owner)});}}).catch(error=>{if(active&&request===sequence)setFinanceRead({owner,ready:false,error:error instanceof Error?error.message:String(error)});});
+   void Promise.all([repository.readSchedule(),repository.readHabits(),finance,repository.readHealth(),repository.read(),repository.readTaskExecutions()]).then(([rows,habits,,health,lists,executions])=>{
+    if(active&&request===sequence){setAutomationSourcesOwner(owner);setReminderLists(lists);setExecutions(executions);setHealth(health);setEvents(rows);setHabits(habits);setEventError('');}
    }).catch(error=>{if(active&&request===sequence)setEventError(String(error.message));});
   };
   load();
   window.addEventListener('nexus-workspace-changed',load);
   window.addEventListener('nexus-workspace-refreshed',load);
-  return()=>{active=false;window.removeEventListener('nexus-workspace-changed',load);window.removeEventListener('nexus-workspace-refreshed',load);};
+  const cloudChanged=()=>{const status=financeSyncStatus(owner);if(status?.state!=='ready')setFinanceCloud({owner,status});};
+  window.addEventListener(FINANCE_SYNC_EVENT,cloudChanged);
+  return()=>{active=false;window.removeEventListener('nexus-workspace-changed',load);window.removeEventListener('nexus-workspace-refreshed',load);window.removeEventListener(FINANCE_SYNC_EVENT,cloudChanged);};
  },[owner,repository]);
  const [quickList,setQuickList]=useState(false);
  const enabled=lifeModuleIds.filter(module=>!dashboard.config.hiddenModules.includes(module)&&(!['lists','schedule','milestones','habits','finance','health'].includes(module)||storage));
@@ -439,7 +446,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       const date=new Date(day+'T00:00:00');setNewTask('tracked');
       change({tab:'calendar',calendarManager:undefined,date:date.getTime(),month:new Date(date.getFullYear(),date.getMonth(),1).getTime(),scroll:0});
      }} tasks={tasksHidden?[]:todos} habits={habitsHidden?[]:trackedReferences} repository={repository} taskOpen={open} focused={healthFocus}/>:state.tab==='finance'&&repository?<FinanceWorkspace key={(financeFocus??'finance')+':'+(financeDate??'')} requested={financeTab} focusId={financeFocus} focusDate={financeDate}
-      records={finances} repository={repository} owner={owner} selectedMonth={state.financeMonth} onMonthChange={financeMonth=>change({financeMonth})} hideAmounts={financeHide} onHideChange={rememberFinanceHide} anchor={today} upload={uploadFinanceFile} download={downloadFinanceFile}/>:state.tab==='lists'&&storage?<LifeLists key={listFocus??""} storage={storage} initialListId={listFocus} startCreating={quickList}
+      records={finances.filter(row=>row.workspace_owner_id===owner)} localReady={financeRead?.owner===owner&&financeRead?.ready===true} localError={financeRead?.owner===owner?financeRead?.error??"":""} cloudStatus={financeCloud?.owner===owner?financeCloud?.status:financeSyncStatus(owner)} onRetry={()=>window.dispatchEvent(new Event("nexus-workspace-refresh-request"))} repository={repository} owner={owner} selectedMonth={state.financeMonth} onMonthChange={financeMonth=>change({financeMonth})} hideAmounts={financeHide} onHideChange={rememberFinanceHide} anchor={today} upload={uploadFinanceFile} download={downloadFinanceFile}/>:state.tab==='lists'&&storage?<LifeLists key={listFocus??""} storage={storage} initialListId={listFocus} startCreating={quickList}
        relations={[
         ...(!tasksHidden?todos.map(task=>({kind:"task" as const,id:task.id,title:task.title})):[]),
         ...(!scheduleHidden?appointments.map(event=>({kind:"schedule" as const,id:event.id,title:event.title})):[]),
