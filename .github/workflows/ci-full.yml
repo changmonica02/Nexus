@@ -367,7 +367,10 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: nexus-production-fixture
-          path: .
+          path: .next
+      - name: Verify restored production build
+        if: matrix.group == 'dictionary' || matrix.group == 'workspace'
+        run: test -s .next/BUILD_ID
       - name: Determine browser requirements
         id: browser-plan
         run: |
