@@ -595,3 +595,18 @@ test('offline realtime waits for online and reconnect installs one channel', asy
   engine.destroy(); window.dispatchEvent(new Event('online')); assert.equal(channels, 1);
 });
 
+
+test('retirement removes cached creation content but retains authenticated operation bytes',async t=>{
+ const d=await device(t);
+ const retired={...page('legacy-creation'),kind:'creative'};
+ await d.db.put('pages',retired);
+ await d.db.put('pages',page('keep-note'));
+ const batch={id:'legacy-batch',owner_id:owner,sequence:1,operations:[{id:crypto.randomUUID(),entity_type:'pages',entity_id:retired.id,kind:'save',expected_revision:0,value:retired}]};
+ await d.db.put('workspace_outbox',batch);
+ await d.local.purgeRetiredCreation();
+ assert.equal(await d.db.get('pages',retired.id),undefined);
+ assert.ok(await d.db.get('pages','keep-note'));
+ assert.deepEqual(await d.local.pending(owner),[batch]);
+ await d.local.merge(owner,[{entity_type:'pages',entity_id:retired.id,revision:1,deleted_at:10,hard_deleted:true}],batch.id);
+ assert.equal((await d.local.pending(owner)).length,0);
+});

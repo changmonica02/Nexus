@@ -185,6 +185,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       if((error as Error).name==='VersionError')throw new Error('本機資料來自較新版本 Nexus，請重新載入最新版本；請勿降版或清除網站資料。');
       throw error;
     }
+    await this.getWorkspacePersistence().purgeRetiredCreation();
   }
 
   async getPage(id: ID): Promise<Page | null> {
@@ -450,7 +451,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       schema_version: BACKUP_SCHEMA_VERSION,
       exported_at: snapshotTime,
       device_id: this.deviceId,
-      pages: allPages.filter(row => (row.workspace_owner_id??null)===owner).map(withoutRetiredStudyItems),
+      pages: allPages.filter(row => (row.workspace_owner_id??null)===owner && isSupportedPage(row)).map(withoutRetiredStudyItems),
       attachments: attachmentEntries,
       settings: [
         ...allSettingsRecords.filter(setting => !isDashboardSettingsKey(setting.key)),
@@ -632,7 +633,7 @@ export class IndexedDBAdapter implements StorageAdapter {
     // A backup is not an explicit restore of a deleted cloud object. Preserve
     // delete barriers and unacknowledged local work even when replacing the cache.
     const queued = (await tx.objectStore("workspace_outbox").getAll() as WorkspaceBatch[]).flatMap(batch => batch.operations);
-    const preservedPages = (await tx.objectStore("pages").getAll()).filter(row => (row.workspace_owner_id??null)!==owner || !isSupportedPage(row) || row.deleted_at != null || queued.some(op => op.entity_type === "pages" && op.entity_id === row.id));
+    const preservedPages = (await tx.objectStore("pages").getAll()).filter(row => (row.workspace_owner_id??null)!==owner || (isSupportedPage(row) && (row.deleted_at != null || queued.some(op => op.entity_type === "pages" && op.entity_id === row.id))));
     const lifeAttachmentIds=new Set((await tx.objectStore("life_items").getAll()).flatMap(r=>r.attachment_ids));
     const preservedAttachments = (await tx.objectStore("attachments").getAll()).filter(row => (row.workspace_owner_id??null)!==owner || row.deleted_at != null || lifeAttachmentIds.has(row.id) || queued.some(op => op.entity_type === "attachments" && op.entity_id === row.id));
     const preservedBinaries = (await tx.objectStore("binaries").getAll()).filter(row => preservedAttachments.some(att => att.id === row.id));

@@ -71,6 +71,26 @@ const storesFor = (db:IDBPDatabase) => [...baseStores,...[...LIFE_STORES,...LIFE
 export class WorkspacePersistence {
   constructor(private db: IDBPDatabase) {}
 
+  /** Delete retired cache content; retain authenticated operation bytes until the server acknowledges them. */
+  async purgeRetiredCreation(): Promise<void> {
+    const tx=this.db.transaction(["pages","workspace_outbox","workspace_sync_meta"],"readwrite");
+    const pages=tx.objectStore("pages");
+    for(const page of await pages.getAll() as Page[]){
+      if(isSupportedPage(page))continue;
+      await pages.delete(page.id);
+    }
+    // Anonymous operations have never been sent to a server, so may be removed safely.
+    for(const batch of await tx.objectStore("workspace_outbox").getAll() as WorkspaceBatch[]){
+      if(batch.owner_id!==null)continue;
+      const retired=new Set(batch.operations.filter(op=>op.entity_type==="pages"&&op.value&&!isSupportedPage(op.value as Page)).map(op=>op.entity_id));
+      const operations=batch.operations.filter(op=>op.entity_type!=="pages"||!retired.has(op.entity_id));
+      if(operations.length===batch.operations.length)continue;
+      if(operations.length)await tx.objectStore("workspace_outbox").put({...batch,operations});
+      else await tx.objectStore("workspace_outbox").delete(batch.id);
+    }
+    await tx.done;
+  }
+
   async pending(owner: string): Promise<WorkspaceBatch[]> {
     return (await this.db.getAll("workspace_outbox") as WorkspaceBatch[])
       .filter(batch => batch.owner_id === owner).sort((a, b) => a.sequence - b.sequence);
@@ -363,6 +383,8 @@ export class WorkspacePersistence {
           if(result.hard_deleted&&result.entity_type==='pages'&&await purgeOfficialDeck(tx,owner,result.entity_id,!!local?.official_pack_id))await tx.objectStore('workspace_sync_meta').put({...nextMeta,official_deck_deleted:true});
           await store.delete(result.entity_id);
           if (result.entity_type === "attachments") await tx.objectStore("binaries").delete(result.entity_id);
+        } else if (result.entity_type==="pages" && result.row && !isSupportedPage(result.row as unknown as Page)) {
+          await store.delete(result.entity_id);
         } else if (result.row && (!related.length || result.deleted_at != null)) {
           const { owner_id: _owner, ...row } = result.row;
           await store.put({ ...(result.entity_type==='pages'?withoutRetiredStudyItems(row):withoutCustomIcons(result.entity_type,row)), workspace_owner_id: owner });

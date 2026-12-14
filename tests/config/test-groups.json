@@ -130,6 +130,7 @@
     "workspace": [
       "tests/workspace/accountDeletion.test.cjs",
       "tests/workspace/attachmentSync.browser.test.cjs",
+      "tests/workspace/creationRetirement.test.cjs",
       "tests/workspace/dashboard.browser.test.cjs",
       "tests/workspace/dashboardGroups.test.cjs",
       "tests/workspace/databaseRetention.test.cjs",
