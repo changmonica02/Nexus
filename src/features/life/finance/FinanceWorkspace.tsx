@@ -282,7 +282,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const accounts = useMemo(() => financeRows(records, "account"), [records]);
   const accountsById = useMemo(() => new Map(accounts.map(row => [row.id, row])), [accounts]);
   const subscriptions = financeRows(records, "subscription");
-  const autoDue=localReady && !localError && subscriptions.some(row=>row.payload.sharedBalance?.mode==="automatic"&&row.payload.state==="active"&&!row.payload.deleted&&row.payload.next<=today&&(!row.payload.until||row.payload.next<=row.payload.until));
+  const autoDue=localReady && !localError && subscriptions.some(row=>(row.payload.sharedBalance?.mode==="automatic"||!row.payload.sharedBalance&&!row.payload.participants?.length&&row.payload.billingMode==="automatic"&&(row.payload.type??"expense")==="expense")&&row.payload.state==="active"&&!row.payload.deleted&&row.payload.next<=today&&(!row.payload.until||row.payload.next<=row.payload.until));
   useEffect(()=>{
     if(!autoDue)return;
     void repository.catchUpSharedBalance(today).catch(error=>setProblem(error instanceof Error?error.message:"自動記帳失敗"));
@@ -454,7 +454,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const upcoming = subscriptions.filter(row => !row.payload.deleted && row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until)).sort((a,b) => a.payload.next.localeCompare(b.payload.next));
   const withheld = new Set([...totals.missing, ...(isCurrentMonth || tab === "account" || tab === "debt" ? current.missing : [])]);
   const periods = tab==="subscription"||tab==="overview" ? subscriptions.filter(row=>!row.payload.deleted).flatMap(row=>recurringPeriods(row,records,today)) : [];
-  const pendingPeriods=periods.filter(item=>item.pending).sort((a,b)=>a.date.localeCompare(b.date));
+  const pendingPeriods=periods.filter(item=>item.pending&&item.row.payload.billingMode!=="automatic").sort((a,b)=>a.date.localeCompare(b.date));
   const recurringHistory=periods.filter(item=>item.skipped || item.receipts.length).sort((a,b)=>b.date.localeCompare(a.date));
   const byCurrency = (values: {currency:string; amount:bigint}[]) => {
     const groups = new Map<string,bigint>();
@@ -967,7 +967,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
             </>}
             {problem&&<p role="alert">{problem}</p>}
           </div>
-          {recurringDetailView==="settle"&&deletableDate&&<FinancePanelActions><button className={control} disabled={busy} onClick={()=>setPayment(row)}>{paymentLabel(terms.type)}</button></FinancePanelActions>}
+          {recurringDetailView==="settle"&&deletableDate&&payload.billingMode!=="automatic"&&<FinancePanelActions><button className={control} disabled={busy} onClick={()=>setPayment(row)}>{paymentLabel(terms.type)}</button></FinancePanelActions>}
       </FinancePanel>;})}
     </section>}
     {tab === "debt" && (() => {
