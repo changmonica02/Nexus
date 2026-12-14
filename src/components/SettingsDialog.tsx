@@ -8,7 +8,6 @@ import { useLanguage } from "../lib/LanguageContext";
 import { SUPPORTED_LANGUAGES, type Language } from "../lib/i18n";
 import { getHiddenFeatures, setHiddenFeatures, DEFAULT_FEATURE_ITEMS, getStoredFeatureOrderMode, setStoredFeatureOrderMode, getStoredCustomFeatureOrder, setStoredCustomFeatureOrder, type FeatureOrderMode } from "../lib/featurePreferences";
 import DataSourcesAndCopyright from "./DataSourcesAndCopyright";
-import WorldMapAttribution from "./WorldMapAttribution";
 import HelpGuide from "./HelpGuide";
 
 const sections = ["一般", "使用建議", "使用說明", "資料與備份", "關於 Nexus"] as const;
@@ -17,7 +16,6 @@ export default function SettingsDialog({ theme, onThemeChange, onExportBackup, o
   const { language, setLanguage, t } = useLanguage();
   const [section, setSection] = useState<typeof sections[number]>("一般");
   const [showSources,setShowSources]=useState(false);
-  const [showLicenses,setShowLicenses]=useState(false);
   const [hidden,setHidden]=useState(getHiddenFeatures);
   const [orderMode, setOrderMode] = useState(getStoredFeatureOrderMode);
   const [order, setOrder] = useState(getStoredCustomFeatureOrder);
@@ -61,7 +59,7 @@ export default function SettingsDialog({ theme, onThemeChange, onExportBackup, o
             <div><h4 className="font-semibold">製作課本與講義</h4><p className="opacity-75">先用章標題與小節建立結構，再加入例題、練習與解答。完成內容後，從「講義排版與目錄」統一樣式；分頁筆記可使用「依 A4 整理分頁」。</p></div>
             <div><h4 className="font-semibold">備份與同步</h4><p className="opacity-75">帳號入口位於側欄底部，可查看同步狀態；也可從「備份」匯出工作區，保留一份獨立副本。</p></div>
           </div>}
-          {section === "關於 Nexus" && (showLicenses?<div className="space-y-4"><button className={control} onClick={()=>setShowLicenses(false)}>← {t("settings.關於 Nexus")}</button><WorldMapAttribution/></div>:showSources?<div className="space-y-4"><button type="button" className={control} onClick={()=>setShowSources(false)}>← 關於 Nexus</button><DataSourcesAndCopyright/></div>:<div className="flex flex-wrap gap-3"><button type="button" className={control} onClick={()=>setShowSources(true)}>資料來源與版權</button><button className={control} onClick={()=>setShowLicenses(true)}>{t("worldMap.licenses")}</button></div>)}
+          {section === "關於 Nexus" && (showSources?<div className="space-y-4"><button type="button" className={control} onClick={()=>setShowSources(false)}>← 關於 Nexus</button><DataSourcesAndCopyright/></div>:<div className="flex flex-wrap gap-3"><button type="button" className={control} onClick={()=>setShowSources(true)}>資料來源與版權</button></div>)}
           {section === "使用說明" && <HelpGuide />}
           {section === "資料與備份" && <div className="space-y-4 text-sm leading-7"><p className="opacity-75">匯出工作區備份，或選擇先前保存的 JSON 備份檔匯入。</p><div className="flex flex-wrap gap-3"><button type="button" className={control} onClick={() => { onClose(); onExportBackup(); }}>匯出備份</button><button type="button" className={control} onClick={() => { onClose(); onImportBackup(); }}>匯入備份</button></div></div>}
         </section>
