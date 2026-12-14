@@ -9,9 +9,36 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const inv=JSON.parse(readFileSync(path.join(root,'tests/config/test-groups.json'),'utf8'));
 const baseline=['ci-full.yml']
  .map(n=>readFileSync(path.join(root,'.github/workflows',n),'utf8')).join('\n');
-// Count executable node command lines, not comments or descriptive YAML fields.
-const commands=baseline.split('\n').filter(line=>/^\s*(?:run:\s*)?(?:[A-Z_][A-Z0-9_]*=\S+\s+)*node\s+/.test(line));
-const explicit=new Set(commands.flatMap(line=>[...line.matchAll(/tests\/[\w./-]+\.test\.(?:cjs|mjs|js|ts|tsx|mts|cts)\b/g)].map(m=>m[0])));
+// Recognize the plain run syntax used by our workflows, including list entries
+// and literal script blocks. Do not count comments, step names or echo commands.
+export function workflowNodeCommands(workflow) {
+ const commands=[];
+ let blockIndent=null;
+ for(const line of workflow.split(/\r?\n/)){
+  const indent=line.match(/^ */)[0].length;
+  if(blockIndent!==null&&line.trim()&&indent<=blockIndent)blockIndent=null;
+  const step=line.match(/^(\s*)(-\s+)?run:\s*(.*)$/);
+  let command;
+  if(step){
+   const value=step[3].trim();
+   if(/^[|>][+-]?$/.test(value)){
+    blockIndent=step[1].length+(step[2]?.length??0);
+    continue;
+   }
+   command=value;
+  }else if(blockIndent!==null&&indent>blockIndent)command=line.trim();
+  else continue;
+  if(/^(?:[A-Z_][A-Z0-9_]*=\S+\s+)*node\s+/.test(command)){
+   commands.push(command.replace(/\s+#.*$/,''));
+  }
+ }
+ return commands;
+}
+export function workflowTestPaths(commands) {
+ return new Set(commands.flatMap(line=>[...line.matchAll(/(?:^|\s)(tests\/[\w./-]+\.test\.(?:cjs|mjs|js|ts|tsx|mts|cts))(?=\s|$)/g)].map(m=>m[1])));
+}
+const commands=workflowNodeCommands(baseline);
+const explicit=workflowTestPaths(commands);
 // Heavy, independently runnable performance / large-dataset suites are not PR gates.
 const deferred=new Set([
  'tests/dictionary/dictionaryExchangeScale.test.cjs',
@@ -36,6 +63,7 @@ export function coverage(){
  if(missing.length)throw Error('Uncovered tests: '+missing.join(', '));
  return {all,explicit:[...explicit].filter(p=>all.includes(p)),extra,deferred:[...deferred]};
 }
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
 const args=process.argv.slice(2),c=coverage();
 if(args.length===1&&args[0]==='--audit'){
  console.log(JSON.stringify({total:c.all.length,legacy:c.explicit.length,additional:c.extra.length,deferred:c.deferred},null,2));
@@ -57,3 +85,4 @@ if(args.length===1&&args[0]==='--audit'){
  }
  console.log('Completed additional',group,mode,selected.length);
 }else throw Error('Usage: node tests/tools/run-full-extras.mjs --audit | --group <name> --mode node|browser');
+}

@@ -65,3 +65,32 @@ test('score edits and moved score tests select only the score group',()=>{
   assert.deepEqual(plan.browser,[]);
  }
 });
+
+import {workflowNodeCommands,workflowTestPaths,coverage} from './run-full-extras.mjs';
+test('full coverage recognizes YAML list run, named run and literal script commands',()=>{
+ const workflow=[
+  '      - run: node --test tests/tools/one.test.mjs',
+  '      - name: node tests/tools/ignored-name.test.mjs',
+  '        run: node tests/study/two.test.cjs',
+  '      - run: |',
+  '          ENGINE=webkit node tests/study/three.browser.test.cjs',
+  '          node --test tests/study/four.test.cjs # tests/ignored.test.cjs',
+  '          # node tests/ignored-comment.test.cjs',
+  '          echo node tests/ignored-echo.test.cjs',
+  '      - name: next step',
+  '        env:',
+  '          VALUE: node tests/ignored-env.test.cjs',
+  '        run: npm run build'
+ ].join('\n');
+ assert.deepEqual([...workflowTestPaths(workflowNodeCommands(workflow))],[
+  'tests/tools/one.test.mjs','tests/study/two.test.cjs',
+  'tests/study/three.browser.test.cjs','tests/study/four.test.cjs'
+ ]);
+});
+test('actual full workflow covers every inventory test or explicit performance deferral',()=>{
+ const c=coverage();
+ assert.equal(c.explicit.length+c.extra.length+c.deferred.length,c.all.length);
+ assert.ok(c.explicit.includes('tests/note/lessonDocument.test.cjs'));
+ assert.ok(c.extra.includes('tests/life/lifeUpgrade.test.cjs'));
+ assert.ok(c.extra.includes('tests/workspace/dashboard.browser.test.cjs'));
+});
