@@ -224,7 +224,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   }
   return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
     className={"" + (isRecurring
-      ? "sm:fixed sm:inset-y-0 sm:inset-x-auto sm:end-0 sm:m-0 sm:h-dvh sm:max-h-none sm:w-full sm:max-w-[46rem] sm:rounded-s-2xl "
+      ? "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,46rem)] sm:max-w-[46rem] sm:rounded-2xl "
       : "sm:m-auto sm:max-h-[90dvh] sm:w-[min(94vw,42rem)] sm:rounded-2xl ") +
       "open:flex open:flex-col overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40"}>
     <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
