@@ -35,7 +35,7 @@ export type FinancePayloads = {
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & { month: string; category: string; amount: string; currency: string };
   shared_event: { plan: string; sequence: number; event: StoredSharedEvent };
-  subscription: RecurringTerms & { sharedBalance?: StoredSharedSettings; sharedSequence?: number; scenario?: "subscription"|"expense"|"shared"|"income"; cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
+  subscription: RecurringTerms & { billingMode?: "manual" | "automatic"; sharedBalance?: StoredSharedSettings; sharedSequence?: number; scenario?: "subscription"|"expense"|"shared"|"income"; cycle: "week" | "month" | "quarter" | "year" | "custom"; interval: number;
     anchorDay: number; next: string; account: string; category: string; state: "active" | "paused" | "cancelled";
     trial: string; url: string; participants?: string[]; accrualPausedAt?: string; originalExpense?: string; until?: string; skipped?: string[]; deleted?: boolean; expenseByPeriod?: Record<string,string>; versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms> };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
@@ -160,7 +160,7 @@ export function validateFinance(row: FinanceRecord) {
         if (payer && (!names.includes(payer) || terms.type !== "expense") || !payer && terms.type !== "income") return false;
         return names.every((name,index) => amounts[name] === (payer ? (payer === name ? shares[0] : BigInt(0)) : shares[index+1]).toString());
       };
-      valid = (!p.expenseByPeriod || Object.entries(p.expenseByPeriod).every(([day,id]) => financeDate(day) && typeof id === "string" && id.length <= 200)) && validShares(p) && ([...Object.entries(p.overrides ?? {}), ...Object.entries(p.versions ?? {})].every(([date, terms]) =>
+      valid = (p.billingMode===undefined||p.billingMode==="manual"||p.billingMode==="automatic") && (!p.expenseByPeriod || Object.entries(p.expenseByPeriod).every(([day,id]) => financeDate(day) && typeof id === "string" && id.length <= 200)) && validShares(p) && ([...Object.entries(p.overrides ?? {}), ...Object.entries(p.versions ?? {})].every(([date, terms]) =>
         financeDate(date) && validShares(terms) && !!terms.title.trim() && terms.title.length <= 160 && terms.notes.length <= 4000
         && currencies.includes(terms.currency) && units(terms.amount)
         && (terms.type === undefined || ["expense", "income", "transfer"].includes(terms.type))
