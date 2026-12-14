@@ -59,7 +59,6 @@ export default function SettingsDialog({ theme, onThemeChange, onExportBackup, o
           {section === "使用建議" && <div className="space-y-5 text-sm leading-7">
             <div><h4 className="font-semibold">選擇適合的功能排序</h4><p className="opacity-75">經常切換工作類型，可使用「最新使用排列」；希望位置保持一致，可選「預設排列」或「自訂排列」。</p></div>
             <div><h4 className="font-semibold">製作課本與講義</h4><p className="opacity-75">先用章標題與小節建立結構，再加入例題、練習與解答。完成內容後，從「講義排版與目錄」統一樣式；分頁筆記可使用「依 A4 整理分頁」。</p></div>
-            <div><h4 className="font-semibold">保存常用創作結構</h4><p className="opacity-75">角色卡的組件與背景範文可存成自訂模板，之後建立角色時直接選用。世界觀與角色卡可分開管理。</p></div>
             <div><h4 className="font-semibold">備份與同步</h4><p className="opacity-75">帳號入口位於側欄底部，可查看同步狀態；也可從「備份」匯出工作區，保留一份獨立副本。</p></div>
           </div>}
           {section === "關於 Nexus" && (showLicenses?<div className="space-y-4"><button className={control} onClick={()=>setShowLicenses(false)}>← {t("settings.關於 Nexus")}</button><WorldMapAttribution/></div>:showSources?<div className="space-y-4"><button type="button" className={control} onClick={()=>setShowSources(false)}>← 關於 Nexus</button><DataSourcesAndCopyright/></div>:<div className="flex flex-wrap gap-3"><button type="button" className={control} onClick={()=>setShowSources(true)}>資料來源與版權</button><button className={control} onClick={()=>setShowLicenses(true)}>{t("worldMap.licenses")}</button></div>)}

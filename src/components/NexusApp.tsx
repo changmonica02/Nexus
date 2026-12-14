@@ -3,9 +3,7 @@ import { healthTabFromUrl } from "../features/life/health/HealthWorkspace";
 
 import { financeTabFromUrl } from "../features/life/finance/FinanceWorkspace";
 import { nextTaskId } from "../features/life/taskRepeat";
-import {rememberGeneratedMap} from '../features/worldMap/generatedMapHandoff';
 import {studyErrorMessage} from '../features/study/studySync';
-import {WorldMapRepository, cloneWorldReferences, inspectMapProject } from "../features/worldMap/worldMapRepository";
 import StudySetView from "../features/study/components/StudySetView";
 import { defaultStudyStyle } from "../features/study/studyStyles";
 import ScoreWorkspace,{ScoreOverview} from "../features/score/ScoreWorkspace";
@@ -25,17 +23,12 @@ import { IndexedDBAdapter } from "../infrastructure/storage/IndexedDBAdapter";
 import { nanoid } from "nanoid";
 import type {
   Page,
-  NovelChapter,
-  CharacterProfileData,
   Attachment,
   WorkspaceBackup,
   PageFormat,
   CreatePageInput,
   PageKind,
 } from "../lib/types";
-import { instantiateCharacterTemplate, snapshotCharacterTemplate } from "../lib/characterWorkspace";
-import { emptyNovelDocument, getNovelChapters, getWorkspaceEntryPage, splitLegacyNovel } from "../lib/novelChapters";
-import { isNovelPage } from "../lib/types";
 import type { StorageAdapter } from "../infrastructure/storage/StorageAdapter";
 import { createResearchNoteContent, titleFromPdfFileName } from "../lib/pdfNote";
 import { titleFromMarkdownFileName, createMarkdownContent, pageToMarkdown } from "../lib/markdown";
@@ -48,7 +41,6 @@ import { SyncEngine, type SyncState } from "../infrastructure/sync/syncEngine";
 import type { Session } from "@supabase/supabase-js";
 import { measureRefreshPull } from "../lib/pullToRefresh";
 import type { CreateItemType } from "../lib/creationOptions";
-import CreationChoiceDialog from "./CreationChoiceDialog";
 import {TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 import ToolsOverview from "./ToolsOverview";
@@ -67,10 +59,6 @@ import Dashboard from "./Dashboard";
 import HomeScreen from "./HomeScreen";
 import CommandPalette, { type CommandPaletteAction } from "./CommandPalette";
 import ResizablePanel from "./ResizablePanel";
-import {installCreationTemplate} from "../features/creation/installTemplate";
-import {creationTemplateLibrary, type CreationDownload} from "../features/creation/templateLibrary";
-import CharacterTemplateUpdateControl from "./CharacterTemplateUpdateControl";
-import CreativeView from "./CreativeView";
 import QuickNotesView from "./QuickNotesView";
 import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "../features/life/workspaceSession";
 import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
@@ -78,10 +66,16 @@ import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
 import UtilityView from "./UtilityView";
 import FeatureOverview from "./FeatureOverview";
 import DevicePreview from "./DevicePreview";
-import { createFantasyTemplate, createModernTemplate, createBlankTemplate, createDnd5eTemplate, createCoc7eTemplate } from "../lib/characterTemplates";
 import AccountButton from "./AccountButton";
 import FloatingSidebar from "./FloatingSidebar";
 import {navigateDictionary} from "../features/dictionary/useUnsavedDraft";
+
+// Retired creative records must not be opened by an old saved workspace ID.
+const isSupportedPage = (page: Page) => page.kind !== "creative" && page.kind !== "novel_chapter";
+function getWorkspaceEntryPage(pages: Page[], preferredId?: string | null): Page | null {
+  const visible = pages.filter(page => page.deleted_at === null && isSupportedPage(page));
+  return visible.find(page => page.id === preferredId) ?? visible[0] ?? null;
+}
 
 export default function NexusApp({initialFeature="home",externalContent,onLeaveExternal,onOpenDictionary,trashRoute=false,onOpenTrash,onLeaveTrash}:{initialFeature?:"home"|"study";externalContent?:React.ReactNode;onLeaveExternal?:()=>void;onOpenDictionary?:()=>void;trashRoute?:boolean;onOpenTrash?:()=>void;onLeaveTrash?:()=>void}={}) {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
@@ -177,10 +171,7 @@ function NexusAppInner({
   const [isQuickNoteMode, setIsQuickNoteMode] = useState(false);
   const [isTodoMode, setIsTodoMode] = useState(false);
   const [lifeState,setLifeState]=useState<LifeViewState>(initialLifeView);
-  const [isCreativeMode, setIsCreativeMode] = useState(false);
-  const [creationTemplateTarget,setCreationTemplateTarget]=useState<string|null>(null);
   const [isStudySetMode, setIsStudySetMode] = useState(initialFeature==="study");
-  const [isNovelMode, setIsNovelMode] = useState(false);
   const [isDocumentMode, setIsDocumentMode] = useState(false);
   const [isNoteMode, setIsNoteMode] = useState(false);
   const [isPresentationMode, setIsPresentationMode] = useState(false);
@@ -189,7 +180,6 @@ function NexusAppInner({
   const [utilityMode, setUtilityMode] = useState<"web" | "counter" | "draw" | "score" | null>(null);
   const [isPageNightAdapt, setIsPageNightAdapt] = useState(false);
   // 2026-08-11：側邊欄「新增筆記」→ 模式選擇對話框（流動/分頁）
-  const [characterTemplatePicker, setCharacterTemplatePicker] = useState(false);
   const [createDialog, setCreateDialog] = useState<{ open: boolean; initialKind: PageKind | null }>({ open: false, initialKind: null });
   // 2026-08-11：Markdown 拖曳匯入提示
   const [isDragImportOver, setIsDragImportOver] = useState(false);
@@ -218,11 +208,11 @@ function NexusAppInner({
   const [refreshReady, setRefreshReady] = useState(false);
   const [refreshError, setRefreshError] = useState("");
 
-  const activePage = pages.find((p) => p.id === activePageId) || null;
+  const activePage = pages.find((p) => p.id === activePageId && isSupportedPage(p)) || null;
   const activeAttachment = activePage?.primary_attachment_id
     ? attachments.find((a) => a.id === activePage.primary_attachment_id) || null
     : null;
-  const secondaryActivePage = pages.find((p) => p.id === secondaryActivePageId) || null;
+  const secondaryActivePage = pages.find((p) => p.id === secondaryActivePageId && isSupportedPage(p)) || null;
   const secondaryActiveAttachment = secondaryActivePage?.primary_attachment_id
     ? attachments.find((a) => a.id === secondaryActivePage.primary_attachment_id) || null
     : null;
@@ -230,8 +220,7 @@ function NexusAppInner({
     activePageRef.current = activePage;
   }, [activePage]);
 
-  const isFeatureInterface = isToolsMode || !!externalContent || isHomeMode || isQuickNoteMode || isTodoMode || isStudySetMode || isNovelMode || isDocumentMode || isNoteMode || isPresentationMode || !!utilityMode ||
-    (isCreativeMode && (!activePage || activePage.kind !== "creative"));
+  const isFeatureInterface = isToolsMode || !!externalContent || isHomeMode || isQuickNoteMode || isTodoMode || isStudySetMode || isDocumentMode || isNoteMode || isPresentationMode || !!utilityMode;
   const showWorkspaceHeader = pageHeaderCount===0 && !trashRoute && isFeatureInterface && !externalContent && !(utilityMode && activePage);
   const isTabletViewport = viewportWidth < 1024;
   const isDockedNoteSidebar = activePage?.kind === "note" && !isTabletViewport && !isFeatureInterface;
@@ -507,14 +496,6 @@ function NexusAppInner({
     }
     finally { if (activeSavesRef.current.get(latestPage.id) === operation) activeSavesRef.current.delete(latestPage.id); }
   }, [storageRef]);
-  const commitCharacterData = useCallback(async (page: Page, data: CharacterProfileData) => {
-    const storage=storageRef.current;if(!storage)throw new Error("Storage unavailable");
-    const current=pendingSavesRef.current.get(page.id)??await storage.getPage(page.id)??page;
-    const next={...current,character_data:data,title:data.isTemplate?current.title:data.basic.name||current.title};
-    pendingSavesRef.current.set(page.id,next);
-    await flushSave(next);
-    const persisted=await storage.getPage(page.id);if(persisted)setPages(previous=>previous.map(item=>item.id===page.id?persisted:item));
-  },[flushSave,storageRef]);
   const workspaceFlushersRef = useRef(new Map<string, () => Promise<void>>());
   const registerWorkspaceFlush = useCallback((id:string, flush:()=>Promise<void>) => {
     workspaceFlushersRef.current.set(id,flush);
@@ -549,171 +530,6 @@ function NexusAppInner({
       return next;
     });
   }, [scheduleSave]);
-
-  const chapterMutationRef = useRef(new Set<string>());
-  const createNovelChapter = useCallback(async (novelId: string): Promise<NovelChapter> => {
-    const storage = storageRef.current;
-    const novel = pages.find((page) => page.id === novelId);
-    if (!storage || !novel || !novel.novel_settings?.chaptersEnabled) throw new Error("Chapter workspace is not enabled");
-    const chapters = getNovelChapters(pages, novelId);
-    const now = Date.now();
-    const chapter: NovelChapter = {
-      id: `chapter_${nanoid()}`, kind: "novel_chapter", parent_id: novelId,
-      sort_order: Math.max(-1, ...chapters.map((item) => item.sort_order)) + 1,
-      title: `第${chapters.length + 1}章`, content_json: emptyNovelDocument(), content_text: "",
-      created_at: now, updated_at: now, deleted_at: null, revision: 1,
-      device_id: await storage.getDeviceId(), workspace_owner_id: novel.workspace_owner_id,
-    };
-    await storage.savePage(chapter);
-    setPages((prev) => [...prev, chapter]);
-    void syncEngineRef.current?.pushPage(chapter);
-    return chapter;
-  }, [pages]);
-
-  const enableNovelChapters = useCallback(async (novelId: string) => {
-    if (chapterMutationRef.current.has(novelId)) return;
-    const storage = storageRef.current;
-    if (!storage) throw new Error("Storage unavailable");
-    chapterMutationRef.current.add(novelId);
-    try {
-      await flushAllSaves();
-      const novel = await storage.getPage(novelId);
-      if (!novel || novel.novel_settings?.chaptersEnabled) return;
-      const now = Date.now();
-      const device_id = await storage.getDeviceId();
-      const parts = splitLegacyNovel(novel);
-      if (!parts.length) parts.push({ title: "第1章", content_json: emptyNovelDocument(), content_text: "" });
-      const chapters: NovelChapter[] = parts.map((part, sort_order) => ({
-        ...part, id: `chapter_${nanoid()}`, kind: "novel_chapter", parent_id: novelId, sort_order,
-        created_at: now, updated_at: now, deleted_at: null, revision: 1, device_id,
-        workspace_owner_id: novel.workspace_owner_id,
-      }));
-      const updated: Page = { ...novel, novel_settings: { ...novel.novel_settings, chaptersEnabled: true },
-        content_json: emptyNovelDocument(), content_text: "", updated_at: now, revision: novel.revision + 1 };
-      await storage.savePages([...chapters, updated]);
-      setPages((prev) => [...prev.map((page) => page.id === novelId ? updated : page), ...chapters]);
-      await syncEngineRef.current?.pushPages([...chapters, updated]);
-    } finally { chapterMutationRef.current.delete(novelId); }
-  }, [flushAllSaves]);
-
-  const saveCharacterTemplate = useCallback(async (source: Page, title: string, data: CharacterProfileData) => {
-    const storage = storageRef.current;
-    if (!storage) throw new Error("Storage unavailable");
-    const now = Date.now();
-    const template: Page = {
-      id: `template_${nanoid()}`, title, kind: "creative", creative_type: source.creative_type === "world" ? "world" : "character",
-      character_data: {...snapshotCharacterTemplate(data),resourceSource:data.resourceSource}, content_json: emptyNovelDocument(), content_text: "",
-      created_at: now, updated_at: now, deleted_at: null, revision: 1,
-      device_id: await storage.getDeviceId(), workspace_owner_id: source.workspace_owner_id,
-      attachment_ids: [],
-    };
-    await storage.savePage(template);
-    setPages((prev) => [template, ...prev]);
-    void syncEngineRef.current?.pushPage(template);
-  }, []);
-
-  const downloadCreationTemplate = useCallback(async (data: CreationDownload) => {
-    const storage=storageRef.current;
-    const owner=await creationTemplateLibrary.owner();
-    if (!storage || storage.getWorkspaceOwner?.()!==owner) throw Error("帳號已切換，請重新開啟資源庫。");
-    const pending=pendingSavesRef.current.get(data.page_id);if(pending)await flushSave(pending);
-    const saved=await installCreationTemplate(storage,data,owner);
-    if(storage.getWorkspaceOwner?.()!==owner)throw Error("帳號已切換。");
-    setPages(previous=>[...previous.filter(p=>p.id!==saved.id),saved]);
-    void syncEngineRef.current?.pushPage(saved);
-  },[flushSave,storageRef]);
-
-  const resolveTemplateStorage=useCallback(()=>storageRef.current,[storageRef]);
-  const beforeTemplateRead=useCallback(async(page:Page)=>{
-    for(const id of [page.id,page.character_data?.templateSourceId]){if(!id)continue;const pending=pendingSavesRef.current.get(id);if(pending)await flushSave(pending);const active=activeSavesRef.current.get(id);if(active)await active;}
-  },[flushSave]);
-  const templateApplied=useCallback((saved:Page)=>{if(storageRef.current?.getWorkspaceOwner?.()!==saved.workspace_owner_id)return;setPages(previous=>previous.map(p=>p.id===saved.id?saved:p));void syncEngineRef.current?.pushPage(saved);},[storageRef]);
-
-  const worldMapSaved = useCallback(async(saved:Page)=>{
-    const storage=storageRef.current;
-    if(!storage || storage.getWorkspaceOwner?.()!==saved.workspace_owner_id)throw Error("Account changed");
-    if(activePageRef.current?.id===saved.id)activePageRef.current=saved;
-    setPages(previous=>previous.map(page=>page.id===saved.id?saved:page));
-    const attachments=await storage.listAttachments();
-    if(storage.getWorkspaceOwner?.()===saved.workspace_owner_id)setAttachments(attachments);
-    // Persistence already queued the whole atomic batch and notified the sync engine.
-  },[storageRef]);
-
-  const getNovelCoverBlob = useCallback(async (attachmentId: string) => {
-    return storageRef.current?.readBinary(attachmentId) || null;
-  }, [storageRef]);
-
-  const uploadNovelCover = useCallback(async (pageId: string, file: File) => {
-    const storage = storageRef.current;
-    if (!storage?.createAttachment) throw new Error("Attachment storage is unavailable");
-    const target = pages.find((item) => item.id === pageId);
-    const previousAttachmentId = target?.novel_settings?.coverAttachmentId;
-    const attachment = await storage.createAttachment({
-      kind: "image",
-      name: file.name,
-      mime_type: file.type || "image/*",
-      size_bytes: file.size,
-    });
-    await storage.attachBinary(attachment.id, file);
-    setAttachments((previous) => [...previous.filter((item) => item.id !== attachment.id), attachment]);
-    await syncEngineRef.current?.pushAttachment(attachment);
-    await syncEngineRef.current?.flushPendingWorkspaceChanges();
-    if (target) patchPage(pageId, { novel_settings: { ...target.novel_settings, coverAttachmentId: attachment.id } });
-
-    // Replacing a cover should not leave the previous private image visible in
-    // storage forever. Preserve it only when another page deliberately reuses it.
-    if (previousAttachmentId) {
-      const isStillReferenced = pages.some((item) => item.id !== pageId && (
-        item.novel_settings?.coverAttachmentId === previousAttachmentId ||
-        item.primary_attachment_id === previousAttachmentId ||
-        item.attachment_ids?.includes(previousAttachmentId)
-      ));
-      const previousAttachment = attachments.find((item) => item.id === previousAttachmentId);
-      if (previousAttachment && !isStillReferenced) {
-        const removedAttachment = { ...previousAttachment, deleted_at: Date.now(), updated_at: Date.now() };
-        await storage.deleteAttachment(previousAttachment.id);
-        setAttachments((items) => items.filter((item) => item.id !== previousAttachmentId));
-        await syncEngineRef.current?.pushAttachment(removedAttachment);
-      }
-    }
-  }, [attachments, pages, patchPage]);
-
-  const uploadCharacterGalleryImage = useCallback(async (pageId: string, file: File) => {
-    const storage = storageRef.current;
-    if (!storage?.createAttachment) throw new Error("Attachment storage is unavailable");
-    if (!file.type.startsWith("image/")) throw new Error("Gallery files must be images");
-    const attachment = await storage.createAttachment({ kind: "image", name: file.name, mime_type: file.type || "image/*", size_bytes: file.size });
-    await storage.attachBinary(attachment.id, file);
-    setAttachments((current) => [...current.filter((item) => item.id !== attachment.id), attachment]);
-    await syncEngineRef.current?.pushAttachment(attachment);
-    await syncEngineRef.current?.flushPendingWorkspaceChanges();
-    const target = pages.find((item) => item.id === pageId);
-    if (target) patchPage(pageId, { attachment_ids: [...(target.attachment_ids || []), attachment.id] });
-    return attachment.id;
-  }, [pages, patchPage]);
-
-  const removeNovelCover = useCallback(async (pageId: string) => {
-    const page = pages.find((item) => item.id === pageId);
-    const attachmentId = page?.novel_settings?.coverAttachmentId;
-    if (!page || !attachmentId) return;
-
-    patchPage(pageId, { novel_settings: { ...page.novel_settings, coverAttachmentId: null } });
-
-    // An attachment can theoretically be reused by another page. Only retire
-    // a cover asset when no page still points to it in any attachment field.
-    const isStillReferenced = pages.some((item) => item.id !== pageId && (
-      item.novel_settings?.coverAttachmentId === attachmentId ||
-      item.primary_attachment_id === attachmentId ||
-      item.attachment_ids?.includes(attachmentId)
-    ));
-    const attachment = attachments.find((item) => item.id === attachmentId);
-    if (!attachment || isStillReferenced || !storageRef.current) return;
-
-    const removedAttachment = { ...attachment, deleted_at: Date.now(), updated_at: Date.now() };
-    await storageRef.current.deleteAttachment(attachment.id);
-    setAttachments((items) => items.filter((item) => item.id !== attachmentId));
-    await syncEngineRef.current?.pushAttachment(removedAttachment);
-  }, [attachments, pages, patchPage]);
 
   // 2026-08-11：Markdown 拖曳匯入（視窗級 dragover/drop）
   useEffect(() => {
@@ -781,19 +597,15 @@ function NexusAppInner({
     setIsQuickNoteMode(false);
     setIsTodoMode(false);
     setIsStudySetMode(false);
-    setIsNovelMode(false);
+    
     setIsDocumentMode(false);
     setIsNoteMode(false);
     setIsPresentationMode(false);
     const target = pages.find((p) => p.id === id);
+    if (target && !isSupportedPage(target)) { setIsToolsMode(false); setUtilityMode(null); setIsHomeMode(true); setActivePageId(null); return; }
     setIsToolsMode(false);
     setUtilityMode(target?.kind==='web'||target?.kind==='counter'||target?.kind==='draw'||target?.kind==='score'?target.kind:null);
     if(target?.kind==='counter'||target?.kind==='draw')setToolKind(target.kind);
-    if (target?.kind === "creative") {
-      setIsCreativeMode(true);
-    } else {
-      setIsCreativeMode(false);
-    }
     setActivePageId(id);
     if (storageRef.current) await storageRef.current.setActivePageId(id);
   }, [pages, storageRef]);
@@ -818,7 +630,7 @@ function NexusAppInner({
   },[initialFeature,pages,handleSelectPage]);
 
   const createAndOpenPage = useCallback(async (input: CreatePageInput) => {
-    if (!storageRef.current) return;
+    if (!storageRef.current || input.kind === "creative" || input.kind === "novel_chapter") return;
     const owner=storageRef.current.getWorkspaceOwner?.();
     await flushAllSaves();
     if(storageRef.current.getWorkspaceOwner?.()!==owner)return;
@@ -835,15 +647,10 @@ function NexusAppInner({
     setIsQuickNoteMode(false);
     setIsTodoMode(false);
     setIsStudySetMode(false);
-    setIsNovelMode(false);
+    
     setIsDocumentMode(false);
     setIsNoteMode(false);
     setIsPresentationMode(false);
-    if (input.kind === "creative") {
-      setIsCreativeMode(true);
-    } else {
-      setIsCreativeMode(false);
-    }
     setPages((prev) => [newPage, ...prev]);
     setActivePageId(newPage.id);
     await storageRef.current.setActivePageId(newPage.id);
@@ -956,34 +763,8 @@ function NexusAppInner({
     setPages((prev) => prev.map((p) => changed.get(p.id) ?? p));
   }, [storageRef, pages]);
 
-  const handleCreateCharacter = async (templateId = "blank") => {
-    let initialData = createBlankTemplate();
-    if (templateId === "fantasy") initialData = createFantasyTemplate();
-    if (templateId === "modern") initialData = createModernTemplate();
-    if (templateId === "blank") initialData = createBlankTemplate();
-    if (templateId === "dnd5e") initialData = createDnd5eTemplate();
-    if (templateId === "coc7e") initialData = createCoc7eTemplate();
-    const customTemplate = pages.find((page) => page.id === templateId && page.creative_type!=="world" && page.character_data?.isTemplate && !page.deleted_at);
-    if (customTemplate?.character_data) initialData = customTemplate.character_data;
-    initialData = instantiateCharacterTemplate(initialData, customTemplate?.id);
-
-    const p = await createAndOpenPage({
-      kind: "creative" as any,
-      title: initialData.basic.name || "新角色檔案",
-      format: "flow",
-    });
-    if (p) {
-      patchPage(p.id, {
-        creative_type: "character",
-        character_data: initialData,
-        attachment_ids: [],
-      });
-    }
-
-  };
-
   const handleCreateItem = useCallback(async (type: CreateItemType) => {
-    if (type === "character") { setCharacterTemplatePicker(true); return; }
+    if (type === "character" || type === "novel" || type === "world") return;
     if (type === "note_flow" || type === "note_paged") {
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
@@ -991,14 +772,12 @@ function NexusAppInner({
       finally { sidebarCreateInFlightRef.current = false; }
       return;
     }
-    if (["score", "novel", "world", "web", "counter", "draw", "quick_note", "todo"].includes(type)) {
+    if (["score", "web", "counter", "draw", "quick_note", "todo"].includes(type)) {
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
       try {
-        const titles: Record<string, string> = { score: "新樂譜", novel: "新小說作品", world: "新世界觀", web: "新網頁", counter: "新計數", draw: "新抽選", quick_note: "隨手記", todo: "新事項" };
-        const page = await createAndOpenPage({ kind: type === "novel" || type === "world" ? "creative" : type as PageKind, format: "flow", title: titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
-        if (page && type === "novel") patchPage(page.id, { creative_type: "novel", novel_settings: { chaptersEnabled: true, theme: "parchment", fontSize: 18, fontFamily: "serif", lineHeight: 2, paragraphIndent: true, showWordCount: true } });
-        if (page && type === "world") { const data = createBlankTemplate(); data.basic.name = titles.world; data.basic.role = "世界觀設定"; patchPage(page.id, { creative_type: "world", character_data: data }); }
+        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", quick_note: "隨手記", todo: "新事項" };
+        await createAndOpenPage({ kind: type as PageKind, format: "flow", title: titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
       } finally { sidebarCreateInFlightRef.current = false; }
       return;
     }
@@ -1033,6 +812,7 @@ function NexusAppInner({
   // 2026-08-11：模式選擇對話框確認（筆記：流動/分頁）
   const handleConfirmCreateDialog = useCallback(async (kind: NewPageKindChoice, format: PageFormat) => {
     setCreateDialog({ open: false, initialKind: null });
+    if (kind === "creative" || kind === "novel_chapter") return;
     if (sidebarCreateInFlightRef.current) return;
     sidebarCreateInFlightRef.current = true;
     try {
@@ -1167,8 +947,8 @@ function NexusAppInner({
     setTrashPages(allPages.filter((page) => page.deleted_at !== null));
   }, [storageRef]);
 
-  const closeFeatureOverviews = () => { setIsToolsMode(false); setIsStudySetMode(false); setIsNovelMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); setUtilityMode(null); };
-  const handleShowNotes = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); closeFeatureOverviews(); }, []);
+  const closeFeatureOverviews = () => { setIsToolsMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); setUtilityMode(null); };
+  const handleShowNotes = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); closeFeatureOverviews(); }, []);
 
   // Q-7: night adapt is a global preference, persisted via StorageAdapter (settings store)
   const handleTogglePageNightAdapt = useCallback(() => {
@@ -1178,9 +958,9 @@ function NexusAppInner({
       return next;
     });
   }, [storageRef]);
-  const handleShowHome = useCallback(() => { setIsTrashMode(false); setIsHomeMode(true); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); closeFeatureOverviews(); }, []);
-  const handleShowQuickNotes = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(true); setIsTodoMode(false); setIsCreativeMode(false); closeFeatureOverviews(); }, []);
-  const handleShowTodoList = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(true); setActivePageId(null); setIsCreativeMode(false); closeFeatureOverviews(); }, []);
+  const handleShowHome = useCallback(() => { setIsTrashMode(false); setIsHomeMode(true); setIsQuickNoteMode(false); setIsTodoMode(false); closeFeatureOverviews(); }, []);
+  const handleShowQuickNotes = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(true); setIsTodoMode(false); closeFeatureOverviews(); }, []);
+  const handleShowTodoList = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(true); setActivePageId(null); closeFeatureOverviews(); }, []);
   useEffect(() => {
     if (!isReady || !isAuthenticated) return;
     const mode=healthTabFromUrl()?"health":financeTabFromUrl()?"finance":undefined;
@@ -1190,28 +970,11 @@ function NexusAppInner({
       setLifeState(current => ({ ...current, tab: mode, scroll: 0 }));
     });
   }, [isReady, isAuthenticated, handleShowTodoList]);
-  const handleShowCreative = useCallback(() => {
-    setIsTrashMode(false);
-    setIsHomeMode(false);
-    setIsQuickNoteMode(false);
-    setIsTodoMode(false);
-    setIsCreativeMode(true);
-    closeFeatureOverviews();
-    setActivePageId(null);
-  }, []);
-  useEffect(()=>{
-    if(!isReady || !isAuthenticated)return;
-    const target=new URLSearchParams(window.location.search).get("creation-template");
-    let active=true;
-    if(target && /^[0-9a-f-]{36}$/i.test(target)){void Promise.resolve().then(()=>{if(active){setCreationTemplateTarget(target);handleShowCreative();}});}
-    return()=>{active=false};
-  },[isReady,isAuthenticated,handleShowCreative]);
-  const handleShowStudySets = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); setIsNovelMode(false); setIsDocumentMode(false); setIsStudySetMode(true); setActivePageId(null); }, []);
-  const handleShowNovels = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNovelMode(true); setActivePageId(null); }, []);
-  const handleShowDocuments = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); setIsStudySetMode(false); setIsNovelMode(false); setIsDocumentMode(true); setActivePageId(null); }, []);
-  const handleShowNotesOverview = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); setIsStudySetMode(false); setIsNovelMode(false); setIsDocumentMode(false); setIsPresentationMode(false); setIsNoteMode(true); setActivePageId(null); }, []);
-  const handleShowPresentations = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); setIsStudySetMode(false); setIsNovelMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(true); setActivePageId(null); }, []);
-  const handleShowUtility = useCallback((kind: "web" | "counter" | "draw" | "score") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsCreativeMode(false); setIsStudySetMode(false); setIsNovelMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); setUtilityMode(kind); setActivePageId(null); }, []);
+  const handleShowStudySets = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsDocumentMode(false); setIsStudySetMode(true); setActivePageId(null); }, []);
+  const handleShowDocuments = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(true); setActivePageId(null); }, []);
+  const handleShowNotesOverview = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsPresentationMode(false); setIsNoteMode(true); setActivePageId(null); }, []);
+  const handleShowPresentations = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(true); setActivePageId(null); }, []);
+  const handleShowUtility = useCallback((kind: "web" | "counter" | "draw" | "score") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); setUtilityMode(kind); setActivePageId(null); }, []);
 
   const navigate = useCallback((action:()=>void,leaveExternal=true) => {
     const owner=storageRef.current?.getWorkspaceOwner?.();
@@ -1234,7 +997,7 @@ function NexusAppInner({
     })().catch(error=>setRefreshError(String(error)));
   }),[flushAllSaves,storageRef]);
 
-  const handleShowTools=useCallback(()=>{closeFeatureOverviews();setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setIsCreativeMode(false);setActivePageId(null);setIsToolsMode(true);},[]);
+  const handleShowTools=useCallback(()=>{closeFeatureOverviews();setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setActivePageId(null);setIsToolsMode(true);},[]);
   useEffect(() => {
     const openUtility = (event: Event) => {
       const kind = (event as CustomEvent<"web" | "counter" | "draw" | "score">).detail;
@@ -1305,7 +1068,7 @@ function NexusAppInner({
   const handleDuplicatePage = useCallback(async (id: string) => {
     if (!storageRef.current) return;
     const source = pages.find((page) => page.id === id);
-    if (!source) return;
+    if (!source || source.kind === "creative" || source.kind === "novel_chapter") return;
     if(source.official_pack_id){await notifyDialog("官方單字集目前不支援建立副本。");return;}
     if (activePageRef.current) await flushSave(activePageRef.current);
     const duplicated = await storageRef.current.createPage({
@@ -1324,25 +1087,14 @@ function NexusAppInner({
       content_json: source.content_json,
       content_text: source.content_text,
       links: [...(source.links || [])],
-      creative_type: source.creative_type,
       color:source.color,
       ...(source.kind==='todo'?{due_date:source.due_date,priority:source.priority,task_start_at:source.task_start_at,
         task_plan:source.task_plan?{...source.task_plan,legacyHabitId:undefined}:undefined,task_repeat:source.task_repeat,task_repeat_day:source.task_repeat_day,task_steps:source.task_steps?.map(step=>({...step,id:crypto.randomUUID(),done:false})),completed:false}:{}),
-      novel_settings: source.novel_settings ? structuredClone(source.novel_settings) : undefined,
-      character_data: source.character_data ? (source.character_data.isTemplate ? {...snapshotCharacterTemplate(source.character_data),resourceSource:source.character_data.resourceSource} : structuredClone(source.character_data)) : undefined,
       presentation_data: source.presentation_data ? structuredClone(source.presentation_data) : duplicated.presentation_data,
       updated_at: Date.now(),
       revision: duplicated.revision + 1,
     };
-    if(source.creative_type==="world" && pageToSave.character_data){
-      pageToSave.character_data=cloneWorldReferences(pageToSave.character_data,pageToSave.id);
-      // Project binaries are immutable; world entities and placement identities are independent.
-      pageToSave.attachment_ids=[...(source.attachment_ids??[])];
-    }
-    const chapters = getNovelChapters(pages, source.id).map((chapter) => ({ ...structuredClone(chapter),
-      id: `chapter_${nanoid()}`, parent_id: pageToSave.id, created_at: Date.now(), updated_at: Date.now(), revision: 1,
-    }));
-    await storageRef.current.savePages([pageToSave, ...chapters]);
+    await storageRef.current.savePages([pageToSave]);
     if (source.kind === "study_set") {
       const repository = storageRef.current.getStudyRepository();
       const original = await repository.ensureDeck(source);
@@ -1352,10 +1104,10 @@ function NexusAppInner({
     }
     setIsTrashMode(false);
     setIsHomeMode(false);
-    setPages((prev) => [pageToSave, ...chapters, ...prev]);
+    setPages((prev) => [pageToSave, ...prev]);
     setActivePageId(pageToSave.id);
     await storageRef.current.setActivePageId(pageToSave.id);
-    syncEngineRef.current?.pushPages([pageToSave, ...chapters]);
+    syncEngineRef.current?.pushPages([pageToSave]);
   }, [flushSave, pages, storageRef]);
 
   const handleImportPdfClick = useCallback(() => pdfInputRef.current?.click(), []);
@@ -1573,13 +1325,6 @@ function NexusAppInner({
 
 
 
-  // Novel operations identify their target page explicitly. They must not rely
-  // on the currently-focused editor, because mobile navigation and split view
-  // can change that focus while a new chapter is being created.
-  const saveNovelContent = useCallback((pageId: string, json: any, text: string) => {
-    patchPage(pageId, { content_json: json, content_text: text, links: extractWikilinks(text) });
-  }, [patchPage]);
-
   const handleDeletePage = useCallback(async (id: string) => {
     if (!storageRef.current) return;
     const official=pages.find(p=>p.id===id&&p.official_pack_id);
@@ -1610,10 +1355,6 @@ function NexusAppInner({
       } else if (isQuickNoteMode) {
         setActivePageId(null);
         if (storageRef.current) await storageRef.current.setActivePageId(null);
-      } else if (isCreativeMode) {
-        // 在創作模式下刪除，維持在創作總覽，不切換到其他非創作頁面
-        setActivePageId(null);
-        if (storageRef.current) await storageRef.current.setActivePageId(null);
       } else {
         // 一般筆記/文檔模式：只在一般筆記（排除 quick_note, todo, creative）中切換至下一個專案頁面
         const remainingProjectPages = pages.filter(
@@ -1628,7 +1369,7 @@ function NexusAppInner({
         }
       }
     }
-  }, [activePageId, pages, handleSelectPage, storageRef, isTodoMode, isQuickNoteMode, isCreativeMode]);
+  }, [activePageId, pages, handleSelectPage, storageRef, isTodoMode, isQuickNoteMode]);
 
   const handleBulkDeletePages = useCallback(async (ids: string[]) => {
     if (!storageRef.current || ids.length === 0) return;
@@ -1657,9 +1398,6 @@ function NexusAppInner({
       } else if (isQuickNoteMode) {
         setActivePageId(null);
         if (storageRef.current) await storageRef.current.setActivePageId(null);
-      } else if (isCreativeMode) {
-        setActivePageId(null);
-        if (storageRef.current) await storageRef.current.setActivePageId(null);
       } else {
         const remainingProjectPages = pages.filter(
           (p) => !idSet.has(p.id) && !p.deleted_at && (p.kind as any) !== "quick_note" && (p.kind as any) !== "todo" && (p.kind as any) !== "creative" && p.kind !== "novel_chapter"
@@ -1673,7 +1411,7 @@ function NexusAppInner({
         }
       }
     }
-  }, [activePageId, pages, handleSelectPage, storageRef, isTodoMode, isQuickNoteMode, isCreativeMode]);
+  }, [activePageId, pages, handleSelectPage, storageRef, isTodoMode, isQuickNoteMode]);
 
   const handleBulkRestorePages = useCallback(async (ids: string[]) => {
     if (!storageRef.current || ids.length === 0) return;
@@ -1789,25 +1527,6 @@ function NexusAppInner({
     return <WorkspacePane page={page}
       study={{ onOfficialChanged:refreshStudyPages, initialMode: !secondary && studyLaunch === page?.id ? "scheduled" : "manage", repository: storageRef.current!.getStudyRepository(), backLabel:studySource==="home"?t("study.backHome"):undefined, onBackToInterface: studySource==="home"?handleShowHome:handleShowStudySets }}
       presentation={{ onTitleChange, onUpdatePresentation: value => patch({ presentation_data: value }), onBackToInterface: handleShowHome }}
-      character={{
-        worldMapStorage: storageRef.current ?? undefined,
-        beforeWorldMapSave: () => page ? beforeTemplateRead(page) : Promise.resolve(),
-        onWorldMapSaved: worldMapSaved, registerWorldMapFlush:registerWorkspaceFlush, worldMapCloudState: syncState,
-        templateActions: page ? <CharacterTemplateUpdateControl page={page} resolveStorage={resolveTemplateStorage} onBeforeRead={() => beforeTemplateRead(page)} onApplied={templateApplied}/> : undefined,
-        onCommitCharacterData: data => page ? commitCharacterData(page, data) : Promise.resolve(),
-        onSaveTemplate: (name, data) => page ? saveCharacterTemplate(page, name, data) : Promise.resolve(),
-        getAttachmentBlob: getNovelCoverBlob,
-        onUploadGalleryImage: file => uploadCharacterGalleryImage(page!.id, file),
-        onUpdateCharacterData: data => { if (page) patch({ character_data: data, title: data.isTemplate ? page.title : data.basic.name || page.title }); },
-        onBackToCreativeOverview: handleShowCreative,
-      }}
-      novel={{
-        chapterRecords: page ? getNovelChapters(pages, page.id) : [],
-        onEnableChapters: () => enableNovelChapters(page!.id), onCreateChapter: () => createNovelChapter(page!.id), onPatchChapter: patchPage,
-        onTitleChange, onContentChange: (json, text) => saveNovelContent(page!.id, json, text), onUpdateSettings: value => patch({ novel_settings: value }),
-        getCoverBlob: getNovelCoverBlob, onUploadCover: file => uploadNovelCover(page!.id, file), onRemoveCover: () => void removeNovelCover(page!.id),
-        onBackToNovelList: handleShowNovels, onDeleteNovel: () => { void handleDeletePage(page!.id); handleShowNovels(); },
-      }}
       editor={{
         attachment: secondary ? secondaryActiveAttachment : activeAttachment, pdfUrl: secondary ? secondaryPdfUrl : activePdfUrl,
         pdfLoadError: secondary ? secondaryPdfLoadError : pdfLoadError, onTitleChange,
@@ -1870,8 +1589,6 @@ function NexusAppInner({
                   {id:'calendar',action:handleShowTodoList},
                   {id:'study',action:handleShowStudySets},
                   {id:'dictionary',action:()=>window.dispatchEvent(new Event('nexus-open-dictionary'))},
-                  {id:'creative',action:handleShowCreative},
-                  {id:'novels',action:handleShowNovels},
                   {id:'notes',action:handleShowNotesOverview},
                   {id:'documents',action:handleShowDocuments},
                   {id:'presentations',action:handleShowPresentations},
@@ -1909,7 +1626,7 @@ function NexusAppInner({
 
       <FloatingSidebar docked={isDockedNoteSidebar} open={isDockedNoteSidebar ? noteSidebarOpen : isNavigationOpen} onClose={() => isDockedNoteSidebar ? toggleNoteSidebar(false) : setIsNavigationOpen(false)}>
         <Sidebar
-          pages={((isTrashMode||trashRoute) ? trashPages : pages).filter((page) => page.kind !== "novel_chapter" && (isTrashMode || !page.character_data?.isTemplate))}
+          pages={((isTrashMode||trashRoute) ? trashPages : pages).filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && (isTrashMode || !page.character_data?.isTemplate))}
           activePageId={trashRoute || isTrashMode || isHomeMode ? null : activePageId}
           isTrashMode={isTrashMode||trashRoute}
           isHomeMode={!trashRoute&&isHomeMode}
@@ -1951,17 +1668,13 @@ function NexusAppInner({
           onOpenInSplit={id=>navigate(()=>void handleOpenInSplit(id))}
           isQuickNoteMode={isQuickNoteMode}
           isTodoMode={isTodoMode}
-          isCreativeMode={isCreativeMode}
           isStudySetMode={isStudySetMode}
-          isNovelMode={isNovelMode}
           isDocumentMode={isDocumentMode}
           isNoteMode={isNoteMode}
           isPresentationMode={isPresentationMode}
           onShowQuickNotes={()=>navigate(handleShowQuickNotes)}
           onShowTodoList={()=>navigate(handleShowTodoList)}
-          onShowCreative={()=>navigate(handleShowCreative)}
           onShowStudySets={()=>navigate(handleShowStudySets)}
-          onShowNovels={()=>navigate(handleShowNovels)}
           onShowDocuments={()=>navigate(handleShowDocuments)}
           onShowNotesOverview={()=>navigate(handleShowNotesOverview)}
           onShowPresentations={()=>navigate(handleShowPresentations)}
@@ -1987,10 +1700,10 @@ function NexusAppInner({
       {trashRoute ? <TrashPage pages={trashPages.filter(p=>p.kind!=='novel_chapter')} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
         <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()}
           suspended={!!managementActive} onCreateStudySet={()=>void createManagedStudySet()} onStudy={(id, mode) => {if(mode==='manage')void openDeckManagement(id);else void handleSelectPage(id, mode, 'home');}} onOpenPage={id => void handleSelectPage(id)} onOpenTodos={date=>navigate(()=>{handleShowTodoList();const day=date??new Date();setLifeState({...initialLifeView(),date:day.getTime(),month:new Date(day.getFullYear(),day.getMonth(),1).getTime()});})}
-          classic={<Dashboard onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} onSelectPage={handleSelectPage} onDeletePages={handleBulkDeletePages} onPinPages={handlePinPages} onReorderPages={handleReorderPages} onSetFolder={handleSetPagesFolder} />} />
+          classic={<Dashboard onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} onSelectPage={handleSelectPage} onDeletePages={handleBulkDeletePages} onPinPages={handlePinPages} onReorderPages={handleReorderPages} onSetFolder={handleSetPagesFolder} />} />
       ) : isQuickNoteMode ? (
         <QuickNotesView onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
-          pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)}
+          pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)}
           onCreate={(txt) => {
             const title = txt.slice(0, 30) || "隨手記";
             void createAndOpenPage({ title, kind: "quick_note" as any, folder: "QuickNotes" }).then((p) => {
@@ -2061,16 +1774,6 @@ function NexusAppInner({
           onCreate={()=>void createManagedStudySet()} onManage={id=>void openDeckManagement(id)} onSelectPage={handleSelectPage}
           onChanged={async()=>{await syncEngineRef.current?.fullSync();if(storageRef.current)setPages(await storageRef.current.listPages());}}/>
 
-      ) : isNovelMode ? (
-        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
-          title={t("ui.feature.novels")}
-          description={t("ui.description.novels")}
-          feature="novels"
-          actionLabel={t("ui.create.novels")}
-          pages={pages.filter((p) => isNovelPage(p) && !p.deleted_at)}
-          onCreate={() => void handleCreateItem("novel")}
-          onSelectPage={handleSelectPage}
-        />
       ) : isDocumentMode ? (
         <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
           title={t("ui.feature.documents")}
@@ -2101,38 +1804,6 @@ function NexusAppInner({
           onCreate={() => setCreateDialog({ open: true, initialKind: "presentation" })}
           onSelectPage={handleSelectPage}
         />
-      ) : isCreativeMode && (!activePage || activePage.kind !== "creative") ? (
-        <CreativeView owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
-          pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)}
-          templates={pages.filter((page) => page.character_data?.isTemplate && !page.deleted_at)}
-          initialLibraryPost={creationTemplateTarget}
-          onDownloadTemplate={downloadCreationTemplate}
-          onRenameTemplate={(id, title) => patchPage(id, { title })}
-          onCreateTemplate={() => { void createAndOpenPage({ kind: "creative", title: "新模板", format: "flow" }).then((page) => { if (page) patchPage(page.id, { creative_type: "character", character_data: { ...createBlankTemplate(), isTemplate: true } }); }); }}
-          onCreateCharacter={handleCreateCharacter}
-          onCreateWorldMap={async(name,blob,generated)=>{
-            const storage=storageRef.current;if(!storage)throw Error('Storage unavailable');
-            const owner=storage.getWorkspaceOwner?.(),repository=new WorldMapRepository(storage);
-            await flushAllSaves();if(storage.getWorkspaceOwner?.()!==owner)throw Error('Account changed');
-            if(!generated&&(await inspectMapProject(blob)).engine!=='nexus-global')throw Error('Unsupported world map format');
-            const result=await repository.createWorldWithMap(name,blob);
-            if(generated)rememberGeneratedMap(result.map.id,generated);
-            setPages(previous=>[result.world,...previous.filter(p=>p.id!==result.world.id)]);
-            setActivePageId(result.world.id);
-            // The transaction already committed. Optional navigation state cannot trigger duplicate creation.
-            void storage.setActivePageId(result.world.id).catch(()=>{});
-          }}
-          onCreateWorld={async (templateId="blank") => {
-            const custom=pages.find(p=>p.id===templateId&&p.creative_type==="world"&&p.character_data?.isTemplate&&!p.deleted_at);
-            const initialData = custom?.character_data?instantiateCharacterTemplate(custom.character_data,custom.id):createBlankTemplate();
-            initialData.basic.name = "新世界觀";
-            initialData.basic.role = "世界觀設定";
-            const p = await createAndOpenPage({ kind: "creative", title: initialData.basic.name, format: "flow" });
-            if (p) patchPage(p.id, { creative_type: "world", character_data: initialData });
-          }}
-          onSelectPage={handleSelectPage}
-          onDeletePage={(id) => { void handleDeletePage(id); }}
-        />
       ) : secondaryActivePageId && secondaryActivePage && !isTabletViewport ? (
         <div ref={splitContainerRef} className="flex flex-1 overflow-hidden gap-2">
           {/* Primary pane */}
@@ -2156,23 +1827,22 @@ function NexusAppInner({
         <>
           {!isRightPanelCollapsed && <button type="button" className="fixed inset-0 z-40 cursor-default bg-black/25" onClick={() => setIsRightPanelCollapsed(true)} aria-label="關閉輔助頁" />}
           <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} collapsedWidth={0} isCollapsed={isRightPanelCollapsed} overlay>
-            <RightPanel page={activePage} pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
+            <RightPanel page={activePage} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
           </ResizablePanel>
         </>
       )}
 
       {showAssistantPanel && !isTabletViewport && (
         <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} isCollapsed={isRightPanelCollapsed}>
-          <RightPanel page={activePage} pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
+          <RightPanel page={activePage} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
         </ResizablePanel>
       )}
       </div></div>
 
       {initialFeature==='study'&&isAuthenticated&&storageRef.current&&<DictionaryAddRequest storage={storageRef.current} onChanged={async()=>{setPages(await storageRef.current!.listPages());}}/>}
-      <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} pages={pages.filter((page) => page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} actions={commandPaletteActions} onSelectPage={handleSelectPage} />
+      <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} pages={pages.filter((page) => page.kind !== "creative" && page.kind !== "novel_chapter" && !page.character_data?.isTemplate)} actions={commandPaletteActions} onSelectPage={handleSelectPage} />
       {isDevicePreviewOpen && <DevicePreview onClose={() => setIsDevicePreviewOpen(false)} />}
 
-      {characterTemplatePicker && <CreationChoiceDialog title="選擇角色卡模板" options={[{ id: "blank", label: "全空白" }, { id: "dnd5e", label: "D&D 5e" }, { id: "coc7e", label: "CoC 7e" }, ...pages.filter((page) => page.creative_type!=="world" && page.character_data?.isTemplate && !page.deleted_at).map((page) => ({ id: page.id, label: page.title }))]} onClose={() => setCharacterTemplatePicker(false)} onChoose={(id) => { setCharacterTemplatePicker(false); void handleCreateCharacter(id); }} />}
       <NewPageDialog
         isOpen={createDialog.open}
         initialKind={createDialog.initialKind}

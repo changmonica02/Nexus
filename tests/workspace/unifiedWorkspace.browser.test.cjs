@@ -165,12 +165,12 @@ test(
         if(process.env.NEXUS_STAGE_A){
           await page.getByLabel('切換首頁',{exact:true}).waitFor();assert.equal(await page.locator('[data-assistant-panel]').count(),0,'home mounts no assistant panel');
           const records=await page.evaluate(async()=>{const rows=(await window.fixtureStorage.listPages()).filter(p=>p.title?.startsWith('Sample '));for(const row of rows)await window.fixtureStorage.savePage({...row,assistant_blocks:[{id:'legacy-'+row.id,title:'Retained notes',content:'Keep existing script',created_at:1,updated_at:1}]});return rows.map(r=>({id:r.id,title:r.title}));});await page.reload();await page.getByLabel('切換首頁',{exact:true}).waitFor();
-          for(const [title,allowed,visibleTitle] of [['Sample note',true,'Sample note'],['Sample creative',false,'Sample creative'],['Sample presentation',true,'Sample presentation'],['Sample study_set',false,'Sample study_set'],['Sample document',false,'Sample document'],['Sample web',false,'Sample web'],['Sample counter',false,'Sample counter'],['Sample draw',false,'Sample draw']]){
+          for(const [title,allowed,visibleTitle] of [['Sample note',true,'Sample note'],['Sample presentation',true,'Sample presentation'],['Sample study_set',false,'Sample study_set'],['Sample document',false,'Sample document'],['Sample web',false,'Sample web'],['Sample counter',false,'Sample counter'],['Sample draw',false,'Sample draw']]){
             await page.keyboard.press('Control+k');const input=page.locator('input[placeholder]').filter({visible:true}).last();const placeholder=await input.getAttribute('placeholder');await input.fill(title);await page.getByText(title,{exact:true}).last().click();await page.getByPlaceholder(placeholder,{exact:true}).waitFor({state:'hidden'});
             await page.waitForFunction(text=>[...document.querySelectorAll('input')].some(input=>input.value===text)||[...document.querySelectorAll('h1,h2,div.font-bold')].some(node=>node.getClientRects().length&&node.textContent.trim()===text),visibleTitle).catch(async error=>{console.log('ASSISTANT_PAGE',title,await page.locator('body').innerText());throw error;});
             await page.waitForFunction(allowed=>document.querySelectorAll('[data-assistant-panel]').length===(allowed?1:0),allowed);assert.equal(await page.locator('[data-assistant-panel]').count(),allowed?1:0,title);
             if(!allowed)assert.equal(await page.getByRole('button',{name:'開啟輔助頁',exact:true}).count(),0,title+' has no sidebar opener');
-            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);if(title==='Sample creative'){fs.mkdirSync('test-results/interface-a',{recursive:true});await page.screenshot({path:'test-results/interface-a/no-script-world-'+width+'.png'});}
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
           }
           for(const row of records)assert.deepEqual(await page.evaluate(async id=>(await window.fixtureStorage.getPage(id)).assistant_blocks,row.id),[{id:'legacy-'+row.id,title:'Retained notes',content:'Keep existing script',created_at:1,updated_at:1}]);
           assert.deepEqual(errors,[]);await context.close();continue;
@@ -197,7 +197,7 @@ test(
           await setSidebarGrouping('folder');await closeNavigation();assert.equal(await page.locator('main').getByLabel('分類方式',{exact:true}).inputValue(),'folder');
           await page.locator('main').getByLabel('分類方式',{exact:true}).selectOption('feature');await openNavigation();await checkSidebarGrouping('feature');
           await page.setViewportSize({width,height:360});await openSort();const shortBox=await sortMenu.boundingBox();assert.ok(shortBox.x>=0&&shortBox.x+shortBox.width<=width&&shortBox.y>=0&&shortBox.y+shortBox.height<=360);await page.keyboard.press('End');await page.keyboard.press('Escape');await page.setViewportSize({width,height});
-          for(const key of ['creative','study','presentations','web'])assert.equal(await navigation.locator(`[data-sidebar-group="${key}"]`).count(),1,key);
+          for(const key of ['study','presentations','web'])assert.equal(await navigation.locator(`[data-sidebar-group="${key}"]`).count(),1,key);
           await openSort();await sortMenu.getByRole('menuitemradio',{name:'自訂排序（拖曳）',exact:true}).click();await closeNavigation();
           assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nexus-dashboard-view:sort')).sort),'custom');
           await page.reload();await page.getByLabel('切換首頁',{exact:true}).waitFor();await openNavigation();await checkSidebarGrouping('feature');
@@ -206,9 +206,9 @@ test(
           await management.getByRole('heading',{name:'管理學習組。Sample study_set',exact:true}).waitFor();assert.equal(await page.locator('[data-workspace-header]').count(),0);assert.equal(await page.locator('[data-page-header]:visible').count(),1);assert.equal(await page.getByRole('button',{name:'開啟導覽',exact:true}).count(),1);
           assert.deepEqual(await management.locator('[data-study-actions] button').allTextContents(),['查看字卡 · 1 張卡片','開始學習','複習紀錄']);
           await management.getByRole('button',{name:/^查看字卡/}).click();await management.getByRole('table',{name:'單字列表',exact:true}).waitFor();await management.getByRole('button',{name:'返回學習組設定',exact:true}).click();await management.getByLabel('每日新卡上限',{exact:true}).waitFor();await management.getByRole('button',{name:'返回學習組選擇',exact:true}).click();await page.keyboard.press('Escape');
-          await page.getByRole('button',{name:'功能總覽',exact:true}).click();await page.getByRole('button',{name:'創作',exact:true}).click();const overview=page.locator('main').filter({has:page.getByRole('button',{name:'創作資源庫',exact:true})}).first();const view=overview.getByRole('button',{name:'列表',exact:true});await view.click();
-          await overview.getByRole('button',{name:'創作資源庫',exact:true}).click();await page.locator('[data-page-header]').getByRole('heading',{name:'創作資源庫',exact:true}).waitFor();assert.equal(await page.locator('[data-workspace-header]').count(),0);assert.equal(await page.getByRole('button',{name:'開啟導覽',exact:true}).count(),1);await page.locator('[data-page-header]').getByRole('button',{name:'返回',exact:true}).click();assert.equal(await view.getAttribute('aria-pressed'),'true');
-          await overview.getByRole('button',{name:'模板管理',exact:true}).click();await page.getByRole('heading',{name:'私人創作模板',exact:true}).waitFor();assert.equal(await page.locator('[data-workspace-header]').count(),0);await page.locator('[data-page-header]').getByRole('button',{name:'返回',exact:true}).click();assert.equal(await view.getAttribute('aria-pressed'),'true');
+           await page.getByRole('button',{name:'功能總覽',exact:true}).click();
+           for(const name of ['創作','小說'])assert.equal(await page.getByRole('button',{name,exact:true}).count(),0,name+' is retired');
+           await page.keyboard.press('Escape');
           await openNavigation();await navigation.getByRole('button',{name:'首頁',exact:true}).click();await navigation.locator(`[data-sidebar-item="${parent.id}"]`).first().getByText('Sample note',{exact:true}).click();const title=page.locator('[data-workspace-pane] input[type=text]').first();await title.waitFor();await page.evaluate(()=>window.saveBehavior='fail');await title.fill('Kept before logout');
           await openNavigation();await navigation.getByRole('button',{name:'偏好設定',exact:true}).click();const prefs=page.getByRole('dialog',{name:'偏好設定',exact:true});const entries=(await prefs.getByRole('button').allTextContents()).map(text=>text.replace('›','').trim());assert.ok(entries.indexOf('登出')===entries.indexOf('備份')+1);await prefs.getByRole('button',{name:'登出',exact:true}).click();await page.getByRole('alert').filter({hasText:/Synthetic disk failure/}).first().waitFor();assert.equal(await page.evaluate(()=>window.signOutCalls||0),0);
           await page.evaluate(()=>window.saveBehavior='normal');await openNavigation();await navigation.getByRole('button',{name:'偏好設定',exact:true}).click();await page.getByRole('dialog',{name:'偏好設定',exact:true}).getByRole('button',{name:'登出',exact:true}).click();await page.waitForFunction(()=>window.signOutCalls===1);await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Kept before logout'));
@@ -1027,123 +1027,12 @@ test(
           );
           assert.deepEqual(unchanged.events, original.snapshot.events);
           assert.deepEqual(unchanged.states, original.snapshot.states);
-          await opener.click();
-          await drawer
-            .getByRole("button", { name: "創作", exact: true })
-            .press("Enter");
-          assert.equal(
-            await page
-              .getByRole("button", {
-                name: "更多操作 Explicit novel",
-                exact: true,
-              })
-              .count(),
-            0,
-          );
-          assert.equal(
-            await page
-              .getByRole("button", {
-                name: "更多操作 Sample novel",
-                exact: true,
-              })
-              .count(),
-            0,
-          );
-          assert.equal(
-            await page
-              .getByRole("button", {
-                name: "更多操作 Sample character",
-                exact: true,
-              })
-              .count(),
-            1,
-          );
-          assert.equal(
-            await page
-              .getByRole("button", { name: "世界觀", exact: true })
-              .count(),
-            0,
-          );
-          await page
-            .getByRole("button", { name: "＋ 建立", exact: true })
-            .click();
-          await page
-            .getByRole("button", { name: "世界觀", exact: true })
-            .waitFor();
-          assert.equal(
-            await page
-              .getByRole("dialog", { name: "建立", exact: true })
-              .getByRole("button", { name: "取消", exact: true })
-              .count(),
-            0,
-          );
-          await page.keyboard.press("Escape");
-          const countBefore = await page.evaluate(
-            async () => (await window.fixtureStorage.listPages()).length,
-          );
-          await page
-            .getByRole("button", { name: "＋ 建立", exact: true })
-            .click();
-          await page.mouse.click(2, 2);
-          assert.equal(
-            await page
-              .getByRole("dialog", { name: "建立", exact: true })
-              .count(),
-            0,
-          );
-          assert.equal(
-            await page.evaluate(
-              async () => (await window.fixtureStorage.listPages()).length,
-            ),
-            countBefore,
-          );
-          const worldTemplateId=await page.evaluate(async()=>{
-            const template=await window.fixtureStorage.createPage({kind:"creative",title:"World template",format:"flow"});
-            await window.fixtureStorage.savePage({...template,creative_type:"world",character_data:{isTemplate:true,blocks_version:1,basic:{name:"Do not copy"},sections:[{id:"world-block",type:"group",title:"地理",contents:[]}],tabs:[]}});return template.id;
-          });
-          await page.reload();await opener.waitFor();await opener.click();
-          const expand=drawer.getByRole("button",{name:"功能總覽",exact:true});if(await expand.getAttribute("aria-expanded")==="false")await expand.click();
-          await drawer.getByRole("button",{name:"創作",exact:true}).press("Enter");
-          await page.getByRole("button",{name:"模板管理",exact:true}).click();
-          await page.locator('[data-template-manager] article').filter({has:page.getByRole("button",{name:"World template",exact:true})}).getByRole("button",{name:"使用模板建立世界觀",exact:true}).click();
-          await until(page,async sourceId=>(await window.fixtureStorage.listPages()).some(p=>p.creative_type==="world"&&!p.character_data?.isTemplate&&p.character_data?.templateSourceId===sourceId),worldTemplateId);
-          const createdWorld=await page.evaluate(async sourceId=>(await window.fixtureStorage.listPages()).find(p=>p.character_data?.templateSourceId===sourceId),worldTemplateId);
-          assert.equal(createdWorld.character_data.basic.name,"新世界觀");assert.notEqual(createdWorld.character_data.sections[0].id,"world-block");
-          await page.getByRole("region",{name:"世界觀地圖",exact:true}).getByRole("button",{name:"返回",exact:true}).click();
-          await opener.click();await drawer.getByRole("button",{name:"創作",exact:true}).press("Enter");
-          await page.getByRole("button",{name:"＋ 建立",exact:true}).click();await page.getByRole("button",{name:"角色卡",exact:true}).click();
-          assert.equal(await page.getByRole("dialog").getByRole("button",{name:"World template",exact:true}).count(),0,"world templates never appear in the character picker");await page.keyboard.press("Escape");
-          await opener.click();
-          await drawer
-            .getByRole("button", { name: "小說", exact: true })
-            .press("Enter");
-          assert.equal(
-            await page
-              .getByRole("button", {
-                name: "更多操作 Explicit novel",
-                exact: true,
-              })
-              .count(),
-            1,
-          );
-          assert.equal(
-            await page
-              .getByRole("button", {
-                name: "更多操作 Sample novel",
-                exact: true,
-              })
-              .count(),
-            1,
-          );
-          assert.equal(
-            await page
-              .getByRole("button", {
-                name: "更多操作 Sample character",
-                exact: true,
-              })
-              .count(),
-            0,
-          );
+           await opener.click();
+           const retiredExpand=drawer.getByRole("button",{name:"功能總覽",exact:true});
+           if(await retiredExpand.getAttribute("aria-expanded")==="false")await retiredExpand.click();
+           for(const name of ["創作","小說"])assert.equal(await drawer.getByRole("button",{name,exact:true}).count(),0,name+" is retired");
+           for(const title of ["Explicit novel","Sample novel","Sample character"])assert.equal(await drawer.getByText(title,{exact:true}).count(),0,title+" is not listed");
+           await page.keyboard.press("Escape");
         }
         await page.evaluate(
           () => (window.fixtureMountToken = "same-workspace"),
