@@ -377,3 +377,18 @@ test("cancelled recurring periods stay absent and deleting an actual payment res
   assert.deepEqual(cancelled.payload.skipped,["2026-01-31","2026-03-31"]);
  } finally { await db.close(); }
 });
+
+test("member summary separates overdue debt from actual future allocations and reversals",()=>{
+ const {memberSettlementSummary,allocateSettlement,settlementPeriods}=require("../../src/features/life/finance/settlement.ts");
+ const plan=financeRow(owner,"subscription",{...common,account:"bank",currency:"JPY",category:"",amount:"60",type:"income",participants:["甲"],next:"2026-01-01",cycle:"month",anchorDay:1,interval:1,state:"active",trial:"",icon:"",url:""},"advance-plan");
+ const receipt=transaction("advance-receipt","income","bank","90");
+ receipt.payload.date="2026-02-01";receipt.payload.source="advance-plan|settlement|r";receipt.payload.settlement={person:"甲",allocations:[{date:"2026-01-01",amount:"60"},{date:"2026-03-01",amount:"30"}]};
+ let summary=memberSettlementSummary(plan,[receipt],"2026-02-28","甲");
+ assert.equal(summary.outstanding,60n);assert.equal(summary.prepaid,30n);
+ summary=memberSettlementSummary(plan,[receipt],"2026-03-01","甲");
+ assert.equal(summary.outstanding,90n);assert.equal(summary.prepaid,0n);
+ assert.equal(memberSettlementSummary(plan,[],"2026-03-01","甲").outstanding,180n);
+ const periods=settlementPeriods(plan,[receipt],"2026-04-01","甲");
+ assert.deepEqual(allocateSettlement(periods,periods.map(p=>p.date),100n),[{date:"2026-02-01",amount:"60"},{date:"2026-03-01",amount:"30"},{date:"2026-04-01",amount:"10"}]);
+ assert.throws(()=>allocateSettlement(periods,periods.map(p=>p.date),151n));
+});

@@ -81,3 +81,11 @@ export function planSettlementSummary(row: FinanceRecord<"subscription">, record
   }
   return {cash,prepaid,outstanding,ownCost:shared ? ownCost : undefined};
 }
+
+/** Amounts are allocated to real periods, never treated as a free-floating credit. */
+export function memberSettlementSummary(row: FinanceRecord<"subscription">, records: FinanceRecord[], asOf: string, person: string) {
+  const receipts=financeRows(records,"transaction").filter(item=>item.payload.date<=asOf&&item.payload.source.startsWith(row.id+"|settlement|")&&item.payload.settlement?.person===person);
+  const due=memberPeriods(row,receipts,asOf,person).filter(period=>period.remaining>BigInt(0));
+  const future=receipts.flatMap(item=>item.payload.settlement?.allocations??[]).filter(part=>part.date>asOf);
+  return {due, outstanding:due.reduce((sum,period)=>sum+period.remaining,BigInt(0)),prepaid:future.reduce((sum,part)=>sum+BigInt(part.amount),BigInt(0))};
+}

@@ -165,6 +165,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await settlement.getByRole("group",{name:"乙",exact:true}).getByLabel(/2026-02-01/).check();
     if (process.env.FINANCE_SCREENSHOTS) await page.screenshot({path:path.join(process.env.FINANCE_SCREENSHOTS,"batch-settlement.png")});
     await settlement.getByLabel("批次結算").uncheck();
+    await settlement.getByText(/調整期別（已選/).click();
     await settlement.getByLabel(/2026-01-01/).check();
     await settlement.getByLabel(/2026-02-01/).check();
     await settlement.getByLabel(/部分結算金額/).fill("150");
@@ -183,6 +184,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await shared.locator("summary").click();
     await shared.getByRole("button",{name:/收款 · 甲 · NT\$50/}).click();
     assert.equal(await settlement.getByLabel("結算對象").inputValue(),"甲");
+    await settlement.getByText(/調整期別（已選/).click();
     assert.equal(await settlement.getByLabel(/2026-02-01/).isChecked(),true);
     await settlement.getByRole("button",{name:"取消",exact:true}).click();
     await page.getByRole("button",{name:"今天",exact:true}).click();
@@ -190,6 +192,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await tab("訂閱");
     await openPlan("家庭方案分攤");
     await recurring.getByText("結算紀錄",{exact:true}).click();
+    await page.getByText(/2026-02-28 · 甲 · NT\$150/).click();
     await page.getByRole("button",{name:"撤銷結算",exact:true}).click();
     await page.getByRole("dialog",{name:"撤銷結算"}).getByRole("button",{name:"撤銷結算",exact:true}).click();
     await page.getByText(/2026-02-28 · 甲 · NT\$150/).waitFor({state:"hidden"});

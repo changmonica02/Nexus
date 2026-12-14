@@ -252,7 +252,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     return row&&row.kind!=="preferences"&&!(row.kind==="transaction"&&row.payload.settlement)&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: row.kind === "subscription" && row.payload.state === "active" ? focusDate : undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
   });
   const [settlementId, setSettlementId] = useState("");
+  const [settlementPerson,setSettlementPerson]=useState("");
+  const [recurringDetailView,setRecurringDetailView]=useState<"settle"|"history">("settle");
   const [settlementPeriod,setSettlementPeriod] = useState("");
+  useEffect(()=>{setRecurringDetailView("settle");},[recurringDetail]);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const [detailId, setDetailId] = useLifeViewPreference(owner, "finance.selectedRecord", "");
@@ -931,14 +934,34 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         const advance=linkedAdvanceSummary(row,records,today);
         const summary=payload.participants?.length ? planSettlementSummary(row,records,today) : undefined;
         const next=payload.state==="active"?scheduledDates(payload,1,today)[0]:undefined;
-        return <FinancePanel key={row.id} variant="drawer" aria-label={terms.title} busy={busy || !!reversing} onDismiss={()=>setRecurringDetail("")}>
-        <header className="shrink-0 border-b border-[var(--color-border)] p-4"><h3 className="break-words text-xl font-semibold">{terms.title}</h3></header>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto break-words p-4">
-        <p>{status[payload.state]} · {cycleText(payload)} · 每期 {write(planAmount(payload,date),terms.currency)}</p>
-        <p>年度預估 {write(estimateRecurring(payload,date,!payload.participants?.length && terms.type==="income"?"income":"expense",true),terms.currency)}</p>
-        {terms.split && <p>每期本人負擔 {write(personalShare(payload,date) ?? BigInt(0),terms.currency)}</p>}
-        {next && <p>下一個預定日期 {next}</p>}
-        <details><summary className="min-h-11 cursor-pointer">更多操作</summary>
+        return <FinancePanel key={row.id} variant="drawer" className="sm:!max-w-[35rem]" aria-label={terms.title} busy={busy || !!reversing} onDismiss={()=>setRecurringDetail("")}>
+        <header className="shrink-0 border-b border-[var(--color-border)] p-4">
+          <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><h3 className="break-words text-xl font-semibold">{terms.title}</h3><p className="text-xs opacity-70">{recurringType[planType(payload)]} · {cycleText(payload)} · {status[payload.state]}</p></div><button type="button" className={control} aria-label="關閉方案詳情" disabled={busy||!!reversing} onClick={()=>setRecurringDetail("")}>×</button></div>
+        </header>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto break-words p-4">
+          <section className={financeNet+" space-y-2"}>
+            <p className="text-sm opacity-75">{summary?(payload.type==="income"?"目前累積待收款":"目前累積待付款"):deletableDate?"本期待處理金額":"每期金額"}</p>
+            <p className={moneyValue+" text-3xl"}>{write(summary?.outstanding??BigInt(terms.amount),terms.currency)}</p>
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
+              {terms.split&&<span>每期本人負擔 {write(personalShare(payload,date)??BigInt(0),terms.currency)}</span>}
+              {!summary&&deletableDate&&<span>{deletableDate} · {dueStatus(deletableDate,today)}</span>}
+              {summary&&summary.prepaid>BigInt(0)&&<span>{payload.type==="income"?"已預收":"已預付"} {write(summary.prepaid,payload.currency)}</span>}
+            </div>
+          </section>
+          <nav className="flex gap-1 rounded-lg bg-zinc-500/5 p-1" aria-label="方案詳情檢視">
+            <button type="button" className={financeTabClass(recurringDetailView==="settle")} aria-pressed={recurringDetailView==="settle"} onClick={()=>setRecurringDetailView("settle")}>待結算</button>
+            <button type="button" className={financeTabClass(recurringDetailView==="history")} aria-pressed={recurringDetailView==="history"} onClick={()=>setRecurringDetailView("history")}>結算紀錄</button>
+          </nav>
+          {recurringDetailView==="settle"?<>
+            {summary?<RecurringMemberDetails row={row} records={records} today={today} hide={hide} onSettle={person=>{setSettlementPerson(person);setSettlementPeriod("");setSettlementId(row.id);}}/>:
+              <p className="text-sm opacity-75">{next?"下一個預定日期 "+next:"目前沒有新的預定期別。"}</p>}
+            <details className="border-t border-[var(--color-border)] pt-2"><summary className="min-h-10 cursor-pointer text-sm opacity-75">方案設定與其他資訊</summary>
+              <dl className="space-y-2 text-sm"><div className="flex justify-between gap-2"><dt>每期總額</dt><dd>{write(planAmount(payload,date),terms.currency)}</dd></div><div className="flex justify-between gap-2"><dt>年度預估</dt><dd>{write(estimateRecurring(payload,date,!summary&&terms.type==="income"?"income":"expense",true),terms.currency)}</dd></div>
+              {summary&&<div className="flex justify-between gap-2"><dt>實際累計收付款</dt><dd>{write(summary.cash,payload.currency)}</dd></div>}
+              {advance&&<div className="space-y-1">{([["實際淨流出",advance.netOutflow],["方案個人負擔",advance.personal],["已收返還款",advance.received],["待收款",advance.outstanding]] as const).map(([label,amount])=><div key={label} className="flex justify-between gap-2"><dt>{label}</dt><dd>{write(amount,payload.currency)}</dd></div>)}</div>}</dl>
+              {!advance&&(payload.originalExpense||!payload.scenario&&terms.split&&!terms.split.payer&&!Object.values(payload.expenseByPeriod??{}).some(Boolean))&&<p className="text-xs opacity-75">原始支出與個人負擔的期別對應待確認。</p>}
+            </details>
+            <details className="border-t border-[var(--color-border)] pt-2"><summary className="min-h-10 cursor-pointer text-sm opacity-75">更多操作</summary>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={control} onClick={()=>edit(row)}>編輯方案</button>
             <button type="button" className={control} onClick={()=>{
@@ -962,31 +985,24 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </>}
           <button type="button" className={control} disabled={busy} onClick={()=>void deletePlan(row)}>刪除整個週期方案</button>
           </div>
-        </details>
-        {advance ? <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {([["實際淨流出",advance.netOutflow],["方案個人負擔",advance.personal],["已收返還款",advance.received],["待收款",advance.outstanding]] as const)
-            .map(([label,amount]) => <div key={label}><dt>{label}</dt><dd>{write(amount,payload.currency)}</dd></div>)}
-        </dl> : (payload.originalExpense || !payload.scenario && terms.split && !terms.split.payer && !Object.values(payload.expenseByPeriod ?? {}).some(Boolean)) && <p className="text-sm opacity-75">原始支出與個人負擔的期別對應待確認。</p>}
-        {row.payload.participants?.length ? <>
-          {summary && <dl className="grid grid-cols-2 gap-2">
-            {([[payload.type==="income" ? "實際收款" : "實際付款",summary.cash],
-              [payload.type==="income" ? "到期應收餘額" : "到期應付餘額",summary.outstanding],
-              ["其中提前結算未到期款項",summary.prepaid],["共同款項本人累計負擔",summary.ownCost]] as const)
-              .map(([label,value]) => value === undefined ? null : <div key={label}><dt>{label}</dt><dd>{write(value,payload.currency)}</dd></div>)}
-          </dl>}
-          <h4 className="font-semibold">待結算{terms.type === "income" ? "應收" : "應付"}</h4>
-          {recurringDetail===row.id && <RecurringMemberDetails row={row} records={records} today={today} hide={hide}/>}
-          <button type="button" className={control} onClick={() => setSettlementId(row.id)}>結算</button>
-          <button type="button" className={control} onClick={() => setEditor({kind:"subscription",row,occurrence:currentPlanPeriod(payload,today)})}>
-            管理成員與分攤</button>
-          <details><summary>調整尚未結算的期數</summary>
-            {pendingSettlementDates(row, records, today).map(date =>
-              <button key={date} type="button" className={control} onClick={() => setEditor({ kind: "subscription", row, occurrence: date })}>{date}</button>)}
-          </details>
-          <details><summary>結算紀錄</summary>
-            <ul>{actualRows.filter(item => item.payload.source.startsWith(row.id + "|settlement|")).map(item =>
-              <li key={item.id}>{item.payload.date} · {item.payload.settlement?.person} · {write(BigInt(item.payload.amount), terms.currency)}
-                <ul>{item.payload.settlement?.allocations.map(part => <li key={part.date}>{part.date} · {write(BigInt(part.amount), terms.currency)}</li>)}</ul>
+
+              {summary?<><button type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:currentPlanPeriod(payload,today)})}>管理成員與分攤</button>
+                <details><summary>調整尚未結算的期數</summary>{pendingSettlementDates(row,records,today).map(date=><button key={date} type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:date})}>{date}</button>)}</details></>:deletableDate&&<>
+          <button type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:payload.next})}>調整本期</button>
+          <button type="button" className={control} disabled={busy} onClick={async () => {
+            if (!await confirmDialog({ title: "跳過本期", message: `跳過 ${row.payload.next} 的預定交易？` })) return;
+            setBusy(true); setProblem("");
+            try { await repository.resolveRecurringFinance(row); }
+            catch (error) { setProblem(error instanceof Error ? error.message : "無法跳過本期"); }
+            finally { setBusy(false); }
+          }}>跳過本期</button>
+
+              </>}
+            </details>
+          </>:<>
+            {summary&&<ul className="divide-y divide-[var(--color-border)]">{actualRows.filter(item=>item.payload.source.startsWith(row.id+"|settlement|")).sort((a,b)=>b.payload.date.localeCompare(a.payload.date)).map(item=><li key={item.id} className="space-y-2 py-3">
+              <details><summary className="cursor-pointer text-sm font-medium">{item.payload.date} · {item.payload.settlement?.person} · {write(BigInt(item.payload.amount),terms.currency)}</summary>
+                <ul className="py-2 text-xs">{item.payload.settlement?.allocations.map(part=><li key={part.date}>{part.date} · {write(BigInt(part.amount),terms.currency)}{part.date>item.payload.date?" · 預繳":""}</li>)}</ul>
                 <button type="button" className={control} disabled={!!reversing} onClick={async()=>{
                   if(reversing)return;
                   setReversing(item.id);setProblem("");
@@ -997,27 +1013,15 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
                   } catch(error){setProblem(error instanceof Error?error.message:"無法撤銷結算");}
                   finally{setReversing("");}
                 }}>撤銷結算</button>
-              </li>)}</ul>
-          </details>
-        </> : row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until) && <>
-          <p>{payload.next} · {dueStatus(payload.next,today)} · {write(BigInt(terms.amount),terms.currency)}</p>
-          <button type="button" className={control} disabled={busy} onClick={()=>setPayment(row)}>{paymentLabel(terms.type)}</button>
-          <details><summary className="min-h-11 cursor-pointer">更多操作</summary>
-          <button type="button" className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:payload.next})}>調整本期</button>
-          <button type="button" className={control} disabled={busy} onClick={async () => {
-            if (!await confirmDialog({ title: "跳過本期", message: `跳過 ${row.payload.next} 的預定交易？` })) return;
-            setBusy(true); setProblem("");
-            try { await repository.resolveRecurringFinance(row); }
-            catch (error) { setProblem(error instanceof Error ? error.message : "無法跳過本期"); }
-            finally { setBusy(false); }
-          }}>跳過本期</button>
-          </details>
-        </>}
-        <h4 className="font-semibold">歷史期別</h4>
-        {recurringHistory.filter(item=>item.row.id===row.id).map(historyEntry)}
-        {problem && <p role="alert">{problem}</p>}
+
+              </details></li>)}</ul>}
+            {recurringHistory.filter(item=>item.row.id===row.id&&(!summary||item.skipped)).map(historyEntry)}
+          </>}
+          {problem&&<p role="alert">{problem}</p>}
         </div>
-        <FinancePanelActions><button type="button" className={control} disabled={busy || !!reversing} onClick={()=>setRecurringDetail("")}>返回{({pending:"待處理",plans:"所有方案",history:"付款紀錄"})[recurringView]}</button></FinancePanelActions>
+        <FinancePanelActions><button type="button" className={control} disabled={busy||!!reversing} onClick={()=>setRecurringDetail("")}>返回{({pending:"待處理",plans:"所有方案",history:"付款紀錄"})[recurringView]}</button>
+          {recurringDetailView==="settle"&&(summary||deletableDate)&&<button type="button" className={control+" bg-[#344a43] !text-white"} disabled={busy} onClick={()=>summary?(setSettlementPerson(""),setSettlementPeriod(""),setSettlementId(row.id)):setPayment(row)}>{summary?"結算":paymentLabel(terms.type)}</button>}
+        </FinancePanelActions>
       </FinancePanel>;})}
     </section>}
     {tab === "debt" && (() => {
@@ -1036,7 +1040,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </section>;
     })()}
     {payment && <RecurringPaymentDialog key={payment.id+payment.payload.next} row={payment} records={records} repository={repository} close={()=>setPayment(undefined)}/>}
-    {settlement && <SettlementDialog row={settlement} records={records} repository={repository} hide={hide} initialPeriod={settlementPeriod || undefined} close={() => {setSettlementId("");setSettlementPeriod("");}}/>}
+    {settlement && <SettlementDialog row={settlement} records={records} repository={repository} hide={hide} initialPerson={settlementPerson||undefined} initialPeriod={settlementPeriod || undefined} close={() => {setSettlementId("");setSettlementPeriod("");setSettlementPerson("");}}/>}
     {tab === "goal" && goalCards}
     {tab === "instrument" && <>
       {netPanel}
