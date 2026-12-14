@@ -9,7 +9,9 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const inv=JSON.parse(readFileSync(path.join(root,'tests/config/test-groups.json'),'utf8'));
 const baseline=['ci-full.yml']
  .map(n=>readFileSync(path.join(root,'.github/workflows',n),'utf8')).join('\n');
-const explicit=new Set([...baseline.matchAll(/(?:tests)\/[\w./-]+(?:\.test\.cjs|\.test\.mjs)/g)].map(m=>m[0]));
+// Count executable node command lines, not comments or descriptive YAML fields.
+const commands=baseline.split('\n').filter(line=>/^\s*(?:run:\s*)?(?:[A-Z_][A-Z0-9_]*=\S+\s+)*node\s+/.test(line));
+const explicit=new Set(commands.flatMap(line=>[...line.matchAll(/tests\/[\w./-]+\.test\.(?:cjs|mjs|js|ts|tsx|mts|cts)\b/g)].map(m=>m[0])));
 // Heavy, independently runnable performance / large-dataset suites are not PR gates.
 const deferred=new Set([
  'tests/dictionary/dictionaryExchangeScale.test.cjs',
@@ -22,7 +24,14 @@ export function coverage(){
  const matrix=baseline.match(/group:\s*\[([^\]]+)\]/)?.[1].split(',').map(v=>v.trim())??[];
  const assigned=new Set(matrix.flatMap(g=>inv.groups[g]??[]));
  const missing=all.filter(p=>!explicit.has(p)&&!deferred.has(p)&&!assigned.has(p));
- const stale=[...explicit,...deferred].filter(p=>!all.includes(p)&&!p.startsWith('tests/tools/'));
+ const tooling=inv.tooling;
+ const stale=[...explicit,...deferred].filter(p=>!all.includes(p)&&!tooling.includes(p));
+ const missingTools=tooling.filter(p=>!explicit.has(p));
+ if(missingTools.length)throw Error('Uncovered tooling tests: '+missingTools.join(', '));
+ if(matrix.some(g=>!Object.hasOwn(inv.groups,g))||new Set(matrix).size!==matrix.length)throw Error('Invalid full regression matrix');
+ for(const mode of ['node','browser']){
+  if(!commands.some(line=>line.includes('tests/tools/run-full-extras.mjs')&&line.includes("--group '${{ matrix.group }}'")&&line.includes('--mode '+mode)))throw Error('Missing full regression matrix command: '+mode);
+ }
  if(stale.length)throw Error('Stale test references: '+stale.join(', '));
  if(missing.length)throw Error('Uncovered tests: '+missing.join(', '));
  return {all,explicit:[...explicit].filter(p=>all.includes(p)),extra,deferred:[...deferred]};

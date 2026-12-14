@@ -102,3 +102,39 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
   assert.equal((await db.query("select count(*)::int count from public.life_finance_records")).rows[0].count,0);
  }finally{await db.close();}
 });
+
+test('retired creative writes are blocked at the database boundary without rewriting old receipts or mixed batches',async()=>{
+ const db=new PGlite();
+ const pageOp=(id,kind,revision=0,action='save')=>({id:crypto.randomUUID(),entity_type:'pages',entity_id:id,kind:action,expected_revision:revision,...(action==='save'?{value:{id,title:id,kind,device_id:'legacy',content_json:{},content_text:'history'}}:{})});
+ const post=async(...ops)=>(await db.query('select public.apply_workspace_operations($1) result',[JSON.stringify(ops)])).rows[0].result;
+ try{
+  await workspaceDatabase(db);
+  for(const f of [...baseline,...pending,...fs.readdirSync(dir).filter(f=>/^202612.*life_finance/.test(f)).sort()])await db.exec(fs.readFileSync(dir+f,'utf8'));
+  await db.query('insert into auth.users values($1),($2)',[owner,other]);
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
+  await db.exec('set role authenticated');
+  const historical=pageOp('legacy-world','creative');
+  await post(historical);
+  await post(pageOp('legacy-chapter','novel_chapter'));
+  const before=(await db.query('select * from public.pages order by id')).rows;
+  await db.exec('reset role');
+  await db.exec(fs.readFileSync(dir+'20261214120000_retire_creative_page_writes.sql','utf8'));
+  await db.exec('set role authenticated');
+  assert.deepEqual((await db.query('select * from public.pages order by id')).rows,before);
+  await post(historical); // Existing receipt replay is read-only and still succeeds.
+  await assert.rejects(post({...historical,value:{...historical.value,title:'changed'}}),/Operation ID payload conflict/);
+  for(const kind of ['creative','novel_chapter'])await assert.rejects(post(pageOp('new-'+kind,kind)),/Retired creative page/);
+  await assert.rejects(post(pageOp('legacy-world','note',1)),/Retired creative page/);
+  await assert.rejects(post(pageOp('legacy-chapter','novel_chapter',1)),/Retired creative page/);
+  const note=pageOp('valid-note','note');
+  await assert.rejects(post(note,pageOp('blocked-world','creative')),/Retired creative page/);
+  assert.deepEqual((await db.query('select * from public.pages order by id')).rows,before);
+  await post(note); // Failed batch did not commit the normal row or its receipt.
+  await post(pageOp('valid-note','note',1));
+  await post(pageOp('legacy-world','creative',1,'soft_delete'));
+  await assert.rejects(post(pageOp('legacy-world','creative',2,'restore')),/Retired creative page/);
+  assert.equal((await db.query("select count(*)::int n from public.pages where id='valid-note' and revision=2")).rows[0].n,1);
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);
+  assert.equal((await db.query('select count(*)::int n from public.pages')).rows[0].n,0);
+ }finally{await db.close();}
+});

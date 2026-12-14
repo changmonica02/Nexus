@@ -153,5 +153,8 @@
     "score": [
       "tests/score/score.test.cjs"
     ]
-  }
+  },
+  "tooling": [
+    "tests/tools/select-fast-tests.test.mjs"
+  ]
 }

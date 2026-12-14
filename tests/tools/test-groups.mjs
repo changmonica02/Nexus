@@ -6,7 +6,7 @@ import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const config=JSON.parse(readFileSync(path.join(root,'tests/config/test-groups.json'),'utf8'));
 const groups=config.groups;
-const tracked=Object.values(groups).flat();
+const tracked=[...Object.values(groups).flat(),...config.tooling];
 function walk(directory,pattern){
  const found=[];
  for(const entry of readdirSync(path.join(root,directory),{withFileTypes:true})){
@@ -17,7 +17,7 @@ function walk(directory,pattern){
  return found;
 }
 function check(){
- const actual=walk('tests',/\.test\.cjs$/);
+ const actual=walk('tests',/\.test\.(?:cjs|mjs|js|ts|tsx|mts|cts)$/);
  const missing=actual.filter(p=>!tracked.includes(p)),stale=tracked.filter(p=>!actual.includes(p));
  const duplicate=tracked.filter((p,i)=>tracked.indexOf(p)!==i);
  if(missing.length||stale.length||duplicate.length){
