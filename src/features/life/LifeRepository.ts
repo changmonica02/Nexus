@@ -520,6 +520,21 @@ export class LifeRepository {
     return this.appendSharedBalance(row,event,{...p,next,state:p.until&&next>p.until?"cancelled":p.state});
   }
 
+  /** Catch up due occurrences when the authenticated workspace is opened.
+   * Each iteration rereads the revision; concurrent tabs are guarded by mutate.
+   */
+  async catchUpSharedBalance(today: string, limit=60) {
+    const owner=this.owner();
+    if(!financeDate(today)||today>localDateInput(new Date()))throw Error("日期無效");
+    for(let i=0;i<limit;i++){
+      if(this.owner()!==owner)return;
+      const records=await this.readFinance();
+      const due=financeRows(records,"subscription").filter(r=>r.payload.sharedBalance?.mode==="automatic"&&r.payload.state==="active"&&!r.payload.deleted&&r.payload.next<=today&&(!r.payload.until||r.payload.next<=r.payload.until)).sort((a,b)=>a.payload.next.localeCompare(b.payload.next))[0];
+      if(!due)return;
+      await this.chargeSharedBalance(due,due.payload.next);
+    }
+  }
+
   async receiveSharedBalance(row: FinanceRecord<"subscription">, member: string, amount: bigint, account: string, date: string, notes="") {
     if(!row.payload.sharedBalance?.members.some(m=>m.id===member)) throw Error("找不到成員");
     return this.appendSharedBalance(row,receiptEvent(crypto.randomUUID(),date,member,amount,account),row.payload,notes);
@@ -531,7 +546,16 @@ export class LifeRepository {
   }
 
   async reverseSharedBalance(row: FinanceRecord<"subscription">, target: string, date: string) {
-    return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"reverse",target},row.payload);
+    const records=await this.readFinance();
+    const events=financeRows(records,"shared_event").filter(e=>e.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence).map(e=>decodeSharedEvent(e.payload.event));
+    const original=events.find(e=>e.id===target);
+    const reversed=new Set(events.flatMap(e=>e.kind==="reverse"?[e.target]:[]));
+    const latest=events.filter(e=>e.kind==="charge"&&!reversed.has(e.id)).at(-1);
+    // Reopen only the latest occurrence; never rewind past a still-active charge.
+    const p=row.payload;
+    const reopen=original?.kind==="charge"&&latest?.id===target&&subscriptionNext({...p,next:original.occurrence})===p.next;
+    const payload=reopen?{...p,next:original.occurrence,state:"paused" as const}:p;
+    return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"reverse",target},payload);
   }
 
   private async appendSharedBalance(row: FinanceRecord<"subscription">, event: SharedEvent, payload: FinanceRecord<"subscription">["payload"], notes="") {

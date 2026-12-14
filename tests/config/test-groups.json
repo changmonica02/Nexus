@@ -123,6 +123,7 @@
       "tests/life/lifeViews.browser.test.cjs",
       "tests/life/lifeViews.test.cjs",
       "tests/life/listBatchFields.test.cjs",
+      "tests/life/sharedBalance.test.cjs",
       "tests/life/taskPlan.test.cjs",
       "tests/life/todoCalendar.test.cjs"
     ],

@@ -288,6 +288,11 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const accounts = useMemo(() => financeRows(records, "account"), [records]);
   const accountsById = useMemo(() => new Map(accounts.map(row => [row.id, row])), [accounts]);
   const subscriptions = financeRows(records, "subscription");
+  const autoDue=localReady && !localError && subscriptions.some(row=>row.payload.sharedBalance?.mode==="automatic"&&row.payload.state==="active"&&!row.payload.deleted&&row.payload.next<=today&&(!row.payload.until||row.payload.next<=row.payload.until));
+  useEffect(()=>{
+    if(!autoDue)return;
+    void repository.catchUpSharedBalance(today).catch(error=>setProblem(error instanceof Error?error.message:"自動記帳失敗"));
+  },[autoDue,repository,today]);
   const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) => !payload.deleted &&
     (!recurringState || payload.state === recurringState)
     && (!recurringDirection || planType(payload) === recurringDirection)
@@ -335,7 +340,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       const series=row.payload.settlement
         ? financeRows(records, "subscription").find(item=>row.payload.source.startsWith(item.id+"|settlement|"))
         : undefined;
-      if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
+      if(row.payload.source.includes("|shared|")) { const [plan,,event]=row.payload.source.split("|"); const shared=subscriptions.find(item=>item.id===plan); if(!shared||!event)throw Error("找不到共同分攤紀錄"); await repository.reverseSharedBalance(shared,event,today); }
+      else if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
       else await repository.saveFinance(row,true);
     } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除交易");}
     finally {setBusy(false);}
