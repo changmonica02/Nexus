@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -91,7 +91,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Dictionary admin behavior preflight
         run: node --test tests/dictionary/dictionaryAdminUI.test.cjs
       - name: Restore Playwright browser cache
@@ -162,7 +162,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -214,7 +214,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Build production PWA fixture once
         run: npm run build
       - name: Publish production assets for isolated browser jobs
@@ -223,6 +223,7 @@ jobs:
           name: nexus-production-fixture
           path: |
             .next/
+            !.next/cache/**
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -240,7 +241,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Shared lint and typing
         run: |
           npx tsc --noEmit
@@ -256,7 +257,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -300,7 +301,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Restore Playwright browser cache
         uses: actions/cache@v4
         with:
@@ -358,7 +359,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Additional non-browser tests
         run: node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode node
       - name: Restore shared production assets for PWA browser suites
@@ -372,6 +373,13 @@ jobs:
         run: |
           if node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode browser --has-tests || [ "${{ matrix.group }}" = "life" ]; then
             echo "required=true" >> "$GITHUB_OUTPUT"
+            if [ "${{ matrix.group }}" = "life" ]; then
+              echo "engines=chromium webkit" >> "$GITHUB_OUTPUT"
+              echo "cache-id=chromium-webkit" >> "$GITHUB_OUTPUT"
+            else
+              echo "engines=chromium" >> "$GITHUB_OUTPUT"
+              echo "cache-id=chromium" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "required=false" >> "$GITHUB_OUTPUT"
           fi
@@ -380,9 +388,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Chromium only for groups with browser tests
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.browser-plan.outputs.cache-id }}-1.62.1-${{ hashFiles('package-lock.json') }}
+      - name: Install required browsers and system dependencies
         timeout-minutes: 8
+        env:
+          BROWSER_ENGINES: ${{ steps.browser-plan.outputs.engines }}
         run: |
           if [ '${{ steps.browser-plan.outputs.required }}' = 'true' ]; then
             # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
@@ -391,8 +401,8 @@ jobs:
                 sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
               fi
             done
-            npx playwright install-deps chromium
-            npx playwright install chromium
+            npx playwright install-deps $BROWSER_ENGINES
+            npx playwright install $BROWSER_ENGINES
             node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
           fi
       - name: Life Chromium and WebKit responsive regression
@@ -401,8 +411,6 @@ jobs:
           LIFE_UX_SCREENSHOTS: test-results/life-ux
         run: |
           node tests/life/lifeUx.browser.test.cjs
-          npx playwright install-deps webkit
-          npx playwright install webkit
           LIFE_BROWSER=webkit node tests/life/lifeUx.browser.test.cjs
           LIFE_BROWSER=webkit node tests/tools/run-full-extras.mjs --group life --mode browser
       - name: Start isolated production fixture for dictionary PWA
