@@ -10,7 +10,7 @@ const smoke={
  dictionary:['tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs','tests/dictionary/dictionarySenseEditor.test.cjs'],
  study:['tests/study/studyIntervals.test.cjs','tests/study/studySync.test.cjs','tests/study/studySpeech.test.cjs'],
  note:['tests/note/noteExportLayout.test.cjs','tests/note/lessonDocument.test.cjs'],
- creation:['tests/creation/score.test.cjs'],
+ score:['tests/score/score.test.cjs'],
  life:['tests/life/lifeViews.test.cjs','tests/life/todoCalendar.test.cjs'],
  workspace:['tests/workspace/workspaceSync.test.cjs','tests/workspace/workspaceDeployment.test.cjs'],
  shared:['tests/shared/confirmDialog.test.cjs','tests/shared/uiInteractions.test.cjs']
@@ -30,14 +30,14 @@ export function selectFastTests(paths){
   else if(p.startsWith('tests/')){expanded=true;reasons.push(p);}
   else if(p.startsWith('src/features/dictionary/'))add('dictionary');
   else if(p.startsWith('src/features/study/'))add('study');
-  else if(p.startsWith('src/features/creation/')||p.startsWith('src/features/score/'))add('creation');
+  else if(p.startsWith('src/features/score/'))add('score');
   else if(p.startsWith('src/features/life/'))add('life');
   else if(p.startsWith('src/features/note/'))add('note');
   else if(p.startsWith('src/components/')){
    if(/Dictionary|Morpheme|WordSegment/i.test(p))add('dictionary');
    else if(/Study|Learning|Speech|Flashcard/i.test(p))add('study');
    else if(/Note|Document|EditorPane/i.test(p))add('note');
-   else if(/Character|Creation|Novel|Score/i.test(p))add('creation');
+   else if(/Score/i.test(p))add('score');
    else if(/Life|Todo|Calendar/i.test(p))add('life');
    else {expanded=true;reasons.push('Shared component: '+p);}
   }

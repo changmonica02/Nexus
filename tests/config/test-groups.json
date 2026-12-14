@@ -103,9 +103,6 @@
       "tests/note/noteTablePagination.browser.test.cjs",
       "tests/note/noteTablePagination.test.cjs"
     ],
-    "creation": [
-      "tests/creation/score.test.cjs"
-    ],
     "life": [
       "tests/life/calendarRefinement.test.cjs",
       "tests/life/lifeAutomation.browser.test.cjs",
@@ -151,7 +148,9 @@
       "tests/shared/sharedPrimitives.browser.test.cjs",
       "tests/shared/uiInteractions.test.cjs",
       "tests/shared/unifiedUI.test.cjs"
+    ],
+    "score": [
+      "tests/score/score.test.cjs"
     ]
-  },
-  "benchmarks": []
+  }
 }

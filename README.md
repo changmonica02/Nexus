@@ -1,6 +1,6 @@
 # Nexus
 
-Nexus 是整合學習、知識與生活管理工具的模組化 Web 專案，採用 Next.js、React、TypeScript 與 Supabase。既有創作功能於正式產品拆分驗收前維持原有能力。
+Nexus 是整合學習、知識與生活管理工具的模組化 Web 專案，採用 Next.js、React、TypeScript 與 Supabase。
 
 ## 本地開發
 

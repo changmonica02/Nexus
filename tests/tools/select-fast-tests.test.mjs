@@ -56,3 +56,12 @@ test('deployment settings select workspace checks and mixed changes keep safety 
  const plan=selectFastTests(['.github/workflows/ci-fast.yml','supabase/migrations/new.sql']);
  assert.equal(plan.expanded,true);assert.equal(plan.groups.length,7);
 });
+
+test('score edits and moved score tests select only the score group',()=>{
+ for(const file of ['src/features/score/score.ts','tests/score/score.test.cjs']){
+  const plan=selectFastTests([file]);
+  assert.deepEqual(plan.groups,['score']);
+  assert.deepEqual(plan.node,['tests/score/score.test.cjs']);
+  assert.deepEqual(plan.browser,[]);
+ }
+});

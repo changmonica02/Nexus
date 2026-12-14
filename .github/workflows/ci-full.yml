@@ -342,7 +342,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [dictionary, study, creation, life, workspace, shared]
+        group: [dictionary, study, score, life, workspace, shared]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'

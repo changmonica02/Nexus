@@ -18,14 +18,11 @@ function walk(directory,pattern){
 }
 function check(){
  const actual=walk('tests',/\.test\.cjs$/);
- const benchmarkActual=[];
  const missing=actual.filter(p=>!tracked.includes(p)),stale=tracked.filter(p=>!actual.includes(p));
  const duplicate=tracked.filter((p,i)=>tracked.indexOf(p)!==i);
- const benchMissing=benchmarkActual.filter(p=>!config.benchmarks.includes(p));
- const benchStale=config.benchmarks.filter(p=>!benchmarkActual.includes(p));
- if(missing.length||stale.length||duplicate.length||benchMissing.length||benchStale.length){
-  console.error(JSON.stringify({missing,stale,duplicate,benchMissing,benchStale},null,2));process.exitCode=1;
- }else console.log('Test groups valid: '+tracked.length+' tests, '+config.benchmarks.length+' benchmarks');
+ if(missing.length||stale.length||duplicate.length){
+  console.error(JSON.stringify({missing,stale,duplicate},null,2));process.exitCode=1;
+ }else console.log('Test groups valid: '+tracked.length+' tests');
 }
 const args=process.argv.slice(2);
 if(args.length===1&&args[0]==='--check')check();
@@ -33,5 +30,5 @@ else if(args.length===1&&args[0]==='--list')for(const [name,paths] of Object.ent
 else if(args.length===2&&args[0]==='--group'){
  if(!Object.hasOwn(groups,args[1])){console.error('Unknown group: '+args[1]);process.exitCode=2;}
  else console.log(groups[args[1]].join('\n'));
-}else if(args.length===1&&args[0]==='--benchmarks')console.log(config.benchmarks.join('\n'));
-else {console.error('Usage: node tests/tools/test-groups.mjs --check | --list | --group <name> | --benchmarks');process.exitCode=2;}
+}
+else {console.error('Usage: node tests/tools/test-groups.mjs --check | --list | --group <name>');process.exitCode=2;}

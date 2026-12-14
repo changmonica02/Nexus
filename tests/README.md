@@ -5,7 +5,7 @@
 ## 測試結構
 
 - `tests/config/test-groups.json` 是正式測試清冊，每個測試檔案只歸屬一個群組。
-- 測試按功能放在 `tests/dictionary/`、`tests/study/`、`tests/note/`、`tests/creation/`、`tests/life/`、`tests/workspace/`、`tests/shared/`。
+- 測試按功能放在 `tests/dictionary/`、`tests/study/`、`tests/note/`、`tests/score/`、`tests/life/`、`tests/workspace/`、`tests/shared/`。
 - `tests/fixtures/` 為測試資料，`tests/helpers/` 為共用輔助程式，`tests/tools/` 為執行與清冊工具。
 
 ## 本機使用
@@ -21,7 +21,6 @@ npm ci
 ```sh
 node tests/tools/test-groups.mjs --list
 node tests/tools/test-groups.mjs --group dictionary
-node tests/tools/test-groups.mjs --benchmarks
 node tests/tools/test-groups.mjs --check
 ```
 
@@ -37,7 +36,7 @@ node --test tests/dictionary/dictionaryAdminUI.test.cjs
 npm run test:dictionary
 ```
 
-部分測試依賴 Chromium／WebKit或實際 PostgreSQL；請依測試檔案與 CI 工作流程提供所需環境，不要把本機缺少測試環境視為功能錯誤。
+部分測試依賴 Chromium／WebKit 或實際 PostgreSQL；請依測試檔案與 CI 工作流程提供所需環境，不要把本機缺少測試環境視為功能錯誤。
 
 ## CI 與測試範圍
 

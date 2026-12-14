@@ -41,13 +41,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.vercel
-.env*
-
 # Local Supabase CLI cache
 /supabase/.temp/
 
-# Nexus map fork build outputs (the source under vendor/ is committed)
+# Local build cache
 /.cache/
-/public/world-map/core/
-/public/world-map/offline.js
