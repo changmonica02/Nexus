@@ -135,7 +135,7 @@ export function validateFinance(row: FinanceRecord) {
       if(!valid) break;
       switch(e.kind) {
         case "charge": valid=financeDate(e.occurrence) && (e.snapshot===undefined||units(e.snapshot.total)&&units(e.snapshot.selfShare)&&BigInt(e.snapshot.selfShare)<=BigInt(e.snapshot.total)) && Array.isArray(e.shares) && e.shares.length<=30 && new Set(e.shares.map(s=>s.id)).size===e.shares.length && e.shares.every(s=>!!s.id&&units(s.amount)) && (e.cash===null||!!e.cash.account&&units(e.cash.delta,true)&&BigInt(e.cash.delta)<BigInt(0))
-          && (e.payable===undefined||e.cash===null&&!e.shares.length&&!!e.payable.id&&units(e.payable.amount)&&e.payable.amount===e.snapshot?.selfShare)
+          && (e.payable===undefined||e.cash===null&&!!e.payable.id&&units(e.payable.amount)&&!!e.snapshot&&(e.snapshot.payerShare===undefined?(!e.shares.length&&e.payable.amount===e.snapshot.selfShare):(units(e.snapshot.payerShare)&&!e.shares.some(s=>s.id===e.payable!.id)&&BigInt(e.payable.amount)===BigInt(e.snapshot.selfShare)+e.shares.reduce((sum,s)=>sum+BigInt(s.amount),BigInt(0))&&BigInt(e.snapshot.total)===BigInt(e.payable.amount)+BigInt(e.snapshot.payerShare))))
           && (!e.snapshot||!e.cash||BigInt(e.snapshot.total)===BigInt(e.snapshot.selfShare)+e.shares.reduce((sum, share)=>sum+BigInt(share.amount),BigInt(0)))
           && (!e.snapshot||!e.cash||BigInt(e.snapshot.total)===-BigInt(e.cash.delta)); break;
         case "receipt": case "payment": valid=!!e.member&&!!e.account&&units(e.amount)&&BigInt(e.amount)>BigInt(0)&&(e.notes===undefined||typeof e.notes==="string"&&e.notes.length<=4000); break;

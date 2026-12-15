@@ -1029,8 +1029,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
               {legacyPending.some(item=>item.row.id===row.id)&&<button className={control} onClick={()=>setLegacyPayment(row.id)}>結算既有期別</button>}
               <p>年度預估 {write(estimateRecurring(payload,date,terms.type==="income"?"income":"expense",true),terms.currency)}</p>
               <div className="flex flex-wrap gap-2"><button className={control} onClick={()=>edit(row)}>編輯方案</button>
-              {payload.state!=="cancelled"&&<><button className={control} onClick={()=>void updatePlanStatus(row,payload.state==="active"?"paused":"active")}>{payload.state==="active"?"暫停方案":"恢復方案"}</button><button className={control} onClick={()=>void updatePlanStatus(row,"cancelled")}>終止方案</button></>}
-              {deletableDate&&!isSharedBilling(payload)&&<><button className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:payload.next})}>調整本期</button><button className={control} onClick={()=>void deletePeriod(row,deletableDate,"period")}>跳過本期</button></>}
+              {automaticBilling(payload)&&payload.state!=="cancelled"&&<button className={control} onClick={()=>void updatePlanStatus(row,payload.state==="active"?"paused":"active")}>{payload.state==="active"?"暫停方案":"恢復方案"}</button>}
+              {deletableDate&&!isSharedBilling(payload)&&<><button className={control} onClick={()=>setEditor({kind:"subscription",row,occurrence:payload.next})}>調整本期</button>{automaticBilling(payload)&&<button className={control} onClick={()=>void deletePeriod(row,deletableDate,"period")}>跳過本期</button>}</>}
               <button className={control} onClick={()=>void deletePlan(row)}>刪除方案</button></div>
             </>}
             {problem&&<p role="alert">{problem}</p>}
