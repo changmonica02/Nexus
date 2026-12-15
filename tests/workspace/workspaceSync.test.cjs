@@ -57,7 +57,7 @@ class Server {
     };
     return query;
   }
-  async rpc(name, { operations }) {
+  async rpc(name, { operations } = {}) {
     if(name==='workspace_sync_watermark'||name==='pull_workspace_changes')return {data:null,error:{code:'PGRST202',message:'RPC not installed'}};
     assert.equal(name, 'apply_workspace_operations'); this.calls.push('rpc');
     if (this.offline) return { error: { message: 'offline' } };
@@ -471,11 +471,10 @@ test('two IndexedDB connections share a lease; crashed leases expire and superse
   await d.local.releaseBinary(owner,'pdf-0',token);assert.equal((await d.db.get('workspace_sync_meta',leaseKey)).token,replacement);
   await second.releaseBinary(owner,'pdf-0',replacement);await pullWorkspace(s,d.local,owner);assert.ok(await d.adapter.readBinary('pdf-0'));secondDB.close();
 });
-test('full sync callers join, in-flight local changes schedule one follow-up, background polling is throttled',async t=>{
+test('full sync callers join, in-flight local changes schedule one follow-up, background polling is throttled',{timeout:10000},async t=>{
   const d=await device(t),s=new Server();seedBinaries(s,1);const engine=new SyncEngine(s, d.adapter, owner);engine.syncStudyNow=async()=>{};t.after(()=>engine.destroy());
   let release,entered;const ready=new Promise(r=>entered=r),gate=new Promise(r=>release=r);s.afterBinary=async()=>{entered();await gate;};
-  const first=engine.fullSync();await ready;assert.equal(engine.fullSync(),first);engine.workspaceChanged();engine.workspaceChanged();
-  release();await first;assert.ok(engine.workspaceTimer);s.afterBinary=null;await engine.fullSync();assert.equal(s.binaryDownloads,1);
+  const first=engine.fullSync();try{await Promise.race([ready,first.then(()=>{throw Error('Sync finished before attachment download began');})]);assert.equal(engine.fullSync(),first);engine.workspaceChanged();engine.workspaceChanged();}finally{release();}await first;assert.ok(engine.workspaceTimer);s.afterBinary=null;await engine.fullSync();assert.equal(s.binaryDownloads,1);
   const oldDoc=global.document;global.document={hidden:true,removeEventListener(){}};t.after(()=>{global.document=oldDoc;});let runs=0;engine.fullSync=async()=>{runs++;};
   engine.periodicWorkspace();assert.equal(runs,0);engine.lastWorkspaceAttempt=Date.now()-300001;engine.periodicWorkspace();assert.equal(runs,1);
   global.document.hidden=false;engine.workspaceVisible();assert.ok(engine.workspaceTimer);engine.destroy();
