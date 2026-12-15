@@ -27,7 +27,7 @@ const named = <K extends FinanceKind,>(records: FinanceRecord[], kind: K) => fin
 
 export const kindLabels: Record<EditableKind, string> = {
   account: "帳戶", transaction: "交易", estimate: "預估支出", budget: "預算", subscription: "週期交易", asset: "其他負債",
-  goal: "財務目標", contribution: "資金異動", instrument: "投資標的", trade: "投資交易",
+  goal: "財務目標", contribution: "資金異動", instrument: "投資商品", trade: "投資交易",
 };
 
 export function initialDraft(kind: EditableKind, base: string, anchor: Date): Draft {
@@ -106,7 +106,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
     case "trade": {
       const instrument = financeRows(records, "instrument").find(item => item.id === draft.instrument);
       const currency = instrument?.payload.currency ?? unit;
-      return [title, select("instrument", "投資標的", [none, ...named(records, "instrument")], true),
+      return [title, select("instrument", "投資商品", [none, ...named(records, "instrument")], true),
         select("type", "交易類型", [["buy","買入"],["sell","賣出"],["dividend","股息或其他收益"]], true),
         field("date", "交易日期", "date", true),
         ...(draft.type === "dividend" ? [] : [field("quantity", "交易數量", "quantity", true)]),
