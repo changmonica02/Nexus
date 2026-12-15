@@ -16,7 +16,7 @@ import { confirmDialog } from "../../../lib/confirmDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
 import AddMenu from "../AddMenu";
-import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, Search, PieChart, ArrowLeft, Copy, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, Search, ArrowLeft, Copy, Pencil, Trash2 } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeRepository } from "../LifeRepository";
@@ -237,6 +237,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [selectedTransactions,setSelectedTransactions]=useState<string[]|undefined>();
   const [transactionMonth,setTransactionMonth]=useLifeViewPreference(owner,"finance.transactionMonth",localDateInput(new Date()).slice(0,7));
   const [structureOpen,setStructureOpen]=useState(false);
+  const [overviewDirection,setOverviewDirection]=useLifeViewPreference<"expense"|"income">(owner,"finance.overviewDirection","expense");
   const [structureDirection,setStructureDirection]=useState<"expense"|"income">("expense");
   const [structureSelection,setStructureSelection]=useState<{id:string;label:string;direction:"expense"|"income"}>();
   const [structureMonth,setStructureMonth]=useState(localDateInput(new Date()).slice(0,7));
@@ -397,11 +398,11 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const stepTransactionMonth=(offset:number)=>{setTransactionMonth(civilAdvance(transactionFrom,"month",offset).slice(0,7));setSelectedTransactions(undefined);};
   const openStructure=(direction:"income"|"expense",initialMonth:string)=>{setStructureDirection(direction);setStructureMonth(initialMonth);setStructureOpen(true);};
   const structureRows=structureOpen?actualRows.filter(row=>row.payload.date.startsWith(structureMonth)&&matchesStructure(row,structureDirection)):[];
-  const structureValues=new Map<string,bigint>();
-  const structureMissing=structureRows.some(row=>{const p=row.payload,currency=accountsById.get(p.account)?.payload.currency;return !currency||convert(BigInt(p.type==="repayment"?p.interest??"0":p.amount),currency,p.date)===null;});
-  for(const row of structureRows){const p=row.payload,currency=accountsById.get(p.account)?.payload.currency;const value=currency?convert(BigInt(p.type==="repayment"?p.interest??"0":p.amount),currency,p.date):null;if(value!==null){const key=p.category||(p.type==="repayment"?"貸款利息":"未分類");structureValues.set(key,(structureValues.get(key)??BigInt(0))+value);}}
-  const structureBreakdown=categoryBreakdown(structureValues,categories,folders,categoryLevel);
-  const structureTotal=structureBreakdown.reduce((sum,item)=>sum+item.value,BigInt(0));
+  const structureTotals=useMemo(()=>structureOpen?financeTotals(records,structureMonth+"-01",civilAdvance(civilAdvance(structureMonth+"-01","month",1),"day",-1)):undefined,[records,structureMonth,structureOpen]);
+  const structureValues=structureDirection==="expense"?structureTotals?.categories:structureTotals?.incomeCategories;
+  const structureMissing=!!structureTotals?.missing.length;
+  const structureBreakdown=categoryBreakdown(structureValues??new Map<string,bigint>(),categories,folders,categoryLevel);
+  const structureTotal=structureDirection==="expense"?structureTotals?.expense??BigInt(0):structureTotals?.income??BigInt(0);
   const selectStructure=(id:string,label:string,direction:"income"|"expense",m:string)=>{setStructureSelection({id,label,direction});setTransactionMonth(m);setSelectedTransactions(undefined);setStructureOpen(false);navigate("transaction");};
   const transactionAmount = (row: FinanceRecord<"transaction">) => {
     const p = row.payload, currency = accountsById.get(p.account)?.payload.currency;
@@ -518,16 +519,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     : undefined, [records, reportFrom, reportTo, reportValid]);
   const trendMax=history.flatMap(item=>[item.income,item.expense < BigInt(0) ? -item.expense : item.expense]).reduce((maximum,value)=>value>maximum?value:maximum,BigInt(1));
   const shareColors=["#6b8d75","#bb9d74","#809ab7","#a085ad","#9d9d78","#ba8275"];
-  const breakdown=categoryBreakdown(totals.categories,categories,folders,categoryLevel).map((item,index)=>({...item,color:item.color??shareColors[index%shareColors.length]}));
-  let cumulative=BigInt(0);
-  const spending = breakdown.filter(item => item.value > BigInt(0));
-  const spendingTotal = spending.reduce((sum, item) => sum + item.value, BigInt(0));
-  const gradient=spending.map(({value,color})=>{
-    const from=Number(cumulative*BigInt(10000)/spendingTotal)/100;
-    cumulative+=value;
-    const to=Number(cumulative*BigInt(10000)/spendingTotal)/100;
-    return `${color} ${from}% ${to}%`;
-  }).join(", ");
+  const overviewTotal=overviewDirection==="expense"?totals.expense:totals.income;
+  const breakdown=categoryBreakdown(overviewDirection==="expense"?totals.categories:totals.incomeCategories,categories,folders,categoryLevel).map((item,index)=>({...item,color:item.color??shareColors[index%shareColors.length]}));
+  const spending=breakdown.filter(item=>item.value>BigInt(0));
+  const spendingTotal=spending.reduce((sum,item)=>sum+item.value,BigInt(0));
   const matchesAssetQuery = (row: FinanceRecord) =>
     text(row).toLocaleLowerCase().includes(assetQuery.trim().toLocaleLowerCase());
   const selectedRecord = records.find(row => row.id === detailId && row.deleted_at == null);
@@ -679,18 +674,21 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {recentRows.length ? <ul className="divide-y divide-[var(--color-border)]">{recentRows.slice(0,5).map(row=><li key={row.id}><p className="pt-2 text-xs opacity-70">{row.payload.date}</p>{transactionLine(row)}</li>)}</ul> : empty("交易")}
       </section>,
       budget: shown("budget") && <section className={surface}><h3 className="font-semibold">預算進度</h3>{budgetCards}{button("查看預算", () => navigate("budget"))}</section>,
-      categories: <section className="min-w-0 space-y-3 p-2"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{isCurrentMonth?"本月支出":"所選月份支出"}</h3><button type="button" className={financeLink} onClick={()=>openStructure("expense",month)}>查看結構 <ChevronRight size={15} className="inline"/></button></div>
-        <div className="flex gap-1" role="group" aria-label="統計層級">{[1,2,3].map(level=><button key={level} type="button" className={financeTabClass(categoryLevel===level)} aria-pressed={categoryLevel===level} onClick={()=>setCategoryLevel(level)}>第{level}層</button>)}</div>
-        {breakdown.length?<div className="flex flex-col items-center gap-4">
-          {!hide&&gradient&&<div className="grid size-44 shrink-0 place-items-center rounded-full" role="img" aria-label="支出分類比例圖"
-            style={{background:`conic-gradient(${gradient})`}}>
-            <div className="flex size-32 flex-col items-center justify-center rounded-full bg-[var(--color-bg)] text-center"><span className="text-xs opacity-70">總支出</span><strong className={moneyValue+" max-w-full px-2 text-xl"}>{write(totals.expense)}</strong></div>
-          </div>}
-          <ul className="w-full min-w-0 space-y-2 text-sm">{breakdown.map(({id,label,value,color})=><li key={id} className="min-w-0"><button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={()=>selectStructure(id,label,"expense",month)}>
-            <span className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{background:color}}/>{label}</span>
-            <span className="shrink-0">{write(value)}{!hide && value > BigInt(0) && spendingTotal > BigInt(0) && " · " + displayDecimal(roundRatio(value * BigInt(10000), spendingTotal), 2) + "%"}</span></button>
-          </li>)}</ul>
-        </div>:<FinanceEmpty title={unavailable?"等待財務資料":"這個月尚無支出"} loading={unavailable&&!localError&&cloudStatus?.state==="loading"}/>}</section>,
+      categories: <section className="min-w-0 space-y-3 p-2">
+        <header className="flex items-center justify-between gap-2">
+          <select aria-label="收入或支出" className="min-h-10 max-w-full bg-transparent font-semibold" value={overviewDirection} onChange={e=>setOverviewDirection(e.target.value==="income"?"income":"expense")}><option value="expense">{isCurrentMonth?"本月支出":"所選月份支出"}</option><option value="income">{isCurrentMonth?"本月收入":"所選月份收入"}</option></select>
+          <select aria-label="統計層級" className="min-h-10 shrink-0 bg-transparent text-sm" value={categoryLevel} onChange={e=>setCategoryLevel(Number(e.target.value))}>{[1,2,3].map(level=><option key={level} value={level}>第 {level} 層</option>)}</select>
+        </header>
+        <div className="grid min-w-0 items-center gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <svg viewBox="0 0 200 200" className="mx-auto w-full max-w-[13rem]" role="img" aria-label={overviewDirection==="expense"?"支出分類比例圖":"收入分類比例圖"}>
+            <circle cx="100" cy="100" r="73" fill="none" stroke="currentColor" strokeOpacity=".08" strokeWidth="24"/>
+            {!hide&&spendingTotal>BigInt(0)&&spending.map((item,index)=>{const size=Number(item.value*BigInt(100000)/spendingTotal)/1000,offset=Number(spending.slice(0,index).reduce((sum,x)=>sum+x.value,BigInt(0))*BigInt(100000)/spendingTotal)/1000;return <circle key={item.id} cx="100" cy="100" r="73" fill="none" stroke={item.color} strokeWidth="24" pathLength="100" strokeDasharray={size+" "+(100-size)} strokeDashoffset={-offset} transform="rotate(-90 100 100)" className="cursor-pointer" onClick={()=>selectStructure(item.id,item.label,overviewDirection,month)}/>})}
+            <text x="100" y="93" textAnchor="middle" fontSize="11" fill="currentColor" opacity=".65">{overviewDirection==="expense"?"總支出":"總收入"}</text><text x="100" y="114" textAnchor="middle" fontSize="15" fontWeight="600" fill="currentColor">{write(overviewTotal)}</text>
+          </svg>
+          {breakdown.length?<ul className="min-w-0 divide-y divide-[var(--color-border)]">{breakdown.slice(0,5).map(({id,label,value,color})=><li key={id}><button type="button" className="flex w-full min-w-0 items-center gap-2 py-2 text-left" onClick={()=>selectStructure(id,label,overviewDirection,month)}><span className="size-2.5 shrink-0 rounded-full" style={{background:color}}/><span className="min-w-0 flex-1"><strong className="block break-words text-sm font-medium">{label}</strong>{!hide&&value>BigInt(0)&&spendingTotal>BigInt(0)&&<span className="text-xs opacity-65">{displayDecimal(roundRatio(value*BigInt(10000),spendingTotal),2)}%</span>}</span><span className={moneyValue+" min-w-0 text-right text-sm"}>{write(value)}</span><ChevronRight size={14} className="shrink-0 opacity-50"/></button></li>)}</ul>:<p className="text-center text-sm opacity-70">{unavailable?"等待財務資料":overviewDirection==="expense"?"尚無支出":"尚無收入"}</p>}
+        </div>
+        <div className="flex justify-end"><button type="button" className={financeLink+" flex items-center gap-1"} onClick={()=>openStructure(overviewDirection,month)}>查看更多 <ChevronRight size={15}/></button></div>
+      </section>,
 
       pending: <section className="min-w-0 space-y-2 p-2"><h3 className="font-semibold">待處理財務事項</h3>
         {!hidden.includes("subscription") && <>
@@ -718,9 +716,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       return <div className="space-y-3">
         {enabled.includes("net") && panels.net}
         {panels.cashFlow}
-        <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 md:grid-cols-2 md:divide-x md:divide-[var(--color-border)]">
+        <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 divide-y divide-[var(--color-border)]">
           {enabled.includes("categories") && panels.categories}
-          {panels.pending}
+          <div className="pt-4">{panels.pending}</div>
         </div>
         {panels.recent}
         <div className="grid gap-3 md:grid-cols-2">
@@ -805,7 +803,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <button type="button" className="grid size-10 place-items-center" aria-label="上一個月" onClick={()=>stepTransactionMonth(-1)}><ChevronLeft size={20}/></button>
         <strong className="text-lg tabular-nums">{transactionFrom?transactionFrom.slice(0,7).replace("-"," 年 ")+" 月":"全部期間"}</strong>
         <button type="button" className="grid size-10 place-items-center" aria-label="下一個月" onClick={()=>stepTransactionMonth(1)}><ChevronRight size={20}/></button>
-        <button type="button" className="grid size-10 place-items-center" aria-label="收支結構" onClick={()=>openStructure(structureSelection?.direction??"expense",transactionMonth)}><PieChart size={19}/></button>
       </div>
       {structureSelection&&<div className="flex items-center gap-2"><button type="button" className={control} onClick={()=>{setStructureSelection(undefined);setSelectedTransactions(undefined)}}><ArrowLeft size={16} className="inline"/> 全部交易</button><strong>{structureSelection.label}</strong></div>}
       <div className={financeSoft+" space-y-2"}>
@@ -997,6 +994,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <div className="flex justify-center gap-1">{[1,2,3].map(level=><button key={level} type="button" className={financeTabClass(categoryLevel===level)} aria-pressed={categoryLevel===level} onClick={()=>setCategoryLevel(level)}>第{level}層</button>)}</div>
         {!hide&&structureTotal>BigInt(0)&&<svg viewBox="0 0 200 200" className="mx-auto w-full max-w-[15rem]" role="img" aria-label="收支分類比例">{structureBreakdown.filter(item=>item.value>BigInt(0)).map((item,index)=>{const positive=structureBreakdown.filter(x=>x.value>BigInt(0)),sum=positive.reduce((s,x)=>s+x.value,BigInt(0)),size=Number(item.value*BigInt(100000)/sum)/1000,offset=Number(positive.slice(0,index).reduce((s,x)=>s+x.value,BigInt(0))*BigInt(100000)/sum)/1000;return <circle key={item.id} cx="100" cy="100" r="73" fill="none" stroke={item.color??shareColors[index%shareColors.length]} strokeWidth="24" pathLength="100" strokeDasharray={size+" "+(100-size)} strokeDashoffset={-offset} transform="rotate(-90 100 100)" className="cursor-pointer" onClick={()=>selectStructure(item.id,item.label,structureDirection,structureMonth)}/>})}<text x="100" y="94" textAnchor="middle" fontSize="12" fill="currentColor">{structureDirection==="income"?"收入":"支出"}</text><text x="100" y="114" textAnchor="middle" fontSize="13" fill="currentColor">{write(structureTotal)}</text></svg>}
         {structureMissing&&<p role="status" className="text-xs opacity-70">部分交易缺少匯率，未納入金額合計。</p>}
+        <p className="text-xs opacity-65">按個人實際負擔及收入統計；共同分攤、返還款可能與現金交易明細不同。</p>
         {structureBreakdown.length?<ul className="divide-y divide-[var(--color-border)]">{structureBreakdown.map((item,index)=><li key={item.id}><button type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={()=>selectStructure(item.id,item.label,structureDirection,structureMonth)}><span className="size-3 shrink-0 rounded-full" style={{background:item.color??shareColors[index%shareColors.length]}}/><span className="min-w-0 flex-1"><strong className="block">{item.label}</strong><span className="text-xs opacity-70">{structureRows.filter(row=>matchesStructure(row,structureDirection,item.id)).length} 筆紀錄</span></span><span className="text-right">{write(item.value)}</span><ChevronRight size={15}/></button></li>)}</ul>:empty("分類紀錄")}
       </div>
     </FinancePanel>}
