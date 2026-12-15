@@ -35,7 +35,7 @@ export default function SettlementDialog({ row, records, repository, hide, close
   const [selected, select] = useState<string[]>(temporary?.selected ?? (initialPeriod ? [initialPeriod] : settlementPeriods(row,records,today,defaultPerson).map(period=>period.date)));
   const [part, setPart] = useState(temporary?.part ?? "");
   const [account, setAccount] = useState(temporary?.account ?? row.payload.account);
-  const [notes, setNotes] = useState(temporary?.notes ?? "");
+  const notes = "";
   const submitting = useRef(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -138,7 +138,6 @@ export default function SettlementDialog({ row, records, repository, hide, close
             placeholder={decimalText(amount, currencyDigits(currency))} onChange={event => setPart(event.target.value)}/>
         </label>
         </>}
-        <OutlinedField className="grid gap-1" label={"備註"}><textarea className={control} maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)}/></OutlinedField>
         <section className="space-y-2 rounded-xl bg-zinc-500/5 p-3"><h3 className="text-sm font-semibold">收付款摘要</h3>
           {preview?<><div className="flex justify-between gap-2 text-sm"><span>到期款項</span><strong>{display(previewTotal-prepaidTotal)}</strong></div>{prepaidTotal>BigInt(0)&&<div className="flex justify-between gap-2 text-sm"><span>預繳款項</span><strong>{display(prepaidTotal)}</strong></div>}
           <details><summary className="cursor-pointer text-xs">查看分配期別</summary><ul className="text-xs">{preview.map((p,i)=><li key={i} className="flex justify-between gap-2 py-1"><span>{batch?p.person+" · ":""}{p.date}{p.date>date?" · 預繳":""}</span><span>{display(BigInt(p.amount))}</span></li>)}</ul></details></>:<p className="text-xs opacity-75">請選擇期別並輸入有效金額，不得超過所選期別餘額。</p>}

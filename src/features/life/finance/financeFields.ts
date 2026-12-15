@@ -49,12 +49,11 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
   const accountOptions: [string, string][] = [none, ...accounts.filter(row => !row.payload.archived || row.id === draft.account || row.id === draft.target)
     .map(row => [row.id, row.payload.title + " (" + row.payload.currency + ")"] as [string, string])];
   const classification = select("category", "分類", [none, ...categories.map(item => [item, item] as [string, string])]);
-  const note = field("notes", "備註", "textarea");
   const title = field("title", "名稱", undefined, true);
   switch (kind) {
     case "account":
       return [title, select("type", "帳戶類型", Object.entries(accountKinds)), currencyField(existing),
-        moneyField("opening", "期初餘額（負債請填負數）", unit), field("opened","期初日期","date",true), field("color", "顏色", "color"), note,
+        moneyField("opening", "期初餘額（負債請填負數）", unit), field("opened","期初日期","date",true), field("color", "顏色", "color"),
         ...(draft.type === "card" ? [moneyField("limit", "信用額度", unit), field("statementDay", "結帳日", "number", true), field("paymentDay", "繳款日", "number", true)]
           : draft.type === "loan" ? [field("due", "貸款到期日", "date")] : []), field("archived", "封存帳戶", "check")];
     case "transaction": {
@@ -62,10 +61,10 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
       return [title, select("type", "交易類型", Object.entries(transactionKinds), true), field("date", "交易日期", "date", true),
         select("account", transfer ? "轉出帳戶" : "帳戶", accountOptions, true), moneyField("amount", draft.type === "repayment" ? "本金" : "金額", account?.currency ?? unit),
         ...(transfer ? [select("target", "轉入帳戶", accountOptions, true), ...(account?.currency === target?.currency ? [] : [moneyField("targetAmount", "轉入金額", target?.currency ?? unit)])] : [classification]),
-        ...(draft.type === "repayment" ? [moneyField("interest", "利息", account?.currency ?? unit), classification] : []), note];
+        ...(draft.type === "repayment" ? [moneyField("interest", "利息", account?.currency ?? unit), classification] : [])];
     }
-    case "estimate": return [title,field("date","預估日期","date",true),currencyField(),moneyField("amount","預估金額",unit),classification,note];
-    case "budget": return [title, field("month", "預算月份", "month", true), classification, currencyField(), moneyField("amount", "預算金額", unit), note];
+    case "estimate": return [title,field("date","預估日期","date",true),currencyField(),moneyField("amount","預估金額",unit),classification];
+    case "budget": return [title, field("month", "預算月份", "month", true), classification, currencyField(), moneyField("amount", "預算金額", unit)];
     case "subscription": return [title, select("type", "交易類型", Object.entries(transactionKinds).filter(([key]) => ["expense", "income", "transfer"].includes(key)), true),
       currencyField(), ...(draft.allocation && draft.participants.trim() && draft.type !== "transfer" ? [] : [moneyField("amount", "每期金額", unit)]),
       ...(draft.type !== "transfer" ? [field("participants", "成員"),
@@ -90,20 +89,20 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
       classification, ...(!draft.participants.trim()&&draft.type==="expense"?[select("billingMode","計費方式",[["manual","手動計費"],["automatic","自動續費"]],true)]:[]), select("cycle", "費用發生週期", [["week","每週"],["month","每月"],["quarter","每季"],["year","每年"],["custom","自訂天數"]], true),
       field("interval", "週期間隔", "number", true), field("next", "下次預定日期", "date", true), field("until", "結束日期", "date"),
       ...(draft.type === "expense" ? [field("trial", "試用截止", "date"), field("url", "取消訂閱連結", "url")] : []),
-      select("state", "狀態", [["active","使用中"],["paused","暫停"],["cancelled","已取消"]], true), note];
+      select("state", "狀態", [["active","使用中"],["paused","暫停"],["cancelled","已取消"]], true)];
     case "asset": return [title, currencyField(), moneyField("amount", "估值", unit),
-      field("date", "估值日期", "date", true), field("due", "到期日", "date"), note];
+      field("date", "估值日期", "date", true), field("due", "到期日", "date")];
     case "goal": return [title, currencyField(existing), moneyField("amount", "目標金額", unit), field("due", "目標日期", "date"), field("color", "顏色", "color"),
       select("account", "關聯帳戶（選填）", accountOptions, draft.progress === "balance"),
       select("progress", "進度來源", [["manual","資金異動紀錄"],["balance","關聯帳戶餘額"]]),
-      select("state", "目標狀態", [["active","進行中"],["paused","暫停"],["completed","已完成"],["archived","封存"]]), note];
+      select("state", "目標狀態", [["active","進行中"],["paused","暫停"],["completed","已完成"],["archived","封存"]])];
     case "contribution": {
       const goal = financeRows(records, "goal").find(item => item.id === draft.goal);
       return [title, select("goal", "財務目標", [none, ...named(records, "goal")], true),
-        moneyField("amount", "增加或減少金額", goal?.payload.currency ?? unit), field("date", "日期", "date", true), note];
+        moneyField("amount", "增加或減少金額", goal?.payload.currency ?? unit), field("date", "日期", "date", true)];
     }
     case "instrument": return [title, select("type", "類型", [["stock","股票"],["etf","ETF"],["fund","基金"],["other","其他"]], true),
-      currencyField(existing), moneyField("price", "目前單價（手動估值）", unit, false), field("priceDate","估值日期","date",true), note];
+      currencyField(existing), moneyField("price", "目前單價（手動估值）", unit, false), field("priceDate","估值日期","date",true)];
     case "trade": {
       const instrument = financeRows(records, "instrument").find(item => item.id === draft.instrument);
       const currency = instrument?.payload.currency ?? unit;
@@ -111,7 +110,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
         select("type", "交易類型", [["buy","買入"],["sell","賣出"],["dividend","股息或其他收益"]], true),
         field("date", "交易日期", "date", true),
         ...(draft.type === "dividend" ? [] : [field("quantity", "交易數量", "quantity", true)]),
-        moneyField("amount", "交易金額（含手續費及稅金）", currency), select("account","交割帳戶（選填）",accountOptions), note];
+        moneyField("amount", "交易金額（含手續費及稅金）", currency), select("account","交割帳戶（選填）",accountOptions)];
     }
   }
 }

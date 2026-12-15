@@ -355,11 +355,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
               </button>)}
             </div>
           </fieldset>;
-          if (item.key === "notes") return <details key={item.key} className="sm:col-span-2" open={!!baseline.notes}>
-            <summary className="min-h-11 cursor-pointer">備註（選填）</summary>
-            <textarea aria-label={label} className={control + " w-full"} autoCorrect="on" spellCheck rows={2}
-              maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
-          </details>;
+
           if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;
           return <OutlinedField key={item.key} label={label}>
               {item.options ? <select aria-label={label} className={control} value={draft[item.key]} required={item.required} disabled={item.lock}

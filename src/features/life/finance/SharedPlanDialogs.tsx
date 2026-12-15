@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {MoreHorizontal,ArrowLeftRight,Pencil,SkipForward,Pause,Play,SlidersHorizontal,Trash2} from "lucide-react";
+import {MoreHorizontal,ArrowLeftRight,Pencil,SkipForward,Pause,Play,Trash2} from "lucide-react";
 import {FinancePanel,FinancePanelActions} from "./FinancePanels";
 import {control} from "../dashboard/styles";
 import {financeRows,financeRow,type FinanceRecord} from "./model";
@@ -111,7 +111,7 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
   const settings=row.payload.sharedBalance!;
   const active=isSharedBilling(row.payload);
   const [view,setView]=useState<"main"|"receipt"|"history"|"adjust">(initialView);
-  const [menu,setMenu]=useState(false),[adjustList,setAdjustList]=useState(false);
+  const [menu,setMenu]=useState(false);
   const menuRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(!menu)return;const outside=(e:PointerEvent)=>{if(!menuRef.current?.contains(e.target as Node))setMenu(false);};const escape=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenu(false);};document.addEventListener("pointerdown",outside);document.addEventListener("keydown",escape);return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);};},[menu]);
   const [member,setMember]=useState("");
@@ -119,7 +119,7 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
   const [amount,setAmount]=useState("");
   const [account,setAccount]=useState("");
   const [date,setDate]=useState(localDateInput(new Date()));
-  const [notes,setNotes]=useState("");
+  const [target,setTarget]=useState<"due"|"advance"|"settled">("due");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const lock=useRef(false);
   const balance=sharedPlanBalance(row,records);
@@ -141,19 +141,29 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
     catch(e){setError(e instanceof Error?e.message:"操作失敗");}
     finally{lock.current=false;setBusy(false);}
   }
-  function openMember(id:string,pay:boolean,adjust:boolean){
+  function openMember(id:string,pay:boolean){
     const v=(pay?balance.payables:balance.members).get(id)??zero;
     setMember(id);
     setPayable(pay);
-    setAmount(adjust?"":decimalText(v<zero?-v:zero,currencyDigits(row.payload.currency)));
+    setAmount(decimalText(v<zero?-v:zero,currencyDigits(row.payload.currency)));
     setAccount(accounts.find(a=>a.id===account)?.id??accounts[0]?.id??"");
     setDate(localDateInput(new Date()));
-    setNotes("");
+    setTarget(v<zero?"due":v>zero?"advance":"settled");
     setError("");
-    setView(adjust?"adjust":"receipt");
+    setView("receipt");
   }
-  let projected=current;
-  try{projected+=minorUnits(amount||"0",row.payload.currency);}catch{}
+  let projected=current,valid=false;
+  try{
+    const value=view==="adjust"&&target==="settled"?zero:minorUnits(amount||"0",row.payload.currency);
+    projected=view==="adjust"?(target==="settled"?zero:target==="due"?-value:value):current+value;
+    valid=view==="adjust"?(target==="settled"||value>zero)&&projected!==current:value>zero&&!!account;
+  }catch{}
+  function changeMode(next:"receipt"|"adjust"){
+    setView(next);
+    setTarget(current<zero?"due":current>zero?"advance":"settled");
+    setAmount(decimalText(next==="adjust"?(current<zero?-current:current):current<zero?-current:zero,currencyDigits(row.payload.currency)));
+    setError("");
+  }
   const memberName=(id:string)=>settings.members.find(m=>m.id===id)?.name??"舊成員";
   // Display the current payer immediately after self, without mutating saved member order.
   const orderedMembers=[...settings.members].sort((a,b)=>Number(b.id===settings.payer)-Number(a.id===settings.payer));
@@ -166,7 +176,7 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
   const available=row.payload.state==="active"&&(!row.payload.until||row.payload.next<=row.payload.until);
   return <FinancePanel aria-label={row.payload.title} busy={busy} dismissOnBackdrop onDismiss={goBack}>
     <header className="flex shrink-0 items-center justify-between p-4">
-      <h2 className="text-xl font-semibold">{view==="receipt"||view==="adjust"?(view==="adjust"?"調整餘額 · ":action+" · ")+memberName(member):row.payload.title}</h2>
+      <h2 className="text-xl font-semibold">{view==="receipt"||view==="adjust"?"金額往來 · "+memberName(member):row.payload.title}</h2>
       <div className="flex items-center gap-2">
       {active&&(view==="main"||view==="history")&&<div className="relative" ref={menuRef}>
         <button type="button" aria-label="更多操作" aria-expanded={menu} className="grid size-10 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>setMenu(!menu)}><MoreHorizontal size={20}/></button>
@@ -174,7 +184,6 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
           {edit&&<button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);edit();}}><Pencil size={16}/>編輯方案</button>}
           {settings.mode==="automatic"&&available&&<button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);void run(async()=>{if(await confirmDialog({title:"跳過本期",message:"跳過 "+row.payload.next+" 的計費？"}))await repository.skipRecurringFinance(row,row.payload.next);});}}><SkipForward size={16}/>跳過本期</button>}
           {settings.mode==="automatic"&&row.payload.state!=="cancelled"&&<button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);void run(async()=>{const resume=row.payload.state==="paused";const catchUp=resume&&!!row.payload.billingPausedOn&&await confirmDialog({title:"恢復方案",message:"恢復時是否保留暫停期間的期別？",confirmLabel:"保留並恢復",cancelLabel:"跳過並恢復"});await repository.setRecurringBillingState(row,resume?"active":"paused",catchUp);});}}>{row.payload.state==="paused"?<Play size={16}/>:<Pause size={16}/>} {row.payload.state==="paused"?"恢復方案":"暫停方案"}</button>}
-          <button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);setView("main");setAdjustList(true);}}><SlidersHorizontal size={16}/>調整餘額</button>
           {!row.payload.deleted&&<button role="menuitem" className="mt-1 flex min-h-11 items-center gap-3 border-t border-[var(--color-border)] px-3 py-2 text-left text-red-600 hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);void run(async()=>{if(await confirmDialog({title:"刪除方案",message:"停止計費並移除方案，保留既有交易與餘額。",confirmLabel:"刪除方案",danger:true})){await repository.deleteRecurringPlan(row);close();}});}}><Trash2 size={16}/>刪除方案</button>}
         </div>}
       </div>}
@@ -193,32 +202,25 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
         <div className="flex justify-between gap-2"><span className="text-sm opacity-70">下次扣款日期</span><strong>{available?row.payload.next:row.payload.state==="paused"?"已暫停":"已停止"}</strong></div>
         {settings.mode==="manual"&&available&&<button className="w-full rounded-full bg-neutral-900 px-4 py-3 font-medium text-white dark:bg-neutral-100 dark:text-black" disabled={busy} onClick={()=>void run(async()=>{if(await confirmDialog({title:"確認扣款",message:"記錄 "+row.payload.next+" 期，共 "+display(BigInt(settings.total))+"？"}))await repository.chargeSharedBalance(row,localDateInput(new Date()));})}>確認扣款</button>}
       </>}
-      <nav className="flex gap-2 border-t border-[var(--color-border)] pt-3"><button className={"rounded-full px-4 py-2 text-sm "+(view==="main"?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>{setView("main");setAdjustList(false);}}>分攤成員</button><button className={"rounded-full px-4 py-2 text-sm "+(view==="history"?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>{setView("history");setAdjustList(false);}}>歷史紀錄</button></nav>
+      <nav className="flex gap-2 border-t border-[var(--color-border)] pt-3"><button className={"rounded-full px-4 py-2 text-sm "+(view==="main"?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>{setView("main");}}>分攤成員</button><button className={"rounded-full px-4 py-2 text-sm "+(view==="history"?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>{setView("history");}}>歷史紀錄</button></nav>
     </>}
     {view==="main"?<>
-      {adjustList&&<div className="flex justify-between"><strong>選擇要調整的成員</strong><button className={control} onClick={()=>setAdjustList(false)}>取消</button></div>}
       {active&&<div className="flex items-center justify-between border-b border-[var(--color-border)] py-3"><div><strong>本人</strong><p className="text-sm opacity-70">每期 {display(BigInt(settings.selfShare))}</p></div><span className="pr-10 opacity-60">—</span></div>}
       {memberRows.map(m=><div key={m.id+String(m.pay)} className="flex items-center gap-3 border-b border-[var(--color-border)] py-3">
         <div className="min-w-0 flex-1 break-words"><strong>{m.name}</strong>{settings.payer===m.id&&<span className="ml-2 text-xs opacity-70">· 代墊者</span>}<p className="text-sm opacity-70">{m.archived?"已離開 · ":""}每期 {display(BigInt(m.amount))}</p></div>
         <strong className={"text-sm tabular-nums "+(m.value===zero?"opacity-60":m.pay?"text-red-600":"text-green-700 dark:text-green-400")}>{balanceText(m.value,m.pay)}</strong>
-        <button className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10" aria-label={m.name+(adjustList?" 調整餘額":" 金額往來")} disabled={busy} onClick={()=>{openMember(m.id,m.pay,adjustList);setAdjustList(false);}}>{adjustList?<SlidersHorizontal size={16}/>:<ArrowLeftRight size={16}/>}</button>
+        <button className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10" aria-label={m.name+" 金額往來"} disabled={busy} onClick={()=>openMember(m.id,m.pay)}><ArrowLeftRight size={16}/></button>
       </div>)}
     </>:view==="adjust"||view==="receipt"?<>
-      <p>目前餘額 {balanceText(current,payable)}</p>
-      <label className="grid gap-1">{view==="adjust"?"調整金額（可輸入正數或負數）":"實際"+action+"金額"}
-        <input className={control} inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/>
-      </label>
-      {view==="receipt"&&<button className={control} onClick={()=>setAmount(decimalText(current<zero?-current:zero,currencyDigits(row.payload.currency)))}>全部結清</button>}
-      {view==="receipt"&&<>
-        <label className="grid gap-1">帳戶<select aria-label="帳戶" className={control} value={account} onChange={e=>setAccount(e.target.value)}><option value="">選擇帳戶</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.payload.title}</option>)}</select></label>
-        <label className="grid gap-1">備註<input className={control} value={notes} onChange={e=>setNotes(e.target.value)} maxLength={4000}/></label>
-      </>}
+      <div className="rounded-xl bg-zinc-500/10 p-3"><p className="text-sm opacity-70">目前餘額</p><strong className={"text-2xl tabular-nums "+(current===zero?"":payable?"text-red-600":"text-green-700 dark:text-green-400")}>{balanceText(current,payable)}</strong></div>
+      <nav className="flex gap-2">{(["receipt","adjust"] as const).map(mode=><button key={mode} type="button" className={"rounded-full px-4 py-2 text-sm "+(view===mode?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>changeMode(mode)}>{mode==="receipt"?"收付款":"餘額調整"}</button>)}</nav>
+      {view==="adjust"&&<><p className="text-sm">調整後狀態</p><nav className="flex flex-wrap gap-2">{(["due","advance","settled"] as const).map(t=><button type="button" key={t} className={"rounded-full px-3 py-2 text-sm "+(target===t?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>setTarget(t)}>{t==="settled"?"已結清":t==="advance"?(payable?"預付":"預收"):(payable?(settings.payer?"代付":"待付"):(settings.payer?"代收":"待收"))}</button>)}</nav></>}
+      {(view==="receipt"||target!=="settled")&&<div className="flex items-end gap-2"><label className="grid min-w-0 flex-1 gap-1">{view==="adjust"?"調整後餘額":"實際"+action+"金額"}<input className={control+" min-w-0"} inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+      {view==="receipt"&&<button className={control} disabled={current>=zero} onClick={()=>setAmount(decimalText(-current,currencyDigits(row.payload.currency)))}>全部結清</button>}</div>}
+      {view==="receipt"?<label className="grid gap-1">帳戶<select aria-label="帳戶" className={control} value={account} onChange={e=>setAccount(e.target.value)}><option value="">選擇帳戶</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.payload.title}</option>)}</select></label>:<p className="text-sm opacity-70">直接設定目前餘額，不影響每期分攤金額及資金帳戶。</p>}
       <label className="grid gap-1">日期<input type="date" className={control} value={date} max={localDateInput(new Date())} onChange={e=>setDate(e.target.value)}/></label>
-      <p>操作後 {balanceText(projected,payable)}{view==="adjust"&&" · 異動只會調整成員餘額"}</p>
-      <FinancePanelActions><button className={control} disabled={busy} onClick={()=>void run(()=>{
-        const value=minorUnits(amount,row.payload.currency);
-        return view==="adjust"?repository.adjustSharedBalance(row,member,value,date,payable):repository.receiveSharedBalance(row,member,value,account,date,notes,payable);
-      },returnToMain)}>{view==="adjust"?"確認調整":"確認"+action}</button></FinancePanelActions>
+      <div className="flex justify-between border-t border-[var(--color-border)] pt-3"><span className="opacity-70">操作後餘額</span><strong>{balanceText(projected,payable)}</strong></div>
+      <button className="w-full rounded-full bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-black" disabled={busy||!valid||!date||date>localDateInput(new Date())} onClick={()=>void run(()=>view==="adjust"?repository.adjustSharedBalance(row,member,projected-current,date,payable):repository.receiveSharedBalance(row,member,minorUnits(amount,row.payload.currency),account,date,"",payable),returnToMain)}>{view==="adjust"?"確認調整":"確認"+action}</button>
     </>:events.length===0?<p>尚無分攤紀錄。</p>:events.slice().reverse().map(item=>{
       const e=item.payload.event;
       const reversed=balance.reversed.has(e.id);
