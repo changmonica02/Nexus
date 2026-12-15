@@ -594,7 +594,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </button>;
   };
   return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","budget","goal"].includes(tab)?"pb-16":"")}>
-    {["overview","transaction","subscription","assetOverview","budget","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!preferencesOpen&&!assetMenu&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!recurringDetail&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="budget")setEditor({kind:"budget",preset:{month}});else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
+    {["overview","transaction","subscription","assetOverview","budget","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!preferencesOpen&&!assetMenu&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="budget")setEditor({kind:"budget",preset:{month}});else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
     <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-3">
       {tab==="analysis"&&<button type="button" aria-label="返回資產" className="grid size-10 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tabs[tab])}</h2>
       <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
@@ -635,7 +635,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </button></li>;
         })}</ul>:empty(debt?"負債帳戶":"資金帳戶")}
       </section>;})()}</>}
-    {tab === "assetOverview" && <>
+    {tab === "assetOverview" && shown("instrument") && <>
       <div className="flex items-center justify-between"><h3 className="font-semibold">投資</h3><strong>{investmentIncomplete?"估值未完整":write(investmentValue)}</strong><button type="button" className={financeLink} onClick={()=>setAssetHistory("trades")}>交易歷史 <ChevronRight size={14} className="inline"/></button></div>
       {current.portfolios.filter(item=>item.quantity>BigInt(0)).length ? <div className="space-y-2">{current.portfolios.filter(item=>item.quantity>BigInt(0)).map(item=>{
         const p=item.instrument.payload,profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;

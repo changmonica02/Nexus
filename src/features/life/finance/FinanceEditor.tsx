@@ -1,3 +1,4 @@
+import { ArrowLeft, ChevronDown, ChevronRight, Check, Folder, FolderOpen, MoreHorizontal } from "lucide-react";
 import CategoryPicker from "./CategoryPicker";
 import { isSharedBilling } from "./sharedBalance";
 import { SharedPlanEditor } from "./SharedPlanDialogs";
@@ -13,7 +14,7 @@ import type { LifeRepository } from "../LifeRepository";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { control } from "../dashboard/styles";
 import { draftPeople, encodeDraft, fieldsFor, initialDraft, kindLabels, populateDraft, type EditableKind } from "./financeFields";
-import { recurringTerms, subscriptionNext } from "./ledger";
+import { accountBalances, recurringTerms, subscriptionNext } from "./ledger";
 import { financeRow, financeRows, type FinanceCategory, type FinanceRecord, type FinancePayloads } from "./model";
 
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
@@ -63,6 +64,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       ...Object.fromEntries(names.map((name,index)=>["member:"+name,format(shares?.[index+1]??BigInt(terms.memberAmounts?.[name]??terms.amount))]))};
   });
   const [draft, setDraft] = useState(() => temporary?.fields ?? initial);
+  const [picker,setPicker]=useState<string>();
+  const [expandedFolders,setExpandedFolders]=useState<string[]>([]);
+  const [keypadAmount,setKeypadAmount]=useState("");
   const [frequency,setFrequency]=useState(()=>draft.interval!=="1" || draft.cycle==="quarter" ? "custom" :
     draft.cycle==="custom" ? "day" : draft.cycle);
   const names=draftPeople(draft.participants);
@@ -244,10 +248,29 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       setDraft(current=>({...current,amount:shared?decimalText(BigInt(shared.total),currencyDigits(current.currency)):current.amount,
         account:current.account||shared?.debitAccount||"",billingMode:shared?.mode??current.billingMode}));
     }:undefined}/>;
+  const pickerField=fields.find(item=>item.key===picker);
+  const pickerFolders=(categoryFolders??[]).filter(f=>f.type===categoryType);
+  const pickerAccounts=financeRows(records,"account");
+  const pickerBalances=picker==="account"||picker==="target"?accountBalances(records,date.toISOString().slice(0,10)):undefined;
+  const choosePicker=(key:string,value:string)=>{setDraft(current=>({...current,[key]:value,...(key==="type"?{category:current.type===value?current.category:""}:{})}));setPicker(undefined);};
+  const categoryTree=(parent:string,depth:number):React.ReactNode=><div className={depth?"ml-4 border-l border-[var(--color-border)] pl-2":""}>
+    {pickerFolders.filter(f=>(f.parent??"")===parent).map(f=><div key={f.id}><button type="button" className="flex min-h-11 w-full items-center gap-2 text-left" aria-expanded={expandedFolders.includes(f.id)} onClick={()=>setExpandedFolders(old=>old.includes(f.id)?old.filter(id=>id!==f.id):[...old,f.id])}>{expandedFolders.includes(f.id)?<FolderOpen size={19} style={{color:f.color}}/>:<Folder size={19} style={{color:f.color}}/>}<span className="flex-1">{f.name}</span>{expandedFolders.includes(f.id)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</button>{expandedFolders.includes(f.id)&&categoryTree(f.id,depth+1)}</div>)}
+    {(options??[]).filter(c=>(c.folder??"")===parent).map(c=><button type="button" key={c.id} className="flex min-h-11 w-full items-center gap-3 text-left" onClick={()=>choosePicker("category",c.id)}><span className="size-3 rounded-full" style={{background:c.color}}/><span className="flex-1">{c.name}</span>{draft.category===c.id&&<Check size={17}/>}</button>)}
+  </div>;
+  if(kind==="transaction"&&picker&&pickerField) return <FinancePanel size="standard" aria-label={pickerField.label} dismissOnBackdrop busy={busy} onDismiss={()=>setPicker(undefined)}>
+    <header className="flex items-center gap-3 border-b border-[var(--color-border)] p-4"><button type="button" aria-label="返回" onClick={()=>setPicker(undefined)}><ArrowLeft size={20}/></button><h2 className="font-semibold">{picker==="type"?"其他交易類型":picker==="category"?"選擇分類":picker==="amount"?"輸入金額":pickerField.label}</h2></header>
+    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+    {picker==="category"&&options?<><button type="button" className="min-h-11 w-full text-left text-sm opacity-70" onClick={()=>choosePicker("category","")}>未指定分類</button>{categoryTree("",0)}</>:picker==="amount"?<>
+      <input aria-label="金額" inputMode="decimal" className="w-full bg-transparent py-4 text-right text-3xl font-semibold" type={hideAmounts?"password":"text"} value={keypadAmount} onChange={event=>setKeypadAmount(event.target.value)}/>
+      <div className="grid grid-cols-3 gap-2">{["7","8","9","4","5","6","1","2","3",".","0","⌫"].map(key=><button key={key} type="button" className={control+" min-h-12 text-xl"} onClick={()=>setKeypadAmount(old=>key==="⌫"?old.slice(0,-1):key==="."&&old.includes(".")?old:old.length<20?old+key:old)}>{key}</button>)}</div>
+      <div className="flex gap-2"><button type="button" className={control+" flex-1"} onClick={()=>setKeypadAmount("")}>清除</button><button type="button" className={control+" flex-1"} onClick={()=>choosePicker("amount",keypadAmount)}>確認</button></div>
+    </>:<div className="divide-y divide-[var(--color-border)]">{pickerField.options?.filter(([id])=>picker!=="type"||!["income","expense","transfer"].includes(id)).map(([id,label])=>{const account=pickerAccounts.find(a=>a.id===id);return <button key={id} type="button" className="flex min-h-12 w-full items-center gap-2 py-2 text-left" onClick={()=>choosePicker(picker,id)}><span className="flex-1">{label}{account&&pickerBalances&&<span className="block text-xs opacity-70">{hideAmounts?"••••":money(pickerBalances.get(id)??BigInt(0),account.payload.currency)}</span>}</span>{draft[picker]===id&&<Check size={17}/>}</button>})}</div>}
+    </div>
+  </FinancePanel>;
   return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    size={isRecurring?"editor":"wide"}>
+    size={isRecurring?"editor":kind==="transaction"?"standard":"wide"}>
     <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <div className="flex items-center gap-2"><h2 className="flex-1 text-xl font-semibold">{title}</h2>{kind==="transaction"&&<><button type="button" className="grid size-10 place-items-center" aria-label="其他交易類型" onClick={()=>setPicker("type")}><MoreHorizontal size={20}/></button><button type="submit" form={formId} disabled={busy} className="min-h-10 px-2 font-medium">儲存</button></>}</div>
     </header>
     <form id={formId} onSubmit={event=>{
       event.preventDefault();
@@ -349,7 +372,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                 }}>加入</button>
               </div>}
           </div>;
-          if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="flex flex-wrap gap-1" role="group" aria-label="交易類型">{item.options.map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>;
+          if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="grid grid-cols-3 gap-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
+          if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <div key={item.key} className="space-y-1"><label className="text-sm opacity-75">{label}</label><button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>{if(item.key==="amount")setKeypadAmount(draft.amount);setPicker(item.key)}}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":(draft.amount||"0")+" "+(item.currency??base)):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></div>;
           if (item.key === "category" && options) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
 
           if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;
@@ -362,7 +386,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                     autoCorrect={item.type === undefined ? "on" : "off"}
                     spellCheck={item.type === undefined}
                     placeholder=" "
-                    required={item.required && !(quick && item.key === "title")} autoFocus={quick && item.key === "amount"} value={draft[item.key]} onChange={event => update(event.target.value)}/>}
+                    required={item.required && !(quick && item.key === "title")} autoFocus={false} value={draft[item.key]} onChange={event => update(event.target.value)}/>}
           </OutlinedField>;
         })}
         {group.title==="基本資料" && !!datePreview.length && <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer">預覽接下來三期</summary><p>{datePreview.join("、")}</p></details>}
@@ -406,7 +430,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       </div>}
       {problem && <p role="alert">{problem}</p>}
     </form>
-    <FinancePanelActions>
+    {kind!=="transaction"&&<FinancePanelActions>
       {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
         if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
       }}>刪除</button>}
@@ -416,6 +440,6 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         close();
       }}>暫存並關閉</button>}
       {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy}>儲存</button>}
-    </FinancePanelActions>
+    </FinancePanelActions>}
   </FinancePanel>;
 }
