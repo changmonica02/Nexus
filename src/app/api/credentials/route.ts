@@ -16,35 +16,37 @@ function configuration(){
  const scope=process.env.NEXUS_VAULT_ENVIRONMENT;
  const actual=process.env.VERCEL_ENV??(process.env.NODE_ENV==="development"||process.env.NODE_ENV==="test"?"development":undefined);
  const authUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,authKey=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
- const url=process.env.NEXUS_VAULT_SUPABASE_URL,service=process.env.NEXUS_VAULT_SUPABASE_SERVICE_ROLE_KEY,allowed=process.env.NEXUS_VAULT_ALLOWED_USER_ID;
- if(!scope||scope!==actual||!["preview","production","development"].includes(scope)||!authUrl||!authKey||!url||!service||!allowed||new URL(url).origin===new URL(authUrl).origin)throw Error("Vault configuration");
- return {scope,key:parseKey(process.env.NEXUS_VAULT_KEY),allowed,auth:createClient(authUrl,authKey,{auth:noSession,global:{fetch:uncached}}),db:createClient(url,service,{auth:noSession,global:{fetch:uncached}})};
+ const capability=process.env.NEXUS_VAULT_DB_CAPABILITY,allowed=process.env.NEXUS_VAULT_ALLOWED_USER_ID;
+ if(!scope||scope!==actual||!["preview","production","development"].includes(scope)||!authUrl||!authKey||!allowed||!capability||! /^[0-9a-f]{64}$/.test(capability))throw Error("Vault configuration");
+ return {scope,key:parseKey(process.env.NEXUS_VAULT_KEY),allowed,capability,authUrl,authKey,auth:createClient(authUrl,authKey,{auth:noSession,global:{fetch:uncached}})};
 }
 export async function POST(req:NextRequest){
  try{
   if(req.headers.get("origin")!==req.nextUrl.origin||!req.headers.get("content-type")?.startsWith("application/json"))return error("origin",403);
   const bearer=req.headers.get("authorization");if(!bearer?.startsWith("Bearer "))return error("login",401);
-  const {scope,key,allowed,auth,db}=configuration();
+  const {scope,key,allowed,capability,authUrl,authKey,auth}=configuration();
   const {data:{user},error:authError}=await auth.auth.getUser(bearer.slice(7));if(authError||!user)return error("login",401);if(user.id!==allowed)return error("forbidden",403);
-  const owner=user.id,now=Date.now(),table="nexus_credential_vaults";
+  const owner=user.id,now=Date.now();
+  const db=createClient(authUrl,authKey,{auth:noSession,global:{fetch:uncached,headers:{Authorization:bearer}}});
+  const args={p_scope:scope,p_capability:capability};
   if(Number(req.headers.get("content-length")??0)>1048576)return error("size",413);
   const raw=await req.text();if(raw.length>1048576)return error("size",413);
   let body:Record<string,unknown>;try{body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return error("input",400);}catch{return error("input",400);}
   const action=body.action,token=req.cookies.get(COOKIE)?.value;
-  const {data:row,error:readError}=await db.from(table).select("revision,sealed").eq("owner_id",owner).eq("scope",scope).maybeSingle();if(readError)throw Error("Vault database");
+  const {data:rows,error:readError}=await db.rpc("nexus_vault_read",args);if(readError||!Array.isArray(rows)||rows.length>1)throw Error("Vault database");const row=rows[0];
   const newDevice=()=>{const token=newToken();const name=typeof body.name==="string"?body.name.trim().slice(0,80):"";return {token,record:{id:randomUUID(),name:name||"Browser",tokenHash:tokenHash(token),createdAt:now,lastUsedAt:now} satisfies DeviceRecord};};
   const snapshot=(state:VaultRecord,revision:number,current:string)=>reply({status:"ready",revision,items:state.items,devices:state.devices.map(({id,name,createdAt,lastUsedAt})=>({id,name,createdAt,lastUsedAt,current:id===current}))});
   if(!row){
    if(action==="status")return reply({status:"setup"});
    if(action!=="setup"||!validPin(body.pin)||body.confirm!==body.pin)return error("setup",400);
    const device=newDevice();const state:VaultRecord={version:1,...newPin(body.pin,key,owner,scope),failed:0,lockedUntil:0,devices:[device.record],items:[]};
-   const {error:e}=await db.from(table).insert({owner_id:owner,scope,revision:1,sealed:seal(state,key,owner,scope,1)});
-   if(e){if(e.code==="23505")return error("conflict",409);throw Error("Vault database");}
+   const {data:created,error:e}=await db.rpc("nexus_vault_cas",{...args,p_expected:0,p_sealed:seal(state,key,owner,scope,1)});
+   if(e)throw Error("Vault database");if(created!==1)return error("conflict",409);
    return cookie(snapshot(state,1,device.record.id),device.token);
   }
   const revision=Number(row.revision);if(!Number.isSafeInteger(revision)||revision<1)throw Error("Vault revision");
   const state=unseal(row.sealed,key,owner,scope,revision),device=deviceFor(state,token);
-  const persist=async()=>{const next=revision+1;const {data,error:e}=await db.from(table).update({revision:next,sealed:seal(state,key,owner,scope,next)}).eq("owner_id",owner).eq("scope",scope).eq("revision",revision).select("revision").maybeSingle();if(e)throw Error("Vault database");return data?next:null;};
+  const persist=async()=>{const next=revision+1;const {data,error:e}=await db.rpc("nexus_vault_cas",{...args,p_expected:revision,p_sealed:seal(state,key,owner,scope,next)});if(e)throw Error("Vault database");return data===next?next:null;};
   if(action==="status")return reply(device?{status:"ready",revision}:{status:"pin",lockedUntil:state.lockedUntil>now?state.lockedUntil:0});
   if(action==="setup")return error("conflict",409);
   if(action==="authorize"||action==="change_pin"){
