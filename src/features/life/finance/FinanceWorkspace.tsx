@@ -340,6 +340,11 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     finally {setBusy(false);}
   }
   const budgets = financeRows(records, "budget").filter(row => row.payload.month === month);
+  const [overviewBudgetId,setOverviewBudgetId]=useLifeViewPreference(owner,"finance.overviewBudgetId","");
+  const overviewBudget=budgets.find(row=>row.id===overviewBudgetId)??budgets.find(row=>!row.payload.category)??budgets[0];
+  const overviewBudgetSpent=overviewBudget?(overviewBudget.payload.category?totals.categories.get(overviewBudget.payload.category)??BigInt(0):totals.expense):BigInt(0);
+  const overviewBudgetLimit=overviewBudget?convertFinance(BigInt(overviewBudget.payload.amount),overviewBudget.payload.currency,prefs,last):null;
+  const overviewBudgetRatio=overviewBudgetLimit!==null&&overviewBudgetLimit>BigInt(0)?roundRatio(overviewBudgetSpent*BigInt(10000),overviewBudgetLimit):null;
   const goals = financeRows(records, "goal");
   const overviewGoals = goals.filter(row => !row.payload.state || row.payload.state === "active");
   const contributions = financeRows(records, "contribution");
@@ -673,7 +678,15 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       recent: <section className="min-w-0 space-y-2 border-t border-[var(--color-border)] pt-3"><header className="flex items-center justify-between gap-2"><h3 className="font-semibold">近期交易</h3><button type="button" className={financeLink} onClick={()=>navigate("transaction")}>查看全部</button></header>
         {recentRows.length ? <ul className="divide-y divide-[var(--color-border)]">{recentRows.slice(0,5).map(row=><li key={row.id}><p className="pt-2 text-xs opacity-70">{row.payload.date}</p>{transactionLine(row)}</li>)}</ul> : empty("交易")}
       </section>,
-      budget: shown("budget") && <section className={surface}><h3 className="font-semibold">預算進度</h3>{budgetCards}{button("查看預算", () => navigate("budget"))}</section>,
+      budget: shown("budget") && <section aria-label="預算進度" className="min-w-0 space-y-1.5 px-2 pb-2">
+        {overviewBudget?<><div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <select aria-label="切換預算" className="min-h-8 min-w-0 max-w-full bg-transparent text-sm font-medium" value={overviewBudget.id} onChange={e=>setOverviewBudgetId(e.target.value)}>{budgets.map(row=><option key={row.id} value={row.id}>{row.payload.title||(!row.payload.category?"整體預算":categoryLabel(row.payload.category)+"預算")}</option>)}</select>
+          <span className="text-xs opacity-75 tabular-nums">{write(overviewBudgetSpent)} / {overviewBudgetLimit===null?"待設定匯率":write(overviewBudgetLimit)}</span>
+        </div>
+        {!hide&&!unavailable&&overviewBudgetRatio!==null&&<div role="progressbar" aria-label="預算使用進度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number(overviewBudgetRatio<BigInt(0)?BigInt(0):overviewBudgetRatio>BigInt(10000)?BigInt(10000):overviewBudgetRatio)/100} className="h-[5px] overflow-hidden rounded-full bg-zinc-500/15"><div className={"h-full rounded-full "+(overviewBudgetLimit!==null&&overviewBudgetSpent>overviewBudgetLimit?"bg-[#b47c7e]":"bg-[#79988b]")} style={{width:Number(overviewBudgetRatio<BigInt(0)?BigInt(0):overviewBudgetRatio>BigInt(10000)?BigInt(10000):overviewBudgetRatio)/100+"%"}}/></div>}
+        <div className="flex items-center justify-between gap-2 text-xs opacity-75"><span className={overviewBudgetLimit!==null&&overviewBudgetSpent>overviewBudgetLimit?expenseColor:""}>{overviewBudgetLimit===null?"待設定匯率":overviewBudgetSpent>overviewBudgetLimit?"已超出 "+write(overviewBudgetSpent-overviewBudgetLimit):"剩餘 "+write(overviewBudgetLimit-overviewBudgetSpent)}</span>{!hide&&!unavailable&&overviewBudgetRatio!==null&&<span>{displayDecimal(overviewBudgetRatio,2)}%</span>}</div>
+        </>:<div className="flex items-center justify-between gap-2 text-sm"><span className="opacity-65">{unavailable?"等待財務資料":isCurrentMonth?"尚無本月預算":"所選月份尚無預算"}</span>{!unavailable&&<button type="button" className={financeLink} onClick={()=>setEditor({kind:"budget",preset:{month}})}>新增預算</button>}</div>}
+      </section>,
       categories: <section className="min-w-0 space-y-3 p-2">
         <header className="flex items-center justify-between gap-2">
           <select aria-label="收入或支出" className="min-h-10 max-w-full bg-transparent font-semibold" value={overviewDirection} onChange={e=>setOverviewDirection(e.target.value==="income"?"income":"expense")}><option value="expense">{isCurrentMonth?"本月支出":"所選月份支出"}</option><option value="income">{isCurrentMonth?"本月收入":"所選月份收入"}</option></select>
@@ -716,13 +729,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       return <div className="space-y-3">
         {enabled.includes("net") && panels.net}
         {panels.cashFlow}
+        {enabled.includes("budget")&&panels.budget}
         <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 divide-y divide-[var(--color-border)]">
           {enabled.includes("categories") && panels.categories}
           <div className="pt-4">{panels.pending}</div>
         </div>
         {panels.recent}
         <div className="grid gap-3 md:grid-cols-2">
-          {enabled.filter(id=>!["net","cashFlow","pending","recent","categories"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
+          {enabled.filter(id=>!["net","cashFlow","pending","recent","categories","budget"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
         </div>
       </div>;
     })()}
