@@ -53,10 +53,9 @@ function cycleText({cycle,interval}:FinancePayloads["subscription"]) {
   return cycle==="custom" && interval===1 ? "每日" : interval===1 ? recurringCycle[cycle] :
     "每"+interval+({custom:"天",week:"週",month:"個月",quarter:"季",year:"年"})[cycle];
 }
-const recurringType = { subscription:"個人訂閱", expense:"固定支出", shared:"共同分攤", income:"固定收入", transfer:"帳戶轉帳" } as const;
+const recurringType = { subscription:"固定收支 · 支出", expense:"固定收支 · 支出", shared:"共同分攤", income:"固定收支 · 收入", transfer:"固定收支 · 轉帳" } as const;
 function planType(payload: FinancePayloads["subscription"]) {
-  return payload.scenario ?? (payload.participants?.length ? "shared" :
-    (payload.type??"expense")==="expense" && (payload.trial || payload.url) ? "subscription" : payload.type??"expense");
+  return isSharedBilling(payload)||payload.participants?.length?"shared":payload.type??"expense";
 }
 const status = { active: "使用中", paused: "暫停", cancelled: "已終止" };
 

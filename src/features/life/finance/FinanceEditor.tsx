@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronDown, ChevronRight, Check, Folder, FolderOpen, MoreHo
 import CategoryPicker from "./CategoryPicker";
 import { isSharedBilling } from "./sharedBalance";
 import { SharedPlanEditor } from "./SharedPlanDialogs";
+import {PlanSelectors,RecurringCycleFields,CustomDatePreview} from "./RecurringPlanFields";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField, OutlinedFieldGroup } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
@@ -21,13 +22,6 @@ import { budgetHistory, budgetMode, financeRow, financeRows, type FinanceCategor
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
 
 type EditScope = "single" | "future" | "later" | "all";
-
-const scenarios = [
-  ["subscription","個人訂閱","影音、軟體、會員服務"],
-  ["expense","固定支出","房租、電信、保險"],
-  ["shared","共同分攤","家庭方案、共同費用"],
-  ["income","固定收入","薪資、津貼、租金"],
-] as const;
 
 export default function FinanceEditor({ editor, records, base, categories, categorySettings, categoryFolders, date, repository, owner, close, upload, download, hideAmounts, saveLinked }: {
   editor: FinanceEdit; records: FinanceRecord[]; base: string; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinancePayloads["preferences"]["categoryFolders"]; date: Date;
@@ -52,7 +46,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const formId = useId();
   const [scenario,setScenario] = useState(() => temporary?.scenario ?? (row?.kind==="subscription" ? row.payload.scenario ??
     (row.payload.participants?.length?"shared":row.payload.trial||row.payload.url?"subscription":row.payload.type??"expense")
-    : preset?.scenario??preset?.type??""));
+    : preset?.scenario??preset?.type??"expense"));
   const [initial] = useState(() => {
     if(row?.kind==="budget"){const month=localDateInput(new Date()).slice(0,7);return {...baseline,month,mode:budgetMode(row.payload,month)};}
     if (row?.kind!=="subscription" || !row.payload.participants?.length) return baseline;
@@ -65,7 +59,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       ...(split && shares ? {sharedTotal:format(BigInt(split.total)),selfShare:format(shares[0])}:{}),
       ...Object.fromEntries(names.map((name,index)=>["member:"+name,format(shares?.[index+1]??BigInt(terms.memberAmounts?.[name]??terms.amount))]))};
   });
-  const [draft, setDraft] = useState(() => temporary?.fields ?? initial);
+  const [draft, setDraft] = useState(() => temporary?.fields ?? (isRecurring?{...initial,scenario:initial.scenario||"expense"}:initial));
   const [picker,setPicker]=useState<string>();
   const [expandedFolders,setExpandedFolders]=useState<string[]>([]);
   const [keypadAmount,setKeypadAmount]=useState("");
@@ -193,7 +187,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     finally { saving.current = false; setBusy(false); }
   }
 
-  const title = (row ? "編輯" : "新增") + kindLabels[kind];
+  const title = (row ? "編輯" : "新增") + (isRecurring&&!occurrence?"方案":kindLabels[kind]);
   const dismiss = async () => {
     if (busy || (dirty && !await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) return;
     discardWorkspaceDraft(draftKey);
@@ -204,7 +198,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "originalExpense"].includes(item.key)));
   const basicKeys=["title","amount","cycle","interval","next"];
   const shareKeys=["participants","sharedTotal","selfShare","payer"];
-  const groups = isRecurring ? [
+  const groups = isRecurring&&!occurrence&&scenario!=="shared" ? [{title:"",fields:["title","amount","currency","next","account","target","targetAmount","category","until","trial","url","notes"].flatMap(key=>visibleFields.filter(field=>field.key===key))}] : isRecurring ? [
     {title:"基本資料",fields:visibleFields.filter(field=>basicKeys.includes(field.key))},
     {title:"成員與分攤",fields:visibleFields.filter(field=>shareKeys.includes(field.key))},
     {title:"其他設定",fields:visibleFields.filter(field=>!basicKeys.includes(field.key) && !shareKeys.includes(field.key)
@@ -248,11 +242,11 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     impact += "已有結算紀錄的期別保留原條件。";
   }
   if(isRecurring&&scenario==="shared"&&!occurrence) return <SharedPlanEditor row={recurringRow} records={records} repository={repository} close={close} owner={owner} base={base} hide={hideAmounts}
-    onPersonal={canSwitch?()=>{
+    seed={draft} onPersonal={(!recurringRow||canSwitch)?(values)=>{
       const shared=recurringRow?.payload.sharedBalance;
       chooseScenario("subscription");
-      setDraft(current=>({...current,amount:shared?decimalText(BigInt(shared.total),currencyDigits(current.currency)):current.amount,
-        account:current.account||shared?.debitAccount||"",billingMode:shared?.mode??current.billingMode}));
+      setDraft(current=>({...current,...values,scenario:"expense",type:"expense",participants:"",allocation:"",amount:values?.amount??(shared?decimalText(BigInt(shared.total),currencyDigits(current.currency)):current.amount),
+        account:values?.account??(current.account||shared?.debitAccount||""),billingMode:values?.billingMode??shared?.mode??current.billingMode}));
     }:undefined}/>;
   const pickerField=fields.find(item=>item.key===picker);
   const pickerFolders=(categoryFolders??[]).filter(f=>f.type===categoryType);
@@ -291,14 +285,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       }
       void submit();
     }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-    {isRecurring && !scenario && <fieldset className="grid gap-2 sm:grid-cols-2">
-      <legend className="mb-3 font-semibold">要建立哪一種週期款項？</legend>
-      {scenarios.map(([id,label,hint])=><button type="button" key={id} className={control+" min-h-16 text-left"} onClick={()=>chooseScenario(id)}>
-        <strong>{label}</strong><span className="block">{hint}</span></button>)}
-    </fieldset>}
-    {canSwitch&&scenario!=="shared"&&<label className="grid gap-1">負擔方式
-      <select aria-label="負擔方式" className={control} value="personal" onChange={()=>chooseScenario("shared")}><option value="personal">個人負擔</option><option value="shared">共同分攤</option></select>
-    </label>}
+    {isRecurring&&!occurrence&&<PlanSelectors shared={false} type={draft.type||"expense"} canSwitch={!recurringRow||canSwitch} onPlan={value=>{if(value==="shared")chooseScenario("shared");}} onType={value=>{setScenario(value==="income"?"income":"expense");setDraft(current=>({...current,type:value,scenario:value==="income"?"income":"expense",category:current.type===value?current.category:"",billingMode:value==="expense"?current.billingMode:"manual"}));}}/>}
     {(!isRecurring || scenario) &&
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
         {row?.kind === "subscription" && occurrence && <OutlinedField label="套用範圍">
@@ -310,16 +297,18 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         </OutlinedField>}
         {impact && <p aria-live="polite">{impact}</p>}
         {groups.map(group=>{
-          const content=<div className={"grid min-w-0 gap-3 "+(kind==="transaction"?"":"sm:grid-cols-2")}>
+          const content=<div className={"grid min-w-0 gap-3 "+(kind==="transaction"?"":isRecurring&&!occurrence?"grid-cols-2":"sm:grid-cols-2")}>
         {group.fields.map(item => {
+          const simple=isRecurring&&!occurrence&&scenario!=="shared";
+          if(simple&&draft.type==="transfer"&&["category","trial","url"].includes(item.key))return null;
           const update = (value: string) => setDraft(current => ({
             ...current, [item.key]: value,
             ...(isRecurring && item.key==="currency" && current.currency!==value?{account:"",target:"",originalExpense:""}:{}),
             ...(item.key === "type" && categorySettings?.some(category => category.id === current.category &&
               category.type !== (value === "income" ? "income" : "expense")) ? { category: "" } : {}),
           }));
-          const action=scenario==="income"?"收款":"付款";
-          const fieldLabel=isRecurring && item.key==="amount"?"每次"+action+"金額":isRecurring && item.key==="next"?
+          const action=draft.type==="income"?"收款":"付款";
+          const fieldLabel=isRecurring&&!occurrence?(item.key==="title"?"方案名稱":item.key==="amount"?"每期金額":item.key==="next"?"下次日期":item.key==="account"?(draft.type==="income"?"預設收款帳戶":draft.type==="transfer"?"轉出帳戶":"預設付款帳戶"):item.label):isRecurring && item.key==="amount"?"每次"+action+"金額":isRecurring && item.key==="next"?
             row?"預定日期":"首次預定"+action+"日期":item.label;
           const label=fieldLabel+(item.currency?`（${item.currency}）`:"");
           if (item.key==="cycle") return <OutlinedField key={item.key} label="頻率">
@@ -382,10 +371,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if(kind==="budget"&&item.key==="mode")return <OutlinedFieldGroup key={item.key} label="預算週期"><div className="grid grid-cols-3 gap-1">{item.options?.map(([id,name])=><button key={id} type="button" aria-pressed={draft.mode===id} className={control+" "+(draft.mode===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{name}</button>)}</div><p className="mt-2 text-xs opacity-70">{draft.mode==="repeat"?"每月延續相同設定":draft.mode==="once"?"月底自動關閉":"停止總覽顯示"}</p></OutlinedFieldGroup>;
           if(kind==="budget"&&item.key==="category")return <OutlinedField key={item.key} label="預算範圍"><select aria-label="預算範圍" className={control} value={draft.folder?"folder:"+draft.folder:draft.category} onChange={event=>{const v=event.target.value;setDraft(old=>({...old,folder:v.startsWith("folder:")?v.slice(7):"",category:v.startsWith("folder:")?"":v}))}}><option value="">整體支出</option>{(categoryFolders??[]).filter(f=>f.type==="expense").map(f=><option key={f.id} value={"folder:"+f.id}>資料夾 · {f.name}</option>)}{options?.map(c=><option key={c.id} value={c.id}>分類 · {c.name}</option>)}</select></OutlinedField>;
           if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <OutlinedFieldGroup key={item.key} label={label}><button type="button" aria-label={label} className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>{if(item.key==="amount")setKeypadAmount(draft.amount);setPicker(item.key)}}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":(draft.amount||"0")+" "+(item.currency??base)):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></OutlinedFieldGroup>;
-          if (item.key === "category" && options) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
+          if (item.key === "category" && options && !isRecurring) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
 
           if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;
-          return <OutlinedField key={item.key} label={label}>
+          const field=<OutlinedField key={item.key} label={label} className={simple&&["title","next","account","category","until","trial","url","notes","target"].includes(item.key)?"col-span-2":undefined}>
               {item.options ? <select aria-label={label} className={control} value={draft[item.key]} required={item.required} disabled={item.lock}
                 onChange={event => update(event.target.value)}>{item.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
                 : item.type === "textarea" ? <textarea aria-label={label} className={control} autoCorrect="on" spellCheck placeholder=" " rows={2} maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
@@ -396,6 +385,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                     placeholder=" "
                     required={item.required && !(quick && item.key === "title")} autoFocus={false} value={draft[item.key]} onChange={event => update(event.target.value)}/>}
           </OutlinedField>;
+          if(simple&&item.key==="next")return <div key={item.key} className="grid min-w-0 gap-3 col-span-2"><RecurringCycleFields cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} mode={draft.billingMode||"manual"} modeEnabled={draft.type==="expense"} onCycle={(cycle,interval)=>setDraft(current=>({...current,cycle,interval}))} onMode={billingMode=>setDraft(current=>({...current,billingMode}))}/>{field}<CustomDatePreview cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} next={draft.next} until={draft.until} anchorDay={row?.kind==="subscription"&&draft.next===row.payload.next?row.payload.anchorDay:Number(draft.next.slice(8,10))}/></div>;
+          return field;
         })}
         {group.title==="基本資料" && !!datePreview.length && <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer">預覽接下來三期</summary><p>{datePreview.join("、")}</p></details>}
         {group.title==="成員與分攤" && <>

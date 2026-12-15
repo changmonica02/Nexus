@@ -1,4 +1,8 @@
 import {useRef,useState} from "react";
+import {OutlinedField} from "../../../components/OutlinedField";
+import {PlanSelectors,RecurringCycleFields,CustomDatePreview} from "./RecurringPlanFields";
+import {financeCategories} from "./categories";
+import {defaultPreferences} from "./model";
 import {ArrowLeftRight} from "lucide-react";
 import {RecurringDetailLayout,RecurringDetailSummary,RecurringDetailTabs,recurringHistoryClass,type RecurringAction} from "./RecurringDetailLayout";
 import {FinancePanel,FinancePanelActions} from "./FinancePanels";
@@ -7,7 +11,7 @@ import {financeRows,financeRow,type FinanceRecord} from "./model";
 import {decodeSharedEvent,isSharedBilling,sharedBalances,type StoredSharedSettings} from "./sharedBalance";
 import { recurringTerms } from "./ledger";
 import { sharedAmounts } from "./sharedAmounts";
-import {money,minorUnits,decimalText,currencyDigits} from "./money";
+import {money,minorUnits,decimalText,currencyDigits,currencies} from "./money";
 import {localDateInput} from "../../../lib/todoCalendar";
 import {confirmDialog} from "../../../lib/confirmDialog";
 import type {LifeRepository} from "../LifeRepository";
@@ -21,19 +25,23 @@ export function sharedPlanEvents(row:Plan,records:FinanceRecord[]){
 export function sharedPlanBalance(row:Plan,records:FinanceRecord[]){
   return sharedBalances(sharedPlanEvents(row,records).map(e=>decodeSharedEvent(e.payload.event)));
 }
-export function SharedPlanEditor({row,records,repository,close,owner,base,onPersonal,hide}:Common&{row?:Plan;owner:string|null;base:string;onPersonal?:()=>void;hide?:boolean}){
+export function SharedPlanEditor({row,records,repository,close,owner,base,onPersonal,hide,seed}:Common&{row?:Plan;owner:string|null;base:string;onPersonal?:(values?:Record<string,string>)=>void;hide?:boolean;seed?:Record<string,string>}){
   const old=row?.payload.sharedBalance;
-  const [title,setTitle]=useState(row?.payload.title??"");
-  const [currency,setCurrency]=useState(row?.payload.currency??base);
-  const [mode,setMode]=useState<StoredSharedSettings["mode"]>(isSharedBilling(row?.payload??{})?old!.mode:row?.payload.billingMode??"manual");
+  const [title,setTitle]=useState(seed?.title??row?.payload.title??"");
+  const [currency,setCurrency]=useState(row?.payload.currency??seed?.currency??base);
+  const [mode,setMode]=useState<StoredSharedSettings["mode"]>(isSharedBilling(row?.payload??{})?old!.mode:row?.payload.billingMode??(seed?.billingMode==="automatic"?"automatic":"manual"));
   const legacy = row?.payload.participants?.length ? recurringTerms(row.payload,row.payload.next) : undefined;
   const legacyAmounts = legacy?.split ? sharedAmounts(BigInt(legacy.split.total),legacy.split.method,legacy.split.inputs.map(BigInt)) : undefined;
   const [payer,setPayer]=useState(old ? old.payTotal ? "self" : old.payer ?? "none" : legacy?.split?.payer ? "legacy" : "self");
   const pay = payer === "self";
-  const [account,setAccount]=useState((isSharedBilling(row?.payload??{})?old?.debitAccount:row?.payload.account)??"");
-  const [cycle,setCycle]=useState<Plan["payload"]["cycle"]>(row?.payload.cycle??"month");
-  const [interval,setInterval]=useState(String(row?.payload.interval??1));
-  const [next,setNext]=useState(row?.payload.next??localDateInput(new Date()));
+  const [account,setAccount]=useState((isSharedBilling(row?.payload??{})?old?.debitAccount:row?.payload.account)??seed?.account??"");
+  const [cycle,setCycle]=useState<Plan["payload"]["cycle"]>(row?.payload.cycle??seed?.cycle as Plan["payload"]["cycle"]??"month");
+  const [interval,setInterval]=useState(String(row?.payload.interval??seed?.interval??1));
+  const [next,setNext]=useState(row?.payload.next??seed?.next??localDateInput(new Date()));
+  const [category,setCategory]=useState(old?.category??row?.payload.category??seed?.category??"");
+  const [until,setUntil]=useState(row?.payload.until??seed?.until??"");
+  const [notes,setNotes]=useState(row?.payload.notes??seed?.notes??"");
+  const categories=financeCategories(financeRows(records,"preferences")[0]?.payload??defaultPreferences,records).filter(c=>c.type==="expense"&&(!c.archived||c.id===category));
   const fmt=(value:string)=>decimalText(BigInt(value),currencyDigits(currency));
   const [self,setSelf]=useState(old?BigInt(old.selfShare)>zero:true);
   const [selfAmount,setSelfAmount]=useState(fmt(old?.selfShare??legacyAmounts?.[0]?.toString()??row?.payload.amount??"0"));
@@ -52,10 +60,10 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
       const payerId=payer==="legacy"?members.find(m=>m.name.trim()===legacy?.split?.payer)?.id:payer;
       if(total<=zero || !pay && !currentMembers.some(m=>m.id===payerId) && !(payer==="none" && old && !old.payTotal && !old.payer)) throw Error("請確認金額及代墊者");
       const settings:StoredSharedSettings={mode,payTotal:pay,debitAccount:pay?account:"",
-        ...(pay || payer==="none"?{}:{payer:payerId}),category:old?.category??row?.payload.category,total:total.toString(),selfShare:self?minorUnits(selfAmount||"0",currency).toString():"0",
+        ...(pay || payer==="none"?{}:{payer:payerId}),category,total:total.toString(),selfShare:self?minorUnits(selfAmount||"0",currency).toString():"0",
         members:members.map(m=>({...m,name:m.name.trim(),amount:minorUnits(m.amount||"0",currency).toString()}))};
-      const payload:Plan["payload"]={...row?.payload,title:title.trim(),notes:row?.payload.notes??"",currency,
-        amount:row?.payload.amount??"0",account:row?.payload.account??"",category:row?.payload.category??"",
+      const payload:Plan["payload"]={...row?.payload,title:title.trim(),notes,currency,until,
+        amount:row?.payload.amount??"0",account:row?.payload.account??"",category,
         type:"expense",scenario:"shared",cycle,interval:Number(interval),
         anchorDay:row&&next===row.payload.next?row.payload.anchorDay:Number(next.slice(8,10)),next,
         state:row?.payload.state??"active",trial:row?.payload.trial??"",url:row?.payload.url??"",
@@ -67,28 +75,32 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
       close();
     }catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{lock.current=false;setBusy(false);}
   }
-  return <FinancePanel aria-label="共同分攤設定" busy={busy} onDismiss={close}>
-    <header className="shrink-0 border-b border-[var(--color-border)] p-4 font-semibold">共同分攤設定</header>
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-      {onPersonal&&<label className="grid gap-1">負擔方式<select aria-label="負擔方式" className={control} value="shared" onChange={onPersonal}><option value="shared">共同分攤</option><option value="personal">個人負擔</option></select></label>}
-      <label className="grid gap-1">方案名稱<input className={control} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-      <label className="grid gap-1">幣別<input className={control} value={currency} disabled={!!row} onChange={e=>{setCurrency(e.target.value.toUpperCase());setAccount("");}}/></label>
-      <label className="grid gap-1">扣款方式<select aria-label="扣款方式" className={control} value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="manual">手動</option><option value="automatic">自動記帳</option></select></label>
-      <div className="grid grid-cols-2 gap-2"><label>週期<select className={control+" w-full"} value={cycle} onChange={e=>setCycle(e.target.value as typeof cycle)}><option value="week">週</option><option value="month">月</option><option value="quarter">季</option><option value="year">年</option><option value="custom">天</option></select></label><label>間隔<input className={control+" w-full"} type="number" min="1" value={interval} onChange={e=>setInterval(e.target.value)}/></label></div>
-      <label className="grid gap-1">下次扣款日期<input type="date" className={control} value={next} onChange={e=>setNext(e.target.value)}/></label>
-      <label className="grid gap-1">實際支付總費用的人<select aria-label="實際支付總費用的人" className={control} value={payer} onChange={e=>setPayer(e.target.value)}>
-        <option value="self">本人代墊</option>
-        {payer==="none"&&<option value="none">沿用舊設定</option>}
-        {payer==="legacy"&&<option value="legacy">{legacy?.split?.payer} 代墊</option>}
-        {currentMembers.map((m,index)=><option key={m.id} value={m.id}>{m.name.trim()||"成員 "+(index+1)} 代墊</option>)}
-      </select></label>
-      {pay&&<label className="grid gap-1">扣款帳戶<select aria-label="扣款帳戶" className={control} value={account} onChange={e=>setAccount(e.target.value)}><option value="">選擇帳戶</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.payload.title}</option>)}</select></label>}
+  const heading=row?"編輯方案":"新增方案";
+  return <FinancePanel size="editor" aria-label={heading} busy={busy} onDismiss={close}>
+    <header className="shrink-0 border-b border-[var(--color-border)] p-4"><h2 className="text-xl font-semibold">{heading}</h2></header>
+    <div className="min-h-0 flex-1 grid gap-3 overflow-y-auto p-4">
+      <PlanSelectors shared type={pay?"self":"other"} canSwitch={!!onPersonal} onPlan={value=>{if(value==="fixed")onPersonal?.({title,currency,amount:decimalText(total,currencyDigits(currency)),account,category,cycle,interval,next,billingMode:mode,until,notes});}} onType={value=>setPayer(value==="self"?"self":currentMembers[0]?.id??"none")}/>
+      <OutlinedField label="方案名稱"><input aria-label="方案名稱" className={control} value={title} onChange={e=>setTitle(e.target.value)}/></OutlinedField>
+      <div className="grid min-w-0 grid-cols-2 gap-3">
+        <OutlinedField label="每期金額"><input aria-label="每期金額" className={control} readOnly value={hide?"••••":decimalText(total,currencyDigits(currency))}/></OutlinedField>
+        <OutlinedField label="幣別"><select aria-label="幣別" className={control} value={currency} disabled={!!row} onChange={e=>{setCurrency(e.target.value);setAccount("");}}>{currencies.map(code=><option key={code}>{code}</option>)}</select></OutlinedField>
+      </div>
+      <RecurringCycleFields cycle={cycle} interval={interval} mode={mode} onCycle={(c,i)=>{setCycle(c);setInterval(i);}} onMode={v=>setMode(v as typeof mode)}/>
+      <OutlinedField label="下次日期"><input aria-label="下次日期" type="date" className={control} value={next} onChange={e=>setNext(e.target.value)}/></OutlinedField>
+      <CustomDatePreview cycle={cycle} interval={interval} next={next} until={until} anchorDay={row&&next===row.payload.next?row.payload.anchorDay:Number(next.slice(8,10))}/>
+      {pay&&<OutlinedField label="預設付款帳戶"><select aria-label="預設付款帳戶" className={control} value={account} onChange={e=>setAccount(e.target.value)}><option value="">選擇帳戶</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.payload.title}</option>)}</select></OutlinedField>}
+      <OutlinedField label="分類"><select aria-label="分類" className={control} value={category} onChange={e=>setCategory(e.target.value)}><option value="">未指定</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></OutlinedField>
       <label className="flex justify-between">本人參與分攤<input type="checkbox" checked={self} onChange={e=>setSelf(e.target.checked)}/></label>
-      {self&&<label className="grid gap-1">本人分攤金額<input className={control} inputMode="decimal" value={selfAmount} onChange={e=>setSelfAmount(e.target.value)}/></label>}
-      <h3 className="font-semibold">成員與應繳金額</h3>
+      {self&&<OutlinedField label="本人負擔金額"><input aria-label="本人負擔金額" className={control} inputMode="decimal" value={selfAmount} onChange={e=>setSelfAmount(e.target.value)}/></OutlinedField>}
+      {!pay&&<OutlinedField label="代墊成員"><select aria-label="代墊成員" className={control} value={payer} onChange={e=>setPayer(e.target.value)}>
+        {payer==="none"&&<option value="none">沿用舊設定</option>}
+        {payer==="legacy"&&<option value="legacy">{legacy?.split?.payer}</option>}
+        {currentMembers.map((m,index)=><option key={m.id} value={m.id}>{m.name.trim()||"成員 "+(index+1)}</option>)}
+      </select></OutlinedField>}
+      <h3 className="font-semibold">分攤成員</h3>
       {currentMembers.map(m=><div key={m.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-        <input aria-label="成員名稱" className={control+" min-w-0"} value={m.name} onChange={e=>setMembers(current=>current.map(x=>x.id===m.id?{...x,name:e.target.value}:x))}/>
-        <input aria-label="應繳金額" className={control+" min-w-0"} inputMode="decimal" value={m.amount} onChange={e=>setMembers(current=>current.map(x=>x.id===m.id?{...x,amount:e.target.value}:x))}/>
+        <OutlinedField label="成員名稱"><input aria-label="成員名稱" className={control+" min-w-0"} value={m.name} onChange={e=>setMembers(current=>current.map(x=>x.id===m.id?{...x,name:e.target.value}:x))}/></OutlinedField>
+        <OutlinedField label="應繳金額"><input aria-label="應繳金額" className={control+" min-w-0"} inputMode="decimal" value={m.amount} onChange={e=>setMembers(current=>current.map(x=>x.id===m.id?{...x,amount:e.target.value}:x))}/></OutlinedField>
         <button type="button" className={control} disabled={currentMembers.length===1} onClick={()=>{
           const hasHistory=row&&sharedPlanEvents(row,records).some(({payload:{event}})=>
             event.kind==="charge"?(event.payable?.id===m.id||event.shares.some(share=>share.id===m.id)):"member" in event&&event.member===m.id);
@@ -101,7 +113,9 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
         {members.filter(member=>member.archived).map(member=><button type="button" className={control} key={member.id}
           onClick={()=>setMembers(current=>current.map(m=>m.id===member.id?{...m,archived:false}:m))}>重新加入 {member.name}</button>)}
       </details>}
-      <p>每期總費用：{hide?"••••":money(total,currency)}</p>{error&&<p role="alert">{error}</p>}
+      <OutlinedField label="結束日期"><input aria-label="結束日期" type="date" className={control} value={until} onChange={e=>setUntil(e.target.value)}/></OutlinedField>
+      <OutlinedField label="備註"><textarea aria-label="備註" rows={2} className={control} value={notes} onChange={e=>setNotes(e.target.value)}/></OutlinedField>
+      {error&&<p role="alert">{error}</p>}
     </div>
     <FinancePanelActions><button className={control} disabled={busy} onClick={close}>取消</button><button className={control} disabled={busy} onClick={()=>void save()}>儲存</button></FinancePanelActions>
   </FinancePanel>;
