@@ -267,7 +267,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  ].filter(passedFilter):[],gridDays);
  const todayKey=localDateKey(today),dayKey=localDateKey(selected);
  const dailyItems=sortCalendarEvents(dates.get(dayKey)??[]);
- const sectionLabel=(tab:LifeModule|'overview'|'records')=>tab==='overview'?(language==='en'?'Today':'今日'):tab==='records'?(language==='en'?'Life records':'生活紀錄'):tab==='calendar'?(language==='en'?'Calendar':'行事曆'):tab==='finance'&&language==='en'?'Finance':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
+ const sectionLabel=(tab:LifeModule|'overview'|'records')=>tab==='overview'?(language==='en'?'Today':'今日'):tab==='records'?(language==='en'?'Life records':'生活紀錄'):tab==='calendar'?(language==='en'?'Calendar':'行事曆'):tab==='finance'&&language==='en'?'Finance':tab==='health'&&language==='en'?'Health':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
  const filtered=state.tab==='calendar'&&view==='list'&&(manager==='tasks'||manager==='habits')?todos.filter(p=>{
   if(p.task_plan) {
    if(!(p.title+" "+p.task_plan.segments.at(-1)?.settings.notes).toLocaleLowerCase().includes(state.query.toLocaleLowerCase().trim()))return false;
@@ -466,7 +466,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        }}/>:<>
      {state.tab==='records'&&<section aria-label="生活紀錄" className="space-y-4">
        <header><h2 className="text-xl font-semibold">生活紀錄</h2><p className="text-sm opacity-75">選擇要查看或管理的既有生活資料。</p></header>
-       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{enabled.filter(module=>module!=="finance"&&module!=="calendar").map(module=>
+       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{enabled.filter(module=>module!=="finance"&&module!=="calendar"&&module!=="health").map(module=>
          <button key={module} type="button" className="min-h-14 rounded-xl border border-[var(--color-border)] p-4 text-left hover:bg-zinc-500/10"
            onClick={()=>openModule(module)}>{lifeModules[module].label}<span className="mt-1 block text-sm opacity-70">{lifeModules[module].group}</span></button>)}</div>
      </section>}
