@@ -966,13 +966,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
             else if(!isIncome&&!isTransfer)metrics.push({label:"本人負擔",value:personalShare(p,p.next)??amount});
             else metrics.push({label:isIncome?"每期收入":"每期轉帳",value:amount});
             if(shared&&balance){
-              if(s?.payer||balance.payable>0n)metrics.push({label:"累計待付",value:balance.payable,color:expenseColor});
-              if(!s?.payer||balance.outstanding>0n)metrics.push({label:s?.payer?"累計代收":"累計待收",value:balance.outstanding,color:incomeColor});
-              if(balance.prepaid>0n)metrics.push({label:"預收",value:balance.prepaid});
-              if(balance.advanced>0n)metrics.push({label:"預付",value:balance.advanced});
-            }else if(pending)metrics.push({label:isIncome?"待收":isTransfer?"待轉帳":"待付",value:pending.date<=today?pending.remaining:0n,color:isIncome?incomeColor:expenseColor});
-            else if(!shared)metrics.push({label:isIncome?"待收":isTransfer?"待轉帳":"待付",value:0n,color:isIncome?incomeColor:expenseColor});
-            if(!shared&&balance){if(balance.outstanding>0n)metrics.push({label:"舊分攤待收",value:balance.outstanding,color:incomeColor});if(balance.payable>0n)metrics.push({label:"舊分攤待付",value:balance.payable,color:expenseColor});if(balance.prepaid>0n)metrics.push({label:"舊分攤預收",value:balance.prepaid});if(balance.advanced>0n)metrics.push({label:"舊分攤預付",value:balance.advanced});}
+              if(s?.payer||balance.payable>BigInt(0))metrics.push({label:"累計待付",value:balance.payable,color:expenseColor});
+              if(!s?.payer||balance.outstanding>BigInt(0))metrics.push({label:s?.payer?"累計代收":"累計待收",value:balance.outstanding,color:incomeColor});
+              if(balance.prepaid>BigInt(0))metrics.push({label:"預收",value:balance.prepaid});
+              if(balance.advanced>BigInt(0))metrics.push({label:"預付",value:balance.advanced});
+            }else if(pending)metrics.push({label:isIncome?"待收":isTransfer?"待轉帳":"待付",value:pending.date<=today?pending.remaining:BigInt(0),color:isIncome?incomeColor:expenseColor});
+            else if(!shared)metrics.push({label:isIncome?"待收":isTransfer?"待轉帳":"待付",value:BigInt(0),color:isIncome?incomeColor:expenseColor});
+            if(!shared&&balance){if(balance.outstanding>BigInt(0))metrics.push({label:"舊分攤待收",value:balance.outstanding,color:incomeColor});if(balance.payable>BigInt(0))metrics.push({label:"舊分攤待付",value:balance.payable,color:expenseColor});if(balance.prepaid>BigInt(0))metrics.push({label:"舊分攤預收",value:balance.prepaid});if(balance.advanced>BigInt(0))metrics.push({label:"舊分攤預付",value:balance.advanced});}
             if(legacy)metrics.push({label:legacy.legacy.payload.type==="income"?"舊期別待收":"舊期別待付",value:legacy.balance.outstanding,color:legacy.legacy.payload.type==="income"?incomeColor:expenseColor});
             return <article key={row.id} className="relative min-w-0 space-y-3 rounded-xl border border-[var(--color-border)] p-4">
               <button type="button" aria-label={terms.title+" 查看詳情"} className="flex w-full min-w-0 items-center gap-3 text-left after:absolute after:inset-0 after:rounded-xl after:content-['']" onClick={()=>setRecurringDetail(row.id)}>
