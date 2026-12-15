@@ -2,7 +2,7 @@ import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import { Folder, FolderOpen, ChevronDown, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { control, surface } from "../dashboard/styles";
@@ -61,6 +61,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
       setFolderDraft(undefined);
       setMoving(undefined);
       setMenu(undefined);
+      if(draft?.folder)setExpanded(old=>[...old,draft.folder!,...(folders.find(f=>f.id===draft.folder)?.parent?[folders.find(f=>f.id===draft.folder)!.parent!]:[])]);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "分類儲存失敗");
     } finally {
@@ -80,7 +81,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
   const newCategory=(folder?:string)=>open({id:crypto.randomUUID(),type,name:"",color:folders.find(f=>f.id===folder)?.color??categoryColor,archived:false,folder});
   const newFolder=(parent?:string)=>{setProblem("");setFolderDraft({id:crypto.randomUUID(),type,name:"",color:folders.find(f=>f.id===parent)?.color??categoryColor,parent});};
   const actionClass="min-h-11 w-full rounded-lg px-3 text-left hover:bg-zinc-500/10";
-  const tree=(parent:string,depth:number):React.ReactNode=><ul className={depth?"ml-4 border-l border-[var(--color-border)] pl-2":"space-y-1"}>
+  const tree=(parent:string,depth:number):ReactNode=><ul className={depth?"ml-4 border-l border-[var(--color-border)] pl-2":"space-y-1"}>
     {visibleFolders.filter(f=>(f.parent??"")===parent).map(f=><li key={f.id}>
       <div className="flex items-center gap-2 py-1">
         <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left" onClick={()=>toggle(f.id)} aria-expanded={expanded.includes(f.id)}>
@@ -145,7 +146,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         <div className="flex flex-wrap gap-2">{(moveFolder?[0,1]:[0,1,2]).map(level=><button type="button" key={level} className={control} aria-pressed={moveLevel===level} onClick={()=>{setMoveLevel(level);setTarget("")}}>{level===0?"根目錄":level===1?"第一層資料夾":"第二層資料夾"}</button>)}</div>
         {moveLevel!==0&&<select className={control+" w-full"} value={target} onChange={e=>setTarget(e.target.value)}><option value="">選擇資料夾</option>{possibleFolders.map(f=><option key={f.id} value={f.id}>{folderPath(f)}</option>)}</select>}
         {problem&&<p role="alert">{problem}</p>}
-        <button className={control} disabled={busy||(moveLevel!==0&&!target)} onClick={()=>{const parent=moveLevel===0?undefined:target;if(moveFolder)void save(categories,undefined,folders.map(f=>f.id===moveFolder.id?{...f,parent}:f));else if(moveCategory)void save(update({...moveCategory,folder:parent}));if(parent)setExpanded(old=>[...old,parent])}}>確認轉移</button>
+        <button className={control} disabled={busy||(moveLevel!==0&&!target)} onClick={()=>{const parent=moveLevel===0?undefined:target;if(moveFolder)void save(categories,undefined,folders.map(f=>f.id===moveFolder.id?{...f,parent}:f));else if(moveCategory)void save(update({...moveCategory,folder:parent}));if(parent)setExpanded(old=>[...old,parent,...(folders.find(f=>f.id===parent)?.parent?[folders.find(f=>f.id===parent)!.parent!]:[])])}}>確認轉移</button>
       </div>
     </FinancePanel>}
     {problem && !draft && !transfer && <p role="alert">{problem}</p>}

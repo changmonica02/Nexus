@@ -27,7 +27,7 @@ import { defaultPreferences, financeDate, financeRow, financeRows, settlementPla
 import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, reversedSharedSources } from "./ledger";
 import { currencies, displayDecimal, money, roundRatio } from "./money";
 
-import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric } from "./FinancePresentation";
+import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric, financeTabClass } from "./FinancePresentation";
 import type { FinanceSyncStatus } from "./financeSyncStatus";
 
 const tabs = {
