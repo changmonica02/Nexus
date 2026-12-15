@@ -962,32 +962,32 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
             const payer=shared&&s?.payer?s.members.find(m=>m.id===s.payer)?.name:undefined;
             const isIncome=terms.type==="income",isTransfer=terms.type==="transfer";
             const metrics:{label:string;value:bigint;color?:string}[]=[];
-            if(shared&&s)metrics.push({label:"本人負擔",value:BigInt(s.selfShare)});
-            else if(!isIncome&&!isTransfer)metrics.push({label:"本人負擔",value:personalShare(p,p.next)??amount});
-            else metrics.push({label:isIncome?"每期收入":"每期轉帳",value:amount});
+            const share=shared&&s?BigInt(s.selfShare):personalShare(p,p.next);
             if(shared&&balance){
-              if(s?.payer||balance.payable>BigInt(0))metrics.push({label:"累計待付",value:balance.payable,color:expenseColor});
-              if(!s?.payer||balance.outstanding>BigInt(0))metrics.push({label:s?.payer?"累計代收":"累計待收",value:balance.outstanding,color:incomeColor});
+              if(s?.payer||balance.payable>BigInt(0))metrics.push({label:"待付",value:balance.payable,color:expenseColor});
+              if(!s?.payer||balance.outstanding>BigInt(0))metrics.push({label:s?.payer?"代收":"待收",value:balance.outstanding,color:incomeColor});
               if(balance.prepaid>BigInt(0))metrics.push({label:"預收",value:balance.prepaid});
               if(balance.advanced>BigInt(0))metrics.push({label:"預付",value:balance.advanced});
-            }else if(pending)metrics.push({label:isIncome?"待收":isTransfer?"待轉帳":"待付",value:pending.date<=today?pending.remaining:BigInt(0),color:isIncome?incomeColor:expenseColor});
-            else if(!shared)metrics.push({label:isIncome?"待收":isTransfer?"待轉帳":"待付",value:BigInt(0),color:isIncome?incomeColor:expenseColor});
+            }else if(pending&&pending.date<=today&&pending.remaining!==amount)metrics.push({label:isIncome?"待收":isTransfer?"待轉帳":"待付",value:pending.remaining,color:isIncome?incomeColor:expenseColor});
             if(!shared&&balance){if(balance.outstanding>BigInt(0))metrics.push({label:"舊分攤待收",value:balance.outstanding,color:incomeColor});if(balance.payable>BigInt(0))metrics.push({label:"舊分攤待付",value:balance.payable,color:expenseColor});if(balance.prepaid>BigInt(0))metrics.push({label:"舊分攤預收",value:balance.prepaid});if(balance.advanced>BigInt(0))metrics.push({label:"舊分攤預付",value:balance.advanced});}
             if(legacy)metrics.push({label:legacy.legacy.payload.type==="income"?"舊期別待收":"舊期別待付",value:legacy.balance.outstanding,color:legacy.legacy.payload.type==="income"?incomeColor:expenseColor});
-            return <article key={row.id} className="relative min-w-0 space-y-3 rounded-xl border border-[var(--color-border)] p-4">
+            return <article key={row.id} className="relative min-w-0 space-y-2 rounded-xl border border-[var(--color-border)] p-3">
               <button type="button" aria-label={terms.title+" 查看詳情"} className="flex w-full min-w-0 items-center gap-3 text-left after:absolute after:inset-0 after:rounded-xl after:content-['']" onClick={()=>setRecurringDetail(row.id)}>
-                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><CalendarClock size={21}/></span>
-                <span className="min-w-0 flex-1 break-words"><strong>{terms.title}</strong><span className="block text-xs opacity-70">{recurringType[planType(p)]} · {cycleText(p)} · {automatic?"自動扣款":"手動扣款"}</span>{shared&&<span className="block text-xs opacity-70">{payer?payer+" 代墊":s?.payTotal?"本人代墊":"未指定代墊者"}</span>}</span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><CalendarClock size={18}/></span>
+                <span className="min-w-0 flex-1 break-words"><strong>{terms.title}</strong><span className="block text-xs opacity-70">{recurringType[planType(p)]} · {cycleText(p)} · {automatic?"自動":"手動"}</span></span>
                 <span className="max-w-[42%] shrink-0 text-right"><strong className={moneyValue+" block break-words text-lg"}>{write(amount,terms.currency)}</strong><span className="block text-xs opacity-70">{isIncome?"每期收入":isTransfer?"每期轉帳":"每期費用"}</span></span>
                 <ChevronRight size={16} className="shrink-0 opacity-50"/>
               </button>
-              <dl className={"grid gap-3 border-t border-[var(--color-border)] pt-3 "+(metrics.length===3?"grid-cols-3":"grid-cols-2")}>{metrics.map((m,index)=><div key={m.label+index} className="min-w-0"><dt className="text-sm opacity-70">{m.label}</dt><dd className={moneyValue+" break-words text-lg "+(m.color??"")}>{write(m.value,terms.currency)}</dd></div>)}</dl>
+              {(share!==undefined||metrics.length>0)&&<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+                {share!==undefined&&<span className="min-w-0 break-words opacity-70">本人 {write(share,terms.currency)}{shared&&(" · "+(payer?payer+"代墊":s?.payTotal?"本人代墊":"未指定代墊者"))}</span>}
+                {metrics.length>0&&<dl className="ml-auto flex min-w-0 flex-wrap justify-end gap-x-3 gap-y-1">{metrics.map((m,index)=><div key={m.label+index} className={"min-w-0 break-words "+(m.color??"")}><dt className="inline">{m.label} </dt><dd className="inline font-medium tabular-nums">{write(m.value,terms.currency)}</dd></div>)}</dl>}
+              </div>}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={"text-xs "+(available&&p.next<today?"text-red-700 dark:text-red-300":"opacity-70")}>{available?(p.next<today?p.next+" 到期":"下次扣款 "+p.next):p.state==="paused"?"已暫停":"已結束"}</span>
+                <span className={"text-xs "+(available&&p.next<today?"text-red-700 dark:text-red-300":"opacity-70")}>{available?(p.next<today?p.next+" 到期":(isIncome?"下次收款 ":isTransfer?"下次轉帳 ":"下次扣款 ")+p.next):p.state==="paused"?"已暫停":"已結束"}</span>
                 <div className="relative z-10 flex flex-wrap gap-2">
-                  {manual&&shared&&<button className={control} disabled={busy} onClick={async()=>{if(busy||!await confirmDialog({title:"確認扣款",message:"記錄本期共同費用並更新成員餘額？"}))return;setBusy(true);setProblem("");try{await repository.chargeSharedBalance(row,today);}catch(e){setProblem(e instanceof Error?e.message:"扣款失敗");}finally{setBusy(false);}}}>確認扣款</button>}
-                  {manual&&!shared&&pending&&<button className={control} disabled={busy} onClick={()=>setPayment(row)}>{paymentLabel(terms.type)}</button>}
-                  {legacy&&<button className={control} disabled={busy} onClick={()=>setLegacyPayment(row.id)}>結算舊期別</button>}
+                  {manual&&shared&&<button className="min-h-9 rounded-full border border-[var(--color-border)] px-3 py-1.5 text-sm font-medium hover:bg-zinc-500/10 disabled:opacity-50" disabled={busy} onClick={async()=>{if(busy||!await confirmDialog({title:"確認扣款",message:"記錄本期共同費用並更新成員餘額？"}))return;setBusy(true);setProblem("");try{await repository.chargeSharedBalance(row,today);}catch(e){setProblem(e instanceof Error?e.message:"扣款失敗");}finally{setBusy(false);}}}>確認扣款</button>}
+                  {manual&&!shared&&pending&&<button className="min-h-9 rounded-full border border-[var(--color-border)] px-3 py-1.5 text-sm font-medium hover:bg-zinc-500/10 disabled:opacity-50" disabled={busy} onClick={()=>setPayment(row)}>{paymentLabel(terms.type)}</button>}
+                  {legacy&&<button className="min-h-9 rounded-full border border-[var(--color-border)] px-3 py-1.5 text-sm font-medium hover:bg-zinc-500/10 disabled:opacity-50" disabled={busy} onClick={()=>setLegacyPayment(row.id)}>結算舊期別</button>}
                 </div>
               </div>
             </article>;
