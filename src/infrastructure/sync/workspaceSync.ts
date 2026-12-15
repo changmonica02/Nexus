@@ -1,4 +1,4 @@
-import { setFinanceSyncStatus } from "../../features/life/finance/financeSyncStatus";
+import { setFinanceSyncStatus, setFinanceWriteError } from "../../features/life/finance/financeSyncStatus";
 import { LIFE_SYNC_STORES } from "../../features/life/syncRecords";
 import {LIFE_STORES} from '../../features/life/lists';
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -40,7 +40,7 @@ export async function pullWorkspaceMetadata(client: SupabaseClient, local: Works
     })));
   };
   // Pull finance immediately after authoritative deletions, rather than waiting for unrelated modules.
-  setFinanceSyncStatus(owner, { state: "loading" });
+  if(alive())setFinanceSyncStatus(owner, { state: "loading" });
   try { await pullTombstones(); } catch (error) {
     if (alive()) setFinanceSyncStatus(owner, { state: "error", message: error instanceof Error ? error.message : String(error) });
     throw error;
@@ -144,6 +144,15 @@ export async function flushWorkspace(client: SupabaseClient, local: WorkspacePer
       await local.fail(batch, message);
       keys.forEach(key => blocked.add(key));
       errors.push(message);
+    }
+  }
+  if(alive()){
+    const remaining=await local.pending(owner);
+    if(alive()){
+      const failedFinance=remaining.find(batch=>batch.error&&batch.operations.some(op=>op.entity_type==="life_finance_records"));
+      const blockedFinance=remaining.find(batch=>batch.operations.some(op=>op.entity_type==="life_finance_records"&&blocked.has(op.entity_type+":"+op.entity_id)));
+      if(failedFinance||blockedFinance)setFinanceWriteError(owner,"財務變更已保存在此裝置，但尚未成功上傳。請重新同步。");
+      else if(!remaining.some(batch=>batch.operations.some(op=>op.entity_type==="life_finance_records")))setFinanceWriteError(owner);
     }
   }
   if (errors.length) throw new Error(`工作區同步尚未完成（操作已保留）：${errors[0]}`);

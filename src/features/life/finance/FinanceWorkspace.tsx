@@ -27,7 +27,7 @@ import { convertFinance, financeConverter, financeTotals, goalProgress, hasHisto
 import { currencies, displayDecimal, money, roundRatio } from "./money";
 
 import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric, financeTabClass } from "./FinancePresentation";
-import type { FinanceSyncStatus } from "./financeSyncStatus";
+import {financeSyncNotice,type FinanceSyncStatus} from "./financeSyncStatus";
 
 const tabs = {
   overview: "總覽", transaction: "收支", subscription: "週期款項",
@@ -348,12 +348,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const goals = financeRows(records, "goal");
   const overviewGoals = goals.filter(row => !row.payload.state || row.payload.state === "active");
   const contributions = financeRows(records, "contribution");
-  const unavailable = records.length===0 && (!localReady || !!localError || (!!owner && cloudStatus?.state!=="ready" && cloudStatus!==undefined));
+  const unavailable = records.length===0 && (!localReady || !!localError || (!!owner && cloudStatus!==undefined && cloudStatus.state!=="ready" && !cloudStatus.hydrated));
+  const syncNotice=financeSyncNotice(localReady,localError,cloudStatus,records.length>0);
   const write = (value: bigint, currency = prefs.currency) => hide ? "••••" : unavailable ? "—" : money(value, currency);
   const text = (row: FinanceRecord) => "title" in row.payload ? row.payload.title : "";
   const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event" && !(row.kind === "transaction" && (row.payload.settlement||row.payload.source.includes("|shared|")))) setEditor({ kind: row.kind, row }); };
   const accountName = (id: string) => accountsById.get(id)?.payload.title ?? "未指定";
-  const empty = (label: string) => <FinanceEmpty title={unavailable?"財務資料尚未就緒":"尚無"+label+"。"} description={unavailable?"請確認同步狀態後再查看。":undefined} loading={unavailable&&!localError&&cloudStatus?.state==="loading"}/>;
+  const empty = (label: string) => <FinanceEmpty title={unavailable?"財務資料尚未就緒":"尚無"+label+"。"} description={unavailable&&syncNotice?"尚未取得完整財務資料。":undefined} loading={unavailable&&!syncNotice}/>;
   const button = (title: string, action: () => void) => <button type="button" className={control} onClick={action}>{title}</button>;
   const actualRows = useMemo(() => {
     const reversed=reversedSharedSources(records);
@@ -614,7 +615,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {activeGroup.views.filter(shown).map(view => <button key={view} type="button" aria-pressed={tab === view}
         className={"min-h-10 px-3 text-sm border-b-2 "+(tab===view?"border-[#79988b] font-semibold":"border-transparent opacity-70")} onClick={() => { rememberGroupView({...lastGroupView, [activeGroup.title]: view}); navigate(view); }}>{tabs[view]}</button>)}
     </nav>}
-    {(!localReady||localError||(cloudStatus&&cloudStatus.state!=="ready")) && <div role={localError||cloudStatus?.state==="error"?"alert":"status"} className={financeSoft+" flex flex-wrap items-center justify-between gap-2 text-sm"}><div className="min-w-0 flex-1"><strong>{localError?"無法讀取本機財務資料":cloudStatus?.state==="error"?"財務雲端同步未完成":cloudStatus?.state==="offline"?"目前離線":"正在載入財務資料"}</strong><p className="break-words text-xs opacity-75">{localError||cloudStatus?.message|| (records.length?"目前顯示已儲存的本機紀錄。":"尚未取得完整資料，金額暫不顯示為零。")}</p></div>{onRetry&&<button type="button" className={control} onClick={onRetry}>重新同步</button>}</div>}
+    {syncNotice&&<div role="alert" className={financeSoft+" flex flex-wrap items-center justify-between gap-2 text-sm"}><div className="min-w-0 flex-1"><strong>{syncNotice.title}</strong><p className="break-words text-xs opacity-75">{syncNotice.message}</p></div>{onRetry&&<button type="button" className={control} onClick={onRetry}>重新同步</button>}</div>}
     {withheld.size > 0 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm" role="status">尚缺 {Array.from(withheld).join("、")} 匯率，合計暫未納入這些金額。</p>}
     {(tab === "overview" || tab === "instrument" || tab === "analysis") && totals.portfolios.some(item => item.market === null) && <p className="text-sm opacity-75">未填目前價格的持倉暫不納入淨資產。</p>}
     {problem && <p role="alert">{problem}</p>}

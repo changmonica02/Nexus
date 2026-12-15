@@ -146,9 +146,10 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   load();
   window.addEventListener('nexus-workspace-changed',load);
   window.addEventListener('nexus-workspace-refreshed',load);
-  const cloudChanged=()=>{const status=financeSyncStatus(owner);if(status?.state!=='ready')setFinanceCloud({owner,status});};
+   window.addEventListener('nexus-workspace-refresh-request',load);
+  const cloudChanged=()=>{const status=financeSyncStatus(owner);if(status?.state!=='ready'||status.writeError)setFinanceCloud({owner,status});else load();};
   window.addEventListener(FINANCE_SYNC_EVENT,cloudChanged);
-  return()=>{active=false;window.removeEventListener('nexus-workspace-changed',load);window.removeEventListener('nexus-workspace-refreshed',load);window.removeEventListener(FINANCE_SYNC_EVENT,cloudChanged);};
+  return()=>{active=false;window.removeEventListener('nexus-workspace-changed',load);window.removeEventListener('nexus-workspace-refreshed',load);window.removeEventListener('nexus-workspace-refresh-request',load);window.removeEventListener(FINANCE_SYNC_EVENT,cloudChanged);};
  },[owner,repository]);
  const [quickList,setQuickList]=useState(false);
  const enabled=lifeModuleIds.filter(module=>!dashboard.config.hiddenModules.includes(module)&&(!['lists','schedule','milestones','habits','finance','health'].includes(module)||storage));

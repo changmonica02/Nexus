@@ -1,4 +1,4 @@
-import { setFinanceSyncStatus } from "../../features/life/finance/financeSyncStatus";
+import { setFinanceSyncStatus, setFinanceWriteError } from "../../features/life/finance/financeSyncStatus";
 import { flushWorkspace, pullWorkspaceBinaries, pullWorkspaceMetadata, remoteResult } from "./workspaceSync";
 import type { EntityType } from "./workspacePersistence";
 import { syncStudy,studyErrorMessage } from "../../features/study/studySync";
@@ -241,8 +241,11 @@ export class SyncEngine {
 
   private async runFullSync(pull: boolean): Promise<void> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      const pending=await this.storage.getWorkspacePersistence().pending(this.userId);
+      if(this.destroyed)return;
       if (pull) setFinanceSyncStatus(this.userId, { state: "offline" });
-      const pendingPushes = (await this.storage.getWorkspacePersistence().pending(this.userId)).length;
+      if(pending.some(batch=>batch.operations.some(op=>op.entity_type==="life_finance_records")))setFinanceWriteError(this.userId,"財務變更已保存在此裝置，恢復網路連線後將自動同步。");
+      const pendingPushes=pending.length;
       this.setState({ status: "offline", error: null, pendingPushes });
       return;
     }

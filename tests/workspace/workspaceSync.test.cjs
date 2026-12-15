@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const { openDB, deleteDB } = require('idb');
 const { WorkspacePersistence, WORKSPACE_STORES, withoutRetiredStudyItems } = require('../../src/infrastructure/sync/workspacePersistence.ts');
 const { pullWorkspace, flushWorkspace, readWorkspaceRows, remoteResult } = require('../../src/infrastructure/sync/workspaceSync.ts');
-const { financeSyncStatus } = require('../../src/features/life/finance/financeSyncStatus.ts');
+const { financeSyncStatus,setFinanceSyncStatus,setFinanceWriteError,financeSyncNotice } = require('../../src/features/life/finance/financeSyncStatus.ts');
 const { IndexedDBAdapter } = require('../../src/infrastructure/storage/IndexedDBAdapter.ts');
 const { SyncEngine } = require('../../src/infrastructure/sync/syncEngine.ts');
 
@@ -152,6 +152,21 @@ test('retired creative pages reject new saves and restores without altering exis
  assert.equal((await d.local.pending(owner)).length,1);
 });
 
+test('finance refresh is silent after hydration, while genuine read and outbox failures stay visible until recovery',()=>{
+ const user='finance-notice-test';
+ const notice=(hasRecords=true)=>financeSyncNotice(true,"",financeSyncStatus(user),hasRecords);
+ setFinanceSyncStatus(user,{state:"loading"});assert.equal(notice(false),undefined);
+ setFinanceSyncStatus(user,{state:"ready"});const snapshot=financeSyncStatus(user);
+ setFinanceSyncStatus(user,{state:"loading"});assert.equal(financeSyncStatus(user),snapshot);assert.equal(notice(),undefined);
+ setFinanceSyncStatus(user,{state:"offline"});assert.equal(notice(),undefined);assert.equal(notice(false),undefined);
+ setFinanceWriteError(user,"pending finance");assert.equal(notice().title,"財務資料尚未同步至雲端");
+ setFinanceSyncStatus(user,{state:"ready"});assert.equal(notice().message,"pending finance");
+ setFinanceWriteError(user);assert.equal(notice(),undefined);
+ setFinanceSyncStatus(user,{state:"error",message:"failed pull"});setFinanceSyncStatus(user,{state:"loading"});assert.equal(notice().message,"failed pull");
+ setFinanceSyncStatus(user,{state:"ready"});assert.equal(notice(),undefined);
+ assert.equal(financeSyncNotice(false,"local failure",financeSyncStatus(user),true).title,"無法讀取本機財務資料");
+ assert.ok(financeSyncNotice(false,"",{state:"offline"},false));
+});
 test('finance hydration completes before unrelated metadata failures and reports its own failure', async t=>{
  const d=await device(t),s=new Server();
  const value={id:'finance-existing',owner_id:owner,kind:'account',payload:{title:'Existing account',type:'cash',currency:'TWD',opening:'10000',color:'',archived:false},revision:1,created_at:1,updated_at:1,deleted_at:null};
