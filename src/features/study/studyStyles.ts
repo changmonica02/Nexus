@@ -9,7 +9,7 @@ export type FixedIntervals = Record<
 export type IntervalSettings = Record<"general" | "forgotten", [number, number, number]>;
 export const defaultIntervalSettings = ():IntervalSettings => ({general:[60,600,604800],forgotten:[60,600,86400]});
 export interface StudyStyle {
-  interval_version?: 1 | 2;
+  interval_version?: 1 | 2 | 3;
   intervals?: IntervalSettings;
   binary_intervals?: BinaryIntervals;
   auto_speech?: boolean;
@@ -35,7 +35,7 @@ export function defaultStudyStyle(owner: string | null): StudyStyle {
     speech_rate: 0.9,
     study_mode: "scheduled",
     scheduling_method: "fixed",
-    interval_version: 2,
+    interval_version: 3,
     intervals: defaultIntervalSettings(),
     binary_intervals: defaultBinaryIntervals(),
     review_limit: 100,
@@ -73,7 +73,7 @@ export function validateStudyStyle(style: StudyStyle) {
     if (!Number.isInteger(style[key]) || style[key] < min || style[key] > 10000)
       throw Error(`${key}:  ${min}–10000`);
   if(style.interval_version!==undefined){
-    if(style.interval_version!==1&&style.interval_version!==2)throw Error('Unsupported interval schedule version');
+    if(style.interval_version!==1&&style.interval_version!==2&&style.interval_version!==3)throw Error('Unsupported interval schedule version');
     for(const group of ['general','forgotten'] as const){const values=style.intervals?.[group];if(!Array.isArray(values)||values.length!==3||values.some(s=>!Number.isSafeInteger(s)||s<1||s>315360000))throw Error('Intervals must contain six positive durations');}
   }
   if(style.binary_intervals!==undefined)for(const group of ['general','fuzzy','forgotten'] as const){const values=style.binary_intervals[group];if(!Array.isArray(values)||values.length!==2||values.some(s=>!Number.isSafeInteger(s)||s<1||s>315360000))throw Error('Invalid binary intervals');}
@@ -131,5 +131,5 @@ export function unifiedStudyStyle(style:StudyStyle):StudyStyle {
  validateStudyStyle(style);
  const legacy=style.intervals??defaultIntervalSettings();
  const binary=style.binary_intervals??{general:[legacy.general[0],legacy.general[2]],fuzzy:[60,259200],forgotten:[legacy.forgotten[0],legacy.forgotten[2]]};
- return {...structuredClone(style),binary_intervals:structuredClone(binary) as BinaryIntervals,scheduling_method:'fixed',interval_version:2,intervals:structuredClone(style.intervals??defaultIntervalSettings()),review_order:style.review_order==='random'?'random':'due'};
+ return {...structuredClone(style),binary_intervals:structuredClone(binary) as BinaryIntervals,scheduling_method:'fixed',interval_version:3,intervals:structuredClone(style.intervals??defaultIntervalSettings()),review_order:style.review_order==='random'?'random':'due'};
 }

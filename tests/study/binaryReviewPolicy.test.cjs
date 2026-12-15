@@ -26,3 +26,17 @@ test('old custom durations map to surviving buttons without modifying stored sty
  delete old.binary_intervals;const before=structuredClone(old);
  assert.deepEqual(unifiedStudyStyle(old).binary_intervals,{general:[120,864000],fuzzy:[60,259200],forgotten:[240,172800]});assert.deepEqual(old,before);
 });
+
+test('progressive general intervals, legacy due preservation, reset and replay',()=>{
+ const card={id:'progressive',deck_id:'deck',owner_id:'owner',front:'word',back:'字',content_revision:1};
+ const style=defaultStudyStyle('owner');
+ const legacy=createStudyEvent(card,emptyStudyState(card),'review',1000000,'device','legacy',3,'scheduled',{...style,interval_version:2});
+ assert.ok(reliableEvent(legacy));assert.equal(legacy.after.fixed.consecutive_known,undefined);
+ let state=legacy.after,now=state.fixed.due;
+ for(const [rating,seconds,count] of [[3,604800,1],[3,3628800,2],[3,7776000,3],[3,7776000,3],[1,60,0],[3,86400,0],[3,86400,0],[3,259200,0],[3,604800,1],[3,3628800,2]]){
+  const event=createStudyEvent(card,state,'review',now,'device',String(now),rating,'scheduled',style);
+  assert.equal(event.engine,'nexus-binary@3');assert.equal(event.log.interval_seconds,seconds);assert.equal(event.after.fixed.consecutive_known,count);
+  assert.equal(previewStudy(state,now,style)[rating].card.due.getTime(),event.after.fixed.due);assert.ok(reliableEvent(event));
+  state=event.after;now=state.fixed.due;
+ }
+});

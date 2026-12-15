@@ -45,7 +45,7 @@ for (const mode of ["scheduled", "endless"])
         {
           assert.equal(event.log.method, "binary");
           assert.equal(event.log.interval_seconds, 604800);
-          assert.equal(event.engine, "nexus-binary@2");
+          assert.equal(event.engine, "nexus-binary@3");
           assert.equal(event.after.fsrs, null);
           assert.equal(event.after.fixed.state, State.Review);
           assert.equal(dueAt(event.after, now), now + 604800000);

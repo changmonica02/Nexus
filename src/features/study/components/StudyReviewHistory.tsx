@@ -51,7 +51,7 @@ export default function StudyReviewHistory({ events, snapshot }: { events: Study
       <ul className="divide-y divide-[var(--color-border)]">
         {filtered.slice(0, limit).map(({ event, memory, currentDue, historicalDue }) => {
           const rating = event.session_rating ?? event.rating;
-          const binary = event.engine === "nexus-interval@1" || event.engine === "nexus-binary@2";
+          const binary = event.engine === "nexus-interval@1" || event.engine === "nexus-binary@2" || event.engine === "nexus-binary@3";
           const answer = rating == null ? "—" : binary && (rating === 1 || rating === 3) ? t("interval.response" + rating) : t("study.historyRating." + rating);
           return <li key={event.id} className="py-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">

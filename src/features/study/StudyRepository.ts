@@ -396,7 +396,7 @@ export class StudyRepository {
   /** A modern batch cannot add targets during reconciliation. */
   private async batchSnapshotIn(tx:Write,session:StudySession,now:number,afterRating=false):Promise<StudySnapshot> {
     const style=session.settings_snapshot;
-    if(style?.interval_version!==2||session.targets.length>256)return this.snapshotIn(tx,session.deck_id,style?.interval_version===2?style:undefined);
+    if(style?.interval_version!==3||session.targets.length>256)return this.snapshotIn(tx,session.deck_id,style?.interval_version===3?style:undefined);
     const deckId=session.deck_id;
     const cardStore=tx.objectStore("study_cards"),stateStore=tx.objectStore("study_states");
     const targetIds=new Set(session.targets.map(target=>target.card_id));
@@ -440,7 +440,7 @@ export class StudyRepository {
     let converted=false;
     if(session.mode==="scheduled"){
       if(!session.settings_snapshot){const original:StudySettings=await tx.objectStore("study_settings").get(session.deck_id);session.settings_snapshot={...styleFromLegacy(original),review_limit:session.quota_limit??original.review_limit??50,study_mode:session.study_mode??original.study_mode??"scheduled",scheduling_method:"fsrs",interval_version:undefined};session.compatibility_notice=true;}
-      if(session.settings_snapshot.interval_version!==2){session.legacy_settings_snapshot??=structuredClone(session.settings_snapshot);session.settings_snapshot=unifiedStudyStyle(session.settings_snapshot);session.compatibility_notice=true;converted=true;}
+      if(session.settings_snapshot.interval_version!==3){session.legacy_settings_snapshot??=structuredClone(session.settings_snapshot);session.settings_snapshot=unifiedStudyStyle(session.settings_snapshot);session.compatibility_notice=true;converted=true;}
       validateStudyStyle(session.settings_snapshot);snapshot.settings=applyStyle(snapshot.settings,session.settings_snapshot);
     }
     if(session.mode==="scheduled") snapshot.events=await this.dayIntroductions(session.deck_id,now,tx);
@@ -567,7 +567,7 @@ export class StudyRepository {
       // A queue refresh can change other targets without invalidating the confirmed question.
       // Check its identity before deriving the next queue from the saved answer.
       const frozenStyle=saved.settings_snapshot;
-      const presented=saved.presented_card_id===cardId && saved.queue[0]===cardId && frozenStyle?.interval_version===2;
+      const presented=saved.presented_card_id===cardId && saved.queue[0]===cardId && frozenStyle?.interval_version===3;
       if(saved.conflict || saved.completed_at!=null || saved.ended_at!=null ||
         (presented ? input.revision>saved.revision : input.revision!==saved.revision))throw new StudyQuestionChanged();
       const snapshot=await this.batchSnapshotIn(tx,saved,now,true);
@@ -586,7 +586,7 @@ export class StudyRepository {
       const display=input.displayContent;
       const card=storedCard.official_custom===false&&storedCard.official_pack_id&&storedCard.dictionary_entry_id&&display?.front.trim()&&display.back.trim()?{...storedCard,front:display.front,back:display.back}:storedCard;
       if(!card.front.trim() || !card.back.trim())throw new StudyQuestionChanged();
-      if(session.settings_snapshot?.interval_version===2&&![1,3].includes(rating))throw Error('無效的兩按鈕回答。');
+      if(session.settings_snapshot?.interval_version===3&&![1,3].includes(rating))throw Error('無效的兩按鈕回答。');
       session.presented_card_id=null;
       target.attempts=(target.attempts??0)+1;
       if(isUnintroduced(state))throw new Error("請先正式呈現新卡。");
