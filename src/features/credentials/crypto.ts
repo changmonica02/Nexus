@@ -1,4 +1,4 @@
-import {createCipheriv,createDecipheriv,createHash,createHmac,randomBytes,scryptSync,timingSafeEqual} from "node:crypto";
+import {createCipheriv,createDecipheriv,createHash,createHmac,hkdfSync,randomBytes,scryptSync,timingSafeEqual} from "node:crypto";
 import {validPin,type CredentialItem} from "./model";
 export type DeviceRecord={id:string;name:string;tokenHash:string;createdAt:number;lastUsedAt:number};
 export type VaultRecord={version:1;pinSalt:string;pinHash:string;failed:number;lockedUntil:number;devices:DeviceRecord[];items:CredentialItem[]};
@@ -14,3 +14,5 @@ export const tokenHash=(token:string)=>createHash("sha256").update(token).digest
 export const newToken=()=>randomBytes(32).toString("base64url");
 export function deviceFor(state:VaultRecord,token:string|undefined){if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))return undefined;const hash=Buffer.from(tokenHash(token),"hex");return state.devices.find(d=>{const saved=Buffer.from(d.tokenHash,"hex");return saved.length===32&&timingSafeEqual(saved,hash);});}
 export function recordFailure(state:VaultRecord,now:number){state.failed=state.lockedUntil&&now>=state.lockedUntil?1:state.failed+1;if(state.failed>=5)state.lockedUntil=now+15*60*1000;}
+
+export function deriveOwnerKey(master:Buffer,owner:string,scope:string):Buffer{if(master.length!==32||!owner||!["preview","production","development"].includes(scope))throw Error("Vault configuration");return Buffer.from(hkdfSync("sha256",master,Buffer.from("nexus-vault-owner-key-v1"),Buffer.from(JSON.stringify([scope,owner])),32));}
