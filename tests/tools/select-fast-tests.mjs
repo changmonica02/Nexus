@@ -24,7 +24,7 @@ export function selectFastTests(paths){
   const p=raw.replaceAll('\\','/'),add=(...g)=>g.forEach(x=>affected.add(x));
   if(p.startsWith('docs/')||/^(?:README|HISTORY|SPEC|HANDOFF|ARCHITECTURE)\.md$/.test(p))continue;
   // These exact CI files have their routing/inventory checks run unconditionally.
-  if(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','.github/workflows/ci-finance.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs'].includes(p)){reasons.push('CI routing checks: '+p);continue;}
+  if(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','.github/workflows/ci-finance.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs','tests/config/test-groups.json'].includes(p)){reasons.push('CI routing checks: '+p);continue;}
   if(p==='vercel.json'){add('workspace');continue;}
   if(p.startsWith('src/features/credentials/')||p.startsWith('src/app/api/credentials/')||p.startsWith('supabase/vault/')||p==='src/components/PrivateTools.tsx'){add('workspace');selected.add('tests/workspace/credentialVaultIsolation.test.cjs');continue;}
   if(owners.has(p)){add(owners.get(p));selected.add(p);}

@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const {PGlite}=require("@electric-sql/pglite");
 const {createHash}=require("node:crypto");
-test("vault RPC isolates environment, owner, session and CAS without service-role privileges",async()=>{
+test("vault RPC isolates environment, owner, session and CAS without service-role privileges",{timeout:60000},async()=>{
  const db=new PGlite();
  try{
  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;

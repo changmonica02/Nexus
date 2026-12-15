@@ -102,3 +102,13 @@ test('actual full workflow covers every inventory test or explicit performance d
   assert.ok(plan.node.includes('tests/workspace/credentialVaultIsolation.test.cjs'),file);
  }
 });
+
+test('inventory changes alone do not expand product groups',()=>{
+ const plan=selectFastTests(['tests/config/test-groups.json']);
+ assert.deepEqual(plan.groups,[]);assert.deepEqual(plan.node,[]);assert.equal(plan.expanded,false);
+});
+test('inventory plus explicit security test retains required workspace coverage',()=>{
+ const plan=selectFastTests(['tests/config/test-groups.json','tests/workspace/credentialVaultIsolation.test.cjs']);
+ assert.deepEqual(plan.groups,['workspace']);assert.equal(plan.expanded,false);
+ assert.ok(plan.node.includes('tests/workspace/credentialVaultIsolation.test.cjs'));
+});

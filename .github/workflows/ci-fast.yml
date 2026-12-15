@@ -65,7 +65,13 @@ jobs:
           const plan=JSON.parse(readFileSync('.fast-plan.json','utf8'));
           for(const file of plan.node){
             console.log('Running',file);
-            const r=spawnSync(process.execPath,['--test',file],{stdio:'inherit'});
-            if(r.status!==0)process.exit(r.status??1);
+            const started=Date.now();
+            const r=spawnSync('timeout',['--signal=TERM','--kill-after=10s','180s',process.execPath,'--test',file],{stdio:'inherit'});
+            const seconds=((Date.now()-started)/1000).toFixed(1);
+            if(r.status!==0){
+              console.error(`::error::${file}: ${r.status===124||r.status===137?'test exceeded 180s or was forcibly stopped':r.error?.message||'failed (exit '+(r.status??r.signal)+')'} after ${seconds}s`);
+              process.exit(1);
+            }
+            console.log(`Passed ${file} (${seconds}s)`);
           }
           NODE
