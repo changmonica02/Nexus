@@ -126,6 +126,8 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   let cashIn = BigInt(0), cashOut = BigInt(0);
   let advanceOutflow = BigInt(0), reimbursements = BigInt(0);
   const categories = new Map<string, bigint>();
+  const incomeCategories = new Map<string, bigint>();
+  const addIncomeCategory=(category:string,value:bigint)=>incomeCategories.set(category||"未分類",(incomeCategories.get(category||"未分類")??BigInt(0))+value);
   const addValue = (value: bigint) => { if (value < BigInt(0)) debts -= value; else assets += value; };
   for (const account of accounts) addValue(convert(balances.get(account.id) ?? BigInt(0), account.payload.currency));
   for (const { payload } of latestAssetValues(records, end)) {
@@ -214,7 +216,8 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
         const returned = convert(shared,account.currency,payload.date);
         reimbursements += returned;
         income += value - returned;
-      } else income += value;
+        addIncomeCategory(payload.category,value-returned);
+      } else {income += value;addIncomeCategory(payload.category,value);}
     }
     else {
       expense += value;
@@ -222,7 +225,7 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
       categories.set(category, (categories.get(category) ?? BigInt(0)) + value);
     }
   }
-  return { prefs, balances, income, expense, cashIn, cashOut, advanceOutflow, reimbursements, assets, debts, net: assets - debts, categories, missing: [...missing], portfolios };
+  return { prefs, balances, income, expense, cashIn, cashOut, advanceOutflow, reimbursements, assets, debts, net: assets - debts, categories, incomeCategories, missing: [...missing], portfolios };
 }
 
 export function hasHistoricalNet(records: FinanceRecord[], through: string, totals = financeTotals(records, through, through)) {
@@ -423,7 +426,7 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
   }
   const budgets=new Set<string>();
   for(const {payload} of financeRows(records,"budget")){
-    const key=payload.month+"|"+payload.category;
+    const key=payload.month+"|"+(payload.folder?"folder:"+payload.folder:payload.category);
     if(budgets.has(key))throw Error("同一月份與分類已有預算");
     budgets.add(key);
   }

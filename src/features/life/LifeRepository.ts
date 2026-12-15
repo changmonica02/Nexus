@@ -615,7 +615,7 @@ export class LifeRepository {
     const settings = row.payload.sharedBalance;
     const person=settings?.members.find(item=>item.id===member);
     if (!settings || !person) throw Error("找不到成員");
-    const activeDirection = isSharedBilling(row.payload) && !person.archived && (payable ? settings.payer === member : !settings.payer);
+    const activeDirection = isSharedBilling(row.payload) && !person.archived && (payable ? settings.payer === member : settings.payer !== member);
     if (activeDirection) return person.name;
     const events = financeRows(await this.readFinance(),"shared_event").filter(e => e.payload.plan === row.id)
       .sort((a,b) => a.payload.sequence-b.payload.sequence).map(e => decodeSharedEvent(e.payload.event));
@@ -633,7 +633,7 @@ export class LifeRepository {
     // Reopen only the latest occurrence; never rewind past a still-active charge.
     const p=row.payload;
     const reopen=isSharedBilling(p)&&original?.kind==="charge"&&latest?.id===target&&subscriptionNext({...p,next:original.occurrence})===p.next;
-    const payload=reopen?{...p,next:original.occurrence,state:"paused" as const}:p;
+    const payload=reopen?{...p,next:original.occurrence,state:p.sharedBalance?.mode==="automatic"?"paused" as const:"active" as const}:p;
     return this.appendSharedBalance(row,{id:crypto.randomUUID(),date,kind:"reverse",target},payload);
   }
 

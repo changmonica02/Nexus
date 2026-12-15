@@ -33,3 +33,12 @@ test("manual balance adjustment does not move cash",()=>{
  const result=sharedBalances([charge("c1","dec"),{id:"a1",kind:"adjustment",date:"2026-12-14",member:"a",delta:60n}]);
  assert.equal(result.members.get("a"),0n);assert.equal(result.accounts.get("bank"),-300n);
 });
+
+test("third-party payer creates full remittance and member collections without personal debit",()=>{
+ const s={...settings,payTotal:false,debitAccount:"",payer:"a",total:330n,members:[{id:"a",amount:60n},{id:"b",amount:60n},{id:"c",amount:60n},{id:"d",amount:90n}]};
+ const c=charge("c1","dec",s),b=sharedBalances([c]);
+ assert.equal(b.payable,270n);assert.equal(b.outstanding,210n);assert.equal(b.accounts.size,0);assert.equal(b.members.has("a"),false);
+ const r=receiptEvent("r","2026-12-14","b",60n,"cash"),p=receiptEvent("p","2026-12-14","a",60n,"cash",true);
+ const settled=sharedBalances([c,r,p]);assert.equal(settled.payable,210n);assert.equal(settled.outstanding,150n);assert.equal(settled.accounts.get("cash"),0n);
+ const reversed=sharedBalances([c,r,p,{id:"v",date:"2026-12-14",kind:"reverse",target:"r"}]);assert.equal(reversed.outstanding,210n);assert.equal(reversed.accounts.get("cash"),-60n);
+});

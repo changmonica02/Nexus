@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeModule } from "./dashboard/model";
 
-const entries = ["overview", "calendar", "finance", "records"] as const;
-const icons = { overview: LayoutDashboard, calendar: CalendarDays, finance: Wallet, records: ListTree };
+const entries = ["overview", "calendar", "finance", "health", "records"] as const;
+const icons = { overview: LayoutDashboard, calendar: CalendarDays, finance: Wallet, health: HeartPulse, records: ListTree };
 export default function LifeNavigation({ enabled, active, title, navigationLabel = title, mobileLabel = '生活主要導覽', label, open }: {
   enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string; navigationLabel?: string; mobileLabel?: string;
   label: (tab: LifeModule | "overview" | "records") => string; open: (tab: LifeModule | "overview" | "records") => void;
@@ -32,6 +32,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     <span className="shrink-0 border-l border-[var(--color-border)] pl-2 sm:pl-3">{title}</span>
     <span className="min-w-0 truncate border-l border-[var(--color-border)] pl-2 sm:pl-3">{label(active)}</span>
   </TitleSwitchButton></h1>;
+  const visibleEntries=entries.filter(item => item === "overview" || item === "records" || enabled.includes(item) || item === "calendar" && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
   const choices=<div role="tablist" aria-label={navigationLabel} className="life-nav-items" onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -41,7 +42,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
       const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1) : tabs[(index + (event.key === "ArrowUp" ? -1 : 1) + tabs.length) % tabs.length];
       next?.focus(); next?.click();
     }}>
-      {entries.filter(item => item === "overview" || item === "records" || enabled.includes(item) || item === "calendar" && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id))).map(item => {
+      {visibleEntries.map(item => {
         const Icon = icons[item], name = label(item);
         return <button key={item} type="button" role="tab" title={name} aria-label={name} aria-controls="life-content" aria-selected={primaryActive === item}
           className={"flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-zinc-500/10 " + (primaryActive === item ? "bg-zinc-500/15 font-semibold" : "")}
@@ -50,7 +51,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     </div>
   ;
   const mobileChoices=<nav className="life-mobile-nav" aria-label={mobileLabel}>
-    {entries.map(item=><button key={item} type="button" aria-current={primaryActive===item?"page":undefined}
+    {visibleEntries.map(item=><button key={item} type="button" aria-current={primaryActive===item?"page":undefined}
       aria-label={label(item)}
       onClick={()=>open(item)}><span aria-hidden="true">{label(item)==="生活紀錄"?"紀錄":label(item)}</span></button>)}
   </nav>;

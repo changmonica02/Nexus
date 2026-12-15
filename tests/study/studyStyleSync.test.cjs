@@ -80,7 +80,7 @@ test("original Supabase SQL: style JSON, two-response events and interval edits 
           if (
             lost &&
             args.operation.kind === "event" &&
-            args.operation.value.engine === "nexus-binary@2"
+            args.operation.value.engine === "nexus-binary@3"
           ) {
             lost = false;
             return { error: { message: "lost interval receipt" } };
@@ -100,7 +100,7 @@ test("original Supabase SQL: style JSON, two-response events and interval edits 
     const events = (
       await pg.query("select payload from study_review_events")
     ).rows.map((r) => r.payload);
-    assert.equal(events.filter((e) => e.engine === "nexus-binary@2").length, 3);
+    assert.equal(events.filter((e) => e.engine === "nexus-binary@3").length, 3);
     assert.ok(events.every(reliableEvent));
     await syncStudy(two.repo, client, owner);
     const remote = await two.repo.readScheduledDeck("deck", now + 86460000);

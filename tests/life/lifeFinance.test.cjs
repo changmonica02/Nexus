@@ -2,12 +2,23 @@ require("../loadStudy.cjs");
 require("fake-indexeddb/auto");
 const test=require("node:test"),assert=require("node:assert/strict");
 const {IndexedDBAdapter}=require("../../src/infrastructure/storage/IndexedDBAdapter.ts");
-const {financeRow,financeRows,preferencesId}=require("../../src/features/life/finance/model.ts");
+const {budgetAt,budgetMode,budgetHistory,budgetSpent,financeRow,financeRows,preferencesId}=require("../../src/features/life/finance/model.ts");
 const {minorUnits,exchange}=require("../../src/features/life/finance/money.ts");
 const {financeTotals,holdings,subscriptionNext}=require("../../src/features/life/finance/ledger.ts");
 const {scheduleOccurrences}=require("../../src/features/life/scheduleRecurrence.ts");
 const owner="finance-unit-owner";
 const common={title:"測試",notes:""};
+test("finance forms preserve the required hidden notes field for every editable record",()=>{
+ const {initialDraft,fieldsFor,encodeDraft}=require("../../src/features/life/finance/financeFields.ts");
+ for(const kind of ["account","transaction","estimate","budget","subscription","asset","goal","contribution","instrument","trade"]){
+   const draft={...initialDraft(kind,"TWD",new Date(2026,0,1)),title:"測試",amount:"100",quantity:"1",notes:"既有備註"};
+   const fields=fieldsFor(kind,draft,[],[]);
+   assert.equal(encodeDraft(kind,draft,fields).notes,"既有備註",kind);
+   delete draft.notes;
+   assert.equal(encodeDraft(kind,draft,fields).notes,"",kind);
+ }
+});
+
 const account=(id,type,currency,opening)=>financeRow(owner,"account",{...common,type,currency,opening,icon:"",color:"#000000",archived:false,limit:"0",statementDay:1,paymentDay:15,due:""},id);
 const transaction=(id,type,account,amount,target="",targetAmount="0")=>financeRow(owner,"transaction",{...common,date:"2026-01-31",type,account,amount,target,targetAmount,category:"餐飲",source:"",attachment:""},id);
 test("minor units, manual rates, card charges and transfers yield distinct cash flow and balances",()=>{
@@ -101,6 +112,20 @@ test("budget thresholds use dated currency conversion and exclude credit card se
   transaction("charge","expense","card","2400"),transaction("pay","cardPayment","bank","2400","card","2400")];
  assert.deepEqual(budgetAlerts(records,"2026-01-31"),[{id:"budget",title:"餐飲",percent:80}]);
  assert.deepEqual(budgetAlerts([{...prefs,payload:{...prefs.payload,hiddenSections:["budget"]}},...records.slice(1)],"2026-01-31"),[]);
+});
+
+test("budget modes, nested folder spending and historical limits retain monthly semantics",()=>{
+ const base={...common,month:"2026-01",category:"",currency:"TWD",amount:"1000",mode:"repeat",folder:"root"};
+ assert.equal(budgetMode(base,"2026-02"),"repeat");
+ assert.equal(budgetMode({...base,mode:"once"},"2026-02"),"off");
+ assert.equal(budgetAt({...base,mode:"off"},"2026-01"),undefined);
+ assert.equal(budgetMode({...base,mode:undefined},"2026-01"),"once");
+ const edited={...base,month:"2026-03",amount:"2000",mode:"off",history:budgetHistory(base,"2026-03")};
+ assert.equal(budgetAt(edited,"2026-02").amount,"1000");
+ assert.equal(budgetAt(edited,"2026-03"),undefined);
+ const categories=[{id:"a",type:"expense",folder:"root"},{id:"b",type:"expense",folder:"child"},{id:"c",type:"expense"}];
+ const folders=[{id:"root"},{id:"child",parent:"root"}];
+ assert.equal(budgetSpent(base,{expense:90n,categories:new Map([["a",20n],["b",30n],["c",40n]])},categories,folders),50n);
 });
 
 test("scheduled income and a one-time override affect the ledger only on confirmation", async () => {

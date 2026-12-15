@@ -6,9 +6,9 @@ async function navigateLife(page, name) {
   }
 
   const calendarManagers = ['行程', '重要日期', '任務', '習慣', 'Tasks'];
-  const recordModules = { '健康管理': '健康管理', '我的清單': '自訂清單' };
+  const recordModules = { '我的清單': '自訂清單' };
   const target = calendarManagers.includes(name) || ['日曆', '月曆', 'Calendar'].includes(name)
-    ? (name==='Tasks'||name==='Calendar'?'Calendar':'行事曆') : Object.hasOwn(recordModules, name) ? '生活紀錄' : name === '總覽' ? '今日' : name;
+    ? (name==='Tasks'||name==='Calendar'?'Calendar':'行事曆') : Object.hasOwn(recordModules, name) ? '生活紀錄' : name === '總覽' ? '今日' : name === '健康管理' ? '健康紀錄' : name;
   const desktop = page.getByRole('tab', { name: target, exact: true }).filter({ visible: true });
   const mobile = page.getByRole('navigation', { name: /生活主要導覽|Life navigation/ })
     .getByRole('button', { name: target, exact: true }).filter({ visible: true });

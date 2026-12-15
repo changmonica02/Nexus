@@ -25,3 +25,10 @@ export function binaryReviewTransition(before: BinaryReviewState, rating: Binary
 export function legacyBinaryReviewState(forgotten: boolean): BinaryReviewState {
   return { level: forgotten ? 'forgotten' : 'general', inForgottenBox: forgotten };
 }
+
+/** Version 3: only answers given as a general card count toward the extended interval. */
+export function progressiveBinaryReviewTransition(before: BinaryReviewState & {consecutiveKnown?:number}, rating: BinaryResponse, intervals:BinaryIntervals=defaultBinaryIntervals()) {
+  const result=binaryReviewTransition(before,rating,intervals);
+  const consecutiveKnown=rating===3 && before.level==='general' && !before.inForgottenBox ? Math.min(3,(before.consecutiveKnown??0)+1) : 0;
+  return {...result,consecutiveKnown,seconds:consecutiveKnown>=3?7776000:consecutiveKnown===2?3628800:result.seconds};
+}

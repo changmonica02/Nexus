@@ -92,3 +92,12 @@ export function recurringPeriods(row: Plan, records: FinanceRecord[]) {
     remaining:entry.amount>entry.paid ? entry.amount-entry.paid : zero,
     pending:!entry.skipped && actionable && entry.date===payload.next && !entry.receipts.length}));
 }
+
+/** Exactly one overview section per plan; shared plans retain a dedicated group. */
+export function recurringOverviewGroup(series: Series, today: string) {
+  if(series.deleted||series.state==="cancelled"||(series.until&&series.next>series.until))return "已結束";
+  if(series.state==="paused")return "已暫停";
+  if(isSharedBilling(series)||series.participants?.length||series.scenario==="shared")return "共同分攤";
+  const due=dueStatus(series.next,today);
+  return due==="其他待處理"?"尚未到期":due;
+}

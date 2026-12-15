@@ -24,7 +24,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     for (const section of ['今日', '行事曆', '健康管理', '財務', '我的清單']) {
       await navigateLife(page, section);
       const title = page.locator('[data-workspace-header]').getByRole('heading', {level:1});
-      assert.equal(await title.getAttribute('aria-label'), '生活 '+section);
+      assert.equal(await title.getAttribute('aria-label'), '生活 '+(section==='健康管理'?'健康紀錄':section));
       assert.equal(await page.locator('#life-content').getByRole('heading', {name:section, exact:true}).count(), 0);
     }
     await navigateLife(page, '總覽');
@@ -46,7 +46,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).waitFor();
     const before=await page.evaluate(async()=>window.lifeStorage.getLifeRepository().readDashboard());
     await navigateLife(page,'日曆');
-    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','財務','生活紀錄']);
+    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','財務','健康紀錄','生活紀錄']);
     const details=page.getByRole('complementary',{name:'日期詳情'});
     const summary=(text)=>details.locator('summary').filter({hasText:text});
     const event=page.locator('.life-month-cell[data-selected=true] .life-calendar-item button').first();
@@ -183,15 +183,13 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await navigateLife(page,'財務');
     await page.getByText('尚無交易。',{exact:true}).waitFor();
     await page.getByRole('button',{name:'收支',exact:true}).click();
-    for(const [label,type] of [['記錄支出','expense'],['記錄收入','income'],['帳戶轉帳','transfer']]){
-      await page.getByRole('button',{name:'新增',exact:true}).click();
-      await page.locator('[data-life-add-options]').getByRole('button',{name:label,exact:true}).click();
-      const editor=page.getByRole('dialog',{name:'新增交易'});
-      assert.equal(await editor.getByLabel('交易類型',{exact:true}).inputValue(),type);
-      await editor.getByRole('button',{name:'取消',exact:true}).click();
-    }
+    await page.locator('.finance-quick-add').click();
+    const editor=page.getByRole('dialog',{name:'新增交易'});
+    assert.equal(await editor.getByRole('button',{name:'支出',exact:true}).getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('Escape');
+    await editor.waitFor({state:'hidden'});
     await page.getByRole('navigation',{name:'財務功能'}).getByRole('button',{name:'總覽',exact:true}).click();
-    await page.getByLabel('統計月份',{exact:true}).fill('2026-03');
+    assert.equal(await page.getByLabel('統計月份',{exact:true}).count(),0);
     await navigateLife(page,'日曆');await page.getByLabel('日曆日期',{exact:true}).fill('2027-02-18');
     await details.getByRole('button',{name:'新增',exact:true}).click();await page.getByRole('button',{name:'新增行程',exact:true}).click();
     const datedSchedule=page.getByRole('dialog',{name:'新增行程'});
@@ -233,7 +231,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.getByLabel('日曆日期',{exact:true}).fill('2027-02-18');
     await summary(/週期閱讀.*部分完成/).waitFor();
     await navigateLife(page,'財務');
-    assert.equal(await page.getByLabel('統計月份',{exact:true}).inputValue(),'2026-03');
+    assert.equal(await page.getByLabel('統計月份',{exact:true}).count(),0);
     assert.deepEqual(await page.evaluate(async()=>window.lifeStorage.getLifeRepository().readDashboard()),before);
     await navigateLife(page,'總覽');
     assert.equal(await page.getByRole('button',{name:'今天',exact:true}).count(),0);
@@ -244,7 +242,9 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
       for(const destination of ['總覽','日曆','財務']){
         await navigateLife(page,destination);
         if(destination==='財務'){
-          await page.getByRole('button',{name:'記一筆',exact:true}).click();
+          const nav=page.locator('.life-mobile-nav');
+          if(await nav.isVisible())assert.ok(await nav.locator('button').evaluateAll(buttons=>new Set(buttons.map(b=>b.getBoundingClientRect().top)).size===1));
+          await page.locator('.finance-quick-add').click();
           await page.getByRole('dialog',{name:'新增交易'}).waitFor();
           await page.keyboard.press('Escape');
           await page.getByRole('dialog',{name:'新增交易'}).waitFor({state:'hidden'});

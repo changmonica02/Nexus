@@ -4,7 +4,7 @@ import { addDays, startOfMonth } from "../../../lib/todoCalendar";
 import type { Page } from "../../../lib/types";
 
 export const lifeModules = {
-  health: { group: "生活紀錄", label: "健康管理", optional: true },
+  health: { group: "健康紀錄", label: "健康紀錄", optional: true },
   finance: { group: "財務", label: "財務", optional: true },
   calendar: { group: "時間管理", label: "日曆", optional: true },
   schedule: { group: "時間管理", label: "行程", optional: true },

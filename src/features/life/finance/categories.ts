@@ -42,3 +42,20 @@ export function moveCategoryReference(row: FinanceRecord, source: string, target
   }
   return row;
 }
+
+export function categoryPath(category: FinanceCategory, folders: NonNullable<FinancePayloads["preferences"]["categoryFolders"]>): string {
+  const folder=folders.find(f=>f.id===category.folder), parent=folders.find(f=>f.id===folder?.parent);
+  return [parent?.name,folder?.name,category.name].filter(Boolean).join(" › ");
+}
+
+export function categoryBreakdown(values: Map<string,bigint>, categories: FinanceCategory[], folders: NonNullable<FinancePayloads["preferences"]["categoryFolders"]>, level: number) {
+  const result=new Map<string,{id:string;label:string;color?:string;value:bigint}>();
+  for(const [id,value] of values) {
+    const category=categories.find(c=>c.id===id), folder=folders.find(f=>f.id===category?.folder), parent=folders.find(f=>f.id===folder?.parent);
+    const group=level===1?(parent??folder):level===2&&parent?folder:undefined;
+    const key=group?"folder:"+group.id:id;
+    const current=result.get(key);
+    result.set(key,{id:key,label:group?.name??category?.name??id,color:group?.color??category?.color,value:(current?.value??BigInt(0))+value});
+  }
+  return [...result.values()].sort((a,b)=>a.value===b.value?0:a.value>b.value?-1:1);
+}

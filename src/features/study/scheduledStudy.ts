@@ -98,7 +98,7 @@ export function makeScheduled(snapshot: StudySnapshot, now: number, id: string) 
   session.study_mode = snapshot.settings.study_mode ?? 'scheduled';
   session.quota_limit = plan.limit;
   for (const t of session.targets) { t.counts_toward_limit = true; t.early_review = plan.earlyIds.has(t.card_id); }
-  return session.settings_snapshot?.interval_version===2 ? session : refreshScheduled(session, snapshot, now);
+  return session.settings_snapshot?.interval_version===3 ? session : refreshScheduled(session, snapshot, now);
 }
 /** Derive availability from actual FSRS due, never a session-only mastery loop. */
 export function refreshScheduled(session: StudySession, snapshot: StudySnapshot, now: number): StudySession {

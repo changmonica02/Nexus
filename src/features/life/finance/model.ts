@@ -9,8 +9,9 @@ export const transactionKinds = { income: "收入", expense: "支出", transfer:
 export const optionalFinanceSections = { budget:"預算", subscription:"週期交易", asset:"負債", goal:"財務目標", instrument:"投資" } as const;
 export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
 export const defaultCategories = ["餐飲", "交通", "居住", "日用品", "娛樂", "訂閱", "醫療", "學習", "薪資", "其他"];
+export type FinanceFolder = { id: string; name: string; type: "income" | "expense"; color: string; parent?: string };
 export type FinanceCategory = {
-  id: string; name: string; type: "income" | "expense"; color: string; archived: boolean;
+  id: string; name: string; type: "income" | "expense"; color: string; archived: boolean; folder?: string;
 };
 export const overviewSections = {
   net: "目前資產", cashFlow: "月份收支", recent: "近期交易", budget: "預算進度",
@@ -34,14 +35,40 @@ type RecurringPlan = RecurringTerms & {
   until?: string; skipped?: string[]; deleted?: boolean; expenseByPeriod?: Record<string,string>;
   versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms>;
 };
+export type BudgetTerms = { month: string; category: string; amount: string; currency: string; mode?: "repeat"|"once"|"off"; folder?: string; title?: string };
+export function budgetMode(p: BudgetTerms, month: string): "repeat"|"once"|"off" {
+  if(p.month>month)return "off";
+  return p.mode==="repeat"?"repeat":p.mode==="off"||p.month!==month?"off":"once";
+}
+export function budgetAt(p: FinancePayloads["budget"], month:string): BudgetTerms|undefined {
+  const snapshot=p.history?.[month];
+  if(snapshot)return snapshot;
+  return budgetMode(p,month)!=="off"?p:undefined;
+}
+export function budgetSpent(p: BudgetTerms, totals: {expense:bigint;categories:Map<string,bigint>}, categories:FinanceCategory[], folders:FinanceFolder[]) {
+  if(!p.folder)return p.category?totals.categories.get(p.category)??BigInt(0):totals.expense;
+  const included=new Set([p.folder]);
+  for(let i=0;i<folders.length;i++)for(const f of folders)if(f.parent&&included.has(f.parent))included.add(f.id);
+  return categories.filter(c=>c.type==="expense"&&c.folder&&included.has(c.folder)).reduce((sum,c)=>sum+(totals.categories.get(c.id)??BigInt(0)),BigInt(0));
+}
+export function budgetHistory(p:FinancePayloads["budget"], month:string):Record<string,BudgetTerms> {
+  const history={...p.history};
+  const {history:_,...terms}=p;
+  let cursor=p.month;
+  for(let i=0;i<1200&&cursor<month;i++){
+    if(!history[cursor]&&budgetMode(terms,cursor)!=="off")history[cursor]={...terms,month:cursor};
+    const [y,m]=cursor.split("-").map(Number);cursor=m===12?String(y+1)+"-01":String(y)+"-"+String(m+1).padStart(2,"0");
+  }
+  return history;
+}
 export type FinancePayloads = {
   account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; color: string; archived: boolean; opened?: string;
     limit: string; statementDay: number; paymentDay: number; due: string };
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
     targetAmount: string; interest?: string; category: string; attachment: string; source: string; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
-  preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
-  budget: Common & { month: string; category: string; amount: string; currency: string };
+  preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinanceFolder[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
+  budget: Common & BudgetTerms & { history?: Record<string, BudgetTerms> };
   shared_event: { plan: string; sequence: number; event: StoredSharedEvent };
   subscription: RecurringPlan & { legacySettlement?: RecurringPlan; legacyAccrualThrough?: string };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
@@ -118,6 +145,13 @@ export function validateFinance(row: FinanceRecord) {
             && typeof category.name === "string" && !!category.name.trim() && category.name.length <= 160
             && (category.type === "income" || category.type === "expense") && typeof category.archived === "boolean"
             && /^#[0-9a-f]{6}$/i.test(category.color)))
+        && (row.payload.categoryFolders === undefined || Array.isArray(row.payload.categoryFolders)
+          && new Set(row.payload.categoryFolders.map(f=>f?.id)).size === row.payload.categoryFolders.length
+          && row.payload.categoryFolders.every(f=>f && typeof f.id==="string" && !!f.id && typeof f.name==="string" && !!f.name.trim() && f.name.length<=160
+            && (f.type==="income"||f.type==="expense") && /^#[0-9a-f]{6}$/i.test(f.color)
+            && (!f.parent || row.payload.categoryFolders!.some(p=>p.id===f.parent && p.type===f.type && !p.parent && p.id!==f.id))
+            && !row.payload.categorySettings?.some(c=>c.id===f.id)))
+        && (row.payload.categorySettings??[]).every(c=>!c.folder || (row.payload.categoryFolders??[]).some(f=>f.id===c.folder&&f.type===c.type))
         && (row.payload.overview === undefined || Array.isArray(row.payload.overview)
           && new Set(row.payload.overview.map(section => section?.id)).size === row.payload.overview.length
           && row.payload.overview.every(section => section && Object.hasOwn(overviewSections, section.id) && typeof section.hidden === "boolean"))
@@ -128,14 +162,14 @@ export function validateFinance(row: FinanceRecord) {
             &&typeof rate.date==="string"&&financeDate(rate.date)&&typeof rate.rate==="string"&&decimalUnits(rate.rate,8)>BigInt(0)))
         && Object.entries(row.payload.rates).every(([currency, rate]) => currencies.includes(currency) && decimalUnits(rate, 8) > BigInt(0));
       break;
-    case "budget": valid = financeDate(row.payload.month + "-01") && units(row.payload.amount); break;
+    case "budget": valid = financeDate(row.payload.month + "-01") && units(row.payload.amount) && (row.payload.mode===undefined||["repeat","once","off"].includes(row.payload.mode)); break;
     case "shared_event": {
       const p=row.payload, e=p.event;
       valid=!!p.plan && Number.isSafeInteger(p.sequence) && p.sequence>0 && !!e && !!e.id && row.id===e.id && financeDate(e.date);
       if(!valid) break;
       switch(e.kind) {
         case "charge": valid=financeDate(e.occurrence) && (e.snapshot===undefined||units(e.snapshot.total)&&units(e.snapshot.selfShare)&&BigInt(e.snapshot.selfShare)<=BigInt(e.snapshot.total)) && Array.isArray(e.shares) && e.shares.length<=30 && new Set(e.shares.map(s=>s.id)).size===e.shares.length && e.shares.every(s=>!!s.id&&units(s.amount)) && (e.cash===null||!!e.cash.account&&units(e.cash.delta,true)&&BigInt(e.cash.delta)<BigInt(0))
-          && (e.payable===undefined||e.cash===null&&!e.shares.length&&!!e.payable.id&&units(e.payable.amount)&&e.payable.amount===e.snapshot?.selfShare)
+          && (e.payable===undefined||e.cash===null&&!!e.payable.id&&units(e.payable.amount)&&!!e.snapshot&&(e.snapshot.payerShare===undefined?(!e.shares.length&&e.payable.amount===e.snapshot.selfShare):(units(e.snapshot.payerShare)&&!e.shares.some(s=>s.id===e.payable!.id)&&BigInt(e.payable.amount)===BigInt(e.snapshot.selfShare)+e.shares.reduce((sum,s)=>sum+BigInt(s.amount),BigInt(0))&&BigInt(e.snapshot.total)===BigInt(e.payable.amount)+BigInt(e.snapshot.payerShare))))
           && (!e.snapshot||!e.cash||BigInt(e.snapshot.total)===BigInt(e.snapshot.selfShare)+e.shares.reduce((sum, share)=>sum+BigInt(share.amount),BigInt(0)))
           && (!e.snapshot||!e.cash||BigInt(e.snapshot.total)===-BigInt(e.cash.delta)); break;
         case "receipt": case "payment": valid=!!e.member&&!!e.account&&units(e.amount)&&BigInt(e.amount)>BigInt(0)&&(e.notes===undefined||typeof e.notes==="string"&&e.notes.length<=4000); break;

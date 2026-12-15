@@ -45,7 +45,7 @@ for (const mode of ["scheduled", "endless"])
         {
           assert.equal(event.log.method, "binary");
           assert.equal(event.log.interval_seconds, 604800);
-          assert.equal(event.engine, "nexus-binary@2");
+          assert.equal(event.engine, "nexus-binary@3");
           assert.equal(event.after.fsrs, null);
           assert.equal(event.after.fixed.state, State.Review);
           assert.equal(dueAt(event.after, now), now + 604800000);
@@ -232,7 +232,7 @@ test("shared styles use complete values; assignment and edits affect next sessio
     await f.close();
   }
 });
-test("Three-response policy retains legacy fields/history without synthesizing memory, same action replay is idempotent, reset generation invalidates archived fixed state", async () => {
+test("Progressive binary policy retains legacy fields/history without synthesizing memory, same action replay is idempotent, reset generation invalidates archived fixed state", async () => {
   const f = await fixture(1);
   try {
     await style(f);
@@ -253,7 +253,10 @@ test("Three-response policy retains legacy fields/history without synthesizing m
     await grade(f.repo, session.id, 3, now + 2);
     const final = await f.repo.readDeck("deck", true);
     assert.equal(final.states[0].scheduling_method, "fixed");
-    assert.equal(final.states[0].fixed.due, now + 2 + 604800000);
+    assert.equal(fixed.fixed.consecutive_known, 2);
+    assert.equal(fixed.fixed.due, now + 1 + 3628800000);
+    assert.equal(final.states[0].fixed.consecutive_known, 3);
+    assert.equal(final.states[0].fixed.due, now + 2 + 7776000000);
     assert.equal(
       final.events.find((e) => e.id === final.states[0].head).method_transition,
       undefined,

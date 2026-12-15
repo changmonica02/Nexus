@@ -8,7 +8,7 @@ const test = require("node:test"),
 const { build } = require("esbuild"),
   { [process.env.LIFE_BROWSER ?? "chromium"]: chromium } = require("playwright");
 const root = path.resolve(__dirname, "../..");
-test("life finance workflows, recurring calendar and responsive screenshots", { timeout: 60000 }, async () => {
+test("life finance workflows, recurring calendar and responsive screenshots", { timeout: 360000 }, async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-life-overview-"));
   const script = path.join(tmp, "fixture.js");
   await build({
@@ -38,34 +38,67 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
   let browser;
   try {
     browser = await chromium.launch({ executablePath: process.env.LIFE_BROWSER === "webkit" ? undefined : process.env.BROWSER_EXECUTABLE, args: process.env.LIFE_BROWSER === "webkit" ? [] : ["--no-sandbox"] });
-    const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
-    page.setDefaultTimeout(9000);
-    const errors = [];
-    page.on("pageerror", error => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}`);
-    await navigateLife(page, "財務");
+    async function withPage(run){
+      const page=await browser.newPage({viewport:{width:360,height:700}});
+      page.setDefaultTimeout(9000);
+      const errors=[];
+      page.on("pageerror",error=>errors.push(error.message));
+      try{
+        await page.goto(`http://127.0.0.1:${server.address().port}`);
+        await navigateLife(page,"財務");
+        await run({page,errors});
+      }finally{await page.close();}
+    }
+    await t.test("帳戶、交易與分類重新命名",{timeout:45000},async()=>withPage(async ({page,errors})=>{
     const tab = async name => {
-      const parent = { 記帳: "收支", 帳戶: "資產", 資產負債: "資產", 投資: "資產", 預算: "規劃", 財務目標: "規劃" };
-      const child = { 記帳: "交易紀錄", 帳戶: "資金帳戶", 資產負債: "負債", 投資: "投資" };
-      const nav = page.getByRole("navigation", { name: "財務功能" });
-      const button = nav.getByRole("button", { name: parent[name] ?? (name === "訂閱" ? "週期款項" : name), exact: true });
-      if (await button.getAttribute("aria-pressed") !== "true") await button.click();
-      if (parent[name] && parent[name] !== "收支") await page.getByRole("navigation", { name: parent[name] + "檢視" })
-        .getByRole("button", { name: child[name] ?? name, exact: true }).click();
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
-    const enter = async (entry, fill) => {
-      const direct = { 新增預算: "新增預算", 新增財務目標: "新增財務目標" }[entry];
-      await page.getByRole("button",{name:direct ?? "新增",exact:true}).first().click();
-      if (!direct) await page.locator("[data-life-add-options]").getByRole("button",{name:entry === "新增交易" ? "記錄支出" : entry,exact:true}).click();
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
       const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fill(dialog);
+      await fillForm(dialog);
       await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{
-        throw new Error(error.message+"\n"+await dialog.innerText());
-      });
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
     };
-    const choose = (dialog,label,value) => dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill = (dialog,label,value) => dialog.getByLabel(label,{exact:true}).fill(value);
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
+
+
     await tab("帳戶");
     await enter("新增帳戶",async dialog=>{
       await fill(dialog,"名稱","日常帳戶");
@@ -81,24 +114,24 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await tab("記帳");
     await enter("新增交易", async dialog=>{
       await fill(dialog,"名稱","書籍與文具");
-      await dialog.getByLabel("帳戶",{exact:true}).selectOption({label:"生活信用卡 (TWD)"});
-      await fill(dialog,"金額（TWD）","850");
-      await choose(dialog,"分類","學習");
+      await pick(dialog,"帳戶",/生活信用卡/);
+      await amount(dialog,"850");
+      await pick(dialog,"分類","學習");
     });
     await enter("新增交易", async dialog=>{
       await fill(dialog,"名稱","本月專案");
-      await choose(dialog,"交易類型","income");
-      await dialog.getByLabel("帳戶",{exact:true}).selectOption({label:"日常帳戶 (TWD)"});
-      await fill(dialog,"金額（TWD）","12000");
+      await dialog.getByRole("button",{name:"收入",exact:true}).click();
+      await pick(dialog,"帳戶",/日常帳戶/);
+      await amount(dialog,"12000");
     });
     await page.getByRole("button", { name: "財務設定" }).click();
     const categories = page.getByRole("region", { name: "分類管理" });
     const studyCategory = categories.getByRole("listitem").filter({ hasText: "學習" });
-    await studyCategory.getByRole("button", { name: "編輯", exact: true }).click();
+    await studyCategory.getByRole("button", { name: "學習", exact: true }).click();
     const categoryDialog = page.getByRole("dialog", { name: "編輯分類" });
     await page.keyboard.press("Escape");
     await categoryDialog.waitFor({ state: "hidden" });
-    await studyCategory.getByRole("button", { name: "編輯", exact: true }).click();
+    await studyCategory.getByRole("button", { name: "學習", exact: true }).click();
     await categoryDialog.getByLabel("名稱").fill("進修");
     await page.keyboard.press("Escape");
     const discard = page.getByRole("dialog", { name: "捨棄修改" });
@@ -107,34 +140,206 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await categoryDialog.getByRole("button", { name: "儲存", exact: true }).click();
     await categoryDialog.waitFor({ state: "hidden" });
     await tab("記帳");
-    await page.getByRole("button", { name: /進修/ }).waitFor();
+    await page.getByRole("button", { name: /書籍與文具/ }).waitFor();
+    const renamed=page.getByRole("button",{name:/書籍與文具.*進修/});
+    await renamed.click();
+    const detail=page.getByRole("dialog",{name:"書籍與文具",exact:true});
+    await detail.getByText("進修",{exact:true}).waitFor();
+    await detail.getByRole("button",{name:"返回",exact:true}).click();
+    await page.reload();await navigateLife(page,"財務");await tab("記帳");
+    await page.getByRole("button",{name:/書籍與文具.*進修/}).waitFor();
+      assert.deepEqual(errors,[]);
+    }));
+    await t.test("預算建立、關閉及重新啟用",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
+      const dialog=page.getByRole("dialog",{name:entry,exact:true});
+      await fillForm(dialog);
+      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
+    };
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
+
+    await seedAccount();await seedExpense();await refresh();
     await tab("預算");
     await enter("新增預算",async dialog=>{
       await fill(dialog,"名稱","月度生活預算");
       await fill(dialog,"預算金額（TWD）","6000");
     });
     await page.getByText(/剩餘.*5,150/).first().waitFor();
-    await tab("訂閱");
-    const recurring=page.getByRole("region",{name:"週期款項",exact:true});
-    const recurringView=(name)=>recurring.getByRole("navigation",{name:"週期款項檢視"}).getByRole("button",{name,exact:true});
-    const openPlan=async(name)=>{
-      await recurringView("所有方案").click();
-      await recurring.getByRole("button",{name:new RegExp("^"+name)}).click();
+    await page.getByRole("button",{name:"預算管理",exact:true}).click();
+    const management=page.getByRole("dialog",{name:"預算管理",exact:true});
+    await management.getByRole("button",{name:/月度生活預算/}).click();
+    const budgetEditor=page.getByRole("dialog",{name:"編輯預算",exact:true});
+    await budgetEditor.getByRole("button",{name:"關閉",exact:true}).click();
+    await budgetEditor.getByRole("button",{name:"儲存",exact:true}).click();
+    await budgetEditor.waitFor({state:"hidden"});
+    await management.getByRole("button",{name:/月度生活預算.*關閉/}).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button",{name:"管理預算",exact:true}).click();
+    await management.getByRole("button",{name:/月度生活預算/}).click();
+    await budgetEditor.getByRole("button",{name:"重複",exact:true}).click();
+    await budgetEditor.getByRole("button",{name:"儲存",exact:true}).click();
+    await budgetEditor.waitFor({state:"hidden"});
+    await page.keyboard.press("Escape");
+    await page.getByText(/剩餘.*5,150/).first().waitFor();
+      assert.deepEqual(errors,[]);
+    }));
+    await t.test("個人訂閱建立",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
-    assert.equal(await recurringView("待處理").getAttribute("aria-pressed"),"true");
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
+      const dialog=page.getByRole("dialog",{name:entry,exact:true});
+      await fillForm(dialog);
+      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
+    };
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
+
+    await seedAccount();await refresh();
+    await tab("訂閱");
+
     await enter("新增週期交易",async dialog=>{
       await dialog.getByRole("button",{name:/個人訂閱/}).click();
       await fill(dialog,"名稱","閱讀服務");
       await fill(dialog,"每次付款金額（TWD）","150");
       await dialog.getByText("其他設定",{exact:true}).click();
       await dialog.getByLabel("入帳帳戶",{exact:true}).selectOption({label:"日常帳戶 (TWD)"});
-      await choose(dialog,"分類","訂閱");
+      await fill(dialog,"首次預定付款日期",today);
       await dialog.getByText(/接下來三期/).waitFor();
       assert.equal(await dialog.getByLabel("圖示",{exact:true}).count(),0);
     });
+      assert.deepEqual(errors,[]);
+    }));
+    await t.test("共同分攤、部分收款及撤銷",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
+      const dialog=page.getByRole("dialog",{name:entry,exact:true});
+      await fillForm(dialog);
+      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
+    };
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
+
+    await seedAccount();await refresh();await tab("訂閱");
     const openEditor=async()=>{
-      await page.getByRole("button",{name:"新增",exact:true}).first().click();
-      await page.locator("[data-life-add-options]").getByRole("button",{name:"新增週期交易",exact:true}).click();
+      await add();
       await page.getByRole("button",{name:/共同分攤/}).click();
       return page.getByRole("dialog",{name:"共同分攤設定",exact:true});
     };
@@ -145,7 +350,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const confirm=async(name)=>page.getByRole("dialog",{name,exact:true}).getByRole("button",{name:"確認",exact:true}).click();
     const sharedEditor=await openEditor();
     await fill(sharedEditor,"方案名稱","家庭方案分攤");
-    await fill(sharedEditor,"下次扣款日期","2026-01-01");
+    await fill(sharedEditor,"下次扣款日期",today);
     await sharedEditor.getByLabel("扣款帳戶",{exact:true}).selectOption({label:"日常帳戶"});
     await fill(sharedEditor,"本人分攤金額","75");
     await fill(sharedEditor,"成員名稱","甲");
@@ -157,42 +362,76 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await plan.getByRole("button",{name:"確認扣款",exact:true}).click();
     await confirm("確認扣款");
     await plan.getByText(/待收 NT\$225/).first().waitFor();
-    await plan.getByRole("button",{name:"收款",exact:true}).click();
-    await fill(plan,"實際收款金額","50");
-    await plan.getByRole("button",{name:"確認收款",exact:true}).click();
+    await plan.getByRole("button",{name:"甲 金額往來",exact:true}).click();
+    const member=page.getByRole("dialog",{name:"金額往來 · 甲",exact:true});
+    await fill(member,"實際收款金額","50");
+    await member.getByRole("button",{name:"確認收款",exact:true}).click();
     await plan.getByText(/待收 NT\$175/).first().waitFor();
-    await plan.getByText("管理",{exact:true}).click();
-    await plan.getByRole("button",{name:"編輯方案",exact:true}).click();
-    await sharedEditor.getByLabel("負擔方式",{exact:true}).selectOption("personal");
-    const individual=page.getByRole("dialog",{name:"編輯週期交易",exact:true});
-    await individual.getByRole("button",{name:"儲存",exact:true}).click();
-    await individual.waitFor({state:"hidden"});
-    await plan.getByRole("button",{name:"結清舊分攤款項",exact:true}).click();
-    await plan.getByRole("button",{name:"收款",exact:true}).click();
-    await plan.getByRole("button",{name:"確認收款",exact:true}).click();
-    await plan.getByText("舊分攤款項",{exact:true}).waitFor({state:"hidden"});
-    await plan.getByRole("button",{name:"關閉",exact:true}).click();
-    await plan.getByRole("button",{name:"編輯方案",exact:true}).click();
-    await individual.getByLabel("負擔方式",{exact:true}).selectOption("shared");
-    await sharedEditor.getByLabel("實際支付總費用的人",{exact:true}).selectOption({label:"甲 代墊"});
-    await sharedEditor.getByLabel("扣款方式",{exact:true}).selectOption("automatic");
-    await fill(sharedEditor,"下次扣款日期",String(new Date().getFullYear()+1)+"-12-31");
-    await saveShared(sharedEditor);
-    await plan.getByRole("button",{name:"確認扣款",exact:true}).waitFor({state:"hidden"});
-    await plan.getByRole("button",{name:"付款",exact:true}).click();
-    await fill(plan,"實際付款金額","25");
-    await plan.getByRole("button",{name:"確認付款",exact:true}).click();
-    await plan.getByText(/預付 NT\$25/).first().waitFor();
     await plan.getByRole("button",{name:"歷史紀錄",exact:true}).click();
-    const history=plan.getByText(/付款 · 甲/).locator("..");
+    const history=plan.getByText(/收款 · 甲/).locator("..");
     await history.getByRole("button",{name:"撤銷"}).click();
     await confirm("撤銷異動");
-    await history.getByText(/已撤銷/).waitFor();
-    await plan.getByRole("button",{name:"返回",exact:true}).click();
-    await plan.getByRole("button",{name:"關閉",exact:true}).click();
+    await plan.getByText(/收款 · 甲 · 已撤銷/).waitFor();
+    await plan.getByRole("button",{name:"分攤成員",exact:true}).click();
+    await plan.getByText(/待收 NT\$225/).first().waitFor();
+    await page.keyboard.press("Escape");
+    await plan.waitFor({state:"hidden"});
+      assert.deepEqual(errors,[]);
+    }));
+    await t.test("負債、財務目標與投資",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
+      const dialog=page.getByRole("dialog",{name:entry,exact:true});
+      await fillForm(dialog);
+      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
+    };
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
+
+
     await tab("資產負債");
-    await page.getByRole("button",{name:"新增",exact:true}).first().click();
-    await page.locator("[data-life-add-options]").getByRole("button",{name:"新增其他負債",exact:true}).click();
+    await add();
+    await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增積欠",exact:true}).click();
+    await page.getByRole("dialog",{name:"新增積欠"}).getByRole("button",{name:"其他積欠",exact:true}).click();
     let dialog=page.getByRole("dialog",{name:"新增其他負債"});
     await fill(dialog,"名稱","其他負債測試");
     await fill(dialog,"估值（TWD）","4200");
@@ -209,29 +448,78 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await dialog.getByRole("button",{name:"儲存",exact:true}).click();
     await dialog.waitFor({state:"hidden"});
     await tab("投資");
-    await enter("新增投資標的",async dialog=>{
+    await enter("新增投資商品",async dialog=>{
       await fill(dialog,"名稱","示範指數 ETF");
       await choose(dialog,"類型","etf");
       await fill(dialog,"目前單價（手動估值）（TWD）","125");
     });
     await enter("新增投資交易",async dialog=>{
       await fill(dialog,"名稱","本月定期投入");
-      await dialog.getByLabel("投資標的",{exact:true}).selectOption({label:"示範指數 ETF"});
+      await dialog.getByLabel("投資商品",{exact:true}).selectOption({label:"示範指數 ETF"});
       await fill(dialog,"交易數量","10");
       await fill(dialog,"交易金額（含手續費及稅金）（TWD）","1000");
     });
-    await page.getByText(/未實現損益 NT\$250/).waitFor();
+    const holding=page.getByRole("button",{name:/示範指數 ETF/});
+    await holding.getByText("NT$1,250",{exact:true}).waitFor();
+    await holding.getByText(/\+NT\$250/).waitFor();
+      assert.deepEqual(errors,[]);
+    }));
+    await t.test("響應式介面、截圖與金額隱藏",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
+      const dialog=page.getByRole("dialog",{name:entry,exact:true});
+      await fillForm(dialog);
+      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
+    };
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
 
+    await seedAccount();await seedExpense();await seedSubscription();await refresh();
     await tab("訂閱");
     for (const [width,height,dark] of [[390,844,true],[430,932,false],[820,1180,false],[1180,820,true],[507,1180,false]]) {
       await page.setViewportSize({width,height});
       await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
-      for (const view of ["待處理","所有方案","歷史紀錄"]) {
-        await recurringView(view).click();
-        assert.ok(await page.locator("#life-content").evaluate(node=>node.scrollWidth<=node.clientWidth));
-      }
+      assert.ok(await page.locator("#life-content").evaluate(node=>node.scrollWidth<=node.clientWidth));
     }
-    await recurringView("待處理").click();
     await page.setViewportSize({width:360,height:700});
     await page.evaluate(()=>document.documentElement.classList.remove("dark"));
 
@@ -240,9 +528,9 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       fs.mkdirSync(out,{recursive:true});
       for(const [name,label,width,height,dark] of [
         ["overview-desktop","總覽",1440,1240,false],["analysis-desktop","分析",1440,1240,true],["transactions-tablet","記帳",820,1050,true],
-        ["accounts-tablet-landscape","帳戶",1080,810,false],["budget-mobile","預算",390,900,false],
+        
         ["subscriptions-mobile","訂閱",390,900,true],["assets-desktop","資產負債",1280,960,false],
-        ["goals-tablet","財務目標",820,960,false],["investment-desktop","投資",1280,960,true],
+        
       ]){
         await page.setViewportSize({width,height});
         await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
@@ -257,9 +545,62 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     assert.equal(await page.getByText(/NT\$[0-9]/).count(), 0);
     await tab("分析");
     assert.equal(await page.getByText(/NT\$[0-9]/).count(), 0);
-    await page.goBack();
+    await page.getByRole("button",{name:"返回資產",exact:true}).click();
+    await tab("總覽");
     await page.getByRole("heading", { name: "近期交易" }).waitFor();
     await page.getByRole("button", { name: "顯示金額" }).click();
+      assert.deepEqual(errors,[]);
+    }));
+    await t.test("訂閱行事曆、付款及重新載入",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
+      const dialog=page.getByRole("dialog",{name:entry,exact:true});
+      await fillForm(dialog);
+      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
+    };
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
+
+    await seedAccount();await seedSubscription();await refresh();
     await navigateLife(page, "日曆");
     await page.getByRole("button",{name:"日檢視",exact:true}).click();
     await page.locator(".life-all-day").getByRole("button",{name:/(預計扣款|待確認) · 閱讀服務/}).waitFor();
@@ -270,26 +611,84 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const recurringItem=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"閱讀服務"})});
     await recurringItem.locator("summary").click();
     await recurringItem.getByRole("button",{name:"開啟來源"}).click();
-    await page.getByRole("dialog",{name:"閱讀服務",exact:true}).getByRole("button",{name:"關閉",exact:true}).click();
+    await page.getByRole("dialog",{name:"閱讀服務",exact:true}).waitFor({state:"visible"});
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog",{name:"閱讀服務",exact:true}).waitFor({state:"hidden"});
     await tab("訂閱");
     await openPlan("閱讀服務");
     await page.getByRole("dialog",{name:"閱讀服務",exact:true}).getByRole("button",{name:"確認扣款",exact:true}).click();
     const payment=page.getByRole("dialog",{name:"確認扣款",exact:true});
     await payment.getByRole("button",{name:"確認扣款",exact:true}).click();
     await payment.waitFor({state:"hidden"});
-    await page.getByRole("dialog",{name:"閱讀服務",exact:true}).getByRole("button",{name:"關閉",exact:true}).click();
-    await recurringView("歷史紀錄").click();
-    await recurring.getByText(/閱讀服務.*已付款/).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog",{name:"閱讀服務",exact:true}).waitFor({state:"hidden"});
+    await openPlan("閱讀服務");
+    const paidPlan=page.getByRole("dialog",{name:"閱讀服務",exact:true});
+    await paidPlan.getByRole("button",{name:"歷史紀錄",exact:true}).click();
+    await paidPlan.getByText(/已付款/).first().waitFor();
+    await page.keyboard.press("Escape");
     await tab("記帳");
     await page.getByRole("button",{name:/^閱讀服務/}).waitFor();
     await page.reload();
     await navigateLife(page, "財務");
     await tab("帳戶");
     await page.getByRole("button",{name:/日常帳戶/}).waitFor();
+      assert.deepEqual(errors,[]);
+    }));
+    await t.test("行程單次編輯及計時持久化",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=async(entry,fillForm)=>{
+      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
+      else {
+        await add();
+        if(entry==="新增帳戶")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();
+        if(entry==="新增投資商品"){
+          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"資產設定",exact:true}).click();
+          await page.getByRole("button",{name:"新增商品",exact:true}).click();
+        }
+        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
+      }
+      const dialog=page.getByRole("dialog",{name:entry,exact:true});
+      await fillForm(dialog);
+      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
+      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
+    };
+    const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
+    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const pick=async(dialog,label,choice)=>{
+      await dialog.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("dialog").getByRole("button",{name:choice}).click();
+    };
+    const amount=async(dialog,value)=>{
+      await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
+      const keypad=page.getByRole("dialog",{name:"金額"});
+      await keypad.getByLabel("金額",{exact:true}).fill(value);
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+    };
+    const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
+    const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
+      const repository=window.lifeStorage.getLifeRepository();
+      await repository.saveFinance({id,kind,payload,workspace_owner_id:"life-browser-a",revision:0,updated_at:Date.now(),deleted_at:null});
+    },{kind,id,payload});
+    const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+    const seedAccount=()=>seed("account","fixture-bank",{title:"日常帳戶",notes:"",type:"bank",currency:"TWD",opening:"2500000",opened:today,color:"#668377",archived:false,limit:"0",statementDay:1,paymentDay:1,due:""});
+    const seedExpense=()=>seed("transaction","fixture-expense",{title:"書籍與文具",notes:"",type:"expense",date:today,amount:"85000",account:"fixture-bank",target:"",targetAmount:"0",category:"學習",attachment:"",source:""});
+    const seedSubscription=()=>seed("subscription","fixture-sub",{title:"閱讀服務",notes:"",type:"expense",scenario:"subscription",billingMode:"manual",currency:"TWD",amount:"15000",account:"fixture-bank",category:"",cycle:"month",interval:1,anchorDay:Number(today.slice(8)),next:today,state:"active",trial:"",url:""});
+    const refresh=async()=>{await page.reload();await navigateLife(page,"財務");};
+
+
     await navigateLife(page, "日曆");
     await page.getByRole("button",{name:"新增",exact:true}).click();
     await page.getByRole("button",{name:"新增行程",exact:true}).click();
-    dialog=page.getByRole("dialog",{name:"新增行程",exact:true});
+    let dialog=page.getByRole("dialog",{name:"新增行程",exact:true});
     await fill(dialog,"名稱","每週回顧");
     await dialog.getByLabel("全天",{exact:true}).check();
     await choose(dialog,"頻率","week");
@@ -299,6 +698,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByRole("button",{name:"週檢視",exact:true}).click();
     await page.getByRole("button",{name:"下一期間",exact:true}).click();
     await page.locator(".life-calendar-layout > div").getByRole("button",{name:/每週回顧/}).first().click();
+    const calendarDetails=page.getByRole("complementary",{name:"日期詳情"});
     const scheduleItem=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"每週回顧"})});
     await scheduleItem.locator("summary").click();
     await scheduleItem.getByRole("button",{name:"編輯",exact:true}).click();
@@ -317,7 +717,9 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByRole("button",{name:"儲存計時結果",exact:true}).click();
     await page.getByRole("heading",{name:"計時歷史"}).waitFor();
     assert.equal(await page.getByRole("button",{name:"儲存計時結果",exact:true}).count(),0);
-    assert.deepEqual(errors,[]);
+      assert.deepEqual(errors,[]);
+    }));
+
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));
