@@ -94,3 +94,11 @@ test('actual full workflow covers every inventory test or explicit performance d
  assert.ok(c.extra.includes('tests/life/lifeUpgrade.test.cjs'));
  assert.ok(c.extra.includes('tests/workspace/dashboard.browser.test.cjs'));
 });
+
+ test('credential source and vault SQL changes always run the isolation test',()=>{
+ for(const file of ['src/features/credentials/crypto.ts','src/app/api/credentials/route.ts','supabase/vault/001_credential_vault.sql','src/components/PrivateTools.tsx']){
+  const plan=selectFastTests([file]);
+  assert.deepEqual(plan.groups,['workspace']);
+  assert.ok(plan.node.includes('tests/workspace/credentialVaultIsolation.test.cjs'),file);
+ }
+});
