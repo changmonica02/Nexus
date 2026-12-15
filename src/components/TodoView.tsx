@@ -11,6 +11,7 @@ import {exerciseAutomationSources,shared,type HealthRecord} from "../features/li
 import {taskHealthProgress,type TaskHealthKind} from "../features/life/health/taskProgress";
 import {healthEvents} from "../features/life/health/summary";
 import SettlementDialog from "../features/life/finance/SettlementDialog";
+import RecurringPaymentDialog from "../features/life/finance/RecurringPaymentDialog";
 import { planPeople, settlementPeriods } from "../features/life/finance/settlement";
 import { money } from "../features/life/finance/money";
 import { recurringTerms } from "../features/life/finance/ledger";
@@ -69,6 +70,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [healthOccurrence,setHealthOccurrence]=useState<{day:string;time?:string}>();
  const [healthTask,setHealthTask]=useState<{id:string;kind:TaskHealthKind}>();
  const [finances,setFinances]=useState<FinanceRecord[]>([]);
+ const [recurringPayment,setRecurringPayment]=useState<FinanceRecord<"subscription">>();
  const [financeRead,setFinanceRead]=useState<{owner:string|null;ready:boolean;error:string}>();
  const [financeCloud,setFinanceCloud]=useState<{owner:string|null;status:FinanceSyncStatus|undefined}>();
  const [financeTab,setFinanceTab]=useState<FinanceTab>();
@@ -376,13 +378,15 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   const label=(terms.type??'expense')==='expense'||isSharedBilling(series.payload)?'確認扣款':'確認入帳';
   return <div className="flex flex-wrap gap-1 pl-2">
    {(due?[label,'跳過本期'] as const:['跳過本期'] as const).map(action=><button key={action} type="button" className={button}
-    disabled={action===label&&!isSharedBilling(series.payload)&&!terms.account}
     onClick={async()=>{
+     if(action===label&&(!isSharedBilling(series.payload)||series.payload.sharedBalance?.payTotal)){
+      setRecurringPayment(series);return;
+     }
      if(!await confirmDialog({title:action,message:day+' · '+terms.title}))return;
      try{
       if(action===label){
        if(isSharedBilling(series.payload))await repository.chargeSharedBalance(series,todayInput);
-       else await repository.resolveRecurringFinance(series,todayInput);
+       else setRecurringPayment(series);
       }
       else await repository.skipRecurringFinance(series,day);
      }catch(error){setEventError(error instanceof Error?error.message:String(error));}
@@ -440,6 +444,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
    <div ref={scroller} id="life-content" role="tabpanel" aria-label={sectionLabel(state.tab)} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
     <div className={state.tab==='calendar'?'min-w-0 space-y-2':'mx-auto max-w-7xl space-y-4'}>
      {eventError&&<p role="alert">{eventError}</p>}
+     {recurringPayment&&repository&&recurringPayment.workspace_owner_id===owner&&<RecurringPaymentDialog key={recurringPayment.id+recurringPayment.payload.next} row={recurringPayment} records={finances.filter(row=>row.workspace_owner_id===owner)} repository={repository} close={()=>setRecurringPayment(undefined)}/>}
      {taskLink&&repository&&<TaskLinkRunner {...taskLink} owner={owner} sources={linkSources}
       hideAmounts={financeHide} repository={repository} close={()=>setTaskLink(undefined)}/>}
      {!taskLink&&activeTask?.task_plan&&repository&&<TaskOccurrenceEditor key={activeTask.id+":"+(activeSlot?.key??"")}

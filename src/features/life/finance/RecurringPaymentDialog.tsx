@@ -9,21 +9,24 @@ import {control} from "../dashboard/styles";
 import type {LifeRepository} from "../LifeRepository";
 import {financeCategories} from "./categories";
 import {recurringTerms} from "./ledger";
+import {isSharedBilling} from "./sharedBalance";
 import {defaultPreferences,financeRows,type FinanceRecord} from "./model";
 import {currencyDigits,decimalText,minorUnits} from "./money";
 
 export default function RecurringPaymentDialog({row,records,repository,close}: {
   row: FinanceRecord<"subscription">; records: FinanceRecord[]; repository: LifeRepository; close:()=>void;
 }) {
-  const terms=recurringTerms(row.payload,row.payload.next);
+  const baseTerms=recurringTerms(row.payload,row.payload.next);
+  const shared=isSharedBilling(row.payload)?row.payload.sharedBalance:undefined;
+  const terms=shared?.payTotal?{...baseTerms,type:"expense" as const,amount:shared.total,account:shared.debitAccount,category:shared.category??baseTerms.category}:baseTerms;
   const transfer=terms.type==="transfer";
   const title=terms.type==="income"?"確認收款":transfer?"確認轉帳":"確認扣款";
   const accounts=financeRows(records,"account").filter(item=>item.payload.currency===terms.currency && item.id!==terms.target &&
-    (!item.payload.archived || item.id===terms.account));
+    !item.payload.archived);
   const categories=financeCategories(financeRows(records,"preferences")[0]?.payload??defaultPreferences,records)
     .filter(item=>item.type===(terms.type==="income"?"income":"expense") && (!item.archived || item.id===terms.category));
   const [initial]=useState(()=>({date:localDateInput(new Date()),amount:decimalText(BigInt(terms.amount),currencyDigits(terms.currency)),
-    account:terms.account || (accounts.length===1?accounts[0].id:""),category:terms.category}));
+    account:accounts.some(item=>item.id===terms.account&&!item.payload.archived)?terms.account:(accounts.filter(item=>!item.payload.archived).length===1?accounts.find(item=>!item.payload.archived)!.id:""),category:terms.category}));
   const draftKey = workspaceKey(row.workspace_owner_id, "finance.payment", row.id, row.revision, row.payload.next);
   const [draft,setDraft]=useState(() => readWorkspaceDraft<typeof initial>(draftKey) ?? initial);
   const [busy,setBusy]=useState(false);
@@ -44,6 +47,7 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
     try {
       const amount=minorUnits(draft.amount,terms.currency);
       if (amount<=BigInt(0)) throw Error("金額須大於零");
+      if (!accounts.some(item=>item.id===draft.account&&!item.payload.archived)) throw Error("請選擇有效的入帳帳戶");
       await repository.confirmSubscription(row,draft.date,{amount:String(amount),account:draft.account,category:draft.category});
       discardWorkspaceDraft(draftKey);
       close();

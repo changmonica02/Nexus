@@ -530,7 +530,8 @@ export class LifeRepository {
   }
 
   /** Dedicated signed-balance operations. The plan revision serializes every event. */
-  async chargeSharedBalance(row: FinanceRecord<"subscription">, date: string, automatic = false) {
+  async chargeSharedBalance(row: FinanceRecord<"subscription">, date: string, automatic = false,
+    details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
     const p=row.payload;
     if(!p.sharedBalance||!isSharedBilling(p)||p.state!=="active"||p.deleted||p.until&&p.next>p.until) throw Error("此方案目前無法扣款");
     if (automaticBilling(p) !== automatic) throw Error("請依方案的計費方式入帳");
@@ -539,7 +540,20 @@ export class LifeRepository {
     if (p.skipped?.includes(p.next) || financeRows(records,"transaction").some(t=>t.payload.source===row.id+"|"+p.next)) {
       throw Error("本期已處理");
     }
-    const event=chargeEvent(decodeSharedSettings(p.sharedBalance),automatic?await automaticFinanceId(row,"event"):crypto.randomUUID(),p.next,date);
+    const settings=decodeSharedSettings(p.sharedBalance);
+    if (details) {
+      if (automatic || !settings.payTotal) throw Error("此扣款不接受本人付款資料");
+      const amount=BigInt(details.amount);
+      const memberTotal=settings.members.reduce((sum,m)=>sum+m.amount,BigInt(0));
+      if (amount<=BigInt(0) || amount<memberTotal) throw Error("付款金額須大於零且不得低於其他成員分攤合計");
+      if (!details.account) throw Error("請選擇付款帳戶");
+      // One-off actual payment changes only this event, never the recurring settings.
+      settings.total=amount;
+      settings.selfShare=amount-memberTotal;
+      settings.debitAccount=details.account;
+      settings.category=details.category;
+    }
+    const event=chargeEvent(settings,automatic?await automaticFinanceId(row,"event"):crypto.randomUUID(),p.next,date);
     let next=subscriptionNext(p);
     while(p.skipped?.includes(next)) next=subscriptionNext({...p,next});
     return this.appendSharedBalance(row,event,{...p,next,state:p.until&&next>p.until?"cancelled":p.state},"",automatic);
@@ -733,7 +747,11 @@ export class LifeRepository {
   }
 
   async confirmSubscription(row: FinanceRecord<"subscription">, paidDate: string, details?: Pick<FinanceRecord<"transaction">["payload"], "account" | "amount" | "category">) {
-    if (isSharedBilling(row.payload)||row.payload.participants?.length) throw Error("請從共同分攤方案扣款");
+    if (isSharedBilling(row.payload)) {
+      if (!row.payload.sharedBalance?.payTotal || !details) throw Error("請從共同分攤方案扣款");
+      return this.chargeSharedBalance(row,paidDate,false,details);
+    }
+    if (row.payload.participants?.length) throw Error("請從共同分攤方案扣款");
     return this.resolveRecurringFinance(row, paidDate, undefined, details);
   }
 
