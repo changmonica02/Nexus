@@ -180,7 +180,7 @@ export interface AssistantBlock {
 
 /** Old page kinds remain readable until the retirement migration is applied. */
 export function isSupportedPage(page: Pick<Page, "kind">): boolean {
-  return page.kind !== "creative" && page.kind !== "novel_chapter";
+  return page.kind !== "creative" && page.kind !== "novel_chapter" && page.kind !== "credentials";
 }
 
 export interface PageQuery {

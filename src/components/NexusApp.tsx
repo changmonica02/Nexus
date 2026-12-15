@@ -65,7 +65,8 @@ import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "../features
 import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
 import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
 import UtilityView from "./UtilityView";
-import {ScreenshotWorkspace,CredentialWorkspace} from "./PrivateTools";
+import {ScreenshotWorkspace} from "./PrivateTools";
+import CredentialVault from "../features/credentials/CredentialVault";
 import FeatureOverview from "./FeatureOverview";
 import DevicePreview from "./DevicePreview";
 import AccountButton from "./AccountButton";
@@ -630,7 +631,7 @@ function NexusAppInner({
   },[initialFeature,pages,handleSelectPage]);
 
   const createAndOpenPage = useCallback(async (input: CreatePageInput) => {
-    if (!storageRef.current || input.kind === "creative" || input.kind === "novel_chapter") return;
+    if (!storageRef.current || input.kind === "creative" || input.kind === "novel_chapter" || input.kind === "credentials") return;
     const owner=storageRef.current.getWorkspaceOwner?.();
     await flushAllSaves();
     if(storageRef.current.getWorkspaceOwner?.()!==owner)return;
@@ -641,7 +642,7 @@ function NexusAppInner({
     }
     setIsToolsMode(false);
     if(input.kind==='counter'||input.kind==='draw')setToolKind(input.kind);
-    setUtilityMode(input.kind === "web" || input.kind === "counter" || input.kind === "draw" || input.kind === "score" || input.kind === "credentials" ? input.kind : null);
+    setUtilityMode(input.kind === "web" || input.kind === "counter" || input.kind === "draw" || input.kind === "score" ? input.kind : null);
     setIsTrashMode(false);
     setIsHomeMode(false);
     setIsQuickNoteMode(false);
@@ -764,6 +765,7 @@ function NexusAppInner({
   }, [storageRef, pages]);
 
   const handleCreateItem = useCallback(async (type: CreateItemType) => {
+    if(type==="credentials"){setIsToolsMode(false);setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setIsStudySetMode(false);setIsDocumentMode(false);setIsNoteMode(false);setIsPresentationMode(false);setUtilityMode("credentials");setActivePageId(null);return;}
     if (type === "note_flow" || type === "note_paged") {
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
@@ -771,12 +773,12 @@ function NexusAppInner({
       finally { sidebarCreateInFlightRef.current = false; }
       return;
     }
-    if (["score", "web", "counter", "draw", "quick_note", "todo","credentials"].includes(type)) {
+    if (["score", "web", "counter", "draw", "quick_note", "todo"].includes(type)) {
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
       try {
         const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", credentials:"未命名帳密", quick_note: "隨手記", todo: "新事項" };
-        await createAndOpenPage({ kind: type as PageKind, format: "flow", title: type==="credentials"?(()=>{const used=new Set(pages.filter(p=>p.kind==="credentials"&&!p.deleted_at).map(p=>p.title));let title="未命名帳密",i=1;while(used.has(title))title="未命名帳密（"+i+++"）";return title;})():titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
+        await createAndOpenPage({ kind: type as PageKind, format: "flow", title: titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
       } finally { sidebarCreateInFlightRef.current = false; }
       return;
     }
@@ -1740,7 +1742,7 @@ function NexusAppInner({
       ) : utilityMode === "screenshots" ? (
         <ScreenshotWorkspace/>
       ) : utilityMode === "credentials" ? (
-        <CredentialWorkspace key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} pages={pages.filter(p=>p.kind==="credentials"&&!p.deleted_at)} page={activePage?.kind==="credentials"?activePage:undefined} onOpen={id=>void handleSelectPage(id)} onCreate={()=>void handleCreateItem("credentials")} onBack={()=>void flushAllSaves().then(()=>setActivePageId(null)).catch(()=>setRefreshError(t("ui.saveFailed")))} onUpdate={patch=>{if(activePage?.kind==="credentials")patchPage(activePage.id,patch)}} onRename={handleRenamePage} onDelete={async id=>{await handleDeletePage(id);if(activePage?.id===id)setActivePageId(null);}}/>
+        <CredentialVault key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
       ) : utilityMode ? (
         activePage?.kind === utilityMode ? (
           <UtilityView page={activePage} onBack={() => { if(utilityMode==='draw'||utilityMode==='counter'){const kind=utilityMode;void flushAllSaves().then(()=>{setToolKind(kind);handleShowTools();}).catch(()=>setRefreshError(t("ui.saveFailed")));}else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
