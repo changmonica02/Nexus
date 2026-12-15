@@ -23,6 +23,8 @@ export function dashboardFeature(page: Page): FeatureFilter {
       return "calendar";
     case "web":
       return "web";
+    case "credentials":
+      return "credentials";
     case "score":
       return "score";
     default:

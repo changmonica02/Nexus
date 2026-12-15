@@ -154,6 +154,7 @@ export function CollectionItemMenu({
   );
 }
 export function pagePreview(page: Page): string {
+  if(page.kind==="credentials")return "";
   const data = page.content_json as {
     intro?: string;
     links?: { label: string }[];

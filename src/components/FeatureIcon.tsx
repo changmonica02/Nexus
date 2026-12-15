@@ -29,6 +29,8 @@ import {
   Trash2,
   StickyNote,
   Layers,
+  Images,
+  KeyRound,
   type LucideIcon,
 } from "lucide-react";
 import type { Page } from "../lib/types";
@@ -61,6 +63,8 @@ export const featureIcons: Record<string, LucideIcon> = {
   tools: Wrench,
   score: Music,
   dictionary: BookA,
+  screenshots: Images,
+  credentials: KeyRound,
   documents: FileText,
   document: FileText,
   presentations: Presentation,

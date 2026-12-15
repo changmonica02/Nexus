@@ -49,7 +49,7 @@ type SidebarProps = {
   isDocumentMode?: boolean;
   isNoteMode?: boolean;
   isPresentationMode?: boolean;
-  utilityMode?: "web" | "counter" | "draw" | "score" | null;
+  utilityMode?: "web" | "counter" | "draw" | "score" | "credentials" | "screenshots" | null;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   onSelectPage: (id: string) => void;
@@ -192,7 +192,7 @@ export default function Sidebar({
     : currentPage.kind === "presentation" ? "presentations"
     : currentPage.kind === "quick_note" ? "quicknotes"
     : currentPage.kind === "todo" ? "calendar"
-    : currentPage.kind === "web" || currentPage.kind === "counter" || currentPage.kind === "draw" || currentPage.kind === "score" ? currentPage.kind
+    : currentPage.kind === "web" || currentPage.kind === "counter" || currentPage.kind === "draw" || currentPage.kind === "score" || currentPage.kind === "credentials" ? currentPage.kind
     : "notes";
   const modeFeatureFilter: FeatureFilter = utilityMode ?? (isQuickNoteMode ? "quicknotes"
     : isTodoMode ? "calendar"
@@ -207,6 +207,8 @@ export default function Sidebar({
   const emptyFeatureLabel: Record<FeatureFilter, string> = {
     tools: "尚無工具項目",
     dictionary: "",
+    screenshots: "截圖相簿僅存於本機",
+    credentials: "尚無帳密項目",
     all: "尚無檔案",
     notes: "尚無筆記",
     documents: "尚無文檔",
@@ -316,14 +318,14 @@ export default function Sidebar({
     const matchQuery = !query || (page.title || "").toLowerCase().includes(query) || (page.content_text || "").toLowerCase().includes(query);
     // Every feature owns its list. The fallback is the explicit「所有項目」view.
     if (activeFeatureFilter === "tools") return (page.kind === "counter" || page.kind === "draw") && matchQuery;
-    if (activeFeatureFilter === "dictionary") return false;
+    if (activeFeatureFilter === "dictionary" || activeFeatureFilter === "screenshots") return false;
     if (activeFeatureFilter === "quicknotes") return (page.kind as any) === "quick_note" && matchQuery;
     if (activeFeatureFilter === "calendar") return (page.kind as any) === "todo" && matchQuery;
     if (activeFeatureFilter === "study") return page.kind === "study_set" && matchQuery;
     if (activeFeatureFilter === "presentations") return page.kind === "presentation" && matchQuery;
     if (activeFeatureFilter === "documents") return page.kind === "document" && matchQuery;
     if (activeFeatureFilter === "notes") return (!page.kind || page.kind === "note") && matchQuery;
-    if (activeFeatureFilter === "web" || activeFeatureFilter === "counter" || activeFeatureFilter === "draw" || activeFeatureFilter === "score") return page.kind === activeFeatureFilter && matchQuery;
+    if (activeFeatureFilter === "web" || activeFeatureFilter === "counter" || activeFeatureFilter === "draw" || activeFeatureFilter === "score" || activeFeatureFilter === "credentials") return page.kind === activeFeatureFilter && matchQuery;
     return matchQuery;
   });
 
@@ -611,6 +613,8 @@ export default function Sidebar({
             { id: "quicknotes" as const, label: t("sidebar.nav.quickNote"), onOpen: () => onShowQuickNotes?.() },
             { id: "web" as const, label: "網頁", onOpen: () => window.dispatchEvent(new CustomEvent("nexus-open-utility", { detail: "web" })) },
             { id: "score" as const, label: "製譜", onOpen: () => window.dispatchEvent(new CustomEvent("nexus-open-utility", { detail: "score" })) },
+            { id: "screenshots" as const,label:"截圖",onOpen:()=>window.dispatchEvent(new CustomEvent("nexus-open-utility",{detail:"screenshots"})) },
+            { id: "credentials" as const,label:"帳密",onOpen:()=>window.dispatchEvent(new CustomEvent("nexus-open-utility",{detail:"credentials"})) },
             { id: "dictionary" as const, label: t("ui.dictionary"), onOpen: () => window.dispatchEvent(new Event("nexus-open-dictionary")) },
             { id: "tools" as const, label: t("ui.tools"), onOpen: () => window.dispatchEvent(new Event("nexus-open-tools")) },
             { id: "counter" as const, label: "計數", onOpen: () => window.dispatchEvent(new CustomEvent("nexus-open-utility", { detail: "counter" })) },

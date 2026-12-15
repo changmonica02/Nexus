@@ -11,7 +11,9 @@ export type FeatureFilter =
   | "draw"
   | "score"
   | "tools"
-  | "dictionary";
+  | "dictionary"
+  | "screenshots"
+  | "credentials";
 
 export type FeatureOrderMode = "recent" | "default" | "custom";
 
@@ -25,6 +27,8 @@ export const DEFAULT_FEATURE_ITEMS: { id: FeatureFilter; label: string }[] = [
   { id: "score", label: "製譜" },
   { id: "tools", label: "工具" },
   { id: "dictionary", label: "字典" },
+  { id: "screenshots", label: "截圖" },
+  { id: "credentials", label: "帳密" },
 ];
 
 export function getStoredFeatureOrderMode(): FeatureOrderMode {
