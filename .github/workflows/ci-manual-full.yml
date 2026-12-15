@@ -57,11 +57,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright browser dependencies and browsers (8 minute limit)
+      - name: Prepare and verify Playwright browsers
         timeout-minutes: 8
         run: |
-          npx playwright install-deps chromium webkit
-          npx playwright install chromium webkit
+          bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Select installed Chromium
         run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
       - run: node tests/dictionary/morphemeEditor.browser.test.cjs
@@ -101,11 +100,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright browser dependencies and browsers (8 minute limit)
+      - name: Prepare and verify Playwright browsers
         timeout-minutes: 8
         run: |
-          npx playwright install-deps chromium webkit
-          npx playwright install chromium webkit
+          bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Select installed Chromium
         run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
       - name: Workspace storage, attachments and integration
