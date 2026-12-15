@@ -14,9 +14,9 @@ import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories, categoryBreakdown, categoryPath } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FinanceFilterPanel, FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
+import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
 import AddMenu from "../AddMenu";
-import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, Search, SlidersHorizontal, ArrowLeft, Copy, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, Search, PieChart, ArrowLeft, Copy, Pencil, Trash2 } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeRepository } from "../LifeRepository";
@@ -229,24 +229,18 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [sharedDetail,setSharedDetail] = useState<{id:string;history?:boolean}>();
 
   const [recurringDetail, setRecurringDetail] = useLifeViewPreference(owner, "finance.recurringDetail", "");
-  const [transactionType, setTransactionType] = useLifeViewPreference(owner, "finance.transactionType", "all");
   const [analysisRange, setAnalysisRange] = useLifeViewPreference(owner, "finance.analysisRange", "6");
   const [analysisFrom, setAnalysisFrom] = useLifeViewPreference(owner, "finance.analysisFrom", "");
   const [analysisTo, setAnalysisTo] = useLifeViewPreference(owner, "finance.analysisTo", "");
-  const [transactionPeriod, setTransactionPeriod] = useLifeViewPreference(owner, "finance.transactionPeriod", "current");
-  const [searchOpen,setSearchOpen]=useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
-  const [dateOrder, setDateOrder] = useLifeViewPreference(owner, "finance.dateOrder", "new");
-  const [amountOrder, setAmountOrder] = useLifeViewPreference(owner, "finance.amountOrder", "none");
   const [visibleDays, setVisibleDays] = useLifeViewPreference(owner, "finance.visibleDays", 30);
-  const [selectedTransactions, setSelectedTransactions] = useLifeViewPreference<string[] | undefined>(owner, "finance.selectedTransactions", undefined);
+  const [selectedTransactions,setSelectedTransactions]=useState<string[]|undefined>();
+  const [transactionMonth,setTransactionMonth]=useLifeViewPreference(owner,"finance.transactionMonth",localDateInput(new Date()).slice(0,7));
+  const [structureOpen,setStructureOpen]=useState(false);
+  const [structureDirection,setStructureDirection]=useState<"expense"|"income">("expense");
+  const [structureSelection,setStructureSelection]=useState<{id:string;label:string;direction:"expense"|"income"}>();
+  const [structureMonth,setStructureMonth]=useState(localDateInput(new Date()).slice(0,7));
   const [batchCategory, setBatchCategory] = useState("");
-  const [query, setQuery] = useLifeViewPreference(owner, "finance.query", "");
-  const [fromDate,setFromDate]=useLifeViewPreference(owner, "finance.fromDate", "");
-  const [toDate,setToDate]=useLifeViewPreference(owner, "finance.toDate", "");
-  const [accountFilter, setAccountFilter] = useLifeViewPreference(owner, "finance.accountFilter", "");
-  const [categoryFilter, setCategoryFilter] = useLifeViewPreference(owner, "finance.categoryFilter", "");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
     return row&&row.kind!=="subscription"&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="transaction"&&(row.payload.settlement||row.payload.source.includes("|shared|")))&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
@@ -359,41 +353,27 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     const reversed=reversedSharedSources(records);
     return financeRows(records,"transaction").filter(row=>!reversed.has(row.payload.source));
   }, [records]);
-  const previousMonthEnd = civilAdvance(today.slice(0, 7) + "-01", "day", -1);
-  const transactionFrom = transactionPeriod === "current" ? today.slice(0, 7) + "-01"
-    : transactionPeriod === "previous" ? previousMonthEnd.slice(0, 7) + "-01" : transactionPeriod === "custom" ? fromDate : "";
-  const transactionTo = transactionPeriod === "current" ? civilAdvance(civilAdvance(transactionFrom, "month", 1), "day", -1)
-    : transactionPeriod === "previous" ? previousMonthEnd : transactionPeriod === "custom" ? toDate : "";
+  const transactionFrom=transactionMonth+"-01";
+  const transactionTo=civilAdvance(civilAdvance(transactionFrom,"month",1),"day",-1);
   const recentRows = actualRows.filter(row => row.payload.date >= first && row.payload.date <= last).sort((a,b) => b.payload.date.localeCompare(a.payload.date));
-  const transactionGroups = useMemo(() => {
-    const groups = new Map<string, FinanceRecord<"transaction">[]>();
-    if (tab !== "transaction") return groups;
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    const matches = actualRows.filter(({ payload: p }) =>
-      (transactionType === "all" || (transactionType === "transfer" ? isTransfer(p.type) : p.type === transactionType))
-      && (!transactionFrom || p.date >= transactionFrom) && (!transactionTo || p.date <= transactionTo)
-      && (!accountFilter || p.account === accountFilter || p.target === accountFilter)
-      && (!categoryFilter || p.category === categoryFilter)
-      && (p.title + " " + p.notes).toLocaleLowerCase().includes(normalizedQuery)
-    ).sort((a, b) => dateOrder === "new" ? b.payload.date.localeCompare(a.payload.date) : a.payload.date.localeCompare(b.payload.date));
-    const converted = new Map<string, bigint | null>();
-    for (const row of matches) {
-      if (amountOrder !== "none") {
-        const currency = accountsById.get(row.payload.account)?.payload.currency;
-        converted.set(row.id, currency ? convert(BigInt(row.payload.amount), currency, row.payload.date) : null);
-      }
-      const day = groups.get(row.payload.date);
-      if (day) day.push(row);
-      else groups.set(row.payload.date, [row]);
+  const matchesStructure=(row:FinanceRecord<"transaction">,direction:"income"|"expense",id?:string)=>{
+    const p=row.payload;
+    if(p.type!==direction&&!(direction==="expense"&&p.type==="repayment"&&BigInt(p.interest??"0")>BigInt(0)))return false;
+    if(id===undefined)return true;
+    if(id.startsWith("folder:")){
+      const folder=id.slice(7),category=categoryById.get(p.category);
+      return category?.folder===folder||folders.some(f=>f.id===category?.folder&&f.parent===folder);
     }
-    if (amountOrder !== "none") for (const day of groups.values()) day.sort((a, b) => {
-      const first = converted.get(a.id), second = converted.get(b.id);
-      if (first == null || second == null) return first == null ? second == null ? 0 : 1 : -1;
-      if (first === second) return 0;
-      return (first < second ? -1 : 1) * (amountOrder === "asc" ? 1 : -1);
-    });
+    return (p.category||(p.type==="repayment"?"貸款利息":"未分類"))===id;
+  };
+  const transactionGroups=useMemo(()=>{
+    const groups=new Map<string,FinanceRecord<"transaction">[]>();
+    if(tab!=="transaction")return groups;
+    for(const row of actualRows.filter(r=>r.payload.date>=transactionFrom&&r.payload.date<=transactionTo&&(!structureSelection||matchesStructure(r,structureSelection.direction,structureSelection.id))).sort((a,b)=>b.payload.date.localeCompare(a.payload.date))){
+      const day=groups.get(row.payload.date)??[];day.push(row);groups.set(row.payload.date,day);
+    }
     return groups;
-  }, [tab, actualRows, transactionType, transactionFrom, transactionTo, accountFilter, categoryFilter, query, dateOrder, amountOrder, accountsById, convert]);
+  },[tab,actualRows,transactionFrom,transactionTo,structureSelection,categories,folders]);
   const selectedRows = selectedTransactions?.length
     ? [...transactionGroups.values()].flat().filter(row => selectedTransactions.includes(row.id)) : [];
   const cashFlowSummary = (rows: FinanceRecord<"transaction">[]) => {
@@ -414,10 +394,15 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     return { ...summary, missingRates };
   };
   const transactionSummary = cashFlowSummary([...transactionGroups.values()].flat());
-  const stepTransactionMonth = (offset: number) => {
-    const start = civilAdvance((transactionFrom || today).slice(0, 7) + "-01", "month", offset);
-    setFromDate(start); setToDate(civilAdvance(civilAdvance(start, "month", 1), "day", -1)); setTransactionPeriod("custom");
-  };
+  const stepTransactionMonth=(offset:number)=>{setTransactionMonth(civilAdvance(transactionFrom,"month",offset).slice(0,7));setSelectedTransactions(undefined);};
+  const openStructure=(direction:"income"|"expense",initialMonth:string)=>{setStructureDirection(direction);setStructureMonth(initialMonth);setStructureOpen(true);};
+  const structureRows=structureOpen?actualRows.filter(row=>row.payload.date.startsWith(structureMonth)&&matchesStructure(row,structureDirection)):[];
+  const structureValues=new Map<string,bigint>();
+  const structureMissing=structureRows.some(row=>{const p=row.payload,currency=accountsById.get(p.account)?.payload.currency;return !currency||convert(BigInt(p.type==="repayment"?p.interest??"0":p.amount),currency,p.date)===null;});
+  for(const row of structureRows){const p=row.payload,currency=accountsById.get(p.account)?.payload.currency;const value=currency?convert(BigInt(p.type==="repayment"?p.interest??"0":p.amount),currency,p.date):null;if(value!==null){const key=p.category||(p.type==="repayment"?"貸款利息":"未分類");structureValues.set(key,(structureValues.get(key)??BigInt(0))+value);}}
+  const structureBreakdown=categoryBreakdown(structureValues,categories,folders,categoryLevel);
+  const structureTotal=structureBreakdown.reduce((sum,item)=>sum+item.value,BigInt(0));
+  const selectStructure=(id:string,label:string,direction:"income"|"expense",m:string)=>{setStructureSelection({id,label,direction});setTransactionMonth(m);setSelectedTransactions(undefined);setStructureOpen(false);navigate("transaction");};
   const transactionAmount = (row: FinanceRecord<"transaction">) => {
     const p = row.payload, currency = accountsById.get(p.account)?.payload.currency;
     const sign = p.type === "expense" ? "−" : p.type === "income" ? "+" : "";
@@ -694,16 +679,16 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {recentRows.length ? <ul className="divide-y divide-[var(--color-border)]">{recentRows.slice(0,5).map(row=><li key={row.id}><p className="pt-2 text-xs opacity-70">{row.payload.date}</p>{transactionLine(row)}</li>)}</ul> : empty("交易")}
       </section>,
       budget: shown("budget") && <section className={surface}><h3 className="font-semibold">預算進度</h3>{budgetCards}{button("查看預算", () => navigate("budget"))}</section>,
-      categories: <section className="min-w-0 space-y-3 p-2"><h3 className="font-semibold">{isCurrentMonth?"本月支出":"所選月份支出"}</h3>
+      categories: <section className="min-w-0 space-y-3 p-2"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{isCurrentMonth?"本月支出":"所選月份支出"}</h3><button type="button" className={financeLink} onClick={()=>openStructure("expense",month)}>查看結構 <ChevronRight size={15} className="inline"/></button></div>
         <div className="flex gap-1" role="group" aria-label="統計層級">{[1,2,3].map(level=><button key={level} type="button" className={financeTabClass(categoryLevel===level)} aria-pressed={categoryLevel===level} onClick={()=>setCategoryLevel(level)}>第{level}層</button>)}</div>
         {breakdown.length?<div className="flex flex-col items-center gap-4">
           {!hide&&gradient&&<div className="grid size-44 shrink-0 place-items-center rounded-full" role="img" aria-label="支出分類比例圖"
             style={{background:`conic-gradient(${gradient})`}}>
             <div className="flex size-32 flex-col items-center justify-center rounded-full bg-[var(--color-bg)] text-center"><span className="text-xs opacity-70">總支出</span><strong className={moneyValue+" max-w-full px-2 text-xl"}>{write(totals.expense)}</strong></div>
           </div>}
-          <ul className="w-full min-w-0 space-y-2 text-sm">{breakdown.map(({id,label,value,color})=><li key={id} className="flex justify-between gap-3">
+          <ul className="w-full min-w-0 space-y-2 text-sm">{breakdown.map(({id,label,value,color})=><li key={id} className="min-w-0"><button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={()=>selectStructure(id,label,"expense",month)}>
             <span className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{background:color}}/>{label}</span>
-            <span className="shrink-0">{write(value)}{!hide && value > BigInt(0) && spendingTotal > BigInt(0) && " · " + displayDecimal(roundRatio(value * BigInt(10000), spendingTotal), 2) + "%"}</span>
+            <span className="shrink-0">{write(value)}{!hide && value > BigInt(0) && spendingTotal > BigInt(0) && " · " + displayDecimal(roundRatio(value * BigInt(10000), spendingTotal), 2) + "%"}</span></button>
           </li>)}</ul>
         </div>:<FinanceEmpty title={unavailable?"等待財務資料":"這個月尚無支出"} loading={unavailable&&!localError&&cloudStatus?.state==="loading"}/>}</section>,
 
@@ -820,10 +805,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <button type="button" className="grid size-10 place-items-center" aria-label="上一個月" onClick={()=>stepTransactionMonth(-1)}><ChevronLeft size={20}/></button>
         <strong className="text-lg tabular-nums">{transactionFrom?transactionFrom.slice(0,7).replace("-"," 年 ")+" 月":"全部期間"}</strong>
         <button type="button" className="grid size-10 place-items-center" aria-label="下一個月" onClick={()=>stepTransactionMonth(1)}><ChevronRight size={20}/></button>
-        <button type="button" className="grid size-10 place-items-center" aria-label="搜尋交易" onClick={()=>setSearchOpen(!searchOpen)}><Search size={19}/></button>
-        <button type="button" className="grid size-10 place-items-center" aria-label="篩選交易" onClick={()=>setFiltersOpen(true)}><SlidersHorizontal size={19}/></button>
+        <button type="button" className="grid size-10 place-items-center" aria-label="收支結構" onClick={()=>openStructure(structureSelection?.direction??"expense",transactionMonth)}><PieChart size={19}/></button>
       </div>
-      {(searchOpen||query)&&<input aria-label="搜尋交易" className={control+" w-full"} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/>}
+      {structureSelection&&<div className="flex items-center gap-2"><button type="button" className={control} onClick={()=>{setStructureSelection(undefined);setSelectedTransactions(undefined)}}><ArrowLeft size={16} className="inline"/> 全部交易</button><strong>{structureSelection.label}</strong></div>}
       <div className={financeSoft+" space-y-2"}>
         <dl className="grid grid-cols-3 gap-2">
           {([["收入",transactionSummary.income],["支出",transactionSummary.expense],["結餘",transactionSummary.income-transactionSummary.expense]] as const).map(([label,value])=><div key={label} className="min-w-0"><dt className="text-sm opacity-70">{label}</dt><dd className={moneyValue+" mt-1 text-lg sm:text-2xl "+(label==="支出"?expenseColor:label==="收入"?incomeColor:"")}>{write(value)}</dd></div>)}
@@ -831,23 +815,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {transactionSummary.reimbursements>BigInt(0)&&<p className="text-xs opacity-75">另已收返還 {write(transactionSummary.reimbursements)}</p>}
         {transactionSummary.missingRates&&<p role="status" className="text-xs opacity-75">部分交易缺少匯率，未納入合計。</p>}
       </div>
-      {filtersOpen && <FinanceFilterPanel title="篩選交易" onClose={() => setFiltersOpen(false)}>
-        <OutlinedField label="交易類型"><select className={control} value={transactionType} onChange={e=>setTransactionType(e.target.value)}>{[["all","全部"],["income","收入"],["expense","支出"],["transfer","轉帳"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></OutlinedField>
-        <OutlinedField label="交易期間"><select className={control} value={transactionPeriod} onChange={e=>setTransactionPeriod(e.target.value)}><option value="current">本月</option><option value="previous">上月</option><option value="custom">自訂期間</option><option value="all">全部</option></select></OutlinedField>
-        {transactionPeriod==="custom"&&<div className="grid gap-2"><OutlinedField label="起日"><input className={control} type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)}/></OutlinedField><OutlinedField label="迄日"><input className={control} type="date" value={toDate} onChange={e=>setToDate(e.target.value)}/></OutlinedField></div>}
-        {button(selectedTransactions?"結束多選":"多選",()=>{setBatchCategory("");setSelectedTransactions(selectedTransactions?undefined:[]);setFiltersOpen(false)})}
-        <div className="grid gap-3 sm:grid-cols-2"><OutlinedField label="交易帳戶"><select className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
-          <option value="">所有帳戶</option>{accounts.map(row=><option key={row.id} value={row.id}>{row.payload.title}</option>)}</select></OutlinedField>
-        <OutlinedField label="交易分類"><select className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
-          <option value="">所有分類</option>{categories.map(category=><option key={category.id} value={category.id}>{categoryLabel(category.id)}</option>)}</select></OutlinedField>
-        </div>
-        <OutlinedField className="grid gap-1" label={"日期排序"}><select value={dateOrder} className={control} onChange={event => setDateOrder(event.target.value)}>
-          <option value="new">最新優先</option><option value="old">最早優先</option>
-        </select></OutlinedField>
-        <OutlinedField className="grid gap-1" label={"同日金額排序"}><select value={amountOrder} className={control} onChange={event => setAmountOrder(event.target.value)}>
-          <option value="none">依紀錄順序</option><option value="asc">金額由低至高</option><option value="desc">金額由高至低</option>
-        </select></OutlinedField>
-      </FinanceFilterPanel>}
+      <div className="flex justify-end"><button type="button" className={financeLink} onClick={()=>{setBatchCategory("");setSelectedTransactions(selectedTransactions?undefined:[])}}>{selectedTransactions?"結束多選":"多選"}</button></div>
       {selectedTransactions && <div className="flex flex-wrap items-center gap-2">
         <span>已選 {selectedRows.length} 筆</span>
         <OutlinedField label="批次分類"><select className={control} disabled={!batchAvailable || busy} value={batchCategory}
@@ -1021,6 +989,17 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </button>;
       })}</div>:empty("投資標的")}
     </>}
+    {structureOpen&&!editor&&<FinancePanel aria-label="收支結構" dismissOnBackdrop onDismiss={()=>setStructureOpen(false)}>
+      <header className="flex items-center gap-2 border-b border-[var(--color-border)] p-4"><button type="button" aria-label="返回" onClick={()=>setStructureOpen(false)}><ArrowLeft size={20}/></button><strong>收支結構</strong></header>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="flex items-center justify-between"><button type="button" className={control} aria-label="上一個月" onClick={()=>setStructureMonth(civilAdvance(structureMonth+"-01","month",-1).slice(0,7))}><ChevronLeft size={18}/></button><strong>{structureMonth.replace("-"," 年 ")} 月</strong><button type="button" className={control} aria-label="下一個月" onClick={()=>setStructureMonth(civilAdvance(structureMonth+"-01","month",1).slice(0,7))}><ChevronRight size={18}/></button></div>
+        <div className="flex border-b border-[var(--color-border)]">{(["income","expense"] as const).map(dir=><button type="button" key={dir} aria-pressed={structureDirection===dir} className={"flex-1 border-b-2 py-2 "+(structureDirection===dir?"border-[#79988b] font-semibold":"border-transparent opacity-70")} onClick={()=>setStructureDirection(dir)}>{dir==="income"?"收入":"支出"}</button>)}</div>
+        <div className="flex justify-center gap-1">{[1,2,3].map(level=><button key={level} type="button" className={financeTabClass(categoryLevel===level)} aria-pressed={categoryLevel===level} onClick={()=>setCategoryLevel(level)}>第{level}層</button>)}</div>
+        {!hide&&structureTotal>BigInt(0)&&<svg viewBox="0 0 200 200" className="mx-auto w-full max-w-[15rem]" role="img" aria-label="收支分類比例">{structureBreakdown.filter(item=>item.value>BigInt(0)).map((item,index)=>{const positive=structureBreakdown.filter(x=>x.value>BigInt(0)),sum=positive.reduce((s,x)=>s+x.value,BigInt(0)),size=Number(item.value*BigInt(100000)/sum)/1000,offset=Number(positive.slice(0,index).reduce((s,x)=>s+x.value,BigInt(0))*BigInt(100000)/sum)/1000;return <circle key={item.id} cx="100" cy="100" r="73" fill="none" stroke={item.color??shareColors[index%shareColors.length]} strokeWidth="24" pathLength="100" strokeDasharray={size+" "+(100-size)} strokeDashoffset={-offset} transform="rotate(-90 100 100)" className="cursor-pointer" onClick={()=>selectStructure(item.id,item.label,structureDirection,structureMonth)}/>})}<text x="100" y="94" textAnchor="middle" fontSize="12" fill="currentColor">{structureDirection==="income"?"收入":"支出"}</text><text x="100" y="114" textAnchor="middle" fontSize="13" fill="currentColor">{write(structureTotal)}</text></svg>}
+        {structureMissing&&<p role="status" className="text-xs opacity-70">部分交易缺少匯率，未納入金額合計。</p>}
+        {structureBreakdown.length?<ul className="divide-y divide-[var(--color-border)]">{structureBreakdown.map((item,index)=><li key={item.id}><button type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={()=>selectStructure(item.id,item.label,structureDirection,structureMonth)}><span className="size-3 shrink-0 rounded-full" style={{background:item.color??shareColors[index%shareColors.length]}}/><span className="min-w-0 flex-1"><strong className="block">{item.label}</strong><span className="text-xs opacity-70">{structureRows.filter(row=>matchesStructure(row,structureDirection,item.id)).length} 筆紀錄</span></span><span className="text-right">{write(item.value)}</span><ChevronRight size={15}/></button></li>)}</ul>:empty("分類紀錄")}
+      </div>
+    </FinancePanel>}
     {assetHistory&&!editor&&<FinancePanel aria-label="投資交易歷史" dismissOnBackdrop onDismiss={()=>setAssetHistory(undefined)}>
       <header className="border-b border-[var(--color-border)] p-4 font-semibold">投資交易歷史</header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">{rowList(financeRows(records,"trade").sort((a,b)=>b.payload.date.localeCompare(a.payload.date)),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type]):"","投資交易")}</div>
