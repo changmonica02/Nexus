@@ -587,7 +587,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     { label: "記錄支出", action: () => newTransaction("expense") },
     { label: "記錄收入", action: () => newTransaction("income") },
     { label: "帳戶轉帳", action: () => newTransaction("transfer") },
-    { label: "新增預估支出", action: () => setEditor({ kind: "estimate" }) },
   ];
   const addActions = tab === "transaction" ? transactionActions
     : tab === "subscription" ? [{ label: "新增週期交易", action: () => setEditor({ kind: "subscription" }) }]
@@ -857,16 +856,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           })}</ul>
         </section>) : empty("交易")}
       {transactionGroups.size > visibleDays && button("顯示更多日期", () => setVisibleDays(visibleDays + 30))}
-      {!hidden.includes("subscription") && upcoming.length > 0 && <section className={surface + " flex flex-wrap items-center justify-between gap-2"}>
-        <span>使用中週期方案 {upcoming.length} 項</span>
-        {button("查看週期款項", () => navigate("subscription"))}
-      </section>}
-      <section className="space-y-2 border-t border-[var(--color-border)] pt-4">
-        <h3 className="font-semibold">預估支出</h3>
-        <p className="text-sm opacity-75">預估金額不計入帳戶餘額及實際收支。</p>
-        {rowList(financeRows(records,"estimate").filter(row=>(!transactionFrom||row.payload.date>=transactionFrom)&&(!transactionTo||row.payload.date<=transactionTo)),
-          row=>row.kind==="estimate"?row.payload.date+" ・"+write(BigInt(row.payload.amount),row.payload.currency):null,"預估支出")}
-      </section>
     </>}
     {(tab === "account" || tab === "debt") && <>
       {netPanel}
