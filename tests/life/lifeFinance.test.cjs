@@ -437,11 +437,16 @@ test("shared period expense, payment direction, reversals and both conversions k
   await repo.saveFinance(financeRow(owner,"subscription",personal,id));
   await repo.confirmSubscription(await plan(),"2025-01-31");
   await repo.saveSharedPlan(await plan(),{...(await plan()).payload,scenario:"shared",sharedBalance:settings,sharedSequence:0});
-  await repo.chargeSharedBalance(await plan(),"2025-02-28");
+  const cash={...account("conversion-cash","cash","TWD","10000"),workspace_owner_id:owner};
+  await repo.saveFinance(cash);
+  await repo.confirmSubscription(await plan(),"2025-02-28",{account:cash.id,amount:"320",category:"訂閱"});
+  assert.equal((await plan()).payload.sharedBalance.debitAccount,bank.id);
+  assert.equal((await plan()).payload.sharedBalance.total,"300");
+  assert.equal(financeRows(await rows(),"transaction").find(t=>t.payload.source.includes("|shared|")).payload.account,cash.id);
   await repo.receiveSharedBalance(await plan(),"other",50n,bank.id,"2025-03-01");
   assert.equal((await balances()).outstanding,175n);
   let totals=financeTotals(await rows(),"2025-02-01","2025-03-01");
-  assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[75n,0n,300n,50n]);
+  assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[320n,50n,320n,50n]);
   await repo.saveSharedPlan(await plan(),{...personal,next:"2025-03-31"});
   await repo.receiveSharedBalance(await plan(),"other",175n,bank.id,"2025-03-02");
   assert.equal((await balances()).outstanding,0n);
@@ -451,6 +456,7 @@ test("shared period expense, payment direction, reversals and both conversions k
   await repo.receiveSharedBalance(await plan(),"other",30n,bank.id,"2025-04-01","預付",true);
   await repo.chargeSharedBalance(await plan(),"2025-04-30");
   assert.equal((await balances()).payable,45n);
+  assert.equal(financeTotals(await rows(),"2025-04-30","2025-04-30").expense,0n);
   await repo.adjustSharedBalance(await plan(),"other",5n,"2025-05-01",true);
   assert.equal((await balances()).payable,40n);
   await repo.receiveSharedBalance(await plan(),"other",40n,bank.id,"2025-05-01","尾款",true);
@@ -459,7 +465,7 @@ test("shared period expense, payment direction, reversals and both conversions k
   await repo.reverseSharedBalance(await plan(),payment.id,"2025-05-02");
   assert.equal((await balances()).payable,40n);
   totals=financeTotals(await rows(),"2025-04-01","2025-05-02");
-  assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[75n,0n,30n,0n]);
+  assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[30n,0n,30n,0n]);
   assert.ok(financeRows(await rows(),"transaction").some(t=>t.payload.source.endsWith(payment.id)));
   assert.deepEqual(financeRows(await rows(),"subscription").map(row=>row.id),[id]);
   assert.equal(financeRows(await rows(),"transaction").filter(t=>t.payload.source===id+"|2025-01-31").length,1);

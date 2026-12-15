@@ -1,4 +1,4 @@
-import { setFinanceSyncStatus } from "../../features/life/finance/financeSyncStatus";
+import { setFinanceSyncStatus, setFinanceWriteError } from "../../features/life/finance/financeSyncStatus";
 import { LIFE_SYNC_STORES } from "../../features/life/syncRecords";
 import {LIFE_STORES} from '../../features/life/lists';
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -40,7 +40,7 @@ export async function pullWorkspaceMetadata(client: SupabaseClient, local: Works
     })));
   };
   // Pull finance immediately after authoritative deletions, rather than waiting for unrelated modules.
-  setFinanceSyncStatus(owner, { state: "loading" });
+  if(alive())setFinanceSyncStatus(owner, { state: "loading" });
   try { await pullTombstones(); } catch (error) {
     if (alive()) setFinanceSyncStatus(owner, { state: "error", message: error instanceof Error ? error.message : String(error) });
     throw error;
@@ -113,6 +113,61 @@ export async function pullWorkspaceBinaries(client: SupabaseClient, local: Works
   if (failures.length && alive()) throw failures[0];
 }
 
+// Missing RPC is the only permitted fallback during staged deployment.
+export async function pullWorkspaceIncremental(client:SupabaseClient,local:WorkspacePersistence,owner:string,alive=()=>true,repair=false){
+  const attachments=new Map<string,Record<string,unknown>>();
+  let changed=false;
+  let cursor=await local.syncCursor(owner);
+  if(repair||cursor===undefined){
+    const {data,error}=await client.rpc("workspace_sync_watermark");
+    if(error){
+      if(error.code==="PGRST202"||error.code==="42883")return {attachments:await pullWorkspaceMetadata(client,local,owner,alive),changed:true,full:true};
+      throw Error(error.message);
+    }
+    if(typeof data!=="string"||!/^\d+$/.test(data))throw Error("Invalid workspace watermark");
+    if(!alive())return {attachments,changed,full:false};
+    await local.resetSyncCursor(owner);
+    const initial=await pullWorkspaceMetadata(client,local,owner,alive);
+    for(const [id,row] of initial)attachments.set(id,row);
+    if(!alive())return {attachments,changed,full:false};
+    cursor=data;
+    await local.merge(owner,[],undefined,cursor);
+    changed=true;
+  }
+  for(;;){
+    if(!alive())return {attachments,changed,full:false};
+    const {data,error}=await client.rpc("pull_workspace_changes",{after_sequence:cursor});
+    if(error){
+      if(error.code==="PGRST202"||error.code==="42883")return {attachments:await pullWorkspaceMetadata(client,local,owner,alive),changed:true,full:true};
+      throw Error(error.message);
+    }
+    if(data?.reset===true){
+      if(repair)throw Error("Workspace cursor reset failed");
+      return pullWorkspaceIncremental(client,local,owner,alive,true);
+    }
+    if(!Array.isArray(data?.changes))throw Error("Invalid workspace changes");
+    if(!data.changes.length)break;
+    const rows:WorkspaceResult[]=[];
+    let next:string=cursor!;
+    for(const item of data.changes){
+      if(typeof item.sequence!=="string"||!/^\d+$/.test(item.sequence)||BigInt(item.sequence)<=BigInt(next!)||
+        !["pages","attachments",...LIFE_STORES,...LIFE_SYNC_STORES].includes(item.entity_type)||
+        typeof item.entity_id!=="string"||!Number.isSafeInteger(item.revision)||item.revision<1||
+        typeof item.hard_deleted!=="boolean"||
+        (!item.hard_deleted&&(!item.row||item.row.owner_id!==owner||item.row.id!==item.entity_id)))throw Error("Invalid workspace change");
+      next=item.sequence;
+      rows.push(item);
+      if(item.entity_type==="attachments"&&item.row)attachments.set(item.entity_id,item.row);
+    }
+    if(!alive())return {attachments,changed,full:false};
+    changed=await local.merge(owner,rows,undefined,next)||changed;
+    if(rows.some(row=>row.entity_type==="life_dashboard_configs"))await local.migrateDashboard(owner);
+    cursor=next;
+  }
+  if(alive())setFinanceSyncStatus(owner,{state:"ready"});
+  return {attachments,changed,full:false};
+}
+
 export async function pullWorkspace(client: SupabaseClient, local: WorkspacePersistence, owner: string, alive = () => true): Promise<void> {
   const attachments = await pullWorkspaceMetadata(client, local, owner, alive);
   await pullWorkspaceBinaries(client, local, owner, attachments, alive);
@@ -144,6 +199,15 @@ export async function flushWorkspace(client: SupabaseClient, local: WorkspacePer
       await local.fail(batch, message);
       keys.forEach(key => blocked.add(key));
       errors.push(message);
+    }
+  }
+  if(alive()){
+    const remaining=await local.pending(owner);
+    if(alive()){
+      const failedFinance=remaining.find(batch=>batch.error&&batch.operations.some(op=>op.entity_type==="life_finance_records"));
+      const blockedFinance=remaining.find(batch=>batch.operations.some(op=>op.entity_type==="life_finance_records"&&blocked.has(op.entity_type+":"+op.entity_id)));
+      if(failedFinance||blockedFinance)setFinanceWriteError(owner,"財務變更已保存在此裝置，但尚未成功上傳。請重新同步。");
+      else if(!remaining.some(batch=>batch.operations.some(op=>op.entity_type==="life_finance_records")))setFinanceWriteError(owner);
     }
   }
   if (errors.length) throw new Error(`工作區同步尚未完成（操作已保留）：${errors[0]}`);

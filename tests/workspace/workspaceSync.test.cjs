@@ -3,10 +3,11 @@ require('fake-indexeddb/auto');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const {missingWorkspaceRpc}=require('../helpers/workspaceRpc.cjs');
 const { openDB, deleteDB } = require('idb');
 const { WorkspacePersistence, WORKSPACE_STORES, withoutRetiredStudyItems } = require('../../src/infrastructure/sync/workspacePersistence.ts');
 const { pullWorkspace, flushWorkspace, readWorkspaceRows, remoteResult } = require('../../src/infrastructure/sync/workspaceSync.ts');
-const { financeSyncStatus } = require('../../src/features/life/finance/financeSyncStatus.ts');
+const { financeSyncStatus,setFinanceSyncStatus,setFinanceWriteError,financeSyncNotice } = require('../../src/features/life/finance/financeSyncStatus.ts');
 const { IndexedDBAdapter } = require('../../src/infrastructure/storage/IndexedDBAdapter.ts');
 const { SyncEngine } = require('../../src/infrastructure/sync/syncEngine.ts');
 
@@ -57,7 +58,8 @@ class Server {
     };
     return query;
   }
-  async rpc(name, { operations }) {
+  async rpc(name, { operations } = {}) {
+    const missing=missingWorkspaceRpc(name);if(missing)return {data:null,error:missing};
     assert.equal(name, 'apply_workspace_operations'); this.calls.push('rpc');
     if (this.offline) return { error: { message: 'offline' } };
     const rows = structuredClone(this.rows), receipts = structuredClone(this.receipts), results = [];
@@ -152,6 +154,21 @@ test('retired creative pages reject new saves and restores without altering exis
  assert.equal((await d.local.pending(owner)).length,1);
 });
 
+test('finance refresh is silent after hydration, while genuine read and outbox failures stay visible until recovery',()=>{
+ const user='finance-notice-test';
+ const notice=(hasRecords=true)=>financeSyncNotice(true,"",financeSyncStatus(user),hasRecords);
+ setFinanceSyncStatus(user,{state:"loading"});assert.equal(notice(false),undefined);
+ setFinanceSyncStatus(user,{state:"ready"});const snapshot=financeSyncStatus(user);
+ setFinanceSyncStatus(user,{state:"loading"});assert.equal(financeSyncStatus(user),snapshot);assert.equal(notice(),undefined);
+ setFinanceSyncStatus(user,{state:"offline"});assert.equal(notice(),undefined);assert.equal(notice(false),undefined);
+ setFinanceWriteError(user,"pending finance");assert.equal(notice().title,"財務資料尚未同步至雲端");
+ setFinanceSyncStatus(user,{state:"ready"});assert.equal(notice().message,"pending finance");
+ setFinanceWriteError(user);assert.equal(notice(),undefined);
+ setFinanceSyncStatus(user,{state:"error",message:"failed pull"});setFinanceSyncStatus(user,{state:"loading"});assert.equal(notice().message,"failed pull");
+ setFinanceSyncStatus(user,{state:"ready"});assert.equal(notice(),undefined);
+ assert.equal(financeSyncNotice(false,"local failure",financeSyncStatus(user),true).title,"無法讀取本機財務資料");
+ assert.ok(financeSyncNotice(false,"",{state:"offline"},false));
+});
 test('finance hydration completes before unrelated metadata failures and reports its own failure', async t=>{
  const d=await device(t),s=new Server();
  const value={id:'finance-existing',owner_id:owner,kind:'account',payload:{title:'Existing account',type:'cash',currency:'TWD',opening:'10000',color:'',archived:false},revision:1,created_at:1,updated_at:1,deleted_at:null};
@@ -455,11 +472,10 @@ test('two IndexedDB connections share a lease; crashed leases expire and superse
   await d.local.releaseBinary(owner,'pdf-0',token);assert.equal((await d.db.get('workspace_sync_meta',leaseKey)).token,replacement);
   await second.releaseBinary(owner,'pdf-0',replacement);await pullWorkspace(s,d.local,owner);assert.ok(await d.adapter.readBinary('pdf-0'));secondDB.close();
 });
-test('full sync callers join, in-flight local changes schedule one follow-up, background polling is throttled',async t=>{
+test('full sync callers join, in-flight local changes schedule one follow-up, background polling is throttled',{timeout:10000},async t=>{
   const d=await device(t),s=new Server();seedBinaries(s,1);const engine=new SyncEngine(s, d.adapter, owner);engine.syncStudyNow=async()=>{};t.after(()=>engine.destroy());
   let release,entered;const ready=new Promise(r=>entered=r),gate=new Promise(r=>release=r);s.afterBinary=async()=>{entered();await gate;};
-  const first=engine.fullSync();await ready;assert.equal(engine.fullSync(),first);engine.workspaceChanged();engine.workspaceChanged();
-  release();await first;assert.ok(engine.workspaceTimer);s.afterBinary=null;await engine.fullSync();assert.equal(s.binaryDownloads,1);
+  const first=engine.fullSync();try{await Promise.race([ready,first.then(()=>{throw Error('Sync finished before attachment download began');})]);assert.equal(engine.fullSync(),first);engine.workspaceChanged();engine.workspaceChanged();}finally{release();}await first;assert.ok(engine.workspaceTimer);s.afterBinary=null;await engine.fullSync();assert.equal(s.binaryDownloads,1);
   const oldDoc=global.document;global.document={hidden:true,removeEventListener(){}};t.after(()=>{global.document=oldDoc;});let runs=0;engine.fullSync=async()=>{runs++;};
   engine.periodicWorkspace();assert.equal(runs,0);engine.lastWorkspaceAttempt=Date.now()-300001;engine.periodicWorkspace();assert.equal(runs,1);
   global.document.hidden=false;engine.workspaceVisible();assert.ok(engine.workspaceTimer);engine.destroy();
@@ -612,3 +628,5 @@ test('retirement removes cached creation content but retains authenticated opera
  await d.local.merge(owner,[{entity_type:'pages',entity_id:retired.id,revision:1,deleted_at:10,hard_deleted:true}],batch.id);
  assert.equal((await d.local.pending(owner)).length,0);
 });
+
+ test('workspace delta cursor commits with merge and never regresses',async t=>{const d=await device(t);await d.local.merge(owner,[],undefined,'5');assert.equal(await d.local.syncCursor(owner),'5');await d.local.merge(owner,[],undefined,'3');assert.equal(await d.local.syncCursor(owner),'5');await d.local.resetSyncCursor(owner);assert.equal(await d.local.syncCursor(owner),undefined);});

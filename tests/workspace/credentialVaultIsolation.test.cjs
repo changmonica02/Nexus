@@ -1,0 +1,47 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const {PGlite}=require("@electric-sql/pglite");
+const {createHash}=require("node:crypto");
+test("vault RPC isolates environment, owner, session and CAS without service-role privileges",{timeout:60000},async()=>{
+ const db=new PGlite();
+ try{
+ await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+ create schema auth;
+ create table auth.users(id uuid primary key);
+ create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id),not_after timestamptz);
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid',true),'')::uuid $$;
+ create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('session_id',nullif(current_setting('request.session',true),'')) $$;
+ grant usage on schema auth to authenticated;
+ insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
+ insert into auth.sessions values ('00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000001',null),('00000000-0000-0000-0000-000000000022','00000000-0000-0000-0000-000000000002',null);
+ `);
+ await db.exec(fs.readFileSync("supabase/vault/001_credential_vault.sql","utf8"));
+ const owner="00000000-0000-0000-0000-000000000001",other="00000000-0000-0000-0000-000000000002",preview="a".repeat(64),production="b".repeat(64);
+ const hash=s=>createHash("sha256").update(s).digest("hex");
+ await db.query("insert into nexus_vault_private.environment_access values ('preview',$1,decode($2,'hex')),('production',$1,decode($3,'hex'))",[owner,hash(preview),hash(production)]);
+ await db.exec("set role authenticated");
+ await db.query("select set_config('request.uid',$1,false),set_config('request.session',$2,false)",[owner,"00000000-0000-0000-0000-000000000011"]);
+ const write=(scope,cap,rev,sealed)=>db.query("select public.nexus_vault_cas($1,$2,$3,$4) as n",[scope,cap,rev,sealed]);
+ const read=(scope,cap)=>db.query("select * from public.nexus_vault_read($1,$2)",[scope,cap]);
+ const p="p".repeat(60),q="q".repeat(60);
+ assert.equal(Number((await write("preview",preview,0,p)).rows[0].n),1);
+ assert.equal(Number((await write("production",production,0,q)).rows[0].n),1);
+ await assert.rejects(read("production",preview),/vault access denied/);
+ await assert.rejects(write("production",preview,1,p),/vault access denied/);
+ await assert.rejects(read("preview",production),/vault access denied/);
+ await assert.rejects(db.query("select * from nexus_vault_private.vaults"),/permission denied/);
+ assert.equal((await write("preview",preview,0,q)).rows[0].n,null);
+ assert.equal(Number((await write("preview",preview,1,q)).rows[0].n),2);
+ assert.equal((await write("preview",preview,1,p)).rows[0].n,null);
+ assert.equal((await read("production",production)).rows[0].sealed,q);
+ await db.query("select set_config('request.uid',$1,false),set_config('request.session',$2,false)",[other,"00000000-0000-0000-0000-000000000022"]);
+ await assert.rejects(read("preview",preview),/vault access denied/);
+ await db.query("select set_config('request.uid',$1,false),set_config('request.session',$2,false)",[owner,"00000000-0000-0000-0000-000000000022"]);
+ await assert.rejects(read("preview",preview),/vault access denied/);
+ await db.exec("reset role; set role anon");
+ await assert.rejects(read("preview",preview),/permission denied/);
+ await db.exec("reset role; set role service_role");
+ await assert.rejects(db.query("select * from nexus_vault_private.vaults"),/permission denied/);
+ }finally{await db.close();}
+});

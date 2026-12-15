@@ -154,6 +154,7 @@ export function CollectionItemMenu({
   );
 }
 export function pagePreview(page: Page): string {
+  if(page.kind==="credentials")return "";
   const data = page.content_json as {
     intro?: string;
     links?: { label: string }[];
@@ -170,11 +171,10 @@ export function pagePreview(page: Page): string {
       .map((x) => `${x.name}: ${x.value}`)
       .join(" · ")
       .slice(0, 180);
-  if (page.kind === "draw")
-    return (data?.draws ?? [])
-      .map((x) => x.label)
-      .join(" · ")
-      .slice(0, 180);
+  if (page.kind === "draw") {
+    const db=page.content_json as {items?:unknown[];tags?:unknown[]};
+    return (db.items?.length??0)+" 筆資料 · "+(db.tags?.length??0)+" 個標籤";
+  }
   if (page.kind === "presentation")
     return `${page.presentation_data?.slides?.length ?? 0} ▰`;
   if (page.kind === "study_set") return "▤"; // Schedules and answers are never embedded in Page previews.

@@ -1,8 +1,10 @@
 import type { FeatureFilter } from "./featurePreferences";
 
-export type CreateItemType = "score" | "note" | "note_flow" | "note_paged" | "document" | "study_set" | "folder" | "presentation" | "web" | "counter" | "draw" | "quick_note" | "todo";
+export type CreateItemType = "score" | "note" | "note_flow" | "note_paged" | "document" | "study_set" | "folder" | "presentation" | "web" | "counter" | "draw" | "quick_note" | "todo" | "credentials";
 export const creationOptions: Record<FeatureFilter, { type: CreateItemType; label: string }[]> = {
   dictionary: [],
+  screenshots: [],
+  credentials: [{type:"credentials",label:"新增帳密"}],
   tools: [{type:"counter",label:"新增計數項目"},{type:"draw",label:"新增抽選資料庫"}],
   score: [{type:"score",label:"新樂譜"}],
   all: [{type:"score",label:"樂譜"},{ type: "note", label: "筆記" }, { type: "document", label: "文檔" }, { type: "study_set", label: "字卡集" }, { type: "presentation", label: "簡報" }, { type: "web", label: "網頁" }, { type: "counter", label: "計數" }, { type: "draw", label: "抽選" }, { type: "folder", label: "資料夾" }],

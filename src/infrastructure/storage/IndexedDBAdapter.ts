@@ -222,6 +222,7 @@ export class IndexedDBAdapter implements StorageAdapter {
 
   async createPage(input?: CreatePageInput): Promise<Page> {
     if (!this.db) throw new Error("DB not initialized");
+    if(input?.kind==="credentials")throw new Error("Credential vault requires authorized server access");
     const now = Date.now();
     const page: Page = {
       id: newPageId(),

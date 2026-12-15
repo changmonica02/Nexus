@@ -1,7 +1,7 @@
 import { OutlinedField } from "../../components/OutlinedField";
 import { useEffect, useState } from "react";
 import type { TimerResult } from "./syncRecords";
-import { control, surface } from "./dashboard/styles";
+import {ToolTabs,ToolSectionTitle,toolInput,toolOutline,toolPrimary,toolSurface} from "../../components/ToolLayout";
 
 export const timerModes = { countdown: "倒數計時", stopwatch: "碼錶", pomodoro: "番茄鐘" } as const;
 type Mode = keyof typeof timerModes;
@@ -53,14 +53,11 @@ export default function LifeTimer({ state, change, history = [], tasks = [], ses
   const running = startedAt !== null && !complete;
   const saved = !!state.runId && (history.some(result => result.id === state.runId)||lastSaved===state.runId);
   const canSave=!!save&&!!state.runId&&!saved&&(complete||mode==="stopwatch"&&startedAt===null&&elapsedMs>0);
-  return <section className={surface + " space-y-4"}>
-    <h2 className="text-xl font-semibold">計時工具</h2>
-    <fieldset className="flex flex-wrap gap-2">
-      <legend className="sr-only">計時模式</legend>
-      {(Object.keys(timerModes) as Mode[]).map(item => <button key={item} type="button" className={control} aria-pressed={mode === item}
-        onClick={() => change({ mode: item, duration: item === "pomodoro" ? 1500 : 300, elapsed: 0, startedAt: null })}>{timerModes[item]}</button>)}
-    </fieldset>
-    {mode !== "stopwatch" && <OutlinedField className="grid max-w-xs gap-1" label={"分鐘"}><input className={control} type="number" min="1" max="720"
+  return <section className="space-y-4">
+    <ToolSectionTitle title="快速計時"/>
+    <ToolTabs value={mode} options={([["countdown","倒數計時"],["stopwatch","碼錶"],["pomodoro","番茄鐘"]] as const)} label="計時模式" onChange={item=>{if(item!==mode)change({ mode: item, duration: item === "pomodoro" ? 1500 : 300, elapsed: 0, startedAt: null });}}/>
+    <div className={toolSurface+" space-y-4"}><p className="text-center text-4xl font-semibold tabular-nums sm:text-5xl" aria-label="計時讀數">{display}</p>
+    {mode !== "stopwatch" && <OutlinedField className="grid max-w-xs gap-1" label={"分鐘"}><input className={toolInput} type="number" min="1" max="720"
       disabled={running} value={duration / 60} onChange={event => {
         const minutes = event.target.valueAsNumber;
         if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 720) {
@@ -68,27 +65,27 @@ export default function LifeTimer({ state, change, history = [], tasks = [], ses
         }
       }}/></OutlinedField>}
     {mode === "pomodoro" && <div className="flex gap-2">{[25, 5].map((minutes, index) =>
-      <button key={minutes} className={control} disabled={running} onClick={() =>
+      <button key={minutes} className={toolOutline} disabled={running} onClick={() =>
         change({ ...state, duration: minutes * 60, startedAt: null, elapsed: 0, runId: undefined })}>{index === 0 ? "專注 25 分鐘" : "休息 5 分鐘"}</button>)}</div>}
-    <p className="text-4xl font-semibold tabular-nums" aria-label="計時讀數">{display}</p>
     {complete && <p role="status">計時完成</p>}
-    <div className="flex flex-wrap gap-2">
-      <button className={control} disabled={saving} onClick={() => {
+    <div className="grid grid-cols-2 gap-2">
+      <button className={toolPrimary} disabled={saving} onClick={() => {
         const stamp = Date.now();
         setNow(stamp);
         change(running && startedAt !== null ? { ...state, elapsed: elapsed + Math.max(0, stamp - startedAt), startedAt: null }
           : { ...state, startedAt: stamp, elapsed: complete||saved ? 0 : elapsed, runId: !state.runId||complete||saved?crypto.randomUUID():state.runId });
       }}>{running ? "暫停" : elapsed && !complete ? "繼續" : "開始"}</button>
-      <button className={control} onClick={() => change({ ...state, elapsed: 0, startedAt: null, runId: undefined })}>重設</button>
+      <button className={toolOutline} onClick={() => change({ ...state, elapsed: 0, startedAt: null, runId: undefined })}>重設</button>
+    </div>
     </div>
     {canSave&&<div className="grid gap-2 sm:grid-cols-2">
-      <OutlinedField className="grid gap-1" label={"關聯任務"}><select className={control} value={task} onChange={event=>setTask(event.target.value)}>
+      <OutlinedField className="grid gap-1" label={"關聯任務"}><select className={toolInput} value={task} onChange={event=>setTask(event.target.value)}>
         <option value="">未關聯</option>{tasks.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
       </select></OutlinedField>
-      <OutlinedField className="grid gap-1" label={"關聯學習紀錄"}><select className={control} value={session} onChange={event=>setSession(event.target.value)}>
+      <OutlinedField className="grid gap-1" label={"關聯學習紀錄"}><select className={toolInput} value={session} onChange={event=>setSession(event.target.value)}>
         <option value="">未關聯</option>{sessions.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
       </select></OutlinedField>
-      <button className={control} disabled={saving} type="button" onClick={async()=>{
+      <button className={toolPrimary} disabled={saving} type="button" onClick={async()=>{
         if (!save||!state.runId||saving) return;
         setSaving(true);setProblem("");
         try{
@@ -100,7 +97,7 @@ export default function LifeTimer({ state, change, history = [], tasks = [], ses
       }}>儲存計時結果</button>
     </div>}
     {problem&&<p role="alert">{problem}</p>}
-    {!!history.length&&<section className="space-y-2"><h3 className="font-semibold">計時歷史</h3>
+    {<section className="space-y-2 border-t border-[var(--color-border)] pt-3"><ToolSectionTitle title="計時紀錄"/>{!history.length&&<p className="py-6 text-center text-sm opacity-60">尚無計時紀錄</p>}
       <ul className="divide-y divide-[var(--color-border)]">{history.map(row=><li key={row.id} className="py-2">
         {timerModes[row.mode]} ・{Math.round(row.elapsed_ms/1000)} 秒 ・{new Date(row.ended_at).toLocaleString()}
         {row.task_id&&<span className="block text-sm">{tasks.find(task=>task.id===row.task_id)?.title??"已連結任務"}</span>}

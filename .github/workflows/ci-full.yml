@@ -42,17 +42,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright Chromium dependencies and browser (8 minute limit)
+      - name: Prepare and verify Playwright browsers
         timeout-minutes: 8
         run: |
-          # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
-          for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-            if test -f "$apt_source"; then
-              sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
-            fi
-          done
-          npx playwright install-deps chromium
-          npx playwright install chromium
+          bash tests/tools/prepare-playwright.sh chromium
       - name: Select installed Chromium
         run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
       - name: PDF verification tools
@@ -100,17 +93,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright browser dependencies and browsers (8 minute limit)
+      - name: Prepare and verify Playwright browsers
         timeout-minutes: 8
         run: |
-          # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
-          for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-            if test -f "$apt_source"; then
-              sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
-            fi
-          done
-          npx playwright install-deps chromium webkit
-          npx playwright install chromium webkit
+          bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Select installed Chromium
         run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
       - name: Dictionary migration compatibility
@@ -169,17 +155,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright browser dependencies and browsers (8 minute limit)
+      - name: Prepare and verify Playwright browsers
         timeout-minutes: 8
         run: |
-          # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
-          for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-            if test -f "$apt_source"; then
-              sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
-            fi
-          done
-          npx playwright install-deps chromium webkit
-          npx playwright install chromium webkit
+          bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Select installed Chromium
         run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
       - name: Official content, records and review contracts
@@ -264,17 +243,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright browser dependencies and browsers (8 minute limit)
+      - name: Prepare and verify Playwright browsers
         timeout-minutes: 8
         run: |
-          # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
-          for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-            if test -f "$apt_source"; then
-              sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
-            fi
-          done
-          npx playwright install-deps chromium webkit
-          npx playwright install chromium webkit
+          bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Session and visibility regression
         run: node --test tests/study/studySessionExit.test.cjs tests/study/studyCardVisibility.test.cjs tests/study/studyCardVisibilityDatabase.test.cjs
       - name: Native isolated PostgreSQL visibility transaction
@@ -308,17 +280,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright browser dependencies and browsers (8 minute limit)
+      - name: Prepare and verify Playwright browsers
         timeout-minutes: 8
         run: |
-          # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
-          for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-            if test -f "$apt_source"; then
-              sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
-            fi
-          done
-          npx playwright install-deps chromium webkit
-          npx playwright install chromium webkit
+          bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Dictionary list identity and pending work regression
         run: node --test tests/dictionary/dictionaryDefects.test.cjs tests/dictionary/dictionaryEntryDeletion.test.cjs
       - name: Isolated PostgreSQL and rollback
@@ -393,22 +358,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.browser-plan.outputs.cache-id }}-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Install required browsers and system dependencies
+      - name: Prepare and verify Playwright browsers
+        if: steps.browser-plan.outputs.required == 'true'
         timeout-minutes: 8
         env:
           BROWSER_ENGINES: ${{ steps.browser-plan.outputs.engines }}
         run: |
-          if [ '${{ steps.browser-plan.outputs.required }}' = 'true' ]; then
-            # Keep signing keys and suites; use the official Azure HTTPS mirror available to healthy runners.
-            for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-              if test -f "$apt_source"; then
-                sudo sed -i -E 's#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu/?#https://azure.archive.ubuntu.com/ubuntu/#g' "$apt_source"
-              fi
-            done
-            npx playwright install-deps $BROWSER_ENGINES
-            npx playwright install $BROWSER_ENGINES
-            node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
-          fi
+          bash tests/tools/prepare-playwright.sh $BROWSER_ENGINES
+          node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
       - name: Life Chromium and WebKit responsive regression
         if: matrix.group == 'life'
         env:

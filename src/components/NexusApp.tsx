@@ -65,6 +65,8 @@ import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "../features
 import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
 import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
 import UtilityView from "./UtilityView";
+import {ScreenshotWorkspace} from "./PrivateTools";
+import CredentialVault from "../features/credentials/CredentialVault";
 import FeatureOverview from "./FeatureOverview";
 import DevicePreview from "./DevicePreview";
 import AccountButton from "./AccountButton";
@@ -175,8 +177,8 @@ function NexusAppInner({
   const [isNoteMode, setIsNoteMode] = useState(false);
   const [isPresentationMode, setIsPresentationMode] = useState(false);
   const [isToolsMode,setIsToolsMode]=useState(false);
-  const [toolKind,setToolKind]=useState<"counter"|"draw"|"timer">("counter");
-  const [utilityMode, setUtilityMode] = useState<"web" | "counter" | "draw" | "score" | null>(null);
+  const [toolKind,setToolKind]=useState<"counter"|"draw"|"timer">("draw");
+  const [utilityMode, setUtilityMode] = useState<"web" | "counter" | "draw" | "score" | "credentials" | "screenshots" | null>(null);
   const [isPageNightAdapt, setIsPageNightAdapt] = useState(false);
   // 2026-08-11：側邊欄「新增筆記」→ 模式選擇對話框（流動/分頁）
   const [createDialog, setCreateDialog] = useState<{ open: boolean; initialKind: PageKind | null }>({ open: false, initialKind: null });
@@ -603,7 +605,7 @@ function NexusAppInner({
     const target = pages.find((p) => p.id === id);
     if (target && !isSupportedPage(target)) { setIsToolsMode(false); setUtilityMode(null); setIsHomeMode(true); setActivePageId(null); return; }
     setIsToolsMode(false);
-    setUtilityMode(target?.kind==='web'||target?.kind==='counter'||target?.kind==='draw'||target?.kind==='score'?target.kind:null);
+    setUtilityMode(target?.kind==='web'||target?.kind==='counter'||target?.kind==='draw'||target?.kind==='score'||target?.kind==='credentials'?target.kind:null);
     if(target?.kind==='counter'||target?.kind==='draw')setToolKind(target.kind);
     setActivePageId(id);
     if (storageRef.current) await storageRef.current.setActivePageId(id);
@@ -629,7 +631,7 @@ function NexusAppInner({
   },[initialFeature,pages,handleSelectPage]);
 
   const createAndOpenPage = useCallback(async (input: CreatePageInput) => {
-    if (!storageRef.current || input.kind === "creative" || input.kind === "novel_chapter") return;
+    if (!storageRef.current || input.kind === "creative" || input.kind === "novel_chapter" || input.kind === "credentials") return;
     const owner=storageRef.current.getWorkspaceOwner?.();
     await flushAllSaves();
     if(storageRef.current.getWorkspaceOwner?.()!==owner)return;
@@ -763,6 +765,7 @@ function NexusAppInner({
   }, [storageRef, pages]);
 
   const handleCreateItem = useCallback(async (type: CreateItemType) => {
+    if(type==="credentials"){setIsToolsMode(false);setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setIsStudySetMode(false);setIsDocumentMode(false);setIsNoteMode(false);setIsPresentationMode(false);setUtilityMode("credentials");setActivePageId(null);return;}
     if (type === "note_flow" || type === "note_paged") {
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
@@ -774,7 +777,7 @@ function NexusAppInner({
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
       try {
-        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", quick_note: "隨手記", todo: "新事項" };
+        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", credentials:"未命名帳密", quick_note: "隨手記", todo: "新事項" };
         await createAndOpenPage({ kind: type as PageKind, format: "flow", title: titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
       } finally { sidebarCreateInFlightRef.current = false; }
       return;
@@ -805,7 +808,7 @@ function NexusAppInner({
       : { kind: "study_set", title: "" };
     const newPage = await createAndOpenPage(input);
     if (newPage) setPendingRenameId(newPage.id);
-  }, [createAndOpenPage, patchPage,isTodoMode,lifeState.date]);
+  }, [createAndOpenPage, patchPage,isTodoMode,lifeState.date,pages]);
 
   // 2026-08-11：模式選擇對話框確認（筆記：流動/分頁）
   const handleConfirmCreateDialog = useCallback(async (kind: NewPageKindChoice, format: PageFormat) => {
@@ -972,7 +975,7 @@ function NexusAppInner({
   const handleShowDocuments = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(true); setActivePageId(null); }, []);
   const handleShowNotesOverview = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsPresentationMode(false); setIsNoteMode(true); setActivePageId(null); }, []);
   const handleShowPresentations = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(true); setActivePageId(null); }, []);
-  const handleShowUtility = useCallback((kind: "web" | "counter" | "draw" | "score") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); setUtilityMode(kind); setActivePageId(null); }, []);
+  const handleShowUtility = useCallback((kind: "web" | "counter" | "draw" | "score" | "credentials" | "screenshots") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); if(kind==="draw"){setToolKind("draw");setIsToolsMode(true);setUtilityMode(null);}else setUtilityMode(kind); setActivePageId(null); }, []);
 
   const navigate = useCallback((action:()=>void,leaveExternal=true) => {
     const owner=storageRef.current?.getWorkspaceOwner?.();
@@ -998,8 +1001,8 @@ function NexusAppInner({
   const handleShowTools=useCallback(()=>{closeFeatureOverviews();setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setActivePageId(null);setIsToolsMode(true);},[]);
   useEffect(() => {
     const openUtility = (event: Event) => {
-      const kind = (event as CustomEvent<"web" | "counter" | "draw" | "score">).detail;
-      if (kind === "web" || kind === "counter" || kind === "draw" || kind === "score") navigate(()=>handleShowUtility(kind));
+      const kind = (event as CustomEvent<"web" | "counter" | "draw" | "score" | "credentials" | "screenshots">).detail;
+      if (kind === "web" || kind === "counter" || kind === "draw" || kind === "score" || kind==="credentials" || kind==="screenshots") navigate(()=>handleShowUtility(kind));
     };
     const tools=()=>navigate(handleShowTools);window.addEventListener("nexus-open-tools",tools);
     const study=()=>navigate(handleShowStudySets);
@@ -1574,6 +1577,8 @@ function NexusAppInner({
                   {id:'web',action:()=>handleShowUtility('web')},
                   {id:'score',action:()=>handleShowUtility('score')},
                   {id:'tools',action:handleShowTools},
+                  {id:'screenshots',action:()=>handleShowUtility('screenshots')},
+                  {id:'credentials',action:()=>handleShowUtility('credentials')},
                 ].map(item=><button key={item.id} type="button" autoFocus={item.id==='calendar'} onClick={()=>{if(item.id==='dictionary')item.action();else navigate(item.action);setIsAppLauncherOpen(false);}} className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-left text-sm hover:bg-zinc-500/10 outline-none focus-visible:outline-2 focus-visible:outline-[var(--color-text)]"><FeatureIcon feature={item.id}/>{t('ui.feature.'+item.id)}</button>)}
               </div>
             </FloatingPanel>
@@ -1729,14 +1734,18 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isToolsMode ? (
-        <ToolsOverview storage={storageRef.current!} kind={toolKind} onKind={setToolKind} pages={pages} onOpen={handleSelectPage} onCreate={kind=>void handleCreateItem(kind)} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}/>
+        <ToolsOverview storage={storageRef.current!} kind={toolKind} onKind={setToolKind} pages={pages} onOpen={handleSelectPage} onCreate={(kind,title)=>{if(title!==undefined)void createAndOpenPage({kind,title,format:"flow"});else void handleCreateItem(kind);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}/>
       ) : activePage?.kind === "score" ? (
         <ScoreWorkspace key={activePage.id} page={activePage} onChange={patch=>patchPage(activePage.id,patch)} onSave={async()=>{if(activePageRef.current)await flushSave(activePageRef.current);}} onBack={async()=>{if(activePageRef.current)await flushSave(activePageRef.current);if(utilityMode)setActivePageId(null);else handleShowHome();}}/>
       ) : utilityMode === "score" ? (
         <ScoreOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(p=>p.kind==='score'&&!p.deleted_at)} onCreate={()=>void createAndOpenPage({kind:'score',title:'新樂譜'})} onOpen={handleSelectPage}/>
+      ) : utilityMode === "screenshots" ? (
+        <ScreenshotWorkspace/>
+      ) : utilityMode === "credentials" ? (
+        <CredentialVault key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
       ) : utilityMode ? (
         activePage?.kind === utilityMode ? (
-          <UtilityView page={activePage} onBack={() => { if(utilityMode==='counter'||utilityMode==='draw')handleShowTools();else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
+          <UtilityView page={activePage} onBack={() => { if(utilityMode==='draw'||utilityMode==='counter'){const kind=utilityMode;void flushAllSaves().then(()=>{setToolKind(kind);handleShowTools();}).catch(()=>setRefreshError(t("ui.saveFailed")));}else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
         ) : (
           <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
             title={t("ui.feature."+utilityMode)}

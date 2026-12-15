@@ -64,6 +64,7 @@ interface Meta {
   hard_deleted?: boolean;
   official_deck_deleted?:boolean;
   cloudDashboard?: DashboardRecord;
+  remoteApplied?:boolean;
 }
 const key = (owner: string | null, type: EntityType, id: string) => JSON.stringify([owner, type, id]);
 const notify = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event("nexus-workspace-changed")); };
@@ -350,7 +351,23 @@ export class WorkspacePersistence {
     await tx.done;
   }
 
-  async merge(owner: string, results: WorkspaceResult[], acknowledged?: string): Promise<void> {
+  async attachmentSnapshot(owner:string):Promise<Map<string,Record<string,unknown>>>{
+    const rows=(await this.db.getAll("attachments") as Attachment[]).filter(row=>row.workspace_owner_id===owner&&row.deleted_at==null);
+    const result=new Map<string,Record<string,unknown>>();
+    for(const row of rows){
+      const meta=await this.db.get("workspace_sync_meta",key(owner,"attachments",row.id));
+      const binary=await this.db.get("binaries",row.id);
+      if(meta&&!meta.hard_deleted&&(!binary||binary.owner_id!==owner||binary.server_revision!==meta.revision||!(binary.blob instanceof Blob)||binary.blob.size!==binary.verified_size))result.set(row.id,{...row,revision:meta.revision});
+    }
+    return result;
+  }
+  async resetSyncCursor(owner:string):Promise<void>{await this.db.delete("workspace_sync_meta",JSON.stringify(["workspace-delta",owner]));}
+  async syncCursor(owner:string):Promise<string|undefined>{
+    return (await this.db.get("workspace_sync_meta",JSON.stringify(["workspace-delta",owner])))?.cursor;
+  }
+  async merge(owner: string, results: WorkspaceResult[], acknowledged?: string, cursor?:string): Promise<boolean> {
+    if(!results.length&&!acknowledged&&cursor===undefined)return false;
+    let changed=false;
     const tx = this.db.transaction([...storesFor(this.db),...OFFICIAL_CLEANUP_STORES.filter(name=>this.db.objectStoreNames.contains(name))], "readwrite", { durability: "strict" });
     try {
       if (acknowledged) await tx.objectStore("workspace_outbox").delete(acknowledged);
@@ -378,10 +395,15 @@ export class WorkspacePersistence {
           const { owner_id: _owner, ...record } = result.row;
           nextMeta.cloudDashboard = { ...record, workspace_owner_id: owner } as unknown as DashboardRecord;
         }
-        await tx.objectStore("workspace_sync_meta").put(nextMeta);
         const store = tx.objectStore(result.entity_type);
         const local = await store.get(result.entity_id);
         if (local && (local.workspace_owner_id ?? null) !== owner) throw new Error("Workspace ownership mismatch");
+        // Equal revisions are only redundant if the previous authoritative row
+        // was applied and no local operation needs acknowledgement/reconciliation.
+        if(!acknowledged&&!related.length&&meta?.revision===result.revision&&
+          (hardDeleted?meta.hard_deleted&&!local:local&&meta.remoteApplied===true&&!meta.hard_deleted))continue;
+        await tx.objectStore("workspace_sync_meta").put({...nextMeta,remoteApplied:hardDeleted||!!result.row&&(!related.length||result.deleted_at!=null)});
+        changed=true;
         if (hardDeleted) {
           if(result.hard_deleted&&result.entity_type==='pages'&&await purgeOfficialDeck(tx,owner,result.entity_id,!!local?.official_pack_id))await tx.objectStore('workspace_sync_meta').put({...nextMeta,official_deck_deleted:true});
           await store.delete(result.entity_id);
@@ -393,7 +415,14 @@ export class WorkspacePersistence {
           await store.put({ ...(result.entity_type==='pages'?withoutRetiredStudyItems(row):withoutCustomIcons(result.entity_type,row)), workspace_owner_id: owner });
         }
       }
+      if(cursor!==undefined){
+        const cursorKey=JSON.stringify(["workspace-delta",owner]);
+        const metaStore=tx.objectStore("workspace_sync_meta");
+        const previous=await metaStore.get(cursorKey);
+        if(!previous||BigInt(cursor)>BigInt(previous.cursor))await metaStore.put({id:cursorKey,owner_id:owner,cursor});
+      }
       await tx.done;
+      return changed;
     } catch (error) {
       try { tx.abort(); } catch {}
       await tx.done.catch(() => undefined);

@@ -175,6 +175,7 @@ test("navigation preferences preserve old custom/recent order by mapping counter
     const order = preferences.getStoredCustomFeatureOrder();
     assert.deepEqual(order.slice(0, 4), ["web", "tools", "notes", "study"]);
     assert.equal(order.filter((id) => id === "tools").length, 1);
+    for(const id of ["screenshots","credentials"])assert.equal(order.filter(x=>x===id).length,1);
     values.set(
       "nexus-recent-features",
       JSON.stringify(["draw", "notes", "counter"]),

@@ -4,7 +4,9 @@ const owner = 'browser-owner';
 const storage = new IndexedDBAdapter();
 await storage.init();
 storage.setWorkspaceOwner(owner);
+import { missingWorkspaceRpc } from '../helpers/workspaceRpc.cjs';
 const client = {
+  async rpc(name) { const error=missingWorkspaceRpc(name); if(error)return {data:null,error}; throw Error('Unexpected attachment fixture RPC: '+name); },
   from(table) {
     const request = { table, columns: '*', filters: [] };
     let signal;

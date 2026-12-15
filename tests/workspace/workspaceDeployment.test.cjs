@@ -80,9 +80,12 @@ async function setup() {
 // SQL-backed transport: authorization is performed by PostgreSQL, not this fixture.
 function client(pg) {
   return {
-    rpc: async (_, { operations }) => {
+    rpc: async (name, args = {}) => {
       try {
-        return { data: await apply(pg, operations) };
+        if(name==='workspace_sync_watermark')return {data:(await pg.query('select public.workspace_sync_watermark() value')).rows[0].value};
+        if(name==='pull_workspace_changes')return {data:(await pg.query('select public.pull_workspace_changes($1) value',[args.after_sequence])).rows[0].value};
+        assert.equal(name,'apply_workspace_operations');
+        return { data: await apply(pg, args.operations) };
       } catch (e) {
         return { error: { message: e.message, code: e.code } };
       }

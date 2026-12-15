@@ -35,7 +35,7 @@ export interface Attachment {
   workspace_owner_id?: ID | null;
 }
 
-export type PageKind = "score" | "note" | "document" | "study_set" | "presentation" | "quick_note" | "todo" | "creative" | "novel_chapter" | "web" | "counter" | "draw";
+export type PageKind = "score" | "note" | "document" | "study_set" | "presentation" | "quick_note" | "todo" | "creative" | "novel_chapter" | "web" | "counter" | "draw" | "credentials";
 /**
  * 筆記的版面模式（2026-08-11 定案）：
  * - "flow"  ：流動筆記（單一編輯器、無限捲動，原樣）
@@ -180,7 +180,7 @@ export interface AssistantBlock {
 
 /** Old page kinds remain readable until the retirement migration is applied. */
 export function isSupportedPage(page: Pick<Page, "kind">): boolean {
-  return page.kind !== "creative" && page.kind !== "novel_chapter";
+  return page.kind !== "creative" && page.kind !== "novel_chapter" && page.kind !== "credentials";
 }
 
 export interface PageQuery {

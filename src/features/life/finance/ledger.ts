@@ -162,15 +162,7 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   const reversed = reversedSharedSources(records);
   const sharedEvents = new Map(financeRows(records,"shared_event").map(({payload}) =>
     [payload.plan + "|shared|" + payload.event.id, payload] as const));
-  for (const [source, { plan, event }] of sharedEvents) {
-    if (reversed.has(source) || event.kind !== "charge" || !event.snapshot || event.date < start || event.date > end) continue;
-    const series = plans.get(plan);
-    if (!series) continue;
-    const cost = convert(BigInt(event.snapshot.selfShare), series.currency, event.date);
-    expense += cost;
-    const category = event.snapshot.category || "未分類";
-    categories.set(category, (categories.get(category) ?? BigInt(0)) + cost);
-  }
+  // Shared accruals without a cash transaction affect member balances only.
   for (const { id, payload } of transactions) {
     if (reversed.has(payload.source) || recurringOnly && !payload.source || payload.date < start || payload.date > end || payload.type !== "income" && payload.type !== "expense" && !(payload.type === "repayment" && payload.interest)) continue;
     const account = accountById.get(payload.account);
@@ -181,13 +173,14 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
     const shared = sharedEvents.get(payload.source)?.event;
     if (shared) {
       if (shared.kind === "receipt") reimbursements += value;
-      if (shared.kind === "charge") {
-        advanceOutflow += value;
-        if (!shared.snapshot) {
-          expense += value;
-          const category = payload.category || "未分類";
-          categories.set(category, (categories.get(category) ?? BigInt(0)) + value);
-        }
+      if (shared.kind === "charge") advanceOutflow += value;
+      if (payload.type === "income") {
+        income += value;
+        addIncomeCategory(payload.category,value);
+      } else {
+        expense += value;
+        const category = payload.category || "未分類";
+        categories.set(category,(categories.get(category) ?? BigInt(0))+value);
       }
       continue;
     }
