@@ -903,12 +903,17 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {budgetCards}
     </section>}
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
-      <dl className={financeSoft+" grid grid-cols-2 gap-x-4 gap-y-3"}>
-        <FinanceMetric label="到期待付款">{dueAmount("expense")}</FinanceMetric>
-        <FinanceMetric label="到期待收款">{dueAmount("income")}</FinanceMetric>
-        <FinanceMetric label="每月預估支出">{forecast("expense")}</FinanceMetric>
-        <FinanceMetric label="每年預估支出">{forecast("expense",true)}</FinanceMetric>
-      </dl>
+      <div aria-label="週期收支摘要" className="grid min-w-0 grid-cols-2 rounded-xl bg-zinc-500/[0.06] px-3 py-3 sm:px-5 sm:py-4">
+        {[{title:"到期款項",items:[{label:"待付",value:dueAmount("expense"),tone:expenseColor},{label:"待收",value:dueAmount("income"),tone:incomeColor}]},{title:"預估支出",items:[{label:"每月",value:forecast("expense"),tone:""},{label:"每年",value:forecast("expense",true),tone:""}]}].map((group,index)=>
+          <section key={group.title} className={"min-w-0 space-y-2 "+(index===0?"border-r border-[var(--color-border)] pr-3 sm:pr-5":"pl-3 sm:pl-5")}>
+            <h3 className="text-xs font-medium opacity-65 sm:text-sm">{group.title}</h3>
+            <dl className="space-y-1.5">{group.items.map(item=><div key={item.label} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <dt className="shrink-0 text-xs opacity-70 sm:text-sm">{item.label}</dt>
+              <dd className={moneyValue+" ml-auto min-w-0 text-right text-base sm:text-xl "+item.tone}>{item.value}</dd>
+            </div>)}</dl>
+          </section>
+        )}
+      </div>
       {!recurringMatches.length&&empty("週期款項")}
       {(["已逾期","今日到期","即將到期","共同分攤","尚未到期","已暫停","已結束"] as const).map(label=>{
         const group=recurringMatches.filter(row=>recurringOverviewGroup(row.payload,today)===label).sort((a,b)=>a.payload.next.localeCompare(b.payload.next)||a.payload.title.localeCompare(b.payload.title));
