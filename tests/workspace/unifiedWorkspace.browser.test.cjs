@@ -623,10 +623,18 @@ test(
         await page.keyboard.press("Escape");
         await launcherPanel.waitFor({ state: "hidden" });
 
+        const toolTabs=page.getByRole("navigation",{name:"工具分類"});
+        assert.deepEqual(await toolTabs.getByRole("button").allTextContents(),["抽選","計數","計時"]);
         await page.getByRole("button", { name: "計數", exact: true }).click();
-        await page.getByRole("button", { name: /^Sample counter/ }).waitFor();
+        await page.getByRole("button",{name:"快速計數加一"}).click();
+        await page.getByRole("button",{name:"快速計數減一"}).click();
+        await page.getByRole("button", { name: /^Sample counter/ }).click();
+        await page.getByRole("button",{name:"新增計數項目"}).waitFor();
+        await page.getByRole("button",{name:"返回",exact:true}).click();
+        await page.getByRole("heading",{name:"工具",exact:true}).waitFor();
         await page.getByRole("button", { name: "抽選", exact: true }).click();
         await page.getByRole("button", { name: /^Sample draw/ }).click();
+        assert.deepEqual(await page.getByRole("navigation",{name:"資料庫分類"}).getByRole("button").allTextContents(),["抽選","資料","標籤"]);
         assert.equal(await page.locator("[data-workspace-header]").count(), 0);
         await page.getByRole("button", { name: "返回", exact: true }).click();
         await page

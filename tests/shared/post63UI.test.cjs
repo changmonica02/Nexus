@@ -62,6 +62,6 @@ test("time cutoff follows local midnight rather than UTC and remains stable acro
   }
 });
 test("retired creative pages are excluded from active workspaces", () => {
-  for (const kind of ["creative", "novel_chapter"]) assert.equal(isSupportedPage({ kind }), false);
+  for (const kind of ["creative", "novel_chapter", "credentials"]) assert.equal(isSupportedPage({ kind }), false);
   for (const kind of ["note", "study_set", "score", "document"]) assert.equal(isSupportedPage({ kind }), true);
 });

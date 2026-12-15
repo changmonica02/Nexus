@@ -26,7 +26,8 @@ export function selectFastTests(paths){
   // These exact CI files have their routing/inventory checks run unconditionally.
   if(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','.github/workflows/ci-finance.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs','tests/config/test-groups.json'].includes(p)){reasons.push('CI routing checks: '+p);continue;}
   if(p==='vercel.json'){add('workspace');continue;}
-  if(p.startsWith('src/features/credentials/')||p.startsWith('src/app/api/credentials/')||p.startsWith('supabase/vault/')||p==='src/components/PrivateTools.tsx'){add('workspace');selected.add('tests/workspace/credentialVaultIsolation.test.cjs');continue;}
+  if(p.startsWith('src/features/credentials/')||p.startsWith('src/app/api/credentials/')||p.startsWith('supabase/vault/')||p==='src/components/PrivateTools.tsx'){add('workspace');selected.add('tests/workspace/credentialVaultIsolation.test.cjs');selected.add('tests/workspace/credentialCrypto.test.cjs');continue;}
+  if(p.startsWith('src/features/draw/')||p==='src/components/DrawWorkspace.tsx'||p==='src/components/ToolsOverview.tsx'){add('workspace');selected.add('tests/workspace/drawEngine.test.cjs');continue;}
   if(owners.has(p)){add(owners.get(p));selected.add(p);}
   else if(p.startsWith('tests/')){expanded=true;reasons.push(p);}
   else if(p.startsWith('src/features/dictionary/'))add('dictionary');
