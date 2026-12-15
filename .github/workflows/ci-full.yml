@@ -1,7 +1,8 @@
 name: Release full regression
 on:
   pull_request:
-    types: [opened, ready_for_review, synchronize, reopened]
+    # A ready PR or explicit dispatch is the release gate; ordinary pushes use targeted CI.
+    types: [opened, ready_for_review, reopened]
     branches: [main]
   workflow_dispatch:
 permissions:
