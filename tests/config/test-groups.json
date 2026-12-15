@@ -125,7 +125,8 @@
       "tests/life/listBatchFields.test.cjs",
       "tests/life/sharedBalance.test.cjs",
       "tests/life/taskPlan.test.cjs",
-      "tests/life/todoCalendar.test.cjs"
+      "tests/life/todoCalendar.test.cjs",
+      "tests/life/recurringOverview.test.cjs"
     ],
     "workspace": [
       "tests/workspace/accountDeletion.test.cjs",
