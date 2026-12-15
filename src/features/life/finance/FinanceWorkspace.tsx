@@ -588,7 +588,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     </button>;
   };
   return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","goal"].includes(tab)?"pb-16":"")}>
-    {["overview","transaction","subscription","assetOverview","budget","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!preferencesOpen&&!assetMenu&&!budgetManage&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
+    {["overview","transaction","subscription","assetOverview","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!preferencesOpen&&!assetMenu&&!budgetManage&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
     <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-3">
       {tab==="analysis"&&<button type="button" aria-label="返回資產" className="grid size-10 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tabs[tab])}</h2>
       <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
@@ -603,7 +603,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     <nav aria-label="財務功能" className="grid grid-cols-4 gap-x-1 gap-y-1 border-b border-[var(--color-border)]">
       {navigation.map(group => {
         const previous = lastGroupView[group.title];
-        const firstView = group.title==="資產" ? "assetOverview" : previous && shown(previous) ? previous : group.views.find(shown);
+        const firstView = group.title==="資產" ? "assetOverview" : previous && group.views.some(view=>view===previous) && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
           className={`min-h-11 min-w-0 border-b-2 px-1 text-sm ${activeGroup === group ? "border-[#79988b] font-semibold" : "border-transparent opacity-70 hover:opacity-100"}`}
           onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}>{group.title==="週期款項"?"週期收支":group.title}</button>;
@@ -733,7 +733,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <button type="button" className="min-h-11 w-full text-left" onClick={() => edit(row)}>{localDateInput(new Date(event.date))} ・{event.title}</button>
         </li>)}</ul>
       </section>,
-      goals: shown("goal") && overviewGoals.length > 0 && <section className={surface}><h3 className="font-semibold">財務目標</h3>
+      goals: shown("goal") && <section className={surface}><h3 className="font-semibold">財務目標</h3>
         {rowList(overviewGoals.slice(0, 3), row => row.kind === "goal" ? write(goalProgress(records, row, today, current.balances), row.payload.currency) + " / " + write(BigInt(row.payload.amount), row.payload.currency) : null, "財務目標")}
         {button("查看財務目標", () => navigate("goal"))}
       </section>,

@@ -2,7 +2,7 @@ require("../loadStudy.cjs");
 require("fake-indexeddb/auto");
 const test=require("node:test"),assert=require("node:assert/strict");
 const {IndexedDBAdapter}=require("../../src/infrastructure/storage/IndexedDBAdapter.ts");
-const {financeRow,financeRows,preferencesId}=require("../../src/features/life/finance/model.ts");
+const {budgetAt,budgetMode,budgetHistory,budgetSpent,financeRow,financeRows,preferencesId}=require("../../src/features/life/finance/model.ts");
 const {minorUnits,exchange}=require("../../src/features/life/finance/money.ts");
 const {financeTotals,holdings,subscriptionNext}=require("../../src/features/life/finance/ledger.ts");
 const {scheduleOccurrences}=require("../../src/features/life/scheduleRecurrence.ts");
@@ -101,6 +101,20 @@ test("budget thresholds use dated currency conversion and exclude credit card se
   transaction("charge","expense","card","2400"),transaction("pay","cardPayment","bank","2400","card","2400")];
  assert.deepEqual(budgetAlerts(records,"2026-01-31"),[{id:"budget",title:"餐飲",percent:80}]);
  assert.deepEqual(budgetAlerts([{...prefs,payload:{...prefs.payload,hiddenSections:["budget"]}},...records.slice(1)],"2026-01-31"),[]);
+});
+
+test("budget modes, nested folder spending and historical limits retain monthly semantics",()=>{
+ const base={...common,month:"2026-01",category:"",currency:"TWD",amount:"1000",mode:"repeat",folder:"root"};
+ assert.equal(budgetMode(base,"2026-02"),"repeat");
+ assert.equal(budgetMode({...base,mode:"once"},"2026-02"),"off");
+ assert.equal(budgetAt({...base,mode:"off"},"2026-01"),undefined);
+ assert.equal(budgetMode({...base,mode:undefined},"2026-01"),"once");
+ const edited={...base,month:"2026-03",amount:"2000",mode:"off",history:budgetHistory(base,"2026-03")};
+ assert.equal(budgetAt(edited,"2026-02").amount,"1000");
+ assert.equal(budgetAt(edited,"2026-03"),undefined);
+ const categories=[{id:"a",type:"expense",folder:"root"},{id:"b",type:"expense",folder:"child"},{id:"c",type:"expense"}];
+ const folders=[{id:"root"},{id:"child",parent:"root"}];
+ assert.equal(budgetSpent(base,{expense:90n,categories:new Map([["a",20n],["b",30n],["c",40n]])},categories,folders),50n);
 });
 
 test("scheduled income and a one-time override affect the ledger only on confirmation", async () => {
