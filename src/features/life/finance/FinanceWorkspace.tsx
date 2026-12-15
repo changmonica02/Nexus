@@ -264,7 +264,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [busy, setBusy] = useState(false);
   const [detailId, setDetailId] = useLifeViewPreference(owner, "finance.selectedRecord", "");
   const [detailOpen, setDetailOpen] = useState(false);
-  const [analysisTrendFocus,setAnalysisTrendFocus]=useState(false);
   const [assetSearchOpen,setAssetSearchOpen]=useState(false);
   const [assetHistory,setAssetHistory]=useState<"trades"|undefined>();
   const [assetQuery, setAssetQuery] = useLifeViewPreference(owner, "finance.assetQuery", "");
@@ -610,7 +609,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   ].filter(item=>item.value>BigInt(0));
   const allocationTotal=assetAllocation.reduce((sum,item)=>sum+item.value,BigInt(0));
   const showAllocation=!hide&&!unavailable&&allocationTotal>BigInt(0)&&allocationTotal===current.assets&&!current.missing.length&&!current.portfolios.some(item=>item.market===null);
-  useEffect(()=>{if(tab==="analysis"&&analysisTrendFocus){document.getElementById("finance-net-trend")?.scrollIntoView({block:"start"});setAnalysisTrendFocus(false);}},[tab,analysisTrendFocus]);
   const assetTab=["assetOverview","account","instrument","debt"].includes(tab);
   const investmentValue=current.portfolios.reduce((sum,item)=>sum+(item.market===null?BigInt(0):convertFinance(item.market,item.instrument.payload.currency,prefs,today)??BigInt(0)),BigInt(0));
   const investmentIncomplete=current.portfolios.some(item=>item.market===null||item.market!==BigInt(0)&&convertFinance(item.market,item.instrument.payload.currency,prefs,today)===null);
@@ -621,7 +619,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const gain=(v:bigint,currency=prefs.currency)=>(!hide&&!unavailable&&v>BigInt(0)?"+":"")+write(v,currency);
   const allocationPercent=(v:bigint)=>hide||!showAllocation?"":displayDecimal(roundRatio(v*BigInt(10000),current.assets),2)+"%";
   const netPanel = <section className={financeNet + " space-y-2"}>
-    <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-sm opacity-75">目前淨資產 <span className="text-xs opacity-70">· {today}</span></p><p className={moneyValue + " mt-2 text-3xl sm:text-4xl"}>{write(current.net)}</p></div>{assetTab&&<button type="button" className="min-h-10 rounded-full border border-current/20 px-3 text-sm" onClick={()=>{setAnalysisRange("6");setAnalysisTrendFocus(true);navigate("analysis");}}>歷史趨勢 <ChevronRight size={14} className="inline"/></button>}</div>
+    <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-sm opacity-75">目前淨資產 <span className="text-xs opacity-70">· {today}</span></p><p className={moneyValue + " mt-2 text-3xl sm:text-4xl"}>{write(current.net)}</p></div></div>
     {priorAvailable && <p className="text-xs opacity-75">較上月底 {write(current.net - prior.net)}</p>}
     <dl className="grid grid-cols-2 gap-3 border-t border-[var(--color-border)] pt-3">
       <div className="min-w-0"><dt className="text-sm opacity-70">總資產</dt><dd className={moneyValue + " text-lg sm:text-xl"}>{write(current.assets)}</dd></div>
