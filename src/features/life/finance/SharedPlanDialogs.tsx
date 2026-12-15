@@ -155,7 +155,9 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
   let projected=current;
   try{projected+=minorUnits(amount||"0",row.payload.currency);}catch{}
   const memberName=(id:string)=>settings.members.find(m=>m.id===id)?.name??"舊成員";
-  const memberRows=settings.members.flatMap(m=>[false,true].flatMap(pay=>{
+  // Display the current payer immediately after self, without mutating saved member order.
+  const orderedMembers=[...settings.members].sort((a,b)=>Number(b.id===settings.payer)-Number(a.id===settings.payer));
+  const memberRows=orderedMembers.flatMap(m=>[false,true].flatMap(pay=>{
     const value=(pay?balance.payables:balance.members).get(m.id)??zero;
     const currentDirection=active&&!m.archived&&(pay?settings.payer===m.id:settings.payer!==m.id);
     return currentDirection||value!==zero?[{...m,pay,value}]:[];
