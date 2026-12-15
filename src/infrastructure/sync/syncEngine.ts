@@ -1,5 +1,5 @@
 import { setFinanceSyncStatus, setFinanceWriteError } from "../../features/life/finance/financeSyncStatus";
-import { flushWorkspace, pullWorkspaceBinaries, pullWorkspaceMetadata, remoteResult } from "./workspaceSync";
+import { flushWorkspace, pullWorkspaceBinaries, pullWorkspaceMetadata, pullWorkspaceIncremental, remoteResult } from "./workspaceSync";
 import type { EntityType } from "./workspacePersistence";
 import { syncStudy,studyErrorMessage } from "../../features/study/studySync";
 import {translate,type Language} from '../../lib/i18n';
@@ -36,6 +36,8 @@ export class SyncEngine {
   private scheduledWorkspaceMode: "full" | "push" = "push";
   private activeWorkspaceMode: "full" | "push" = "full";
   private lastWorkspaceAttempt = 0;
+  private workspaceRetryDelay=0;
+  private lastRepair=0;
   private studySync: Promise<void> | null = null;
   private studySyncTimer: ReturnType<typeof setTimeout> | null = null;
   private studyError: string | null = null;
@@ -51,7 +53,7 @@ export class SyncEngine {
       const pull = this.scheduledWorkspaceMode === "full";
       this.scheduledWorkspaceMode = "push";
       void this.fullSync(pull);
-    }, typeof document !== "undefined" && document.hidden ? 5000 : 300);
+    }, Math.max(this.workspaceRetryDelay,typeof document !== "undefined" && document.hidden ? 5000 : 300));
   };
   private workspaceChanged = () => this.scheduleWorkspace("full");
   private workspaceOnline = () => { this.startRealtime(); this.workspaceChanged(); };
@@ -253,27 +255,37 @@ export class SyncEngine {
     this.lastWorkspaceAttempt = Date.now();
     this.setState({ status: "syncing", error: null });
     const local = this.storage.getWorkspacePersistence();
+    let changed=false;
     try {
       const alive = () => !this.destroyed;
-      const attachments = pull ? await pullWorkspaceMetadata(this.supabase, local, this.userId, alive) : null;
+      const repair=pull&&Date.now()-this.lastRepair>24*60*60*1000&&this.lastRepair!==0;
+      const delta=pull?await pullWorkspaceIncremental(this.supabase,local,this.userId,alive,repair):null;
+      if(pull&&(!this.lastRepair||repair))this.lastRepair=Date.now();
+      const attachments=delta?await local.attachmentSnapshot(this.userId):undefined;
+      if(attachments&&delta)for(const [id,row] of delta.attachments)attachments.set(id,row);
+      changed=!!delta?.changed||(await local.pending(this.userId)).length>0;
       if (!alive()) return;
       // Reconcile deletions before sending writes. Attachment bodies can fail
       // independently of uploads and should not hold up the durable outbox.
       const transfers = await Promise.allSettled([
         flushWorkspace(this.supabase, local, this.userId, alive),
-        attachments ? pullWorkspaceBinaries(this.supabase, local, this.userId, attachments, alive) : Promise.resolve(),
+        attachments?.size ? pullWorkspaceBinaries(this.supabase, local, this.userId, attachments, alive) : Promise.resolve(),
       ]);
       const failed = transfers.find(result => result.status === "rejected");
       if (failed) throw failed.reason;
       if (this.destroyed) return;
+      this.workspaceRetryDelay=0;
       this.setState({ status: "connected", lastSyncAt: Date.now(), error: null });
     } catch (error) {
-      if (!this.destroyed) this.setState({ status: "error", error: error instanceof Error ? error.message : String(error) });
+      this.workspaceRetryDelay=Math.min(60000,Math.max(2000,this.workspaceRetryDelay*2));
+      if (!this.destroyed) {this.setState({ status: "error", error: error instanceof Error ? error.message : String(error) });this.scheduledWorkspaceMode="full";this.workspaceAgain=true;}
     } finally {
       if (!this.destroyed) {
         // A tombstone pull must refresh the UI even if a stale queued save conflicts.
-        this.onRemoteChange?.();
-        if (typeof window !== "undefined") window.dispatchEvent(new Event("nexus-workspace-refreshed"));
+        if(changed){
+          this.onRemoteChange?.();
+          if (typeof window !== "undefined") window.dispatchEvent(new Event("nexus-workspace-refreshed"));
+        }
         if (pull) await this.syncStudyNow();
         this.setState({ pendingPushes: this.state.pendingPushes + (await local.pending(this.userId)).length });
       }

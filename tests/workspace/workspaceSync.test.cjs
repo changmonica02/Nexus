@@ -58,6 +58,7 @@ class Server {
     return query;
   }
   async rpc(name, { operations }) {
+    if(name==='workspace_sync_watermark'||name==='pull_workspace_changes')return {data:null,error:{code:'PGRST202',message:'RPC not installed'}};
     assert.equal(name, 'apply_workspace_operations'); this.calls.push('rpc');
     if (this.offline) return { error: { message: 'offline' } };
     const rows = structuredClone(this.rows), receipts = structuredClone(this.receipts), results = [];
@@ -627,3 +628,5 @@ test('retirement removes cached creation content but retains authenticated opera
  await d.local.merge(owner,[{entity_type:'pages',entity_id:retired.id,revision:1,deleted_at:10,hard_deleted:true}],batch.id);
  assert.equal((await d.local.pending(owner)).length,0);
 });
+
+ test('workspace delta cursor commits with merge and never regresses',async t=>{const d=await device(t);await d.local.merge(owner,[],undefined,'5');assert.equal(await d.local.syncCursor(owner),'5');await d.local.merge(owner,[],undefined,'3');assert.equal(await d.local.syncCursor(owner),'5');await d.local.resetSyncCursor(owner);assert.equal(await d.local.syncCursor(owner),undefined);});
