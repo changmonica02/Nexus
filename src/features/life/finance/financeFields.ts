@@ -144,7 +144,7 @@ export function populateDraft(row: FinanceRecord, base: string, anchor: Date, re
 }
 
 export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], offsets: { previousNext?: string } = {}) {
-  const out: Record<string, string | number | boolean> = {};
+  const out: Record<string, string | number | boolean> = { notes: draft.notes ?? "" };
   for (const field of fields) {
     const value = draft[field.key] ?? "";
     out[field.key] = field.type === "money" ? value || field.required ? minorUnits(value, field.currency!).toString() : ""

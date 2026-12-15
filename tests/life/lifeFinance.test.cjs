@@ -8,6 +8,17 @@ const {financeTotals,holdings,subscriptionNext}=require("../../src/features/life
 const {scheduleOccurrences}=require("../../src/features/life/scheduleRecurrence.ts");
 const owner="finance-unit-owner";
 const common={title:"測試",notes:""};
+test("finance forms preserve the required hidden notes field for every editable record",()=>{
+ const {initialDraft,fieldsFor,encodeDraft}=require("../../src/features/life/finance/financeFields.ts");
+ for(const kind of ["account","transaction","estimate","budget","subscription","asset","goal","contribution","instrument","trade"]){
+   const draft={...initialDraft(kind,"TWD",new Date(2026,0,1)),title:"測試",amount:"100",quantity:"1",notes:"既有備註"};
+   const fields=fieldsFor(kind,draft,[],[]);
+   assert.equal(encodeDraft(kind,draft,fields).notes,"既有備註",kind);
+   delete draft.notes;
+   assert.equal(encodeDraft(kind,draft,fields).notes,"",kind);
+ }
+});
+
 const account=(id,type,currency,opening)=>financeRow(owner,"account",{...common,type,currency,opening,icon:"",color:"#000000",archived:false,limit:"0",statementDay:1,paymentDay:15,due:""},id);
 const transaction=(id,type,account,amount,target="",targetAmount="0")=>financeRow(owner,"transaction",{...common,date:"2026-01-31",type,account,amount,target,targetAmount,category:"餐飲",source:"",attachment:""},id);
 test("minor units, manual rates, card charges and transfers yield distinct cash flow and balances",()=>{

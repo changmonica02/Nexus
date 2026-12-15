@@ -1,3 +1,4 @@
+import { localDateInput } from "../../../lib/todoCalendar";
 import { ArrowLeft, ChevronDown, ChevronRight, Check, Folder, FolderOpen, MoreHorizontal } from "lucide-react";
 import CategoryPicker from "./CategoryPicker";
 import { isSharedBilling } from "./sharedBalance";
@@ -53,6 +54,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     (row.payload.participants?.length?"shared":row.payload.trial||row.payload.url?"subscription":row.payload.type??"expense")
     : preset?.scenario??preset?.type??""));
   const [initial] = useState(() => {
+    if(row?.kind==="budget"){const month=localDateInput(new Date()).slice(0,7);return {...baseline,month,mode:budgetMode(row.payload,month)};}
     if (row?.kind!=="subscription" || !row.payload.participants?.length) return baseline;
     const terms=recurringTerms(row.payload,occurrence??row.payload.next);
     const names=terms.participants??row.payload.participants;
@@ -63,7 +65,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       ...(split && shares ? {sharedTotal:format(BigInt(split.total)),selfShare:format(shares[0])}:{}),
       ...Object.fromEntries(names.map((name,index)=>["member:"+name,format(shares?.[index+1]??BigInt(terms.memberAmounts?.[name]??terms.amount))]))};
   });
-  const [draft, setDraft] = useState(() => temporary?.fields ?? (row?.kind==="budget"?{...initial,month:date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0"),mode:budgetMode(row.payload,date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0"))}:initial));
+  const [draft, setDraft] = useState(() => temporary?.fields ?? initial);
   const [picker,setPicker]=useState<string>();
   const [expandedFolders,setExpandedFolders]=useState<string[]>([]);
   const [keypadAmount,setKeypadAmount]=useState("");
@@ -255,7 +257,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const pickerField=fields.find(item=>item.key===picker);
   const pickerFolders=(categoryFolders??[]).filter(f=>f.type===categoryType);
   const pickerAccounts=financeRows(records,"account");
-  const pickerBalances=picker==="account"||picker==="target"?accountBalances(records,date.toISOString().slice(0,10)):undefined;
+  const pickerBalances=picker==="account"||picker==="target"?accountBalances(records,localDateInput(new Date())):undefined;
   const choosePicker=(key:string,value:string)=>{setDraft(current=>({...current,[key]:value,...(key==="type"?{category:current.type===value?current.category:""}:{})}));setPicker(undefined);};
   const categoryTree=(parent:string,depth:number):React.ReactNode=><div className={depth?"ml-4 border-l border-[var(--color-border)] pl-2":""}>
     {pickerFolders.filter(f=>(f.parent??"")===parent).map(f=><div key={f.id}><button type="button" className="flex min-h-11 w-full items-center gap-2 text-left" aria-expanded={expandedFolders.includes(f.id)} onClick={()=>setExpandedFolders(old=>old.includes(f.id)?old.filter(id=>id!==f.id):[...old,f.id])}>{expandedFolders.includes(f.id)?<FolderOpen size={19} style={{color:f.color}}/>:<Folder size={19} style={{color:f.color}}/>}<span className="flex-1">{f.name}</span>{expandedFolders.includes(f.id)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</button>{expandedFolders.includes(f.id)&&categoryTree(f.id,depth+1)}</div>)}
