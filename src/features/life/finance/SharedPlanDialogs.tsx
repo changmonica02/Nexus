@@ -64,7 +64,7 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
         members:members.map(m=>({...m,name:m.name.trim(),amount:minorUnits(m.amount||"0",currency).toString()}))};
       const payload:Plan["payload"]={...row?.payload,title:title.trim(),notes,currency,until,
         amount:row?.payload.amount??"0",account:row?.payload.account??"",category,
-        type:"expense",scenario:"shared",cycle,interval:Number(interval),
+        type:"expense",scenario:"shared",cycle,interval:cycle==="custom"?Number(interval):1,
         anchorDay:row&&next===row.payload.next?row.payload.anchorDay:Number(next.slice(8,10)),next,
         state:row?.payload.state??"active",trial:row?.payload.trial??"",url:row?.payload.url??"",
         sharedBalance:settings,sharedSequence:row?.payload.sharedSequence??0};

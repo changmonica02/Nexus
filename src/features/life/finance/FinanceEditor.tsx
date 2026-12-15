@@ -63,8 +63,6 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const [picker,setPicker]=useState<string>();
   const [expandedFolders,setExpandedFolders]=useState<string[]>([]);
   const [keypadAmount,setKeypadAmount]=useState("");
-  const [frequency,setFrequency]=useState(()=>draft.interval!=="1" || draft.cycle==="quarter" ? "custom" :
-    draft.cycle==="custom" ? "day" : draft.cycle);
   const names=draftPeople(draft.participants);
   const reusableMembers = (scenario === "shared" ? records : []).flatMap(source => {
     if (source.kind !== "subscription" || source.id === row?.id || source.payload.deleted ||
@@ -311,23 +309,16 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           const fieldLabel=isRecurring&&!occurrence?(item.key==="title"?"方案名稱":item.key==="amount"?"每期金額":item.key==="next"?"下次日期":item.key==="account"?(draft.type==="income"?"預設收款帳戶":draft.type==="transfer"?"轉出帳戶":"預設付款帳戶"):item.label):isRecurring && item.key==="amount"?"每次"+action+"金額":isRecurring && item.key==="next"?
             row?"預定日期":"首次預定"+action+"日期":item.label;
           const label=fieldLabel+(item.currency?`（${item.currency}）`:"");
-          if (item.key==="cycle") return <OutlinedField key={item.key} label="頻率">
-            <select className={control} value={frequency} onChange={event=>{
-              const value=event.target.value;
-              setFrequency(value);
-              if (value!=="custom") setDraft({...draft,cycle:value==="day"?"custom":value,interval:"1"});
-            }}><option value="day">每日</option><option value="week">每週</option><option value="month">每月</option>
-              <option value="year">每年</option><option value="custom">自訂</option></select>
+          if (item.key==="cycle") return <OutlinedField key={item.key} label="週期">
+            <select aria-label="週期" className={control} value={draft.cycle} onChange={event=>setDraft(current=>({...current,cycle:event.target.value,interval:"1"}))}>
+              <option value="week">每週</option><option value="month">每月</option><option value="quarter">每季</option><option value="year">每年</option><option value="custom">自訂</option>
+            </select>
           </OutlinedField>;
           if (scenario==="shared" && item.key==="selfShare") return null;
           if (scenario==="shared" && item.key==="sharedTotal") return null;
-          if (item.key==="interval") return frequency==="custom" ? <div key={item.key} className="grid min-w-0 grid-cols-2 gap-2">
-            <OutlinedField className="grid min-w-0 gap-1" label={"每隔"}><input className={control+" w-full"} type="number" min="1" max="3650" required
-              value={draft.interval} onChange={event=>update(event.target.value)}/></OutlinedField>
-            <OutlinedField className="grid gap-1" label={"單位"}><select className={control} value={draft.cycle} onChange={event=>setDraft({...draft,cycle:event.target.value})}>
-              <option value="custom">天</option><option value="week">週</option><option value="month">個月</option>
-              {draft.cycle==="quarter" && <option value="quarter">季</option>}<option value="year">年</option></select></OutlinedField>
-          </div> : null;
+          if (item.key==="interval") return draft.cycle==="custom" ? <OutlinedField key={item.key} label="間隔天數">
+            <div className="flex min-w-0 items-center gap-2"><input aria-label="間隔天數" className={control+" min-w-0 flex-1"} type="number" min="1" max="3650" step="1" required value={draft.interval} onChange={event=>update(event.target.value)}/><span>天</span></div>
+          </OutlinedField> : null;
           if (item.key==="participants") return <div key={item.key} className="grid min-w-0 gap-2 sm:col-span-2">
             {scenario==="shared" && <div className="flex min-w-0 items-end gap-2 rounded-lg border border-[var(--color-border)] p-2">
               <span className="min-w-0 flex-1">本人 <span className="block text-xs opacity-70">固定成員</span></span>

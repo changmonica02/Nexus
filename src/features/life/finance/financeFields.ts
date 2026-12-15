@@ -158,6 +158,7 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
     category: out.category ?? "", attachment: draft.attachment, source: draft.source,
   });
   if (kind === "subscription") Object.assign(out, {
+    interval: draft.cycle==="custom"?Number(draft.interval):1,
     anchorDay: offsets.previousNext === draft.next ? Number(draft.anchorDay) : Number(draft.next.slice(8, 10)),
     targetAmount: out.targetAmount ?? out.amount, trial: out.trial ?? "", url: out.url ?? "",
   });
