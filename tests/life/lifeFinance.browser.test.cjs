@@ -375,7 +375,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await fill(sharedEditor,"本人負擔金額","75");
     await fill(sharedEditor,"成員名稱","甲");
     await fill(sharedEditor,"應繳金額","225");
-    assert.equal(await sharedEditor.getByLabel("每期金額",{exact:true}).inputValue(),"300");
+    assert.equal(await sharedEditor.getByLabel("每期金額",{exact:true}).inputValue(),"300.00");
     await saveShared(sharedEditor);
     await openPlan("家庭方案分攤");
     const plan=page.getByRole("dialog",{name:"家庭方案分攤",exact:true});
@@ -748,7 +748,8 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByRole("button",{name:"暫停",exact:true}).click();
     await page.getByRole("button",{name:"儲存計時結果",exact:true}).click();
     await page.getByRole("heading",{name:"計時紀錄"}).waitFor();
-    assert.equal(await page.getByRole("button",{name:"儲存計時結果",exact:true}).count(),0);
+    await page.getByRole("button",{name:"儲存計時結果",exact:true}).waitFor({state:"hidden"});
+    await page.getByRole("listitem").filter({hasText:/碼錶.*秒/}).waitFor();
       assert.deepEqual(errors,[]);
     }));
 

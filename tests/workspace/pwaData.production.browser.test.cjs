@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const { build } = require('esbuild');
 const { chromium } = require('playwright');
 const { waitForAsync, setNetwork } = require('../helpers/pwaBrowser.cjs');
+const {missingWorkspaceRpc}=require('../helpers/workspaceRpc.cjs');
 
 // Production client + real IndexedDB/Repository/SyncEngine; isolated HTTP contract
 // double only. PostgreSQL event/conflict rules are covered by studySync tests.
@@ -46,6 +47,7 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
     if (url.pathname.includes('/auth/')) return respond(name === 'user' ? session(owner).user : {});
     if (url.pathname.includes('/rpc/')) {
       const body = request.postDataJSON();
+      const missing=missingWorkspaceRpc(name);if(missing)return respond(missing,404);
       if (name === 'apply_workspace_operations') {
         const next = structuredClone(rows), nextReceipts = structuredClone(receipts), results = [];
         for (const op of body.operations) {

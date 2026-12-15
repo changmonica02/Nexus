@@ -3,6 +3,7 @@ require('fake-indexeddb/auto');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const {missingWorkspaceRpc}=require('../helpers/workspaceRpc.cjs');
 const { openDB, deleteDB } = require('idb');
 const { WorkspacePersistence, WORKSPACE_STORES, withoutRetiredStudyItems } = require('../../src/infrastructure/sync/workspacePersistence.ts');
 const { pullWorkspace, flushWorkspace, readWorkspaceRows, remoteResult } = require('../../src/infrastructure/sync/workspaceSync.ts');
@@ -58,7 +59,7 @@ class Server {
     return query;
   }
   async rpc(name, { operations } = {}) {
-    if(name==='workspace_sync_watermark'||name==='pull_workspace_changes')return {data:null,error:{code:'PGRST202',message:'RPC not installed'}};
+    const missing=missingWorkspaceRpc(name);if(missing)return {data:null,error:missing};
     assert.equal(name, 'apply_workspace_operations'); this.calls.push('rpc');
     if (this.offline) return { error: { message: 'offline' } };
     const rows = structuredClone(this.rows), receipts = structuredClone(this.receipts), results = [];

@@ -1,6 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {build}=require('esbuild'),{chromium}=require('playwright');
 const {waitForAsync,setNetwork}=require('../helpers/pwaBrowser.cjs');
+const {missingWorkspaceRpc}=require('../helpers/workspaceRpc.cjs');
 // Actual production UI/SDK/IndexedDB, synthetic sessions and isolated public API.
 test('PWA dictionary: public offline reading/search, invalidation, isolation and storage failures',{timeout:180000},async t=>{
  const origin=process.env.NEXUS_PWA_URL||'http://127.0.0.1:32142';
@@ -16,6 +17,7 @@ test('PWA dictionary: public offline reading/search, invalidation, isolation and
   const r=route.request(),url=new URL(r.url()),name=url.pathname.split('/').at(-1),args=r.postDataJSON?.()||{};
   if(offline){offlineCalls.push(name);return route.abort('internetdisconnected');}calls.push(name);
   let owner=A;try{owner=JSON.parse(Buffer.from(r.headers().authorization.split(' ')[1].split('.')[1],'base64url')).sub;}catch{}
+  const missing=missingWorkspaceRpc(name);if(missing&&url.pathname.includes('/rpc/'))return route.fulfill({status:404,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(missing)});
   let data=[];
   if(url.pathname.includes('/auth/'))data=name==='user'?session(owner).user:{};
   else if(name==='is_dictionary_admin')data=false;

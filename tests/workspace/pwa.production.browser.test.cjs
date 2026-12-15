@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os'), path = require('node:path');
 const { chromium } = require('playwright');
 const { waitForAsync, setNetwork } = require('../helpers/pwaBrowser.cjs');
+const {missingWorkspaceRpc}=require('../helpers/workspaceRpc.cjs');
 
 test('production Next shell: manifest, install icons, real JS/CSS and cold offline reopen', { timeout: 90000 }, async t => {
   const origin = process.env.NEXUS_PWA_URL || 'http://127.0.0.1:32120';
@@ -26,6 +27,7 @@ test('production Next shell: manifest, install icons, real JS/CSS and cold offli
       authRequests.push(route.request().url());
       if (disconnected) { await route.abort('internetdisconnected'); return; }
       const url = new URL(route.request().url());
+      const missing=missingWorkspaceRpc(url.pathname.split('/').at(-1));if(missing&&url.pathname.includes('/rpc/'))return route.fulfill({status:404,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(missing)});
       await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(url.pathname.endsWith('/user') ? user : url.pathname.includes('is_dictionary_admin') ? false : []) });
     });
   }
