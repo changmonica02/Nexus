@@ -26,7 +26,7 @@ export default function ToolsTimer({ storage, pages }: { storage: StorageAdapter
     load(); window.addEventListener("storage", sync); window.addEventListener("nexus-workspace-changed", load); window.addEventListener("nexus-workspace-refreshed", load);
     return () => { active = false; window.removeEventListener("storage", sync); window.removeEventListener("nexus-workspace-changed", load); window.removeEventListener("nexus-workspace-refreshed", load); };
   }, [repository, owner, pages]);
-  return <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
+  return <div className="min-w-0 space-y-3">
     {error && <p role="alert">{error}</p>}
     <LifeTimer state={timer} change={next => { setTimer(next); try { localStorage.setItem(timerKey(owner), JSON.stringify(next)); } catch { setError("無法儲存計時狀態，請確認瀏覽器儲存空間"); } }} history={history}
       tasks={pages.filter(page => page.kind === "todo" && !page.deleted_at)} sessions={sessions}

@@ -176,7 +176,7 @@ function NexusAppInner({
   const [isNoteMode, setIsNoteMode] = useState(false);
   const [isPresentationMode, setIsPresentationMode] = useState(false);
   const [isToolsMode,setIsToolsMode]=useState(false);
-  const [toolKind,setToolKind]=useState<"counter"|"draw"|"timer">("counter");
+  const [toolKind,setToolKind]=useState<"counter"|"draw"|"timer">("draw");
   const [utilityMode, setUtilityMode] = useState<"web" | "counter" | "draw" | "score" | "credentials" | "screenshots" | null>(null);
   const [isPageNightAdapt, setIsPageNightAdapt] = useState(false);
   // 2026-08-11：側邊欄「新增筆記」→ 模式選擇對話框（流動/分頁）
@@ -1732,7 +1732,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isToolsMode ? (
-        <ToolsOverview storage={storageRef.current!} kind={toolKind} onKind={setToolKind} pages={pages} onOpen={handleSelectPage} onCreate={(kind,title)=>{if(kind==="draw"&&title!==undefined)void createAndOpenPage({kind:"draw",title,format:"flow"});else void handleCreateItem(kind);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}/>
+        <ToolsOverview storage={storageRef.current!} kind={toolKind} onKind={setToolKind} pages={pages} onOpen={handleSelectPage} onCreate={(kind,title)=>{if(title!==undefined)void createAndOpenPage({kind,title,format:"flow"});else void handleCreateItem(kind);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}/>
       ) : activePage?.kind === "score" ? (
         <ScoreWorkspace key={activePage.id} page={activePage} onChange={patch=>patchPage(activePage.id,patch)} onSave={async()=>{if(activePageRef.current)await flushSave(activePageRef.current);}} onBack={async()=>{if(activePageRef.current)await flushSave(activePageRef.current);if(utilityMode)setActivePageId(null);else handleShowHome();}}/>
       ) : utilityMode === "score" ? (
@@ -1743,7 +1743,7 @@ function NexusAppInner({
         <CredentialWorkspace key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} pages={pages.filter(p=>p.kind==="credentials"&&!p.deleted_at)} page={activePage?.kind==="credentials"?activePage:undefined} onOpen={id=>void handleSelectPage(id)} onCreate={()=>void handleCreateItem("credentials")} onBack={()=>void flushAllSaves().then(()=>setActivePageId(null)).catch(()=>setRefreshError(t("ui.saveFailed")))} onUpdate={patch=>{if(activePage?.kind==="credentials")patchPage(activePage.id,patch)}} onRename={handleRenamePage} onDelete={async id=>{await handleDeletePage(id);if(activePage?.id===id)setActivePageId(null);}}/>
       ) : utilityMode ? (
         activePage?.kind === utilityMode ? (
-          <UtilityView page={activePage} onBack={() => { if(utilityMode==='draw'){void flushAllSaves().then(()=>{setToolKind("draw");handleShowTools();}).catch(()=>setRefreshError(t("ui.saveFailed")));}else if(utilityMode==='counter')handleShowTools();else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
+          <UtilityView page={activePage} onBack={() => { if(utilityMode==='draw'||utilityMode==='counter'){const kind=utilityMode;void flushAllSaves().then(()=>{setToolKind(kind);handleShowTools();}).catch(()=>setRefreshError(t("ui.saveFailed")));}else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
         ) : (
           <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
             title={t("ui.feature."+utilityMode)}

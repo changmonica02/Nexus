@@ -1,11 +1,11 @@
 "use client";
 import {useState,useRef,useEffect} from "react";
 import {OutlinedField} from "../../components/OutlinedField";
-import {PageHeader} from "../../components/WorkspaceNavigation";
+import {ToolLayout,toolInput,toolOutline,toolPrimary} from "../../components/ToolLayout";
 import {readQuick,writeQuick} from "./quickPreferences";
 import {shuffle,numbers,integer,weightedIndex} from "./engine";
-const control="min-h-11 w-full min-w-0 bg-transparent px-3 py-2";
-const button="min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2";
+const control=toolInput;
+const button=toolOutline;
 export const modes=[["number","隨機號碼"],["sort","隨機排序"],["wheel","轉盤"],["dice","骰子"],["group","隨機分組"],["list","名單抽取"]] as const;
 export type Mode=typeof modes[number][0];
 export function QuickDraw({mode,onBack,owner}:{mode:Mode;onBack:()=>void;owner:string|null}){
@@ -34,7 +34,7 @@ export function QuickDraw({mode,onBack,owner}:{mode:Mode;onBack:()=>void;owner:s
   }
  }catch(e){setError(e instanceof Error?e.message:"抽選失敗");}}
  const field=(label:string,value:string,change:(v:string)=>void)=><OutlinedField label={label}><input aria-label={label} type="number" className={control} value={value} onChange={e=>change(e.target.value)}/></OutlinedField>;
- return <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-[var(--color-editor-bg)] text-[var(--color-text)]"><section className="mx-auto max-w-3xl space-y-4 p-4 sm:px-10"><PageHeader title={modes.find(m=>m[0]===mode)?.[1]??"快速抽選"} onBack={onBack}/>
+ return <ToolLayout title={modes.find(m=>m[0]===mode)?.[1]??"快速抽選"} onBack={onBack}>
  <fieldset disabled={spinning} className="grid min-w-0 gap-3">
  {mode==="number"&&<div className="grid grid-cols-2 gap-3">{field("最小號碼",min,setMin)}{field("最大號碼",max,setMax)}</div>}
  {mode==="dice"&&field("骰子面數",sides,setSides)}
@@ -44,6 +44,6 @@ export function QuickDraw({mode,onBack,owner}:{mode:Mode;onBack:()=>void;owner:s
  {["number","list"].includes(mode)&&<label><input type="checkbox" checked={repeat} onChange={e=>setRepeat(e.target.checked)}/> 允許重複</label>}
  {mode==="group"&&<><OutlinedField label="分組方式"><select className={control} value={groupMode} onChange={e=>setGroupMode(e.target.value)}><option value="groups">指定組數</option><option value="size">每組人數</option></select></OutlinedField>{field(groupMode==="size"?"每組人數":"組數",groups,setGroups)}</>}
  {mode==="wheel"&&<><div className="flex flex-wrap gap-3"><label><input type="checkbox" checked={weighted} onChange={e=>setWeighted(e.target.checked)}/> 權重</label><label><input type="checkbox" checked={remove} onChange={e=>setRemove(e.target.checked)}/> 抽中後可移除</label></div>{segments.length>0&&total>0&&<div className="relative mx-auto aspect-square w-full max-w-72"><div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 border-x-[10px] border-t-[22px] border-x-transparent border-t-[var(--color-text)]"/><div className="absolute inset-3 rounded-full border border-[var(--color-border)]" style={{background:"conic-gradient("+segments.map((x,i)=>palette[i%palette.length]+" "+x.from+"deg "+x.to+"deg").join(",")+")",transform:"rotate("+angle+"deg)",transition:spinning?"transform 1.8s cubic-bezier(.12,.7,.1,1)":"none"}}>{segments.length<=24&&segments.map((x,i)=><span key={i} className="absolute max-w-[35%] truncate text-xs text-white" style={{left:50+32*Math.sin((x.from+x.to)*Math.PI/360)+"%",top:50-32*Math.cos((x.from+x.to)*Math.PI/360)+"%",transform:"translate(-50%,-50%)"}}>{x.label}</span>)}</div></div>}</>}
- <button type="button" className={button+" font-semibold"} onClick={run}>{spinning?"旋轉中":mode==="wheel"?"旋轉轉盤":mode==="sort"?"打亂排序":mode==="dice"?"擲骰":mode==="group"?"開始分組":"開始抽選"}</button></fieldset>
- {error&&<p role="alert">{error}</p>}{result.length>0&&<section className="space-y-2"><div className="flex items-center justify-between"><h3 className="font-semibold">抽選結果</h3><button type="button" className={button} onClick={()=>void navigator.clipboard.writeText(result.join("\n")).catch(()=>setError("無法複製結果"))}>複製</button></div><ol className={mode==="number"||mode==="dice"?"grid grid-cols-5 gap-2":"space-y-1"}>{result.map((x,i)=><li key={i} className="rounded-lg bg-zinc-500/10 p-2 break-words">{x}</li>)}</ol>{mode==="dice"&&<p>合計：{result.reduce((s,x)=>s+Number(x),0)}</p>}{mode==="wheel"&&remove&&winner!==null&&<button type="button" className={button} onClick={()=>setItems(list.filter((_,i)=>i!==winner).join("\n"))}>移除抽中的項目</button>}</section>}</section></main>;
+ <button type="button" className={toolPrimary} onClick={run}>{spinning?"旋轉中":mode==="wheel"?"旋轉轉盤":mode==="sort"?"打亂排序":mode==="dice"?"擲骰":mode==="group"?"開始分組":"開始抽選"}</button></fieldset>
+ {error&&<p role="alert">{error}</p>}{result.length>0&&<section className="space-y-2"><div className="flex items-center justify-between"><h3 className="font-semibold">抽選結果</h3><button type="button" className={button} onClick={()=>void navigator.clipboard.writeText(result.join("\n")).catch(()=>setError("無法複製結果"))}>複製</button></div><ol className={mode==="number"||mode==="dice"?"grid grid-cols-5 gap-2":"space-y-1"}>{result.map((x,i)=><li key={i} className="rounded-lg bg-zinc-500/10 p-2 break-words">{x}</li>)}</ol>{mode==="dice"&&<p>合計：{result.reduce((s,x)=>s+Number(x),0)}</p>}{mode==="wheel"&&remove&&winner!==null&&<button type="button" className={button} onClick={()=>setItems(list.filter((_,i)=>i!==winner).join("\n"))}>移除抽中的項目</button>}</section>}</ToolLayout>;
 }
