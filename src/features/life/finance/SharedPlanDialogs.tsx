@@ -162,21 +162,21 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
   }));
   const historyLabel={charge:"計費",receipt:"收款",payment:"付款",adjustment:"餘額調整",reverse:"撤銷"};
   const available=row.payload.state==="active"&&(!row.payload.until||row.payload.next<=row.payload.until);
-  return <FinancePanel aria-label={row.payload.title} busy={busy} onDismiss={goBack}>
+  return <FinancePanel aria-label={row.payload.title} busy={busy} dismissOnBackdrop onDismiss={goBack}>
     <header className="flex shrink-0 items-center justify-between p-4">
       <h2 className="text-xl font-semibold">{view==="receipt"||view==="adjust"?(view==="adjust"?"調整餘額 · ":action+" · ")+memberName(member):row.payload.title}</h2>
       <div className="flex items-center gap-2">
       {active&&(view==="main"||view==="history")&&<div className="relative" ref={menuRef}>
-        <button type="button" aria-label="更多操作" aria-expanded={menu} className={control} onClick={()=>setMenu(!menu)}><MoreHorizontal size={20}/></button>
+        <button type="button" aria-label="更多操作" aria-expanded={menu} className="grid size-10 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>setMenu(!menu)}><MoreHorizontal size={20}/></button>
         {menu&&<div className="absolute right-0 top-full z-30 mt-1 grid min-w-40 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-2 shadow-lg" role="menu">
-          {edit&&<button role="menuitem" className={control+" flex items-center gap-2"} onClick={()=>{setMenu(false);edit();}}><Pencil size={16}/>編輯方案</button>}
-          {settings.mode==="automatic"&&available&&<button role="menuitem" className={control+" flex items-center gap-2"} onClick={()=>{setMenu(false);void run(async()=>{if(await confirmDialog({title:"跳過本期",message:"跳過 "+row.payload.next+" 的計費？"}))await repository.skipRecurringFinance(row,row.payload.next);});}}><SkipForward size={16}/>跳過本期</button>}
-          {settings.mode==="automatic"&&row.payload.state!=="cancelled"&&<button role="menuitem" className={control+" flex items-center gap-2"} onClick={()=>{setMenu(false);void run(async()=>{const resume=row.payload.state==="paused";const catchUp=resume&&!!row.payload.billingPausedOn&&await confirmDialog({title:"恢復方案",message:"恢復時是否保留暫停期間的期別？",confirmLabel:"保留並恢復",cancelLabel:"跳過並恢復"});await repository.setRecurringBillingState(row,resume?"active":"paused",catchUp);});}}>{row.payload.state==="paused"?<Play size={16}/>:<Pause size={16}/>} {row.payload.state==="paused"?"恢復方案":"暫停方案"}</button>}
-          <button role="menuitem" className={control+" flex items-center gap-2"} onClick={()=>{setMenu(false);setView("main");setAdjustList(true);}}><SlidersHorizontal size={16}/>調整餘額</button>
-          {!row.payload.deleted&&<button role="menuitem" className={control+" flex items-center gap-2 border-t text-red-600"} onClick={()=>{setMenu(false);void run(async()=>{if(await confirmDialog({title:"刪除方案",message:"停止計費並移除方案，保留既有交易與餘額。",confirmLabel:"刪除方案",danger:true})){await repository.deleteRecurringPlan(row);close();}});}}><Trash2 size={16}/>刪除方案</button>}
+          {edit&&<button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);edit();}}><Pencil size={16}/>編輯方案</button>}
+          {settings.mode==="automatic"&&available&&<button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);void run(async()=>{if(await confirmDialog({title:"跳過本期",message:"跳過 "+row.payload.next+" 的計費？"}))await repository.skipRecurringFinance(row,row.payload.next);});}}><SkipForward size={16}/>跳過本期</button>}
+          {settings.mode==="automatic"&&row.payload.state!=="cancelled"&&<button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);void run(async()=>{const resume=row.payload.state==="paused";const catchUp=resume&&!!row.payload.billingPausedOn&&await confirmDialog({title:"恢復方案",message:"恢復時是否保留暫停期間的期別？",confirmLabel:"保留並恢復",cancelLabel:"跳過並恢復"});await repository.setRecurringBillingState(row,resume?"active":"paused",catchUp);});}}>{row.payload.state==="paused"?<Play size={16}/>:<Pause size={16}/>} {row.payload.state==="paused"?"恢復方案":"暫停方案"}</button>}
+          <button role="menuitem" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);setView("main");setAdjustList(true);}}><SlidersHorizontal size={16}/>調整餘額</button>
+          {!row.payload.deleted&&<button role="menuitem" className="mt-1 flex min-h-11 items-center gap-3 border-t border-[var(--color-border)] px-3 py-2 text-left text-red-600 hover:bg-black/5 dark:hover:bg-white/10" onClick={()=>{setMenu(false);void run(async()=>{if(await confirmDialog({title:"刪除方案",message:"停止計費並移除方案，保留既有交易與餘額。",confirmLabel:"刪除方案",danger:true})){await repository.deleteRecurringPlan(row);close();}});}}><Trash2 size={16}/>刪除方案</button>}
         </div>}
       </div>}
-      <button className={control} disabled={busy} onClick={goBack}>{view==="receipt"||view==="adjust"?"返回":"關閉"}</button>
+      {(view==="receipt"||view==="adjust")&&<button className="rounded-full px-3 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/10" disabled={busy} onClick={goBack}>返回</button>}
       </div>
     </header>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
@@ -191,15 +191,15 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
         <div className="flex justify-between gap-2"><span className="text-sm opacity-70">下次扣款日期</span><strong>{available?row.payload.next:row.payload.state==="paused"?"已暫停":"已停止"}</strong></div>
         {settings.mode==="manual"&&available&&<button className="w-full rounded-full bg-neutral-900 px-4 py-3 font-medium text-white dark:bg-neutral-100 dark:text-black" disabled={busy} onClick={()=>void run(async()=>{if(await confirmDialog({title:"確認扣款",message:"記錄 "+row.payload.next+" 期，共 "+display(BigInt(settings.total))+"？"}))await repository.chargeSharedBalance(row,localDateInput(new Date()));})}>確認扣款</button>}
       </>}
-      <nav className="flex gap-2 border-t border-[var(--color-border)] pt-3"><button className={control+(view==="main"?" font-semibold":" opacity-60")} onClick={()=>{setView("main");setAdjustList(false);}}>分攤成員</button><button className={control+(view==="history"?" font-semibold":" opacity-60")} onClick={()=>{setView("history");setAdjustList(false);}}>歷史紀錄</button></nav>
+      <nav className="flex gap-2 border-t border-[var(--color-border)] pt-3"><button className={"rounded-full px-4 py-2 text-sm "+(view==="main"?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>{setView("main");setAdjustList(false);}}>分攤成員</button><button className={"rounded-full px-4 py-2 text-sm "+(view==="history"?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>{setView("history");setAdjustList(false);}}>歷史紀錄</button></nav>
     </>}
     {view==="main"?<>
       {adjustList&&<div className="flex justify-between"><strong>選擇要調整的成員</strong><button className={control} onClick={()=>setAdjustList(false)}>取消</button></div>}
       {active&&<div className="flex items-center justify-between border-b border-[var(--color-border)] py-3"><div><strong>本人</strong><p className="text-sm opacity-70">每期 {display(BigInt(settings.selfShare))}</p></div><span className="pr-10 opacity-60">—</span></div>}
       {memberRows.map(m=><div key={m.id+String(m.pay)} className="flex items-center gap-3 border-b border-[var(--color-border)] py-3">
-        <div className="min-w-0 flex-1 break-words"><strong>{m.name}</strong>{settings.payer===m.id&&<p className="text-xs opacity-70">代墊者</p>}<p className="text-sm opacity-70">{m.archived?"已離開 · ":""}每期 {display(BigInt(m.amount))}</p></div>
+        <div className="min-w-0 flex-1 break-words"><strong>{m.name}</strong>{settings.payer===m.id&&<span className="ml-2 text-xs opacity-70">· 代墊者</span>}<p className="text-sm opacity-70">{m.archived?"已離開 · ":""}每期 {display(BigInt(m.amount))}</p></div>
         <strong className={"text-sm tabular-nums "+(m.value===zero?"opacity-60":m.pay?"text-red-600":"text-green-700 dark:text-green-400")}>{balanceText(m.value,m.pay)}</strong>
-        <button className={control+" rounded-full"} aria-label={m.name+(adjustList?" 調整餘額":" 金額往來")} disabled={busy} onClick={()=>{openMember(m.id,m.pay,adjustList);setAdjustList(false);}}>{adjustList?<SlidersHorizontal size={16}/>:<ArrowLeftRight size={16}/>}</button>
+        <button className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10" aria-label={m.name+(adjustList?" 調整餘額":" 金額往來")} disabled={busy} onClick={()=>{openMember(m.id,m.pay,adjustList);setAdjustList(false);}}>{adjustList?<SlidersHorizontal size={16}/>:<ArrowLeftRight size={16}/>}</button>
       </div>)}
     </>:view==="adjust"||view==="receipt"?<>
       <p>目前餘額 {balanceText(current,payable)}</p>
