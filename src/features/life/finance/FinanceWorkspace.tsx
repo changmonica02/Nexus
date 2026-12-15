@@ -32,7 +32,7 @@ import type { FinanceSyncStatus } from "./financeSyncStatus";
 
 const tabs = {
   overview: "總覽", transaction: "收支", subscription: "週期款項",
-  account: "資金帳戶", instrument: "投資", debt: "負債",
+  assetOverview: "全部", account: "資金帳戶", instrument: "投資", debt: "負債",
   budget: "預算", goal: "財務目標", analysis: "分析", settings: "設定",
 } as const;
 export type FinanceTab = keyof typeof tabs;
@@ -40,14 +40,14 @@ const navigation = [
   { title: "總覽", views: ["overview"] },
   { title: "收支", views: ["transaction"] },
   { title: "週期款項", views: ["subscription"] },
-  { title: "資產", views: ["account", "instrument", "debt"] },
+  { title: "資產", views: ["assetOverview", "account", "instrument", "debt"] },
   { title: "規劃", views: ["budget", "goal"] },
   { title: "分析", views: ["analysis"] },
 ] as const;
 
 export function financeTabFromUrl() {
   const value = new URLSearchParams(window.location.search).get("finance");
-  if (value === "asset") return "account";
+  if (value === "asset") return "assetOverview";
   return value && Object.hasOwn(tabs, value) ? value as FinanceTab : undefined;
 }
 
@@ -265,6 +265,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [busy, setBusy] = useState(false);
   const [detailId, setDetailId] = useLifeViewPreference(owner, "finance.selectedRecord", "");
   const [detailOpen, setDetailOpen] = useState(false);
+  const [assetSearchOpen,setAssetSearchOpen]=useState(false);
+  const [assetHistory,setAssetHistory]=useState<"trend"|"trades"|undefined>();
   const [assetQuery, setAssetQuery] = useLifeViewPreference(owner, "finance.assetQuery", "");
   const prefsRow = financeRows(records, "preferences")[0];
   const prefs = prefsRow?.payload ?? defaultPreferences;
@@ -452,7 +454,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     }).sort((a, b) => a.event.date - b.event.date).slice(0, 6);
   }, [tab, records, today]);
   const upcoming = subscriptions.filter(row => !row.payload.deleted && row.payload.state === "active" && (!row.payload.until || row.payload.next <= row.payload.until)).sort((a,b) => a.payload.next.localeCompare(b.payload.next));
-  const withheld = new Set([...totals.missing, ...(isCurrentMonth || tab === "account" || tab === "debt" ? current.missing : [])]);
+  const withheld = new Set([...totals.missing, ...(isCurrentMonth || tab === "account" || tab === "debt" || tab === "assetOverview" || tab === "instrument" ? current.missing : [])]);
   const periods = tab==="subscription"||tab==="overview" ? subscriptions.flatMap(row=>recurringPeriods(row,records)) : [];
   const pendingPeriods=periods.filter(item=>item.pending&&!item.row.payload.deleted&&!automaticBilling(item.row.payload)).sort((a,b)=>a.date.localeCompare(b.date));
   const recurringHistory=periods.filter(item=>item.skipped || item.receipts.some(receipt=>!receipt.payload.settlement)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -549,7 +551,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     setDetailId(row.id);
     setDetailOpen(true);
   };
-  const selectedPortfolio = totals.portfolios.find(item => item.instrument.id === detailId);
+  const selectedPortfolio = current.portfolios.find(item => item.instrument.id === detailId);
   const rowList = (items: FinanceRecord[], details: (item: FinanceRecord) => React.ReactNode, label: string) => items.length
     ? <ul className="divide-y divide-[var(--color-border)]">{items.map(row => <li key={row.id} className="flex min-w-0 items-center gap-2">
       <button type="button" className="min-h-11 min-w-0 flex-1 break-words py-2 text-left" onClick={() => {
@@ -590,6 +592,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   ];
   const addActions = tab === "transaction" ? transactionActions
     : tab === "subscription" ? [{ label: "新增週期交易", action: () => setEditor({ kind: "subscription" }) }]
+    : tab === "assetOverview" ? [{label:"新增帳戶",action:()=>setEditor({kind:"account"})},{label:"新增投資標的",action:()=>setEditor({kind:"instrument"})},{label:"新增投資交易",action:()=>setEditor({kind:"trade"})},{label:"新增其他負債",action:()=>setEditor({kind:"asset"})}]
     : tab === "account" ? [{ label: "新增帳戶", action: () => setEditor({ kind: "account" }) }]
     : tab === "instrument" ? [
       { label: "新增投資標的", action: () => setEditor({ kind: "instrument" }) },
@@ -607,14 +610,24 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   ].filter(item=>item.value>BigInt(0));
   const allocationTotal=assetAllocation.reduce((sum,item)=>sum+item.value,BigInt(0));
   const showAllocation=!hide&&!unavailable&&allocationTotal>BigInt(0)&&allocationTotal===current.assets&&!current.missing.length&&!current.portfolios.some(item=>item.market===null);
-  const netPanel = <section className={financeNet + " space-y-3"}>
-    <div><p className="text-sm opacity-75">目前淨資產 <span className="text-xs opacity-70">· {today}</span></p><p className={moneyValue + " mt-2 text-3xl sm:text-4xl"}>{write(current.net)}</p></div>
+  const assetTab=["assetOverview","account","instrument","debt"].includes(tab);
+  const investmentValue=current.portfolios.reduce((sum,item)=>sum+(item.market===null?BigInt(0):convertFinance(item.market,item.instrument.payload.currency,prefs,today)??BigInt(0)),BigInt(0));
+  const investmentIncomplete=current.portfolios.some(item=>item.market===null||item.market!==BigInt(0)&&convertFinance(item.market,item.instrument.payload.currency,prefs,today)===null);
+  const investmentProfitIncomplete=current.portfolios.some(item=>item.unrealized===null||item.unrealized!==BigInt(0)&&convertFinance(item.unrealized,item.instrument.payload.currency,prefs,today)===null);
+  const investmentProfit=current.portfolios.reduce((sum,item)=>sum+(item.unrealized===null?BigInt(0):convertFinance(item.unrealized,item.instrument.payload.currency,prefs,today)??BigInt(0)),BigInt(0));
+  const fundsValue=accounts.reduce((sum,row)=>{const v=current.balances.get(row.id)??BigInt(0);return sum+(v>BigInt(0)?convertFinance(v,row.payload.currency,prefs,today)??BigInt(0):BigInt(0));},BigInt(0));
+  const gainColor=(v:bigint)=>v>BigInt(0)?expenseColor:v<BigInt(0)?incomeColor:"";
+  const gain=(v:bigint,currency=prefs.currency)=>(!hide&&!unavailable&&v>BigInt(0)?"+":"")+write(v,currency);
+  const allocationPercent=(v:bigint)=>hide||!showAllocation?"":displayDecimal(roundRatio(v*BigInt(10000),current.assets),2)+"%";
+  const assetTrend=useMemo(()=>{if(assetHistory!=="trend")return [];return Array.from({length:6},(_,i)=>{const day=civilAdvance(civilAdvance(today.slice(0,7)+"-01","month",i-5+1),"day",-1);const end=day>today?today:day;const value=financeTotals(records,end,end);return {day:end,value:value.net,available:hasHistoricalNet(records,end,value)};});},[assetHistory,records,today]);
+  const netPanel = <section className={financeNet + " space-y-2"}>
+    <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-sm opacity-75">目前淨資產 <span className="text-xs opacity-70">· {today}</span></p><p className={moneyValue + " mt-2 text-3xl sm:text-4xl"}>{write(current.net)}</p></div>{assetTab&&<button type="button" className="min-h-10 rounded-full border border-current/20 px-3 text-sm" onClick={()=>setAssetHistory("trend")}>歷史趨勢 <ChevronRight size={14} className="inline"/></button>}</div>
     {priorAvailable && <p className="text-xs opacity-75">較上月底 {write(current.net - prior.net)}</p>}
     <dl className="grid grid-cols-2 gap-3 border-t border-[var(--color-border)] pt-3">
       <div className="min-w-0"><dt className="text-sm opacity-70">總資產</dt><dd className={moneyValue + " text-lg sm:text-xl"}>{write(current.assets)}</dd></div>
       <div className="min-w-0"><dt className="text-sm opacity-70">總負債</dt><dd className={moneyValue + " text-lg sm:text-xl"}>{write(current.debts)}</dd></div>
     </dl>
-    {(["account","instrument","debt"].includes(tab))&&showAllocation&&<div className="space-y-2"><p className="text-xs opacity-75">總資產配置（不含負債）</p><div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="資產配置比例">{assetAllocation.map(item=><span key={item.label} style={{background:item.color,flexGrow:Number(item.value*BigInt(10000)/allocationTotal),flexBasis:0}}/>)}</div><ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">{assetAllocation.map(item=><li key={item.label} className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{background:item.color}}/>{item.label} {displayDecimal(roundRatio(item.value*BigInt(10000),allocationTotal),2)}%</li>)}</ul></div>}
+    {(["assetOverview","account","instrument","debt"].includes(tab))&&showAllocation&&<div className="space-y-2"><p className="text-xs opacity-75">總資產配置（不含負債）</p><div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="資產配置比例">{assetAllocation.map(item=><span key={item.label} style={{background:item.color,flexGrow:Number(item.value*BigInt(10000)/allocationTotal),flexBasis:0}}/>)}</div><ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">{assetAllocation.map(item=><li key={item.label} className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{background:item.color}}/>{item.label} {displayDecimal(roundRatio(item.value*BigInt(10000),allocationTotal),2)}%</li>)}</ul></div>}
   </section>;
   const transactionLine = (row: FinanceRecord<"transaction">) => { const p = row.payload; const Icon = isTransfer(p.type) ? ArrowLeftRight : Receipt;
     return <button type="button" className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 text-left" onClick={()=>openRecord(row)}>
@@ -643,7 +656,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     <nav aria-label="財務功能" className="grid grid-cols-3 gap-x-2 gap-y-1 border-b border-[var(--color-border)] sm:grid-cols-6">
       {navigation.map(group => {
         const previous = lastGroupView[group.title];
-        const firstView = previous && shown(previous) ? previous : group.views.find(shown);
+        const firstView = group.title==="資產" ? "assetOverview" : previous && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
           className={`min-h-11 min-w-0 border-b-2 px-1 text-sm ${activeGroup === group ? "border-[#79988b] font-semibold" : "border-transparent opacity-70 hover:opacity-100"}`}
           onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}>{group.title==="週期款項"?"週期收支":group.title==="規劃"?"預算":group.title}</button>;
@@ -657,9 +670,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {withheld.size > 0 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm" role="status">尚缺 {Array.from(withheld).join("、")} 匯率，合計暫未納入這些金額。</p>}
     {(tab === "overview" || tab === "instrument" || tab === "analysis") && totals.portfolios.some(item => item.market === null) && <p className="text-sm opacity-75">未填目前價格的持倉暫不納入淨資產。</p>}
     {problem && <p role="alert">{problem}</p>}
-    {(tab === "account" || tab === "debt" || tab === "instrument") && <OutlinedField label="搜尋資產或帳戶" className="max-w-sm">
-      <input type="search" placeholder=" " value={assetQuery} onChange={event=>setAssetQuery(event.target.value)}/>
-    </OutlinedField>}
+    {assetTab&&tab!=="assetOverview"&&<div className="flex justify-end gap-2"><button type="button" className="grid size-10 place-items-center" aria-label="搜尋資產或帳戶" onClick={()=>setAssetSearchOpen(v=>!v)}><Search size={19}/></button>{(assetSearchOpen||assetQuery)&&<input aria-label="搜尋資產或帳戶" className={control+" min-w-0 flex-1"} type="search" value={assetQuery} onChange={event=>setAssetQuery(event.target.value)} placeholder="搜尋資產或帳戶"/>}</div>}
+    {tab==="assetOverview"&&<>
+      {netPanel}
+      <div className="space-y-2">{([{id:"account",label:"資金帳戶",value:fundsValue,Icon:Wallet},{id:"instrument",label:"投資",value:investmentValue,Icon:Receipt},{id:"debt",label:"負債",value:current.debts,Icon:CreditCard}] as const).filter(item=>shown(item.id)).map(item=><button type="button" key={item.id} className={financeSurface+" flex w-full items-center gap-3 text-left"} onClick={()=>navigate(item.id)}>
+        <item.Icon size={21} className="shrink-0 opacity-70"/><span className="min-w-0 flex-1"><strong className="block">{item.label}</strong>{item.id!=="debt"&&<span className="text-xs opacity-70">{allocationPercent(item.value)}</span>}</span>
+        <span className="min-w-0 text-right"><strong className={moneyValue+" block text-xl"}>{item.id==="instrument"&&investmentIncomplete?"估值未完整":write(item.value)}</strong>{item.id==="instrument"&&<span className={"text-xs "+gainColor(investmentProfit)}>未實現損益 {investmentProfitIncomplete?"待估值":gain(investmentProfit)}</span>}</span><ChevronRight size={16} className="shrink-0 opacity-50"/>
+      </button>)}</div>
+    </>}
     {tab === "overview" && (() => {
       const panels: Record<OverviewSection, React.ReactNode> = {
       net: netPanel,
@@ -858,7 +876,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {transactionGroups.size > visibleDays && button("顯示更多日期", () => setVisibleDays(visibleDays + 30))}
     </>}
     {(tab === "account" || tab === "debt") && <>
-      {netPanel}
+      <section className={financeNet+" space-y-1"}><p className="text-sm opacity-75">{tab==="debt"?"總負債":"資金帳戶合計（正餘額）"}</p><p className={moneyValue+" text-3xl"}>{write(tab==="debt"?current.debts:fundsValue)}</p></section>
       <section className="min-w-0 space-y-2"><h3 className="font-semibold">{tab==="debt"?"負債帳戶":"資金帳戶"}</h3>
         {accounts.filter(row=>isDebt(row.payload.type)===(tab==="debt")&&matchesAssetQuery(row)).length ? <ul className="divide-y divide-[var(--color-border)]">{accounts.filter(row=>isDebt(row.payload.type)===(tab==="debt")&&matchesAssetQuery(row)).map(row=>{
           const p=row.payload,value=current.balances.get(row.id)??BigInt(0),Icon=p.type==="card"?CreditCard:p.type==="cash"||p.type==="wallet"?Wallet:Landmark;
@@ -995,26 +1013,26 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {payment && <RecurringPaymentDialog key={payment.id+payment.payload.next} row={payment} records={records} repository={repository} close={()=>setPayment(undefined)}/>}
     {tab === "goal" && goalCards}
     {tab === "instrument" && <>
-      {netPanel}
-      {totals.portfolios.length ? <div className="grid gap-3 sm:grid-cols-2">{totals.portfolios.filter(item=>matchesAssetQuery(item.instrument)).map(item=>{
-        const p=item.instrument.payload, profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;
-        return <article className={financeSurface+" space-y-2"} key={item.instrument.id}>
-          <button type="button" className="min-h-11 font-semibold" onClick={()=>openRecord(item.instrument)}>{p.title}</button>
-          <p>持有 {displayDecimal(item.quantity, 6)} ・購入成本 {write(item.cost,p.currency)}</p>
-          <p className="text-sm opacity-70">目前市值</p><p className={moneyValue+" text-2xl"}>{item.market===null?"待填價格":write(item.market,p.currency)}</p>
-          <p>已實現損益 {write(item.realized,p.currency)} ・未實現損益 {item.unrealized===null?"待估值":write(item.unrealized,p.currency)}</p>
-          <p>股息 {write(item.dividends,p.currency)} ・報酬率 {hide?"••••":profit===null||!item.invested?"待估值":displayDecimal(roundRatio(profit*BigInt(10000),item.invested),2)+"%"}</p>
-          {!hide&&item.market!==null&&totals.assets>BigInt(0)&&<p className="text-sm opacity-75">占總資產 {displayDecimal(roundRatio((convertFinance(item.market,p.currency,prefs,last)??BigInt(0))*BigInt(10000),totals.assets),2)}%</p>}
-        </article>;
-      })}</div> : empty("投資標的")}
-      <h3 className="font-semibold">交易歷史</h3>{rowList(financeRows(records,"trade"),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type]):"", "投資交易")}
+      <section className={financeNet+" space-y-2"}><p className="text-sm opacity-75">投資總市值</p><p className={moneyValue+" text-3xl"}>{investmentIncomplete?"估值未完整":write(investmentValue)}</p><p className={"text-sm "+gainColor(investmentProfit)}>未實現損益 {investmentProfitIncomplete?"待估值":gain(investmentProfit)}</p></section>
+      <div className="flex items-center justify-between"><h3 className="font-semibold">投資標的</h3><button type="button" className={financeLink} onClick={()=>setAssetHistory("trades")}>交易歷史 <ChevronRight size={14} className="inline"/></button></div>
+      {current.portfolios.filter(item=>matchesAssetQuery(item.instrument)).length ? <div className="space-y-2">{current.portfolios.filter(item=>matchesAssetQuery(item.instrument)).map(item=>{
+        const p=item.instrument.payload,profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;
+        return <button type="button" className={financeSurface+" flex w-full items-center gap-3 text-left"} key={item.instrument.id} onClick={()=>openRecord(item.instrument)}>
+          <span className="min-w-0 flex-1"><strong className="block break-words">{p.title}</strong><span className="block text-xs opacity-70">持有 {hide?"••••":displayDecimal(item.quantity,6)} · {p.currency}</span></span>
+          <span className="min-w-0 text-right"><strong className={moneyValue+" block text-xl"}>{item.market===null?"待填價格":write(item.market,p.currency)}</strong><span className={"block text-xs "+(profit===null?"":gainColor(profit))}>{profit===null?"待估值":gain(profit,p.currency)+(hide||!item.invested?"":"（"+displayDecimal(roundRatio(profit*BigInt(10000),item.invested),2)+"%）")}</span></span><ChevronRight size={16} className="shrink-0 opacity-50"/>
+        </button>;
+      })}</div>:empty("投資標的")}
     </>}
+    {assetHistory&&!editor&&<FinancePanel aria-label={assetHistory==="trend"?"資產歷史趨勢":"投資交易歷史"} dismissOnBackdrop onDismiss={()=>setAssetHistory(undefined)}>
+      <header className="border-b border-[var(--color-border)] p-4 font-semibold">{assetHistory==="trend"?"資產歷史趨勢":"投資交易歷史"}</header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">{assetHistory==="trend"?<><p className="mb-3 text-xs opacity-70">近六個月月底淨資產（本月截至今日）；缺少歷史價格或匯率時不推算。</p><ul className="divide-y divide-[var(--color-border)]">{assetTrend.map(item=><li key={item.day} className="flex justify-between gap-2 py-3"><span>{item.day}</span><strong>{item.available?write(item.value):"缺少歷史資料"}</strong></li>)}</ul></>:rowList(financeRows(records,"trade").sort((a,b)=>b.payload.date.localeCompare(a.payload.date)),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type]):"","投資交易")}</div>
+    </FinancePanel>}
     {tab === "settings" && <>
       <CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>
       <button type="button" className={control} onClick={()=>setPreferencesOpen(true)}>財務偏好設定</button>
       {preferencesOpen&&<PreferenceEditor onClose={()=>setPreferencesOpen(false)} key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>}
     </>}
-    {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)} dismissOnBackdrop={selectedRecord.kind==="transaction"}
+    {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)} dismissOnBackdrop={selectedRecord.kind==="transaction"||selectedRecord.kind==="instrument"}
       onDismiss={()=>setDetailOpen(false)}>
       <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2">{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="返回" onClick={()=>setDetailOpen(false)}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{selectedRecord.kind==="transaction"?"交易紀錄":text(selectedRecord)}</h2>{selectedRecord.kind==="transaction"&&!selectedRecord.payload.settlement&&!selectedRecord.payload.source.includes("|shared|")&&<><button type="button" className="grid size-10 place-items-center" aria-label="複製" onClick={()=>duplicateTransaction(selectedRecord)}><Copy size={18}/></button><button type="button" className="grid size-10 place-items-center" aria-label="編輯" onClick={()=>edit(selectedRecord)}><Pencil size={18}/></button></>}{selectedRecord.kind==="transaction"&&!selectedRecord.payload.source.includes("|shared|")&&<button type="button" className="grid size-10 place-items-center" aria-label="刪除" disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}><Trash2 size={18}/></button>}</div>
@@ -1044,11 +1062,15 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <p>預算 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)}</p>
           <p>已用 {write(selectedRecord.payload.category ? totals.categories.get(selectedRecord.payload.category) ?? BigInt(0) : totals.expense)}</p>
         </>}
-        {selectedRecord.kind === "instrument" && selectedPortfolio && <>
-          <p>持有 {displayDecimal(selectedPortfolio.quantity, 6)}</p>
-          <p>購入成本 {write(selectedPortfolio.cost, selectedRecord.payload.currency)}</p>
-          <p>目前市值 {selectedPortfolio.market === null ? "待填價格" : write(selectedPortfolio.market, selectedRecord.payload.currency)}</p>
-        </>}
+        {selectedRecord.kind === "instrument" && selectedPortfolio && (()=>{const item=selectedPortfolio,p=selectedRecord.payload,profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;return <>
+          <section className={financeSoft+" space-y-1"}><p className="text-sm opacity-70">目前市值</p><p className={moneyValue+" text-3xl"}>{item.market===null?"待填價格":write(item.market,p.currency)}</p><p className={profit===null?"":gainColor(profit)}>{profit===null?"待估值":gain(profit,p.currency)}</p></section>
+          <dl className="space-y-3 [&>div]:flex [&>div]:justify-between [&>div]:gap-2 [&_dt]:opacity-70">
+            <div><dt>持有數量</dt><dd>{hide?"••••":displayDecimal(item.quantity,6)}</dd></div><div><dt>購入成本</dt><dd>{write(item.cost,p.currency)}</dd></div>
+            <div><dt>已實現損益</dt><dd className={gainColor(item.realized)}>{gain(item.realized,p.currency)}</dd></div><div><dt>未實現損益</dt><dd className={item.unrealized===null?"":gainColor(item.unrealized)}>{item.unrealized===null?"待估值":gain(item.unrealized,p.currency)}</dd></div>
+            <div><dt>股息</dt><dd>{write(item.dividends,p.currency)}</dd></div><div><dt>含息報酬率</dt><dd>{hide?"••••":profit===null||!item.invested?"待估值":displayDecimal(roundRatio(profit*BigInt(10000),item.invested),2)+"%"}</dd></div>
+          </dl>
+          <h3 className="font-semibold">交易歷史</h3>{rowList(financeRows(records,"trade").filter(row=>row.payload.instrument===selectedRecord.id).sort((a,b)=>b.payload.date.localeCompare(a.payload.date)),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type]):"","投資交易")}
+        </>})()}
       </div>
       {selectedRecord.kind!=="transaction"&&<FinancePanelActions>
         <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>
