@@ -19,7 +19,7 @@ import { draftPeople, encodeDraft, fieldsFor, initialDraft, kindLabels, populate
 import { accountBalances, recurringTerms, subscriptionNext } from "./ledger";
 import { budgetHistory, budgetMode, financeRow, financeRows, type FinanceCategory, type FinanceRecord, type FinancePayloads } from "./model";
 
-export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
+export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean; priceOnly?:boolean };
 
 type EditScope = "single" | "future" | "later" | "all";
 
@@ -28,7 +28,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   repository: LifeRepository; owner: string | null; saveLinked?:(row:FinanceRecord)=>Promise<void>; close: () => void; hideAmounts?: boolean;
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>;
 }) {
-  const { kind, row, preset, occurrence, quick } = editor;
+  const { kind, row, preset, occurrence, quick, priceOnly } = editor;
   const draftKey = saveLinked ? undefined : workspaceKey(owner, "finance.editor", kind, row?.id, row?.revision, occurrence, preset, quick);
   const [temporary] = useState(() => readWorkspaceDraft<{ fields: Record<string, string>; scenario: string; scope: EditScope }>(draftKey));
   const [scope, setScope] = useState<EditScope>(temporary?.scope ?? (occurrence ? "single" : "all"));
@@ -185,13 +185,13 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     finally { saving.current = false; setBusy(false); }
   }
 
-  const title = (row ? "編輯" : "新增") + (isRecurring&&!occurrence?"方案":kindLabels[kind]);
+  const title = priceOnly?"更新價格":(row ? "編輯" : "新增") + (isRecurring&&!occurrence?"方案":kindLabels[kind]);
   const dismiss = async () => {
     if (busy || (dirty && !await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) return;
     discardWorkspaceDraft(draftKey);
     close();
   };
-  const visibleFields = displayFields.filter(item => !occurrence || (row?.kind === "subscription" && row.payload.participants?.length ?
+  const visibleFields = displayFields.filter(item => !priceOnly||["price","priceDate"].includes(item.key)).filter(item => !occurrence || (row?.kind === "subscription" && row.payload.participants?.length ?
     !(item.key === "originalExpense" && scope !== "single") && !["cycle","interval","next","until","trial","url","state","icon","account","type","currency"].includes(item.key) : scope !== "single" ||
     !["cycle", "interval", "next", "until", "trial", "url", "state", "icon", "originalExpense"].includes(item.key)));
   const basicKeys=["title","amount","cycle","interval","next"];
@@ -421,7 +421,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       {problem && <p role="alert">{problem}</p>}
     </form>
     {kind!=="transaction"&&<FinancePanelActions>
-      {row && row.kind !== "account" && row.kind !== "subscription" && <button type="button" className={control} disabled={busy} onClick={async () => {
+      {row && row.kind !== "account" && row.kind !== "subscription" && !priceOnly && <button type="button" className={control} disabled={busy} onClick={async () => {
         if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
       }}>刪除</button>}
       <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
