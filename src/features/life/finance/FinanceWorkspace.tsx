@@ -11,7 +11,7 @@ import SettlementDialog from "./SettlementDialog";
 import { planSettlementSummary } from "./settlement";
 import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
-import { financeCategories } from "./categories";
+import { financeCategories, categoryBreakdown, categoryPath } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinanceFilterPanel, FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
@@ -269,10 +269,12 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const prefs = prefsRow?.payload ?? defaultPreferences;
   const convert = useMemo(() => financeConverter(prefs), [prefs]);
   const categories = useMemo(() => financeCategories(prefs, records), [prefs, records]);
+  const [categoryLevel,setCategoryLevel]=useLifeViewPreference(owner,"finance.categoryLevel",1);
+  const folders=prefs.categoryFolders??[];
   const categoryById = useMemo(() => new Map(categories.map(item => [item.id, item])), [categories]);
   const categoryLabel = (id: string) => {
     const item = categoryById.get(id);
-    return item ? item.name : id;
+    return item ? categoryPath(item,folders) : id;
   };
   const hidden = prefs.hiddenSections ?? [];
   const shown = (key:FinanceTab)=>!hidden.some(section=>(key === "debt" ? "asset" : key)===section);
@@ -535,9 +537,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     : undefined, [records, reportFrom, reportTo, reportValid]);
   const trendMax=history.flatMap(item=>[item.income,item.expense < BigInt(0) ? -item.expense : item.expense]).reduce((maximum,value)=>value>maximum?value:maximum,BigInt(1));
   const shareColors=["#6b8d75","#bb9d74","#809ab7","#a085ad","#9d9d78","#ba8275"];
-  const breakdown=[...totals.categories].sort((a,b)=>a[1]===b[1]?0:a[1]>b[1]?-1:1).map(([label,value],index)=>({
-    id:label,label:categoryLabel(label),value,color:categoryById.get(label)?.color??shareColors[index%shareColors.length],
-  }));
+  const breakdown=categoryBreakdown(totals.categories,categories,folders,categoryLevel).map((item,index)=>({...item,color:item.color??shareColors[index%shareColors.length]}));
   let cumulative=BigInt(0);
   const spending = breakdown.filter(item => item.value > BigInt(0));
   const spendingTotal = spending.reduce((sum, item) => sum + item.value, BigInt(0));
@@ -685,6 +685,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </section>,
       budget: shown("budget") && <section className={surface}><h3 className="font-semibold">預算進度</h3>{budgetCards}{button("查看預算", () => navigate("budget"))}</section>,
       categories: <section className="min-w-0 space-y-3 p-2"><h3 className="font-semibold">{isCurrentMonth?"本月支出":"所選月份支出"}</h3>
+        <div className="flex gap-1" role="group" aria-label="統計層級">{[1,2,3].map(level=><button key={level} type="button" className={financeTabClass(categoryLevel===level)} aria-pressed={categoryLevel===level} onClick={()=>setCategoryLevel(level)}>第{level}層</button>)}</div>
         {breakdown.length?<div className="flex flex-col items-center gap-4">
           {!hide&&gradient&&<div className="grid size-44 shrink-0 place-items-center rounded-full" role="img" aria-label="支出分類比例圖"
             style={{background:`conic-gradient(${gradient})`}}>
@@ -1080,7 +1081,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {!(selectedRecord.kind === "transaction" && selectedRecord.payload.settlement) && <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>}
       </FinancePanelActions>
     </FinancePanel>}
-    {editor && <FinanceEditor key={editor.row?.id??editor.kind} editor={editor} base={prefs.currency} categories={prefs.categories} categorySettings={categories}
+    {editor && <FinanceEditor key={editor.row?.id??editor.kind} editor={editor} base={prefs.currency} categories={prefs.categories} categorySettings={categories} categoryFolders={folders}
       date={anchor} hideAmounts={hide} repository={repository} records={records} owner={owner} close={()=>setEditor(undefined)} upload={upload} download={download}/>}
 
   </section>;

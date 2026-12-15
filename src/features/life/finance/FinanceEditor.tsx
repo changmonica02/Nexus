@@ -1,3 +1,4 @@
+import CategoryPicker from "./CategoryPicker";
 import { isSharedBilling } from "./sharedBalance";
 import { SharedPlanEditor } from "./SharedPlanDialogs";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
@@ -26,8 +27,8 @@ const scenarios = [
   ["income","固定收入","薪資、津貼、租金"],
 ] as const;
 
-export default function FinanceEditor({ editor, records, base, categories, categorySettings, date, repository, owner, close, upload, download, hideAmounts, saveLinked }: {
-  editor: FinanceEdit; records: FinanceRecord[]; base: string; categories: string[]; categorySettings?: FinanceCategory[]; date: Date;
+export default function FinanceEditor({ editor, records, base, categories, categorySettings, categoryFolders, date, repository, owner, close, upload, download, hideAmounts, saveLinked }: {
+  editor: FinanceEdit; records: FinanceRecord[]; base: string; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinancePayloads["preferences"]["categoryFolders"]; date: Date;
   repository: LifeRepository; owner: string | null; saveLinked?:(row:FinanceRecord)=>Promise<void>; close: () => void; hideAmounts?: boolean;
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>;
 }) {
@@ -345,16 +346,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                 }}>加入</button>
               </div>}
           </div>;
-          if (quick && item.key === "category" && options?.length) return <fieldset key={item.key} className="grid gap-2 sm:col-span-2">
-            <legend className="mb-1">分類</legend>
-            <div className="flex max-h-40 flex-wrap gap-1 overflow-auto">
-              <button className={control} type="button" aria-pressed={!draft.category} onClick={() => update("")}>未指定</button>
-              {options.map(category => <button key={category.id} className={control} type="button"
-                aria-pressed={draft.category === category.id} onClick={() => update(category.id)}>
-                <span aria-hidden="true" style={{ color: category.color }}>●</span> {category.name}
-              </button>)}
-            </div>
-          </fieldset>;
+          if (item.key === "category" && options) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
 
           if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;
           return <OutlinedField key={item.key} label={label}>
