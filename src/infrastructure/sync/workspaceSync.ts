@@ -148,7 +148,7 @@ export async function pullWorkspaceIncremental(client:SupabaseClient,local:Works
     if(!Array.isArray(data?.changes))throw Error("Invalid workspace changes");
     if(!data.changes.length)break;
     const rows:WorkspaceResult[]=[];
-    let next=cursor;
+    let next:string=cursor!;
     for(const item of data.changes){
       if(typeof item.sequence!=="string"||!/^\d+$/.test(item.sequence)||BigInt(item.sequence)<=BigInt(next!)||
         !["pages","attachments",...LIFE_STORES,...LIFE_SYNC_STORES].includes(item.entity_type)||

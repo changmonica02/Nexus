@@ -283,7 +283,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       }
       void submit();
     }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-    {isRecurring&&!occurrence&&<PlanSelectors shared={false} type={draft.type||"expense"} canSwitch={!recurringRow||canSwitch} onPlan={value=>{if(value==="shared")chooseScenario("shared");}} onType={value=>{setScenario(value==="income"?"income":"expense");setDraft(current=>({...current,type:value,scenario:value==="income"?"income":"expense",category:current.type===value?current.category:"",billingMode:value==="expense"?current.billingMode:"manual"}));}}/>}
+    {isRecurring&&!occurrence&&<PlanSelectors shared={false} type={draft.type||"expense"} canSwitch={!recurringRow||!!canSwitch} onPlan={value=>{if(value==="shared")chooseScenario("shared");}} onType={value=>{setScenario(value==="income"?"income":"expense");setDraft(current=>({...current,type:value,scenario:value==="income"?"income":"expense",category:current.type===value?current.category:"",billingMode:value==="expense"?current.billingMode:"manual"}));}}/>}
     {(!isRecurring || scenario) &&
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
         {row?.kind === "subscription" && occurrence && <OutlinedField label="套用範圍">
