@@ -49,21 +49,10 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
         await run({page,errors});
       }finally{await page.close();}
     }
-    await t.test("帳戶、交易與分類重新命名",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
-    const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
+    const enterFinance=page=>async(entry,fillForm)=>{
       if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
       else {
-        await add();
+        await page.locator(".finance-quick-add").click();
         if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
         if(entry==="新增投資商品"){
           await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
@@ -78,6 +67,18 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
       if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
     };
+    await t.test("帳戶、交易與分類重新命名",{timeout:45000},async()=>withPage(async ({page,errors})=>{
+    const tab = async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
+    const add=()=>page.locator(".finance-quick-add").click();
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
@@ -165,24 +166,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
-      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
-      else {
-        await add();
-        if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
-        if(entry==="新增投資商品"){
-          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
-          await page.getByRole("button",{name:/^投資商品/}).click();
-          await page.getByRole("button",{name:"新增商品",exact:true}).click();
-        }
-        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
-      }
-      const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fillForm(dialog);
-      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
-    };
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
@@ -242,24 +226,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
-      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
-      else {
-        await add();
-        if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
-        if(entry==="新增投資商品"){
-          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
-          await page.getByRole("button",{name:/^投資商品/}).click();
-          await page.getByRole("button",{name:"新增商品",exact:true}).click();
-        }
-        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
-      }
-      const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fillForm(dialog);
-      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
-    };
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
@@ -313,24 +280,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
-      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
-      else {
-        await add();
-        if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
-        if(entry==="新增投資商品"){
-          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
-          await page.getByRole("button",{name:/^投資商品/}).click();
-          await page.getByRole("button",{name:"新增商品",exact:true}).click();
-        }
-        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
-      }
-      const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fillForm(dialog);
-      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
-    };
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
@@ -365,7 +315,6 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const saveShared=async(dialog)=>{
       await dialog.getByRole("button",{name:"儲存",exact:true}).click();
       await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
     };
     const confirm=async(name)=>page.getByRole("dialog",{name,exact:true}).getByRole("button",{name:"確認",exact:true}).click();
     const sharedEditor=await openEditor();
@@ -409,24 +358,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
-      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
-      else {
-        await add();
-        if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
-        if(entry==="新增投資商品"){
-          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
-          await page.getByRole("button",{name:/^投資商品/}).click();
-          await page.getByRole("button",{name:"新增商品",exact:true}).click();
-        }
-        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
-      }
-      const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fillForm(dialog);
-      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
-    };
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
@@ -498,24 +430,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
-      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
-      else {
-        await add();
-        if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
-        if(entry==="新增投資商品"){
-          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
-          await page.getByRole("button",{name:/^投資商品/}).click();
-          await page.getByRole("button",{name:"新增商品",exact:true}).click();
-        }
-        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
-      }
-      const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fillForm(dialog);
-      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
-    };
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
@@ -588,24 +503,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
-      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
-      else {
-        await add();
-        if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
-        if(entry==="新增投資商品"){
-          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
-          await page.getByRole("button",{name:/^投資商品/}).click();
-          await page.getByRole("button",{name:"新增商品",exact:true}).click();
-        }
-        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
-      }
-      const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fillForm(dialog);
-      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
-    };
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
@@ -675,24 +573,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const add=()=>page.locator(".finance-quick-add").click();
-    const enter=async(entry,fillForm)=>{
-      if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
-      else {
-        await add();
-        if(entry==="新增帳戶"){await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增帳戶",exact:true}).click();await page.getByRole("button",{name:"新增帳戶",exact:true}).click();}
-        if(entry==="新增投資商品"){
-          await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"財務設定",exact:true}).click();
-          await page.getByRole("button",{name:/^投資商品/}).click();
-          await page.getByRole("button",{name:"新增商品",exact:true}).click();
-        }
-        if(entry==="新增投資交易")await page.getByRole("dialog",{name:"新增資產"}).getByRole("button",{name:"新增投資",exact:true}).click();
-      }
-      const dialog=page.getByRole("dialog",{name:entry,exact:true});
-      await fillForm(dialog);
-      await dialog.getByRole("button",{name:"儲存",exact:true}).click();
-      await dialog.waitFor({state:"hidden",timeout:6000}).catch(async error=>{throw new Error(error.message+"\n"+await dialog.innerText());});
-      if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
-    };
+    const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
     const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
     const pick=async(dialog,label,choice)=>{
