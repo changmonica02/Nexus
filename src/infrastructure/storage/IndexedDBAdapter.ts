@@ -226,7 +226,7 @@ export class IndexedDBAdapter implements StorageAdapter {
     const page: Page = {
       id: newPageId(),
       title: input?.title ?? (input?.kind === "score" ? "新樂譜" : "Untitled"),
-      content_json: input?.kind === "score" ? createScore(input.title ?? "新樂譜", "numbered", now) : { type: "doc", content: [{ type: "paragraph", attrs: { id: newBlockId() } }] },
+      content_json: input?.kind === "score" ? createScore(input.title ?? "新樂譜", "numbered", now) : input?.kind === "credentials" ? {fields:[{id:newBlockId(),label:"帳號",value:""},{id:newBlockId(),label:"密碼",value:""}]} : { type: "doc", content: [{ type: "paragraph", attrs: { id: newBlockId() } }] },
       content_text: "",
       tags: input?.tags ?? [],
       folder: input?.folder ?? null,
