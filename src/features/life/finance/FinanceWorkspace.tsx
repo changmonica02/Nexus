@@ -8,7 +8,7 @@ import { automaticBilling, billingDue, estimateRecurring, planAmount, personalSh
 import RecurringPaymentDialog from "./RecurringPaymentDialog";
 import { isSharedBilling } from "./sharedBalance";
 import SettlementDialog from "./SettlementDialog";
-import { planPeople, planSettlementSummary } from "./settlement";
+import { planSettlementSummary } from "./settlement";
 import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories } from "./categories";
@@ -230,9 +230,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [sharedDetail,setSharedDetail] = useState<{id:string;history?:boolean}>();
 
   const [recurringDetail, setRecurringDetail] = useLifeViewPreference(owner, "finance.recurringDetail", "");
-  const [recurringQuery, setRecurringQuery] = useLifeViewPreference(owner, "finance.recurringQuery", "");
-  const [recurringState, setRecurringState] = useLifeViewPreference(owner, "finance.recurringState", "");
-  const [recurringDirection, setRecurringDirection] = useLifeViewPreference(owner, "finance.recurringDirection", "");
   const [transactionType, setTransactionType] = useLifeViewPreference(owner, "finance.transactionType", "all");
   const [analysisRange, setAnalysisRange] = useLifeViewPreference(owner, "finance.analysisRange", "6");
   const [analysisFrom, setAnalysisFrom] = useLifeViewPreference(owner, "finance.analysisFrom", "");
@@ -304,10 +301,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     });
     return ()=>{active=false;};
   },[dueKey,repository,today]);
-  const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) => !payload.deleted &&
-    (!recurringState || payload.state === recurringState)
-    && (!recurringDirection || planType(payload) === recurringDirection)
-    && [payload.title, ...(payload.sharedBalance?.members.map(member=>member.name)??planPeople(payload))].some(value => value.toLocaleLowerCase().includes(recurringQuery.trim().toLocaleLowerCase()))) : [];
+  const recurringMatches = tab === "subscription" ? subscriptions.filter(({payload}) => !payload.deleted) : [];
   async function updatePlanStatus(row: FinanceRecord<"subscription">, state: FinancePayloads["subscription"]["state"]) {
     if (busy || state==="cancelled" && !await confirmDialog({title:"終止方案",message:"終止後停止新增期別，保留歷史紀錄。"})) return;
     setBusy(true);setProblem("");
@@ -909,31 +903,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {budgetCards}
     </section>}
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
-      <dl className={financeSoft+" grid grid-cols-2 gap-3"}>
+      <dl className={financeSoft+" grid grid-cols-2 gap-x-4 gap-y-3"}>
         <FinanceMetric label="到期待付款">{dueAmount("expense")}</FinanceMetric>
         <FinanceMetric label="到期待收款">{dueAmount("income")}</FinanceMetric>
+        <FinanceMetric label="每月預估支出">{forecast("expense")}</FinanceMetric>
+        <FinanceMetric label="每年預估支出">{forecast("expense",true)}</FinanceMetric>
       </dl>
-      {recurringMatches.length===0&&!recurringQuery&&!recurringState&&!recurringDirection?empty("週期款項"):null}
-      <details className="text-sm"><summary className="cursor-pointer opacity-70">搜尋、篩選及收支預估</summary>
-      <div className="flex flex-wrap gap-2">
-        <OutlinedField label="搜尋週期款項"><input type="search" className={control} placeholder="搜尋方案或成員" value={recurringQuery} onChange={event => setRecurringQuery(event.target.value)}/></OutlinedField>
-        <ResponsiveFinanceFilters title="篩選週期方案"><div className="grid gap-2 sm:grid-cols-2">
-        <OutlinedField label="方案狀態"><select className={control} aria-label="方案狀態" value={recurringState} onChange={event => setRecurringState(event.target.value)}>
-          <option value="">所有狀態</option>
-          {Object.entries(status).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select></OutlinedField>
-        <OutlinedField label="款項類型"><select className={control} aria-label="款項類型" value={recurringDirection} onChange={event => setRecurringDirection(event.target.value)}>
-          <option value="">所有類型</option>
-          {Object.entries(recurringType).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select></OutlinedField>
-        </div></ResponsiveFinanceFilters>
-      </div>
-        <dl className="mt-2 grid grid-cols-2 gap-3">
-          <FinanceMetric label="每月固定支出預估">{forecast("expense")}</FinanceMetric>
-          <FinanceMetric label="每年預估支出">{forecast("expense",true)}</FinanceMetric>
-          <FinanceMetric label="每月收入預估">{forecast("income")}</FinanceMetric>
-        </dl>
-      </details>
+      {!recurringMatches.length&&empty("週期款項")}
       {(["已逾期","今日到期","即將到期","共同分攤","尚未到期","已暫停","已結束"] as const).map(label=>{
         const group=recurringMatches.filter(row=>recurringOverviewGroup(row.payload,today)===label).sort((a,b)=>a.payload.next.localeCompare(b.payload.next)||a.payload.title.localeCompare(b.payload.title));
         if(!group.length)return null;
@@ -982,7 +958,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           })}
         </section>;
       })}
-      {!recurringMatches.length&&(recurringQuery||recurringState||recurringDirection)&&<p>沒有符合條件的方案。</p>}
+
       {problem&&<p role="alert">{problem}</p>}
       {subscriptions.some(row=>row.payload.deleted&&(sharedPlanEvents(row,records).length||financeRows(records,"transaction").some(t=>t.payload.source.startsWith(row.id+"|"))||row.payload.skipped?.length))&&<details className="text-sm opacity-80"><summary className="cursor-pointer">已刪除方案的帳務紀錄</summary><div className="grid gap-2">{subscriptions.filter(row=>row.payload.deleted&&(sharedPlanEvents(row,records).length||financeRows(records,"transaction").some(t=>t.payload.source.startsWith(row.id+"|"))||row.payload.skipped?.length)).map(row=><button key={row.id} className="py-2 text-left" onClick={()=>setRecurringDetail(row.id)}>{row.payload.title} · 歷史紀錄 <ChevronRight className="inline" size={14}/></button>)}</div></details>}
       {!editor && !payment && !legacyPayment && !sharedDetail && subscriptions.filter(row=>row.id===recurringDetail).map(row=>{
