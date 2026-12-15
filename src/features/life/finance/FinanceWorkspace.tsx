@@ -219,7 +219,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     switchTab(next);
   });
   const [localMonth, setLocalMonth] = useState(()=>localDateInput(new Date()).slice(0, 7));
-  const month=selectedMonth??localMonth;
+  const month=selectedTab==="overview"?localDateInput(new Date()).slice(0,7):(selectedMonth??localMonth);
   const setMonth=(next:string)=>{setLocalMonth(next);onMonthChange?.(next);};
   const [localHide, setLocalHide] = useState(false);
   const hide=hideAmounts??localHide;
@@ -619,13 +619,13 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"?expenseColor:p.type==="income"?incomeColor:"")}>{transactionAmount(row)}</span>
     </button>;
   };
-  return <section ref={workspace} aria-label="財務" className="mx-auto w-full min-w-0 max-w-6xl space-y-4">
+  return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(tab==="overview"?"pb-16":"")}>
+    {tab==="overview"&&!editor&&!detailOpen&&!structureOpen&&!preferencesOpen&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="記一筆" title="記一筆" onClick={()=>newTransaction("expense",true)}><Plus size={28} strokeWidth={2}/></button>}
     <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <h2 className="min-w-0 flex-1 text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(["account","instrument","debt"].includes(tab)?"資產管理":tabs[tab])}</h2>
       <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
-      {(tab === "overview" || tab === "budget") && <input aria-label="統計月份" className="min-h-11 w-[9.5rem] max-w-full shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 text-sm" type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/> }
-      {tab === "overview" ? <button type="button" className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-[#344a43] px-3 text-sm font-medium text-white dark:bg-[#d6e6dc] dark:text-[#263d34]" onClick={()=>newTransaction("expense",true)}><Plus size={17}/>記一筆</button>
-        : tab === "budget" ? button("新增預算", () => setEditor({ kind: "budget", preset: { month } }))
+      {tab === "budget" && <input aria-label="統計月份" className="min-h-11 w-[9.5rem] max-w-full shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 text-sm" type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/> }
+      {tab === "overview" ? null : tab === "budget" ? button("新增預算", () => setEditor({ kind: "budget", preset: { month } }))
         : tab === "goal" ? button("新增財務目標", () => setEditor({ kind: "goal" }))
         : addActions.length > 0 && <AddMenu items={addActions}/>}
       <div className="flex shrink-0 gap-1">
