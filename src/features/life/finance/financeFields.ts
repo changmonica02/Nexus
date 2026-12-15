@@ -32,7 +32,7 @@ export const kindLabels: Record<EditableKind, string> = {
 
 export function initialDraft(kind: EditableKind, base: string, anchor: Date): Draft {
   const date = localDateInput(anchor);
-  return { title: "", notes: "", currency: base, date, month: date.slice(0, 7), due: "", amount: "", color: "#668377",
+  return { title: "", notes: "", currency: base, date, month: date.slice(0, 7), mode: "repeat", folder: "", due: "", amount: "", color: "#668377",
     opening: "0", limit: "0", statementDay: "1", paymentDay: "1", archived: "",
     type: { account: "cash", transaction: "expense", subscription: "expense", asset: "liability", instrument: "stock", trade: "buy" }[kind as "account"] ?? "",
     account: "", target: "", targetAmount: "", interest: "0", category: "", attachment: "", source: "",
@@ -64,7 +64,7 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
         ...(draft.type === "repayment" ? [moneyField("interest", "利息", account?.currency ?? unit), classification] : [])];
     }
     case "estimate": return [title,field("date","預估日期","date",true),currencyField(),moneyField("amount","預估金額",unit),classification];
-    case "budget": return [title, field("month", "預算月份", "month", true), classification, currencyField(), moneyField("amount", "預算金額", unit)];
+    case "budget": return [title, select("category","預算範圍",[["","整體支出"],...categories.map(item=>[item,item] as [string,string])]), currencyField(), moneyField("amount", "預算金額", unit), select("mode","預算週期",[["repeat","重複"],["once","僅本月"],["off","關閉"]],true)];
     case "subscription": return [title, select("type", "交易類型", Object.entries(transactionKinds).filter(([key]) => ["expense", "income", "transfer"].includes(key)), true),
       currencyField(), ...(draft.allocation && draft.participants.trim() && draft.type !== "transfer" ? [] : [moneyField("amount", "每期金額", unit)]),
       ...(draft.type !== "transfer" ? [field("participants", "成員"),
@@ -206,6 +206,7 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
     delete out.sharedTotal;
     if (participants.length) Object.assign(out, { participants, ...(out.state !== "active" ? { accrualPausedAt: localDateInput(new Date()) } : {}) });
   }
+  if (kind === "budget") Object.assign(out,{month:draft.month,folder:draft.folder??""});
   if (kind === "asset") Object.assign(out, { type: "liability", series: draft.series });
   if (kind === "trade") out.quantity = out.quantity ?? "0";
   return out;

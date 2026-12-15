@@ -35,6 +35,32 @@ type RecurringPlan = RecurringTerms & {
   until?: string; skipped?: string[]; deleted?: boolean; expenseByPeriod?: Record<string,string>;
   versions?: Record<string, RecurringTerms>; overrides?: Record<string, RecurringTerms>;
 };
+export type BudgetTerms = { month: string; category: string; amount: string; currency: string; mode?: "repeat"|"once"|"off"; folder?: string; title?: string };
+export function budgetMode(p: BudgetTerms, month: string): "repeat"|"once"|"off" {
+  if(p.month>month)return "off";
+  return p.mode==="repeat"?"repeat":p.mode==="off"||p.month!==month?"off":"once";
+}
+export function budgetAt(p: FinancePayloads["budget"], month:string): BudgetTerms|undefined {
+  const snapshot=p.history?.[month];
+  if(snapshot)return snapshot;
+  return budgetMode(p,month)!=="off"?p:undefined;
+}
+export function budgetSpent(p: BudgetTerms, totals: {expense:bigint;categories:Map<string,bigint>}, categories:FinanceCategory[], folders:FinanceFolder[]) {
+  if(!p.folder)return p.category?totals.categories.get(p.category)??BigInt(0):totals.expense;
+  const included=new Set([p.folder]);
+  for(let i=0;i<folders.length;i++)for(const f of folders)if(f.parent&&included.has(f.parent))included.add(f.id);
+  return categories.filter(c=>c.type==="expense"&&c.folder&&included.has(c.folder)).reduce((sum,c)=>sum+(totals.categories.get(c.id)??BigInt(0)),BigInt(0));
+}
+export function budgetHistory(p:FinancePayloads["budget"], month:string):Record<string,BudgetTerms> {
+  const history={...p.history};
+  const {history:_,...terms}=p;
+  let cursor=p.month;
+  for(let i=0;i<1200&&cursor<month;i++){
+    if(!history[cursor]&&budgetMode(terms,cursor)!=="off")history[cursor]={...terms,month:cursor};
+    const [y,m]=cursor.split("-").map(Number);cursor=m===12?String(y+1)+"-01":String(y)+"-"+String(m+1).padStart(2,"0");
+  }
+  return history;
+}
 export type FinancePayloads = {
   account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; color: string; archived: boolean; opened?: string;
     limit: string; statementDay: number; paymentDay: number; due: string };
@@ -42,7 +68,7 @@ export type FinancePayloads = {
     targetAmount: string; interest?: string; category: string; attachment: string; source: string; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinanceFolder[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
-  budget: Common & { month: string; category: string; amount: string; currency: string };
+  budget: Common & BudgetTerms & { history?: Record<string, BudgetTerms> };
   shared_event: { plan: string; sequence: number; event: StoredSharedEvent };
   subscription: RecurringPlan & { legacySettlement?: RecurringPlan; legacyAccrualThrough?: string };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
@@ -136,7 +162,7 @@ export function validateFinance(row: FinanceRecord) {
             &&typeof rate.date==="string"&&financeDate(rate.date)&&typeof rate.rate==="string"&&decimalUnits(rate.rate,8)>BigInt(0)))
         && Object.entries(row.payload.rates).every(([currency, rate]) => currencies.includes(currency) && decimalUnits(rate, 8) > BigInt(0));
       break;
-    case "budget": valid = financeDate(row.payload.month + "-01") && units(row.payload.amount); break;
+    case "budget": valid = financeDate(row.payload.month + "-01") && units(row.payload.amount) && (row.payload.mode===undefined||["repeat","once","off"].includes(row.payload.mode)); break;
     case "shared_event": {
       const p=row.payload, e=p.event;
       valid=!!p.plan && Number.isSafeInteger(p.sequence) && p.sequence>0 && !!e && !!e.id && row.id===e.id && financeDate(e.date);

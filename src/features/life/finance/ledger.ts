@@ -426,7 +426,7 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
   }
   const budgets=new Set<string>();
   for(const {payload} of financeRows(records,"budget")){
-    const key=payload.month+"|"+payload.category;
+    const key=payload.month+"|"+(payload.folder?"folder:"+payload.folder:payload.category);
     if(budgets.has(key))throw Error("同一月份與分類已有預算");
     budgets.add(key);
   }

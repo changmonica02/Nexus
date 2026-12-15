@@ -3,7 +3,7 @@ import CategoryPicker from "./CategoryPicker";
 import { isSharedBilling } from "./sharedBalance";
 import { SharedPlanEditor } from "./SharedPlanDialogs";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
-import { OutlinedField } from "../../../components/OutlinedField";
+import { OutlinedField, OutlinedFieldGroup } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import {currencyDigits, decimalText, minorUnits, money} from "./money";
@@ -15,7 +15,7 @@ import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { control } from "../dashboard/styles";
 import { draftPeople, encodeDraft, fieldsFor, initialDraft, kindLabels, populateDraft, type EditableKind } from "./financeFields";
 import { accountBalances, recurringTerms, subscriptionNext } from "./ledger";
-import { financeRow, financeRows, type FinanceCategory, type FinanceRecord, type FinancePayloads } from "./model";
+import { budgetHistory, budgetMode, financeRow, financeRows, type FinanceCategory, type FinanceRecord, type FinancePayloads } from "./model";
 
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean };
 
@@ -63,7 +63,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       ...(split && shares ? {sharedTotal:format(BigInt(split.total)),selfShare:format(shares[0])}:{}),
       ...Object.fromEntries(names.map((name,index)=>["member:"+name,format(shares?.[index+1]??BigInt(terms.memberAmounts?.[name]??terms.amount))]))};
   });
-  const [draft, setDraft] = useState(() => temporary?.fields ?? initial);
+  const [draft, setDraft] = useState(() => temporary?.fields ?? (row?.kind==="budget"?{...initial,month:date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0"),mode:budgetMode(row.payload,date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0"))}:initial));
   const [picker,setPicker]=useState<string>();
   const [expandedFolders,setExpandedFolders]=useState<string[]>([]);
   const [keypadAmount,setKeypadAmount]=useState("");
@@ -121,7 +121,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     ? () => stashWorkspaceDraft(draftKey, { fields: draft, scenario, scope })
     : undefined;
   useUnsavedDraft(dirty, busy, undefined, stashDraft);
-  const categoryType = draft.type === "income" ? "income" : "expense";
+  const categoryType = kind!=="budget"&&draft.type === "income" ? "income" : "expense";
   const options = categorySettings?.filter(item => (!item.archived && item.type === categoryType) || item.id === draft.category);
   const preferred = new Map<string, number>();
   if (quick) for (const [index, item] of recentTransactions.entries()) {
@@ -159,6 +159,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         if (kind === "subscription" && payload.billingMode === "automatic" && !financeRows(records,"account").some(account=>
           account.id===payload.account && !account.payload.archived && account.payload.currency===payload.currency)) {
           throw Error("請為自動續費選擇有效的入帳帳戶");
+        }
+        if(kind==="budget") {
+          if(BigInt(payload.amount)<=BigInt(0))throw Error("預算金額須大於零");
+          if(row?.kind==="budget")Object.assign(payload,{history:budgetHistory(row.payload,String(payload.month))});
         }
         if (kind === "instrument") {
           const date = String(payload.priceDate);
@@ -373,7 +377,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
               </div>}
           </div>;
           if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="grid grid-cols-3 gap-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
-          if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <div key={item.key} className="space-y-1"><label className="text-sm opacity-75">{label}</label><button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>{if(item.key==="amount")setKeypadAmount(draft.amount);setPicker(item.key)}}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":(draft.amount||"0")+" "+(item.currency??base)):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></div>;
+          if(kind==="budget"&&item.key==="mode")return <OutlinedFieldGroup key={item.key} label="預算週期"><div className="grid grid-cols-3 gap-1">{item.options?.map(([id,name])=><button key={id} type="button" aria-pressed={draft.mode===id} className={control+" "+(draft.mode===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{name}</button>)}</div><p className="mt-2 text-xs opacity-70">{draft.mode==="repeat"?"每月延續相同設定":draft.mode==="once"?"月底自動關閉":"停止總覽顯示"}</p></OutlinedFieldGroup>;
+          if(kind==="budget"&&item.key==="category")return <OutlinedField key={item.key} label="預算範圍"><select aria-label="預算範圍" className={control} value={draft.folder?"folder:"+draft.folder:draft.category} onChange={event=>{const v=event.target.value;setDraft(old=>({...old,folder:v.startsWith("folder:")?v.slice(7):"",category:v.startsWith("folder:")?"":v}))}}><option value="">整體支出</option>{(categoryFolders??[]).filter(f=>f.type==="expense").map(f=><option key={f.id} value={"folder:"+f.id}>資料夾 · {f.name}</option>)}{options?.map(c=><option key={c.id} value={c.id}>分類 · {c.name}</option>)}</select></OutlinedField>;
+          if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <OutlinedFieldGroup key={item.key} label={label}><button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>{if(item.key==="amount")setKeypadAmount(draft.amount);setPicker(item.key)}}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":(draft.amount||"0")+" "+(item.currency??base)):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></OutlinedFieldGroup>;
           if (item.key === "category" && options) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
 
           if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;

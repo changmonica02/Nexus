@@ -22,7 +22,7 @@ import type { LifeRepository } from "../LifeRepository";
 import { control, surface } from "../dashboard/styles";
 import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
-import { defaultPreferences, financeDate, financeRow, financeRows, settlementPlan, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
+import { budgetAt, budgetMode, budgetSpent, defaultPreferences, financeDate, financeRow, financeRows, settlementPlan, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
 import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, reversedSharedSources } from "./ledger";
 import { currencies, displayDecimal, money, roundRatio } from "./money";
 
@@ -40,7 +40,6 @@ const navigation = [
   { title: "收支", views: ["transaction"] },
   { title: "週期款項", views: ["subscription"] },
   { title: "資產", views: ["assetOverview", "account", "instrument", "debt", "analysis"] },
-  { title: "規劃", views: ["budget", "goal"] },
 ] as const;
 
 export function financeTabFromUrl() {
@@ -183,7 +182,7 @@ function PreferenceEditor({ prefs, row, owner, repository, hide, setHide, usedCu
   </form></FinancePanel>;
 }
 
-export default function FinanceWorkspace({ records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, onMonthChange, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
+export default function FinanceWorkspace({ records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
   localReady?:boolean; localError?:string; cloudStatus?:FinanceSyncStatus; onRetry?:()=>void;
   selectedMonth?: string; onMonthChange?: (month:string)=>void; hideAmounts?:boolean; onHideChange?:(hide:boolean)=>void;
   records: FinanceRecord[]; repository: LifeRepository; owner: string | null; anchor: Date;
@@ -217,9 +216,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     window.history.pushState(null, "", url);
     switchTab(next);
   });
-  const [localMonth, setLocalMonth] = useState(()=>localDateInput(new Date()).slice(0, 7));
-  const month=selectedTab==="overview"?localDateInput(new Date()).slice(0,7):(selectedMonth??localMonth);
-  const setMonth=(next:string)=>{setLocalMonth(next);onMonthChange?.(next);};
+  const [localMonth] = useState(()=>localDateInput(new Date()).slice(0, 7));
+  const month=(selectedTab==="overview"||selectedTab==="budget")?localDateInput(new Date()).slice(0,7):(selectedMonth??localMonth);
+
   const [localHide, setLocalHide] = useState(false);
   const hide=hideAmounts??localHide;
   const setHide=(next:boolean)=>{setLocalHide(next);onHideChange?.(next);};
@@ -232,6 +231,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [analysisFrom, setAnalysisFrom] = useLifeViewPreference(owner, "finance.analysisFrom", "");
   const [analysisTo, setAnalysisTo] = useLifeViewPreference(owner, "finance.analysisTo", "");
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [budgetManage,setBudgetManage]=useState(false);
   const [visibleDays, setVisibleDays] = useLifeViewPreference(owner, "finance.visibleDays", 30);
   const [selectedTransactions,setSelectedTransactions]=useState<string[]|undefined>();
   const [transactionMonth,setTransactionMonth]=useLifeViewPreference(owner,"finance.transactionMonth",localDateInput(new Date()).slice(0,7));
@@ -273,7 +273,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   };
   const hidden = prefs.hiddenSections ?? [];
   const shown = (key:FinanceTab)=>!hidden.some(section=>(key === "debt" ? "asset" : key)===section);
-  const tab=shown(selectedTab)?(["account","instrument","debt"].includes(selectedTab)?"assetOverview":selectedTab):"overview";
+  const tab=shown(selectedTab)?(selectedTab==="budget"?"overview":["account","instrument","debt"].includes(selectedTab)?"assetOverview":selectedTab):"overview";
   const activeGroup = navigation.find(group => group.views.some(view => view === tab));
   const [lastGroupView, rememberGroupView] = useLifeViewPreference<Partial<Record<string, FinanceTab>>>(owner, "finance.groupView", {});
   const today = localDateInput(new Date());
@@ -337,10 +337,11 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除交易");}
     finally {setBusy(false);}
   }
-  const budgets = financeRows(records, "budget").filter(row => row.payload.month === month);
+  const allBudgets=financeRows(records,"budget");
+  const budgets=allBudgets.filter(row=>budgetMode(row.payload,month)!=="off");
   const [overviewBudgetId,setOverviewBudgetId]=useLifeViewPreference(owner,"finance.overviewBudgetId","");
   const overviewBudget=budgets.find(row=>row.id===overviewBudgetId)??budgets.find(row=>!row.payload.category)??budgets[0];
-  const overviewBudgetSpent=overviewBudget?(overviewBudget.payload.category?totals.categories.get(overviewBudget.payload.category)??BigInt(0):totals.expense):BigInt(0);
+  const overviewBudgetSpent=overviewBudget?(budgetSpent(overviewBudget.payload,totals,categories,folders)):BigInt(0);
   const overviewBudgetLimit=overviewBudget?convertFinance(BigInt(overviewBudget.payload.amount),overviewBudget.payload.currency,prefs,last):null;
   const overviewBudgetRatio=overviewBudgetLimit!==null&&overviewBudgetLimit>BigInt(0)?roundRatio(overviewBudgetSpent*BigInt(10000),overviewBudgetLimit):null;
   const goals = financeRows(records, "goal");
@@ -543,13 +544,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {row.kind==="transaction" && <button type="button" className={control+" shrink-0"} disabled={busy}
         aria-label={"刪除交易 "+text(row)} onClick={()=>void deleteTransaction(row)}>刪除</button>}
     </li>)}</ul> : empty(label);
-  const budgetCards = budgets.length ? <div className="grid gap-3 sm:grid-cols-2">{budgets.map(row => {
-    const p = row.payload, spent = p.category ? totals.categories.get(p.category) ?? BigInt(0) : totals.expense;
-    const max = convertFinance(BigInt(p.amount), p.currency, prefs,last);
-    return <article className={financeSurface+" space-y-2"} key={row.id}><button type="button" className="min-h-11 font-semibold" onClick={() => openRecord(row)}>{p.title}</button>
-      <p className="text-xs opacity-70">{p.category && categoryLabel(p.category) + " · "}剩餘預算</p><p className={moneyValue+" text-xl "+(max!==null&&max<spent?expenseColor:"")}>{max===null?"待設定匯率":write(max-spent)}</p><p className="text-xs opacity-70">已用 {write(spent)} / {max===null?"待設定匯率":write(max)}</p>
-      {max !== null && <Progress value={spent} max={max} hidden={hide}/>}</article>;
-  })}</div> : <FinanceEmpty title={unavailable?"財務資料尚未就緒":"尚無本月預算。"} description={unavailable?undefined:"建立預算後，即可掌握剩餘額度與使用進度。"} action={unavailable?undefined:"新增預算"} onAction={()=>setEditor({kind:"budget",preset:{month}})}/>;
   const goalCards = goals.length ? <div className="grid gap-3 sm:grid-cols-2">{goals.map(row => {
     const p = row.payload, amount = goalProgress(records, row, today, current.balances);
     return <article key={row.id} className={surface + " space-y-2"}><button type="button" className="min-h-11 font-semibold" onClick={() => edit(row)}>
@@ -593,12 +587,11 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"?expenseColor:p.type==="income"?incomeColor:"")}>{transactionAmount(row)}</span>
     </button>;
   };
-  return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","budget","goal"].includes(tab)?"pb-16":"")}>
-    {["overview","transaction","subscription","assetOverview","budget","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!preferencesOpen&&!assetMenu&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="budget")setEditor({kind:"budget",preset:{month}});else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
+  return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","goal"].includes(tab)?"pb-16":"")}>
+    {["overview","transaction","subscription","assetOverview","budget","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!preferencesOpen&&!assetMenu&&!budgetManage&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
     <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-3">
       {tab==="analysis"&&<button type="button" aria-label="返回資產" className="grid size-10 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tabs[tab])}</h2>
       <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
-      {tab === "budget" && <input aria-label="統計月份" className="min-h-11 w-[9.5rem] max-w-full shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 text-sm" type="month" value={month} onChange={event => event.target.value && setMonth(event.target.value)}/> }
       <div className="flex shrink-0 gap-1">
         <button type="button" className={control + " flex items-center gap-2"} aria-pressed={hide} aria-label={hide ? "顯示金額" : "隱藏金額"} onClick={() => setHide(!hide)}>
           {hide ? <Eye size={17}/> : <EyeOff size={17}/>}<span className="hidden sm:inline">{hide ? "顯示金額" : "隱藏金額"}</span>
@@ -607,7 +600,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </div>
       </div>
     </header>
-    <nav aria-label="財務功能" className="grid grid-cols-3 gap-x-2 gap-y-1 border-b border-[var(--color-border)] sm:grid-cols-5">
+    <nav aria-label="財務功能" className="grid grid-cols-4 gap-x-1 gap-y-1 border-b border-[var(--color-border)]">
       {navigation.map(group => {
         const previous = lastGroupView[group.title];
         const firstView = group.title==="資產" ? "assetOverview" : previous && shown(previous) ? previous : group.views.find(shown);
@@ -701,7 +694,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       budget: shown("budget") && <section aria-label="預算進度" className="min-w-0 space-y-1.5 px-2 pb-2">
         {overviewBudget?<><div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <select aria-label="切換預算" className="min-h-8 min-w-0 max-w-full bg-transparent text-sm font-medium" value={overviewBudget.id} onChange={e=>setOverviewBudgetId(e.target.value)}>{budgets.map(row=><option key={row.id} value={row.id}>{row.payload.title||(!row.payload.category?"整體預算":categoryLabel(row.payload.category)+"預算")}</option>)}</select>
-          <span className="text-xs opacity-75 tabular-nums">{write(overviewBudgetSpent)} / {overviewBudgetLimit===null?"待設定匯率":write(overviewBudgetLimit)}</span>
+          <span className="text-xs opacity-75 tabular-nums">{write(overviewBudgetSpent)} / {overviewBudgetLimit===null?"待設定匯率":write(overviewBudgetLimit)}</span><button type="button" aria-label="預算管理" className="min-h-8 px-2 text-lg" onClick={()=>setBudgetManage(true)}>⋯</button>
         </div>
         {!hide&&!unavailable&&overviewBudgetRatio!==null&&<div role="progressbar" aria-label="預算使用進度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number(overviewBudgetRatio<BigInt(0)?BigInt(0):overviewBudgetRatio>BigInt(10000)?BigInt(10000):overviewBudgetRatio)/100} className="h-[5px] overflow-hidden rounded-full bg-zinc-500/15"><div className={"h-full rounded-full "+(overviewBudgetLimit!==null&&overviewBudgetSpent>overviewBudgetLimit?"bg-[#b47c7e]":"bg-[#79988b]")} style={{width:Number(overviewBudgetRatio<BigInt(0)?BigInt(0):overviewBudgetRatio>BigInt(10000)?BigInt(10000):overviewBudgetRatio)/100+"%"}}/></div>}
         <div className="flex items-center justify-between gap-2 text-xs opacity-75"><span className={overviewBudgetLimit!==null&&overviewBudgetSpent>overviewBudgetLimit?expenseColor:""}>{overviewBudgetLimit===null?"待設定匯率":overviewBudgetSpent>overviewBudgetLimit?"已超出 "+write(overviewBudgetSpent-overviewBudgetLimit):"剩餘 "+write(overviewBudgetLimit-overviewBudgetSpent)}</span>{!hide&&!unavailable&&overviewBudgetRatio!==null&&<span>{displayDecimal(overviewBudgetRatio,2)}%</span>}</div>
@@ -812,10 +805,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           </li>)}</ul>
         </section>
         {shown("budget") && <section className={surface}><h3 className="font-semibold">預算使用趨勢</h3>
-          {financeRows(records, "budget").filter(row => history.some(item => item.start.slice(0, 7) === row.payload.month)).map(row => {
+          {allBudgets.flatMap(row=>history.flatMap(item=>{const month=item.start.slice(0,7),budget=budgetAt(row.payload,month);return budget?[{id:row.id+"-"+month,payload:{...budget,month}}]:[]})).map(row => {
             const budget = row.payload, start = budget.month + "-01", end = civilAdvance(civilAdvance(start, "month", 1), "day", -1);
             const stats = financeTotals(records, start, end);
-            const spent = budget.category ? stats.categories.get(budget.category) ?? BigInt(0) : stats.expense;
+            const spent = budgetSpent(budget,stats,categories,folders);
             const limit = convertFinance(BigInt(budget.amount), budget.currency, prefs, end);
             return <div className="border-b border-[var(--color-border)] py-2" key={row.id}>{budget.month} · {budget.title} · {write(spent)}
               {limit !== null && <Progress value={spent} max={limit} hidden={hide}/>}</div>;
@@ -872,11 +865,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </section>) : empty("交易")}
       {transactionGroups.size > visibleDays && button("顯示更多日期", () => setVisibleDays(visibleDays + 30))}
     </>}
-    {tab === "budget" && <section aria-labelledby="finance-budget-heading" className="space-y-4">
-      <h2 id="finance-budget-heading" className="font-semibold">本月預算</h2>
-      {(() => { const overall=budgets.filter(row=>!row.payload.category); const chosen=overall.length===1?overall[0]:undefined; const max=chosen?convertFinance(BigInt(chosen.payload.amount),chosen.payload.currency,prefs,last):null; return max!==null?<section className={financeNet+" space-y-3"}><p className="text-sm opacity-75">本月剩餘預算</p><p className={moneyValue+" text-3xl"}>{write(max-totals.expense)}</p><Progress value={totals.expense} max={max} hidden={hide}/><div className="flex flex-wrap justify-between gap-2 text-sm"><span>已使用 {write(totals.expense)}</span><span>總預算 {write(max)}</span></div></section>:null; })()}
-      {budgetCards}
-    </section>}
+    {budgetManage&&!editor&&<FinancePanel aria-label="預算管理" dismissOnBackdrop onDismiss={()=>setBudgetManage(false)}>
+      <header className="flex items-center justify-between border-b border-[var(--color-border)] p-4"><h2 className="font-semibold">預算管理</h2><button type="button" aria-label="新增預算" className="grid size-10 place-items-center" onClick={()=>setEditor({kind:"budget",preset:{month}})}><Plus size={20}/></button></header>
+      <div className="min-h-0 flex-1 divide-y divide-[var(--color-border)] overflow-y-auto p-4">{allBudgets.length?allBudgets.map(row=>{const mode=budgetMode(row.payload,month),spent=budgetSpent(row.payload,totals,categories,folders),limit=convertFinance(BigInt(row.payload.amount),row.payload.currency,prefs,last);return <div key={row.id} className="space-y-1 py-3"><button type="button" className="flex min-h-10 w-full items-center gap-2 text-left" onClick={()=>edit(row)}><strong className="flex-1">{row.payload.title}</strong><span className="text-xs opacity-70">{mode==="repeat"?"重複":mode==="once"?"僅本月":"關閉"}</span><ChevronRight size={16}/></button><p className="text-xs opacity-70">{mode==="off"?write(BigInt(row.payload.amount),row.payload.currency):write(spent)+" / "+(limit===null?"待設定匯率":write(limit))}</p>{mode!=="off"&&limit!==null&&<Progress value={spent} max={limit} hidden={hide}/>}</div>}):<p className="text-sm opacity-70">尚無預算</p>}</div>
+    </FinancePanel>}
     {tab === "subscription" && <section aria-label="週期款項" className="space-y-3">
       <div aria-label="週期收支摘要" className="grid min-w-0 grid-cols-2 rounded-xl bg-zinc-500/[0.06] px-3 py-3 sm:px-5 sm:py-4">
         {[{title:"到期款項",items:[{label:"待付",value:dueAmount("expense"),tone:expenseColor},{label:"待收",value:dueAmount("income"),tone:incomeColor}]},{title:"預估支出",items:[{label:"每月",value:forecast("expense"),tone:""},{label:"每年",value:forecast("expense",true),tone:""}]}].map((group,index)=>
