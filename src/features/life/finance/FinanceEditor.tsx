@@ -131,7 +131,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       return [id, item ? item.name : label];
     }) } : field);
 
-  const displayFields = quick ? [
+  const displayFields = kind==="transaction" ? [
+    ...["type","date","amount","title","category","account","target","targetAmount","interest"].flatMap(key=>fields.filter(field=>field.key===key).slice(0,1)),
+    ...fields.filter(field=>!["type","date","amount","title","category","account","target","targetAmount","interest"].includes(field.key)),
+  ] : quick ? [
     ...["type", "amount", "category", "account", "target", "targetAmount"].flatMap(key => fields.filter(field => field.key === key)),
     ...fields.filter(field => !["type", "amount", "category", "account", "target", "targetAmount"].includes(field.key)),
   ] : fields;
@@ -278,7 +281,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         </OutlinedField>}
         {impact && <p aria-live="polite">{impact}</p>}
         {groups.map(group=>{
-          const content=<div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          const content=<div className={"grid min-w-0 gap-3 "+(kind==="transaction"?"":"sm:grid-cols-2")}>
         {group.fields.map(item => {
           const update = (value: string) => setDraft(current => ({
             ...current, [item.key]: value,
@@ -346,6 +349,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                 }}>加入</button>
               </div>}
           </div>;
+          if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="flex flex-wrap gap-1" role="group" aria-label="交易類型">{item.options.map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>;
           if (item.key === "category" && options) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
 
           if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;

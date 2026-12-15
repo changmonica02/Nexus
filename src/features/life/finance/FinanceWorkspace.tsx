@@ -16,7 +16,7 @@ import { confirmDialog } from "../../../lib/confirmDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinanceFilterPanel, FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
 import AddMenu from "../AddMenu";
-import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, Search, SlidersHorizontal, ArrowLeft, Copy, Pencil, Trash2 } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeRepository } from "../LifeRepository";
@@ -235,6 +235,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [analysisFrom, setAnalysisFrom] = useLifeViewPreference(owner, "finance.analysisFrom", "");
   const [analysisTo, setAnalysisTo] = useLifeViewPreference(owner, "finance.analysisTo", "");
   const [transactionPeriod, setTransactionPeriod] = useLifeViewPreference(owner, "finance.transactionPeriod", "current");
+  const [searchOpen,setSearchOpen]=useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [dateOrder, setDateOrder] = useLifeViewPreference(owner, "finance.dateOrder", "new");
@@ -410,12 +411,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       } else summary[type] += converted;
     }
     return { ...summary, missingRates };
-  };
-  const summarizeCashFlow = (rows: FinanceRecord<"transaction">[]) => {
-    const summary = cashFlowSummary(rows), { missingRates } = summary;
-    return <>一般收入 {write(summary.income)} ・已入帳支出 {write(summary.expense)}
-      {summary.reimbursements>BigInt(0)&&<> ・已收返還 {write(summary.reimbursements)}</>}
-      {missingRates && " ・部分交易缺少匯率"}</>;
   };
   const transactionSummary = cashFlowSummary([...transactionGroups.values()].flat());
   const stepTransactionMonth = (offset: number) => {
@@ -624,9 +619,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   </section>;
   const transactionLine = (row: FinanceRecord<"transaction">) => { const p = row.payload; const Icon = isTransfer(p.type) ? ArrowLeftRight : Receipt;
     return <button type="button" className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 text-left" onClick={()=>openRecord(row)}>
-      <span className={"grid size-10 shrink-0 place-items-center rounded-lg "+(p.type==="income"?"bg-[#79988b]/15 "+incomeColor:p.type==="expense"?"bg-[#b47c7e]/10 "+expenseColor:"bg-zinc-500/10")}><Icon size={19}/></span>
+      <span className={"grid size-10 shrink-0 place-items-center rounded-full "+(p.type==="income"?"bg-[#79988b]/15 "+incomeColor:p.type==="expense"?"bg-[#b47c7e]/10 "+expenseColor:"bg-zinc-500/10")} style={categoryById.get(p.category)?{background:categoryById.get(p.category)!.color,color:"white"}:undefined}><Icon size={19}/></span>
       <span className="min-w-0 flex-1"><strong className="block break-words">{p.title}</strong><span className="block break-words text-xs opacity-70">{p.source.includes("|shared|")?(p.type==="income"?"分攤收款":"分攤付款"):p.type==="income"&&p.settlement?.originalExpense?"返還款":transactionKinds[p.type]} · {accountName(p.account)}{p.target && " → " + accountName(p.target)}{p.category && " · " + categoryLabel(p.category)}{p.interest && BigInt(p.interest)>BigInt(0) && " · 利息 " + write(BigInt(p.interest),accountsById.get(p.account)?.payload.currency)}</span></span>
-      <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"?expenseColor:p.type==="income"?incomeColor:"")}>{transactionAmount(row)}</span><ChevronRight size={16} className="shrink-0 opacity-50"/>
+      <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"?expenseColor:p.type==="income"?incomeColor:"")}>{transactionAmount(row)}</span>
     </button>;
   };
   return <section ref={workspace} aria-label="財務" className="mx-auto w-full min-w-0 max-w-6xl space-y-4">
@@ -806,31 +801,26 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </> : <p role="status">請選擇有效的期間，最多涵蓋十年。</p>}
     </>}
     {tab === "transaction" && <>
-      <div className={financeSoft+" space-y-3"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button type="button" className={control+" !px-2"} aria-label="上一個月" onClick={()=>stepTransactionMonth(-1)}><ChevronLeft size={18}/></button>
-            <strong className="text-lg tabular-nums">{transactionFrom?transactionFrom.slice(0,7).replace("-"," 年 ")+" 月":"全部期間"}</strong>
-            <button type="button" className={control+" !px-2"} aria-label="下一個月" onClick={()=>stepTransactionMonth(1)}><ChevronRight size={18}/></button>
-          </div>
-          <span className="text-xs opacity-70">金額：{prefs.currency}</span>
-        </div>
-        <div role="group" aria-label="交易類型" className="flex flex-wrap gap-1">
-          {([["all","全部"],["income","收入"],["expense","支出"],["transfer","轉帳"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={transactionType===id} className={"min-h-10 rounded-full px-4 text-sm "+(transactionType===id?"bg-zinc-500/15 font-semibold":"opacity-70")} onClick={()=>setTransactionType(id)}>{label}</button>)}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex min-w-[10rem] flex-1 max-w-md items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3"><Search size={17} className="shrink-0 opacity-60"/><input aria-label="搜尋交易" className="min-h-11 w-full bg-transparent text-sm outline-none" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/></label>
-          <select aria-label="交易期間" className={control} value={transactionPeriod} onChange={event=>setTransactionPeriod(event.target.value)}><option value="current">本月</option><option value="previous">上月</option><option value="custom">自訂期間</option><option value="all">全部</option></select>
-          <button type="button" className={control+" flex items-center gap-1"} onClick={()=>setFiltersOpen(true)}><SlidersHorizontal size={16}/>篩選交易</button>
-          {button(selectedTransactions?"結束多選":"多選",()=>{setBatchCategory("");setSelectedTransactions(selectedTransactions?undefined:[]);})}
-        </div>
-        <dl className="grid grid-cols-3 gap-2 border-t border-[var(--color-border)] pt-3">
-          {([["收入",transactionSummary.income],["支出",transactionSummary.expense],["結餘",transactionSummary.income-transactionSummary.expense]] as const).map(([label,value])=><div key={label} className="min-w-0"><dt className="text-sm opacity-70">{label}</dt><dd className={moneyValue+" mt-1 text-lg sm:text-2xl "+(value===BigInt(0)?"":label==="支出"||value<BigInt(0)?expenseColor:incomeColor)}>{write(value)}</dd></div>)}
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" className="grid size-10 place-items-center" aria-label="上一個月" onClick={()=>stepTransactionMonth(-1)}><ChevronLeft size={20}/></button>
+        <strong className="text-lg tabular-nums">{transactionFrom?transactionFrom.slice(0,7).replace("-"," 年 ")+" 月":"全部期間"}</strong>
+        <button type="button" className="grid size-10 place-items-center" aria-label="下一個月" onClick={()=>stepTransactionMonth(1)}><ChevronRight size={20}/></button>
+        <button type="button" className="grid size-10 place-items-center" aria-label="搜尋交易" onClick={()=>setSearchOpen(!searchOpen)}><Search size={19}/></button>
+        <button type="button" className="grid size-10 place-items-center" aria-label="篩選交易" onClick={()=>setFiltersOpen(true)}><SlidersHorizontal size={19}/></button>
+      </div>
+      {(searchOpen||query)&&<input aria-label="搜尋交易" className={control+" w-full"} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜尋交易"/>}
+      <div className={financeSoft+" space-y-2"}>
+        <dl className="grid grid-cols-3 gap-2">
+          {([["收入",transactionSummary.income],["支出",transactionSummary.expense],["結餘",transactionSummary.income-transactionSummary.expense]] as const).map(([label,value])=><div key={label} className="min-w-0"><dt className="text-sm opacity-70">{label}</dt><dd className={moneyValue+" mt-1 text-lg sm:text-2xl "+(label==="支出"?expenseColor:label==="收入"?incomeColor:"")}>{write(value)}</dd></div>)}
         </dl>
         {transactionSummary.reimbursements>BigInt(0)&&<p className="text-xs opacity-75">另已收返還 {write(transactionSummary.reimbursements)}</p>}
         {transactionSummary.missingRates&&<p role="status" className="text-xs opacity-75">部分交易缺少匯率，未納入合計。</p>}
       </div>
       {filtersOpen && <FinanceFilterPanel title="篩選交易" onClose={() => setFiltersOpen(false)}>
+        <OutlinedField label="交易類型"><select className={control} value={transactionType} onChange={e=>setTransactionType(e.target.value)}>{[["all","全部"],["income","收入"],["expense","支出"],["transfer","轉帳"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></OutlinedField>
+        <OutlinedField label="交易期間"><select className={control} value={transactionPeriod} onChange={e=>setTransactionPeriod(e.target.value)}><option value="current">本月</option><option value="previous">上月</option><option value="custom">自訂期間</option><option value="all">全部</option></select></OutlinedField>
+        {transactionPeriod==="custom"&&<div className="grid gap-2"><OutlinedField label="起日"><input className={control} type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)}/></OutlinedField><OutlinedField label="迄日"><input className={control} type="date" value={toDate} onChange={e=>setToDate(e.target.value)}/></OutlinedField></div>}
+        {button(selectedTransactions?"結束多選":"多選",()=>{setBatchCategory("");setSelectedTransactions(selectedTransactions?undefined:[]);setFiltersOpen(false)})}
         <div className="grid gap-3 sm:grid-cols-2"><OutlinedField label="交易帳戶"><select className={control} value={accountFilter} onChange={event=>setAccountFilter(event.target.value)}>
           <option value="">所有帳戶</option>{accounts.map(row=><option key={row.id} value={row.id}>{row.payload.title}</option>)}</select></OutlinedField>
         <OutlinedField label="交易分類"><select className={control} value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
@@ -843,10 +833,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <option value="none">依紀錄順序</option><option value="asc">金額由低至高</option><option value="desc">金額由高至低</option>
         </select></OutlinedField>
       </FinanceFilterPanel>}
-      {transactionPeriod === "custom" && <div className="flex flex-wrap gap-2">
-       <OutlinedField className="grid gap-1" label={"交易起日"}><input className={control} type="date" value={fromDate} onChange={event=>setFromDate(event.target.value)}/></OutlinedField>
-       <OutlinedField className="grid gap-1" label={"交易迄日"}><input className={control} type="date" value={toDate} onChange={event=>setToDate(event.target.value)}/></OutlinedField>
-      </div>}
       {selectedTransactions && <div className="flex flex-wrap items-center gap-2">
         <span>已選 {selectedRows.length} 筆</span>
         <OutlinedField label="批次分類"><select className={control} disabled={!batchAvailable || busy} value={batchCategory}
@@ -859,7 +845,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </div>}
       {transactionGroups.size ? [...transactionGroups].slice(0, visibleDays).map(([date, day]) =>
         <section key={date} className="min-w-0 border-t border-[var(--color-border)] py-2">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] py-2"><h3 className="text-sm font-semibold">{date}</h3><p className="text-xs opacity-70">{summarizeCashFlow(day)}</p></header>
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] py-2"><div className="flex items-center gap-2"><strong className="text-2xl tabular-nums">{date.slice(8)}</strong><span className="text-xs opacity-65">{new Date(date+"T12:00:00").toLocaleDateString("zh-TW",{weekday:"long"})}<br/>{date.slice(0,7)}</span></div><p className="text-sm tabular-nums">{(()=>{const s=cashFlowSummary(day);return (s.missingRates?"約 ":"")+write(s.income-s.expense)+(s.reimbursements>BigInt(0)?" · 返還 "+write(s.reimbursements):"")})()}</p></header>
           <ul className="divide-y divide-[var(--color-border)]">{day.map(row => {
             const p = row.payload;
             return <li key={row.id} className="flex items-center gap-2">
@@ -867,8 +853,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
                 checked={selectedTransactions.includes(row.id)} onChange={event => setSelectedTransactions(event.target.checked
                   ? [...selectedTransactions, row.id] : selectedTransactions.filter(id => id !== row.id))}/>}
               {transactionLine(row)}
-              {!selectedTransactions && !p.settlement && !p.source.includes("|shared|") && <button type="button" className={control} aria-label={"複製 " + p.title}
-                onClick={() => duplicateTransaction(row)}>複製</button>}
             </li>;
           })}</ul>
         </section>) : empty("交易")}
@@ -1041,22 +1025,24 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <button type="button" className={control} onClick={()=>setPreferencesOpen(true)}>財務偏好設定</button>
       {preferencesOpen&&<PreferenceEditor onClose={()=>setPreferencesOpen(false)} key={prefsRow?.revision??0} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hide={hide} setHide={setHide} usedCurrencies={records.flatMap(row => "currency" in row.payload ? [row.payload.currency] : [])}/>}
     </>}
-    {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)}
+    {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)} dismissOnBackdrop={selectedRecord.kind==="transaction"}
       onDismiss={()=>setDetailOpen(false)}>
       <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <h2 className="break-words text-xl font-semibold">{text(selectedRecord)}</h2>
+        <div className="flex items-center gap-2">{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="返回" onClick={()=>setDetailOpen(false)}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{selectedRecord.kind==="transaction"?"交易紀錄":text(selectedRecord)}</h2>{selectedRecord.kind==="transaction"&&!selectedRecord.payload.settlement&&!selectedRecord.payload.source.includes("|shared|")&&<><button type="button" className="grid size-10 place-items-center" aria-label="複製" onClick={()=>duplicateTransaction(selectedRecord)}><Copy size={18}/></button><button type="button" className="grid size-10 place-items-center" aria-label="編輯" onClick={()=>edit(selectedRecord)}><Pencil size={18}/></button></>}{selectedRecord.kind==="transaction"&&!selectedRecord.payload.source.includes("|shared|")&&<button type="button" className="grid size-10 place-items-center" aria-label="刪除" disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}><Trash2 size={18}/></button>}</div>
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {selectedRecord.kind === "transaction" && (() => {
           const p = selectedRecord.payload;
-          return <dl className="space-y-2">
+          return <><div className="flex items-center gap-3 py-3"><span className="grid size-12 shrink-0 place-items-center rounded-full" style={{background:categoryById.get(p.category)?.color??"#668377",color:"white"}}><Receipt size={23}/></span><h3 className="min-w-0 flex-1 break-words text-xl font-semibold">{p.title}</h3></div><dl className="space-y-3 [&>div]:grid [&>div]:grid-cols-[6rem_minmax(0,1fr)] [&>div]:gap-2 [&_dt]:text-sm [&_dt]:opacity-65">
+            <div><dt>類型</dt><dd>{transactionKinds[p.type]}</dd></div>
             <div><dt>日期</dt><dd>{p.date}</dd></div>
-            <div><dt>{p.target ? "轉出金額" : "金額"}</dt><dd>{write(BigInt(p.amount), accountsById.get(p.account)?.payload.currency)}</dd></div>
-            {p.target && p.targetAmount && <div><dt>轉入金額</dt><dd>{write(BigInt(p.targetAmount), accountsById.get(p.target)?.payload.currency)}</dd></div>}
-            <div><dt>帳戶</dt><dd>{accountName(p.account)}{p.target && " → " + accountName(p.target)}</dd></div>
-            {p.category && <div><dt>分類</dt><dd>{categoryLabel(p.category)}</dd></div>}
-            {p.settlement && <div><dt>結算對象</dt><dd>{p.settlement.person}</dd></div>}
-          </dl>;
+            <div><dt>{p.target?"轉出金額":"金額"}</dt><dd className={moneyValue+" text-xl "+(p.type==="income"?incomeColor:p.type==="expense"?expenseColor:"")}>{transactionAmount(selectedRecord)}</dd></div>
+            {p.target&&p.targetAmount&&<div><dt>轉入金額</dt><dd>{write(BigInt(p.targetAmount),accountsById.get(p.target)?.payload.currency)}</dd></div>}
+            <div><dt>帳戶</dt><dd>{accountName(p.account)}{p.target&&" → "+accountName(p.target)}</dd></div>
+            {p.category&&<div><dt>分類</dt><dd>{categoryLabel(p.category)}</dd></div>}
+            {p.settlement&&<div><dt>結算對象</dt><dd>{p.settlement.person}</dd></div>}
+            {p.interest&&BigInt(p.interest)>BigInt(0)&&<div><dt>利息</dt><dd>{write(BigInt(p.interest),accountsById.get(p.account)?.payload.currency)}</dd></div>}
+          </dl></>;
         })()}
         {selectedRecord.kind === "account" && <>
           <p>{accountKinds[selectedRecord.payload.type]} · {selectedRecord.payload.currency}</p>
@@ -1075,11 +1061,10 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
           <p>目前市值 {selectedPortfolio.market === null ? "待填價格" : write(selectedPortfolio.market, selectedRecord.payload.currency)}</p>
         </>}
       </div>
-      <FinancePanelActions>
+      {selectedRecord.kind!=="transaction"&&<FinancePanelActions>
         <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>
-        {selectedRecord.kind === "transaction" && <button type="button" className={control} disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}>刪除</button>}
-        {!(selectedRecord.kind === "transaction" && selectedRecord.payload.settlement) && <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>}
-      </FinancePanelActions>
+        <button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>
+      </FinancePanelActions>}
     </FinancePanel>}
     {editor && <FinanceEditor key={editor.row?.id??editor.kind} editor={editor} base={prefs.currency} categories={prefs.categories} categorySettings={categories} categoryFolders={folders}
       date={anchor} hideAmounts={hide} repository={repository} records={records} owner={owner} close={()=>setEditor(undefined)} upload={upload} download={download}/>}
