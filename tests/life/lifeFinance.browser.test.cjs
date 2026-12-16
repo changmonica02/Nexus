@@ -121,6 +121,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await pick(dialog,"帳戶",/生活信用卡/);
       await amount(dialog,"850");
       await pick(dialog,"分類","學習");
+      await page.getByRole("dialog",{name:"分類",exact:true}).getByRole("button",{name:"書籍",exact:true}).click();
     });
     await enter("新增交易", async dialog=>{
       await fill(dialog,"名稱","本月專案");
@@ -131,12 +132,13 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await page.getByRole("button", { name: "財務設定" }).click();
     await page.getByRole("button",{name:/^分類管理/}).click();
     const categories = page.getByRole("region", { name: "分類管理" });
-    const studyCategory = categories.getByRole("listitem").filter({ hasText: "學習" });
-    await studyCategory.getByRole("button", { name: "學習", exact: true }).click();
+    await categories.getByRole("button",{name:"學習",exact:true}).click();
+    const studyCategory = categories.getByRole("listitem").filter({ has: page.getByRole("button",{name:"書籍",exact:true}) }).filter({hasNot:page.getByRole("button",{name:"學習",exact:true})});
+    await studyCategory.getByRole("button", { name: "書籍", exact: true }).click();
     const categoryDialog = page.getByRole("dialog", { name: "編輯分類" });
     await page.keyboard.press("Escape");
     await categoryDialog.waitFor({ state: "hidden" });
-    await studyCategory.getByRole("button", { name: "學習", exact: true }).click();
+    await studyCategory.getByRole("button", { name: "書籍", exact: true }).click();
     await categoryDialog.getByLabel("名稱").fill("進修");
     await page.keyboard.press("Escape");
     const discard = page.getByRole("dialog", { name: "捨棄修改" });
@@ -149,7 +151,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const renamed=page.getByRole("button",{name:/書籍與文具.*進修/});
     await renamed.click();
     const detail=page.getByRole("dialog",{name:"書籍與文具",exact:true});
-    await detail.getByText("進修",{exact:true}).waitFor();
+    await detail.getByText(/學習.*進修/).waitFor();
     await detail.getByRole("button",{name:"返回",exact:true}).click();
     await page.reload();await navigateLife(page,"財務");await tab("記帳");
     await page.getByRole("button",{name:/書籍與文具.*進修/}).waitFor();

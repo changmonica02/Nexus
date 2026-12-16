@@ -8,7 +8,7 @@ export const accountKinds = { cash: "現金", bank: "銀行帳戶", card: "信�
 export const transactionKinds = { income: "收入", expense: "支出", transfer: "轉帳", cardPayment: "信用卡繳款", adjustment: "餘額調整", repayment: "清償貸款" } as const;
 export const optionalFinanceSections = { budget:"預算", subscription:"週期交易", asset:"負債", goal:"財務目標", instrument:"投資" } as const;
 export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
-export const defaultCategories = ["餐飲", "交通", "居住", "日用品", "娛樂", "訂閱", "醫療", "學習", "薪資", "其他"];
+
 export type FinanceFolder = { id: string; name: string; type: "income" | "expense"; color: string; parent?: string };
 export type FinanceCategory = {
   id: string; name: string; type: "income" | "expense"; color: string; archived: boolean; folder?: string;
@@ -74,7 +74,7 @@ export type FinancePayloads = {
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
-  instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string> };
+  instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string>; quoteSymbol?: string; quoteName?: string; quoteMarket?: "TWSE" | "TPEx" };
   trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; amount?: string; price?: string; fee?: string; account?: string };
 };
 /** Exact net settlement in minor units; legacy records retain their original calculation. */
@@ -92,7 +92,252 @@ export function settlementPlan(row: FinanceRecord<"subscription">): FinanceRecor
 }
 export const financeKinds: FinanceKind[] = ["account", "transaction", "estimate", "preferences", "budget", "subscription", "asset", "goal", "contribution", "instrument", "trade", "shared_event"];
 export const preferencesId = (owner: string | null) => "finance-preferences:" + JSON.stringify(owner);
-export const defaultPreferences: FinancePayloads["preferences"] = { currency: "TWD", rates: {}, categories: defaultCategories };
+// Initial template only: saved user preferences retain their own hierarchy and colors.
+export const defaultCategoryFolders: FinanceFolder[] = [
+  {
+    "id": "default-folder-food",
+    "name": "餐飲",
+    "type": "expense",
+    "color": "#E8C34A"
+  },
+  {
+    "id": "default-folder-essential",
+    "name": "必需品",
+    "type": "expense",
+    "color": "#ECA43B"
+  },
+  {
+    "id": "default-folder-study",
+    "name": "學習",
+    "type": "expense",
+    "color": "#ED8437"
+  },
+  {
+    "id": "default-folder-medical",
+    "name": "醫療",
+    "type": "expense",
+    "color": "#E96142"
+  },
+  {
+    "id": "default-folder-leisure",
+    "name": "休閒娛樂",
+    "type": "expense",
+    "color": "#D94343"
+  },
+  {
+    "id": "default-folder-gift",
+    "name": "饋贈",
+    "type": "income",
+    "color": "#50CFD5"
+  },
+  {
+    "id": "default-folder-salary",
+    "name": "薪資",
+    "type": "income",
+    "color": "#3887D7"
+  }
+];
+export const defaultCategorySettings: FinanceCategory[] = [
+  {
+    "id": "正餐",
+    "name": "正餐",
+    "type": "expense",
+    "color": "#EDD78C",
+    "archived": false,
+    "folder": "default-folder-food"
+  },
+  {
+    "id": "點心",
+    "name": "點心",
+    "type": "expense",
+    "color": "#DFB734",
+    "archived": false,
+    "folder": "default-folder-food"
+  },
+  {
+    "id": "飲品",
+    "name": "飲品",
+    "type": "expense",
+    "color": "#967817",
+    "archived": false,
+    "folder": "default-folder-food"
+  },
+  {
+    "id": "交通",
+    "name": "交通",
+    "type": "expense",
+    "color": "#EDC38C",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "居住",
+    "name": "居住",
+    "type": "expense",
+    "color": "#E4A451",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "日用品",
+    "name": "日用品",
+    "type": "expense",
+    "color": "#D18421",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "通訊",
+    "name": "通訊",
+    "type": "expense",
+    "color": "#965F17",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "書籍",
+    "name": "書籍",
+    "type": "expense",
+    "color": "#EDB18C",
+    "archived": false,
+    "folder": "default-folder-study"
+  },
+  {
+    "id": "課程",
+    "name": "課程",
+    "type": "expense",
+    "color": "#DF7634",
+    "archived": false,
+    "folder": "default-folder-study"
+  },
+  {
+    "id": "文具",
+    "name": "文具",
+    "type": "expense",
+    "color": "#964817",
+    "archived": false,
+    "folder": "default-folder-study"
+  },
+  {
+    "id": "就醫",
+    "name": "就醫",
+    "type": "expense",
+    "color": "#EDA08C",
+    "archived": false,
+    "folder": "default-folder-medical"
+  },
+  {
+    "id": "藥品",
+    "name": "藥品",
+    "type": "expense",
+    "color": "#963117",
+    "archived": false,
+    "folder": "default-folder-medical"
+  },
+  {
+    "id": "課金",
+    "name": "課金",
+    "type": "expense",
+    "color": "#ED918C",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "訂閱",
+    "name": "訂閱",
+    "type": "expense",
+    "color": "#E66760",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "娛樂",
+    "name": "娛樂",
+    "type": "expense",
+    "color": "#DF3D34",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "購物",
+    "name": "購物",
+    "type": "expense",
+    "color": "#C2261E",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "旅遊",
+    "name": "旅遊",
+    "type": "expense",
+    "color": "#961E17",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "彩票",
+    "name": "彩票",
+    "type": "income",
+    "color": "#8CE7ED",
+    "archived": false,
+    "folder": "default-folder-gift"
+  },
+  {
+    "id": "生活費",
+    "name": "生活費",
+    "type": "income",
+    "color": "#34D4DF",
+    "archived": false,
+    "folder": "default-folder-gift"
+  },
+  {
+    "id": "利息",
+    "name": "利息",
+    "type": "income",
+    "color": "#178E96",
+    "archived": false,
+    "folder": "default-folder-gift"
+  },
+  {
+    "id": "正職",
+    "name": "正職",
+    "type": "income",
+    "color": "#8CB5ED",
+    "archived": false,
+    "folder": "default-folder-salary"
+  },
+  {
+    "id": "兼職",
+    "name": "兼職",
+    "type": "income",
+    "color": "#174C96",
+    "archived": false,
+    "folder": "default-folder-salary"
+  },
+  {
+    "id": "投資",
+    "name": "投資",
+    "type": "expense",
+    "color": "#B72D3E",
+    "archived": false
+  },
+  {
+    "id": "其他",
+    "name": "其他",
+    "type": "expense",
+    "color": "#801C30",
+    "archived": false
+  },
+  {
+    "id": "income-other",
+    "name": "其他",
+    "type": "income",
+    "color": "#293580",
+    "archived": false
+  }
+];
+export const defaultCategories = defaultCategorySettings.map(category => category.id);
+export const defaultPreferences: FinancePayloads["preferences"] = { currency: "TWD", rates: {}, categories: defaultCategories, categorySettings: defaultCategorySettings, categoryFolders: defaultCategoryFolders };
 
 export function financeRows<K extends FinanceKind>(records: FinanceRecord[], kind: K): FinanceRecord<K>[] {
   return records.filter(row => row.kind === kind) as FinanceRecord<K>[];
@@ -241,7 +486,8 @@ export function validateFinance(row: FinanceRecord) {
     case "contribution": valid = !!row.payload.goal && units(row.payload.amount, true) && financeDate(row.payload.date); break;
     case "instrument": valid = ["stock", "etf", "fund", "other"].includes(row.payload.type)
       && (row.payload.price === "" || units(row.payload.price))
-      && (!row.payload.prices||Object.entries(row.payload.prices).every(([date,value])=>financeDate(date)&&units(value))); break;
+      && (!row.payload.prices||Object.entries(row.payload.prices).every(([date,value])=>financeDate(date)&&units(value)))
+      && (row.payload.quoteSymbol===undefined&&row.payload.quoteMarket===undefined||row.payload.currency==="TWD"&&typeof row.payload.quoteSymbol==="string"&&/^[0-9A-Z]{1,12}$/.test(row.payload.quoteSymbol)&&["TWSE","TPEx"].includes(row.payload.quoteMarket??"")); break;
     case "trade": valid = !!row.payload.instrument && ["buy", "sell", "dividend"].includes(row.payload.type)
       && financeDate(row.payload.date) && units(row.payload.quantity)
       && (row.payload.amount !== undefined ? units(row.payload.amount) : units(row.payload.price ?? "") && units(row.payload.fee ?? ""))

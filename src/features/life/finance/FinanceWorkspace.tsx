@@ -15,7 +15,7 @@ import { financeCategories, categoryBreakdown, categoryPath } from "./categories
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
-import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeRepository } from "../LifeRepository";
@@ -24,7 +24,7 @@ import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
 import { budgetAt, budgetMode, budgetSpent, defaultPreferences, financeDate, financeRow, financeRows, settlementPlan, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
 import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, reversedSharedSources } from "./ledger";
-import { currencies, displayDecimal, money, roundRatio } from "./money";
+import { currencies, displayDecimal, money, roundRatio, decimalText, currencyDigits } from "./money";
 
 import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric, financeTabClass } from "./FinancePresentation";
 import {financeSyncNotice,type FinanceSyncStatus} from "./financeSyncStatus";
@@ -278,6 +278,45 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const activeGroup = navigation.find(group => group.views.some(view => view === tab));
   const [lastGroupView, rememberGroupView] = useLifeViewPreference<Partial<Record<string, FinanceTab>>>(owner, "finance.groupView", {});
   const today = localDateInput(new Date());
+  const [quotesBusy,setQuotesBusy]=useState(false);
+  const [quotesMessage,setQuotesMessage]=useState("");
+  const quoteLock=useRef(false);
+  const quoteAttempt=useRef(new Map<string,number>());
+  const editingRef=useRef(false);
+  useLayoutEffect(()=>{editingRef.current=!!editor;},[editor]);
+  const quoteKey=useMemo(()=>financeRows(records,"instrument").filter(r=>r.payload.quoteSymbol&&r.payload.quoteMarket).map(r=>r.id+":"+r.payload.quoteMarket+":"+r.payload.quoteSymbol).sort().join(","),[records]);
+  async function refreshQuotes(automatic=false) {
+    if(quoteLock.current||editingRef.current||!localReady||localError)return;
+    const linked=financeRows(records,"instrument").filter(r=>r.payload.quoteSymbol&&r.payload.quoteMarket);
+    if(!linked.length)return;
+    const key=String(owner)+":"+quoteKey;
+    if(automatic&&(Date.now()-(quoteAttempt.current.get(key)??0)<300000))return;
+    quoteAttempt.current.set(key,Date.now());
+    quoteLock.current=true;setQuotesBusy(true);setQuotesMessage("");
+    try {
+      const symbols=[...new Set(linked.map(r=>r.payload.quoteMarket+":"+r.payload.quoteSymbol))].sort();
+      const groups=Array.from({length:Math.ceil(symbols.length/100)},(_,i)=>symbols.slice(i*100,(i+1)*100));
+      const results=await Promise.allSettled(groups.map(async group=>{
+        const res=await fetch("/api/finance-quotes?symbols="+encodeURIComponent(group.join(",")),{signal:AbortSignal.timeout(10000)});
+        if(!res.ok)throw Error("行情暫時無法使用");
+        const data=await res.json() as {quotes:{symbol:string;market:string;price:string;date:string}[]};
+        if(!Array.isArray(data.quotes))throw Error("行情格式異常");
+        return data.quotes;
+      }));
+      if(editingRef.current){quoteAttempt.current.delete(key);return;}
+      const quotes=results.flatMap(r=>r.status==="fulfilled"?r.value:[]);
+      const {updated,failed,skipped}=await repository.saveInvestmentQuotes(linked,quotes,()=>editingRef.current);
+      if(editingRef.current){quoteAttempt.current.delete(key);return;}
+      if(!automatic||failed)setQuotesMessage(failed?`已更新 ${updated} 項，${failed} 項無法取得行情；保留原有估值。`:`已更新 ${updated} 項，${skipped} 項未變更。`);
+    }catch(error){setQuotesMessage(error instanceof Error?error.message:"行情更新失敗，已保留原有估值。");}
+    finally{quoteLock.current=false;setQuotesBusy(false);}
+  }
+  useEffect(()=>{
+    if(!localReady||localError||editor||cloudStatus?.state==="loading"||!quoteKey)return;
+    void refreshQuotes(true);
+    // Recheck on navigation and after closing an editor, with a five-minute cooldown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[owner,quoteKey,localReady,localError,editor,tab,settingsPage,cloudStatus?.state]);
   const first = month + "-01";
   const last = civilAdvance(civilAdvance(first, "month", 1), "day", -1);
   const totals = useMemo(() => financeTotals(records, first, last), [records, first, last]);
@@ -591,15 +630,14 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   };
   return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","goal"].includes(tab)?"pb-16":"")}>
     {["overview","transaction","subscription","assetOverview","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!assetMenu&&!budgetManage&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
-    <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-3">
-      {tab==="settings"&&<button type="button" aria-label="返回" className="grid size-10 place-items-center" onClick={backSettings}><ArrowLeft size={20}/></button>}{tab==="analysis"&&<button type="button" aria-label="返回資產" className="grid size-10 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tab==="settings"?settingsTitles[settingsPage]:tabs[tab])}</h2>
-      <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
-      <div className="flex shrink-0 gap-1">
-        <button type="button" className={control + " flex items-center gap-2"} aria-pressed={hide} aria-label={hide ? "顯示金額" : "隱藏金額"} onClick={() => setHide(!hide)}>
-          {hide ? <Eye size={17}/> : <EyeOff size={17}/>}<span className="hidden sm:inline">{hide ? "顯示金額" : "隱藏金額"}</span>
-        </button>
-        <button type="button" className={control} aria-label="財務設定" aria-pressed={tab === "settings"} onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={17}/></button>
-      </div>
+    <header className="flex min-h-12 w-full min-w-0 items-center gap-2">
+      {tab==="settings"&&<button type="button" aria-label="返回" className="grid size-10 shrink-0 place-items-center" onClick={backSettings}><ArrowLeft size={20}/></button>}{tab==="analysis"&&<button type="button" aria-label="返回資產" className="grid size-10 shrink-0 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}
+      <h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tab==="settings"?settingsTitles[settingsPage]:tabs[tab])}</h2>
+      <div className="flex shrink-0 items-center gap-1">
+        {tab!=="settings"&&<button type="button" className={control+" flex items-center gap-2"} aria-pressed={hide} aria-label={hide?"顯示金額":"隱藏金額"} onClick={()=>setHide(!hide)}>{hide?<Eye size={17}/>:<EyeOff size={17}/>}<span className="hidden sm:inline">{hide?"顯示金額":"隱藏金額"}</span></button>}
+        {tab==="settings"&&settingsPage==="products"&&<><button type="button" aria-label="全部更新" title="全部更新" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" disabled={quotesBusy||!quoteKey} onClick={()=>void refreshQuotes()}><RefreshCw size={19} className={quotesBusy?"animate-spin":""}/></button><button type="button" aria-label="新增商品" title="新增商品" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" onClick={()=>setEditor({kind:"instrument"})}><Plus size={22}/></button></>}
+        {tab==="settings"&&settingsPage==="accounts"&&<button type="button" aria-label="新增帳戶" title="新增帳戶" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" onClick={()=>setEditor({kind:"account"})}><Plus size={22}/></button>}
+        <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" aria-label="財務設定" aria-pressed={tab==="settings"} onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
       </div>
     </header>
     {tab!=="settings"&&<nav aria-label="財務功能" className="grid grid-cols-4 gap-x-1 gap-y-1 border-b border-[var(--color-border)]">
@@ -994,8 +1032,17 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {settingsPage==="home"&&<div className="mx-auto max-w-2xl space-y-5">
         {([{title:"資料管理",items:[["accounts","新增、編輯及封存帳戶"],["products","管理投資商品名稱、類型及幣別"],["categories","收入、支出分類及資料夾"]]},{title:"偏好設定",items:[["overview","總覽項目及排列順序"],["features","啟用或隱藏財務功能"],["currency","基準幣別及換算匯率"],["calendar","日曆顯示設定"]]}] as {title:string;items:[SettingsPage,string][]}[]).map(group=><section key={group.title} className="space-y-1"><h3 className="px-2 text-xs font-medium opacity-65">{group.title}</h3><div className="divide-y divide-[var(--color-border)]">{group.items.map(([id,description])=><button key={id} type="button" className="flex min-h-16 w-full items-center gap-3 px-2 py-2 text-left" onClick={()=>setSettingsPage(id)}><span className="min-w-0 flex-1"><strong className="block">{settingsTitles[id]}</strong><span className="block text-xs opacity-70">{description}</span></span><ChevronRight size={16}/></button>)}</div></section>)}
       </div>}
-      {settingsPage==="accounts"&&<div className="mx-auto max-w-2xl space-y-3"><div className="flex justify-end"><button type="button" className={control} onClick={()=>setEditor({kind:"account"})}>新增帳戶</button></div><div className="divide-y divide-[var(--color-border)]">{accounts.map(row=><button key={row.id} type="button" className="flex min-h-14 w-full items-center gap-3 text-left" onClick={()=>edit(row)}><span className="min-w-0 flex-1"><strong className="block break-words">{row.payload.title}</strong><span className="text-xs opacity-70">{accountKinds[row.payload.type]} · {row.payload.currency}{row.payload.archived?" · 已封存":""}</span></span><ChevronRight size={16}/></button>)}</div></div>}
-      {settingsPage==="products"&&<div className="mx-auto max-w-2xl space-y-3"><div className="flex justify-end"><button type="button" className={control} onClick={()=>setEditor({kind:"instrument"})}>新增商品</button></div><div className="divide-y divide-[var(--color-border)]">{financeRows(records,"instrument").map(row=><button key={row.id} type="button" className="flex min-h-14 w-full items-center gap-3 text-left" onClick={()=>edit(row)}><span className="min-w-0 flex-1"><strong className="block break-words">{row.payload.title}</strong><span className="text-xs opacity-70">{({stock:"股票",etf:"ETF",fund:"基金",other:"其他"})[row.payload.type]} · {row.payload.currency}</span></span><ChevronRight size={16}/></button>)}</div></div>}
+      {settingsPage==="accounts"&&<div className="mx-auto max-w-2xl space-y-3"><div className="divide-y divide-[var(--color-border)]">{accounts.map(row=><button key={row.id} type="button" className="flex min-h-14 w-full items-center gap-3 text-left" onClick={()=>edit(row)}><span className="min-w-0 flex-1"><strong className="block break-words">{row.payload.title}</strong><span className="text-xs opacity-70">{accountKinds[row.payload.type]} · {row.payload.currency}{row.payload.archived?" · 已封存":""}</span></span><ChevronRight size={16}/></button>)}</div></div>}
+      {settingsPage==="products"&&<section className="mx-auto w-full min-w-0 max-w-3xl space-y-3" aria-label="投資商品清單">
+        {quotesMessage&&<p role="status" className="break-words rounded-lg bg-zinc-500/5 px-3 py-2 text-sm opacity-75">{quotesMessage}</p>}
+        <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel-bg)]">
+          {financeRows(records,"instrument").map(row=>{const p=row.payload,linked=!!p.quoteSymbol,valuationDate=Object.keys(p.prices??{}).sort().at(-1);return <button key={row.id} type="button" className="flex min-h-20 w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-500/5 disabled:opacity-60" onClick={()=>edit(row)}>
+            <span className="min-w-0 flex-1 space-y-1"><strong className="block break-words font-semibold">{linked?p.quoteSymbol:p.title}</strong>{linked&&<span className="block break-words text-xs opacity-75">{p.quoteName||p.title}</span>}<span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"><span className="opacity-60">{({stock:"股票",etf:"ETF",fund:"基金",other:"其他"})[p.type]}</span><span className={"inline-flex items-center gap-1 "+(linked?"text-[#4387CC]":"opacity-60")}>{linked?<Link size={12}/>:<Pencil size={12}/>} {linked?"自動估值":"手動估值"}</span></span></span>
+            <span className="min-w-0 max-w-[46%] shrink-0 space-y-1 text-right"><strong className="block break-words text-lg font-semibold tabular-nums sm:text-xl">{hide?"••••":p.price?decimalText(BigInt(p.price),currencyDigits(p.currency)).replace(/\B(?=(\d{3})+(?!\d))/g,","):"未估值"} <span className="text-xs font-normal opacity-65">{p.currency}</span></strong>{valuationDate&&<span className="block text-xs tabular-nums opacity-55">{valuationDate}</span>}</span><ChevronRight size={16} className="shrink-0 opacity-35"/>
+          </button>})}
+          {!financeRows(records,"instrument").length&&<div className="px-4 py-8 text-center text-sm opacity-70">尚無投資商品</div>}
+        </div>
+      </section>}
       {settingsPage==="categories"&&<CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>}
       {(settingsPage==="overview"||settingsPage==="features"||settingsPage==="currency"||settingsPage==="calendar")&&<div className="mx-auto max-w-2xl"><PreferenceEditor page={settingsPage} onClose={()=>setSettingsPage("home")} key={settingsPage+":"+(prefsRow?.revision??0)} prefs={prefs} row={prefsRow} owner={owner} repository={repository} usedCurrencies={records.flatMap(row=>"currency" in row.payload?[row.payload.currency]:[])}/></div>}
     </>}
