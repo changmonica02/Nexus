@@ -24,7 +24,7 @@ import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
 import { budgetAt, budgetMode, budgetSpent, defaultPreferences, financeDate, financeRow, financeRows, settlementPlan, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
 import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, reversedSharedSources } from "./ledger";
-import { currencies, displayDecimal, money, roundRatio } from "./money";
+import { currencies, displayDecimal, money, roundRatio, minorUnits } from "./money";
 
 import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric, financeTabClass } from "./FinancePresentation";
 import {financeSyncNotice,type FinanceSyncStatus} from "./financeSyncStatus";
@@ -278,6 +278,52 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const activeGroup = navigation.find(group => group.views.some(view => view === tab));
   const [lastGroupView, rememberGroupView] = useLifeViewPreference<Partial<Record<string, FinanceTab>>>(owner, "finance.groupView", {});
   const today = localDateInput(new Date());
+  const [quotesBusy,setQuotesBusy]=useState(false);
+  const [quotesMessage,setQuotesMessage]=useState("");
+  const quotesAttempt=useRef("");
+  const quoteLock=useRef(false);
+  async function refreshQuotes(automatic=false) {
+    if(quoteLock.current||editor||!localReady||localError)return;
+    const linked=financeRows(records,"instrument").filter(r=>r.payload.quoteSymbol&&r.payload.quoteMarket);
+    if(!linked.length)return;
+    quoteLock.current=true;setQuotesBusy(true);setQuotesMessage("");
+    let updated=0,failed=0;
+    try {
+      const cache=new Map<string,Promise<{quotes:{symbol:string;market:string;price:string;date:string}[]}>>();
+      for(const row of linked){
+        const p=row.payload;
+        try{
+          const symbol=p.quoteSymbol!;
+          if(!cache.has(symbol))cache.set(symbol,fetch("/api/finance-quotes?q="+encodeURIComponent(symbol)).then(async res=>{if(!res.ok)throw Error("行情無法使用");return await res.json()}));
+          const data=await cache.get(symbol)!;
+          const q=data.quotes.find(q=>q.symbol===symbol&&q.market===p.quoteMarket);
+          if(!q||!financeDate(q.date))throw Error("無有效行情");
+          const history={...p.prices};
+          const latest=Object.keys(history).sort().at(-1);
+          if(latest&&q.date<=latest)continue;
+          if(!latest&&p.price)continue; // Legacy undated manual valuations require explicit refresh.
+          const price=minorUnits(q.price,p.currency).toString();
+          if(BigInt(price)<=0)throw Error("無有效價格");
+          // Re-read before writing so an intervening edit or unlink is not overwritten.
+          const fresh=financeRows(await repository.readFinance(),"instrument").find(r=>r.id===row.id);
+          if(!fresh||fresh.revision!==row.revision||fresh.payload.quoteSymbol!==symbol||fresh.payload.quoteMarket!==p.quoteMarket)continue;
+          await repository.saveFinance({...fresh,payload:{...fresh.payload,price,prices:{...fresh.payload.prices,[q.date]:price}}});
+          updated++;
+        }catch{failed++;}
+      }
+      if(!automatic||failed)setQuotesMessage(failed?`已更新 ${updated} 項，${failed} 項無法取得行情；保留原有估值。`:`已更新 ${updated} 項，其餘已是最新估值。`);
+    }finally{quoteLock.current=false;setQuotesBusy(false);}
+  }
+  const quoteKey=financeRows(records,"instrument").filter(r=>r.payload.quoteSymbol&&r.payload.quoteMarket).map(r=>r.id+":"+r.payload.quoteMarket+":"+r.payload.quoteSymbol).sort().join(",");
+  useEffect(()=>{
+    if(!localReady||localError||editor||cloudStatus?.state==="loading"||!quoteKey)return;
+    const key=String(owner)+":"+today+":"+quoteKey;
+    if(quotesAttempt.current===key)return;
+    quotesAttempt.current=key;
+    void refreshQuotes(true);
+    // The key intentionally excludes quote revisions to prevent repeated refresh after saving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[owner,today,quoteKey,localReady,localError,editor,cloudStatus?.state]);
   const first = month + "-01";
   const last = civilAdvance(civilAdvance(first, "month", 1), "day", -1);
   const totals = useMemo(() => financeTotals(records, first, last), [records, first, last]);
@@ -995,7 +1041,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {([{title:"資料管理",items:[["accounts","新增、編輯及封存帳戶"],["products","管理投資商品名稱、類型及幣別"],["categories","收入、支出分類及資料夾"]]},{title:"偏好設定",items:[["overview","總覽項目及排列順序"],["features","啟用或隱藏財務功能"],["currency","基準幣別及換算匯率"],["calendar","日曆顯示設定"]]}] as {title:string;items:[SettingsPage,string][]}[]).map(group=><section key={group.title} className="space-y-1"><h3 className="px-2 text-xs font-medium opacity-65">{group.title}</h3><div className="divide-y divide-[var(--color-border)]">{group.items.map(([id,description])=><button key={id} type="button" className="flex min-h-16 w-full items-center gap-3 px-2 py-2 text-left" onClick={()=>setSettingsPage(id)}><span className="min-w-0 flex-1"><strong className="block">{settingsTitles[id]}</strong><span className="block text-xs opacity-70">{description}</span></span><ChevronRight size={16}/></button>)}</div></section>)}
       </div>}
       {settingsPage==="accounts"&&<div className="mx-auto max-w-2xl space-y-3"><div className="flex justify-end"><button type="button" className={control} onClick={()=>setEditor({kind:"account"})}>新增帳戶</button></div><div className="divide-y divide-[var(--color-border)]">{accounts.map(row=><button key={row.id} type="button" className="flex min-h-14 w-full items-center gap-3 text-left" onClick={()=>edit(row)}><span className="min-w-0 flex-1"><strong className="block break-words">{row.payload.title}</strong><span className="text-xs opacity-70">{accountKinds[row.payload.type]} · {row.payload.currency}{row.payload.archived?" · 已封存":""}</span></span><ChevronRight size={16}/></button>)}</div></div>}
-      {settingsPage==="products"&&<div className="mx-auto max-w-2xl space-y-3"><div className="flex justify-end"><button type="button" className={control} onClick={()=>setEditor({kind:"instrument"})}>新增商品</button></div><div className="divide-y divide-[var(--color-border)]">{financeRows(records,"instrument").map(row=><button key={row.id} type="button" className="flex min-h-14 w-full items-center gap-3 text-left" onClick={()=>edit(row)}><span className="min-w-0 flex-1"><strong className="block break-words">{row.payload.title}</strong><span className="text-xs opacity-70">{({stock:"股票",etf:"ETF",fund:"基金",other:"其他"})[row.payload.type]} · {row.payload.currency}</span></span><ChevronRight size={16}/></button>)}</div></div>}
+      {settingsPage==="products"&&<div className="mx-auto max-w-2xl space-y-3"><div className="flex flex-wrap justify-end gap-2"><button type="button" className={control} disabled={quotesBusy||!quoteKey} onClick={()=>void refreshQuotes()}>{quotesBusy?"更新中…":"全部更新"}</button><button type="button" className={control} disabled={quotesBusy} onClick={()=>setEditor({kind:"instrument"})}>新增商品</button></div>{quotesMessage&&<p role="status" className="text-sm opacity-75">{quotesMessage}</p>}<div className="divide-y divide-[var(--color-border)]">{financeRows(records,"instrument").map(row=><button key={row.id} type="button" className="flex min-h-14 w-full items-center gap-3 text-left" disabled={quotesBusy} onClick={()=>edit(row)}><span className="min-w-0 flex-1"><strong className="block break-words">{row.payload.title}</strong><span className="text-xs opacity-70">{({stock:"股票",etf:"ETF",fund:"基金",other:"其他"})[row.payload.type]} · {row.payload.currency} · {row.payload.quoteSymbol?"公開行情":"手動估值"}</span></span><span className="text-right"><strong className="block">{hide?"••••":row.payload.price?money(BigInt(row.payload.price),row.payload.currency):"未估值"}</strong><span className="text-xs opacity-70">{Object.keys(row.payload.prices??{}).sort().at(-1)??""}</span></span><ChevronRight size={16}/></button>)}</div></div>}
       {settingsPage==="categories"&&<CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>}
       {(settingsPage==="overview"||settingsPage==="features"||settingsPage==="currency"||settingsPage==="calendar")&&<div className="mx-auto max-w-2xl"><PreferenceEditor page={settingsPage} onClose={()=>setSettingsPage("home")} key={settingsPage+":"+(prefsRow?.revision??0)} prefs={prefs} row={prefsRow} owner={owner} repository={repository} usedCurrencies={records.flatMap(row=>"currency" in row.payload?[row.payload.currency]:[])}/></div>}
     </>}
