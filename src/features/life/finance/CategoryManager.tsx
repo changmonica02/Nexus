@@ -1,8 +1,8 @@
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
-import { ChevronDown, ChevronRight, MoreHorizontal, Plus, Palette } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, MoreHorizontal, Plus, Palette, Folder, FolderOpen } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { control, surface } from "../dashboard/styles";
@@ -12,19 +12,6 @@ import { categoryColor, categoryReferences, categoryPath, recolorFinanceCategori
 import { financeRow, preferencesId, type FinanceCategory, type FinanceFolder, type FinancePayloads, type FinanceRecord } from "./model";
 
 type CategoryType = FinanceCategory["type"];
-
-function GradientFolder({color, open}: {color: string; open: boolean}) {
-  const id = useId();
-  return <svg width="24" height="24" viewBox="0 0 28 28" className="shrink-0" aria-hidden="true">
-    <defs><linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop stopColor={color} style={{stopColor:`color-mix(in srgb, ${color} 62%, white)`}}/>
-      <stop offset="60%" stopColor={color}/>
-      <stop offset="100%" stopColor={color} style={{stopColor:`color-mix(in srgb, ${color} 76%, black)`}}/>
-    </linearGradient></defs>
-    <path d={open?"M2 7Q2 4 5 4H11L15 8H24Q26 8 26 11V12H5L2 23Z":"M2 7Q2 4 5 4H11L15 8H24Q26 8 26 11V23Q26 25 23 25H5Q2 25 2 22Z"} fill={`url(#${id})`}/>
-    {open&&<path d="M6 11H26Q28 11 27 14L24 23Q23 25 21 25H3Z" fill={`url(#${id})`}/>}
-  </svg>;
-}
 
 export default function CategoryManager({ categories, records, prefs, row, owner, repository }: {
   categories: FinanceCategory[]; records: FinanceRecord[]; prefs: FinancePayloads["preferences"];
@@ -94,21 +81,21 @@ export default function CategoryManager({ categories, records, prefs, row, owner
   const newCategory=(folder?:string)=>open({id:crypto.randomUUID(),type,name:"",color:folders.find(f=>f.id===folder)?.color??categoryColor,archived:false,folder});
   const newFolder=(parent?:string)=>{setProblem("");setFolderDraft({id:crypto.randomUUID(),type,name:"",color:folders.find(f=>f.id===parent)?.color??categoryColor,parent});};
   const actionClass="min-h-11 w-full rounded-lg px-3 text-left hover:bg-zinc-500/10";
-  const tree=(parent:string,depth:number):ReactNode=><ul className={depth?"ml-4 border-l border-[var(--color-border)] pl-2":"space-y-1"}>
-    {visibleFolders.filter(f=>(f.parent??"")===parent).map(f=><li key={f.id}>
-      <div className="flex items-center gap-2 py-1">
+  const tree=(parent:string,depth:number):ReactNode=><ul className={depth?"min-w-0 w-full border-l border-[var(--color-border)] pl-3":"w-full min-w-0 space-y-1"}>
+    {visibleFolders.filter(f=>(f.parent??"")===parent).map(f=><li key={f.id} className="w-full min-w-0">
+      <div className="flex w-full min-w-0 items-center gap-2 py-1">
         <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left" onClick={()=>toggle(f.id)} aria-expanded={expanded.includes(f.id)}>
-          {expanded.includes(f.id)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}
-          <GradientFolder color={f.color} open={expanded.includes(f.id)}/>
-          <span className="break-all font-medium">{f.name}</span>
+          {expanded.includes(f.id)?<ChevronDown size={16} className="shrink-0"/>:<ChevronRight size={16} className="shrink-0"/>}
+          {expanded.includes(f.id)?<FolderOpen size={22} className="shrink-0" style={{color:f.color}}/>:<Folder size={22} className="shrink-0" style={{color:f.color}}/>}
+          <span className="min-w-0 flex-1 break-words font-medium">{f.name}</span>
         </button>
-        <button type="button" className="grid size-10 place-items-center" aria-label={f.name+" 更多操作"} onClick={()=>setMenu({id:f.id,folder:true})}><MoreHorizontal size={19}/></button>
+        <button type="button" className="grid size-10 shrink-0 place-items-center" aria-label={f.name+" 更多操作"} onClick={()=>setMenu({id:f.id,folder:true})}><MoreHorizontal size={19}/></button>
       </div>
       {expanded.includes(f.id)&&tree(f.id,depth+1)}
     </li>)}
     {visible.filter(c=>(c.folder??"")===parent).map(c=><li key={c.id} className="flex items-center gap-2 py-1">
-      <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left" onClick={()=>open(c)}><span className="size-3 shrink-0 rounded-full" style={{background:financeCategoryGradient(c.color)}}/><span className="break-all">{c.name}{c.archived&&"（已封存）"}</span></button>
-      <button type="button" className="grid size-10 place-items-center" aria-label={c.name+" 更多操作"} onClick={()=>setMenu({id:c.id,folder:false})}><MoreHorizontal size={19}/></button>
+      <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left" onClick={()=>open(c)}><span className="size-3 shrink-0 rounded-full" style={{background:financeCategoryGradient(c.color)}}/><span className="min-w-0 flex-1 break-words">{c.name}{c.archived&&"（已封存）"}</span></button>
+      <button type="button" className="grid size-10 shrink-0 place-items-center" aria-label={c.name+" 更多操作"} onClick={()=>setMenu({id:c.id,folder:false})}><MoreHorizontal size={19}/></button>
     </li>)}
   </ul>;
   const selectedFolder=folders.find(f=>menu?.folder&&f.id===menu.id);
@@ -116,14 +103,14 @@ export default function CategoryManager({ categories, records, prefs, row, owner
   const moveFolder=folders.find(f=>moving?.folder&&f.id===moving.id);
   const moveCategory=categories.find(c=>moving&&!moving.folder&&c.id===moving.id);
   const possibleFolders=visibleFolders.filter(f=>f.id!==moving?.id && (!moveFolder||(!f.parent&&!folders.some(child=>child.parent===moveFolder.id)&&f.id!==moveFolder.parent)) && (moveLevel===1?!f.parent:moveLevel===2?!!f.parent:false));
-  return <section className={surface+" space-y-3"} aria-label="分類管理">
+  return <section className={surface+" w-full min-w-0 space-y-3"} aria-label="分類管理">
     
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="分類類型">
       {(["expense","income"] as const).map(key=><button type="button" key={key} className={control+(type===key?" bg-zinc-500/15 font-semibold":"")} aria-pressed={type===key} disabled={busy} onClick={()=>setType(key)}>{key==="expense"?"支出分類":"收入分類"}</button>)}
-      <div className="ml-auto flex items-center gap-2"><button type="button" className={control+" inline-flex items-center gap-2"} disabled={busy||(!visible.length&&!visibleFolders.length)} onClick={async()=>{if(await confirmDialog({title:"覆蓋分類顏色？",message:"將覆蓋所有"+(type==="expense"?"支出":"收入")+"分類及資料夾的顏色。原有自訂顏色將被取代，其他資料不受影響。"})){const next=recolorFinanceCategories(categories,folders,type);void save(next.categories,undefined,next.folders)}}}><Palette size={16}/>一鍵配色</button><button type="button" className="grid size-10 place-items-center" aria-label="新增" disabled={busy} onClick={()=>setMenu({id:"",folder:false})}><Plus size={22}/></button></div></div><div className="flex items-center justify-between"><span className="text-sm opacity-60">{visibleFolders.filter(f=>!f.parent).length+visible.filter(c=>!c.folder).length} 個主分類</span><button type="button" className="ml-auto text-sm" onClick={()=>setExpanded(visibleFolders.some(f=>expanded.includes(f.id))?[]:visibleFolders.map(f=>f.id))}>{visibleFolders.some(f=>expanded.includes(f.id))?"全部收合":"全部展開"}</button>
+      <div className="ml-auto flex items-center gap-2"><button type="button" className={control+" inline-flex items-center gap-2"} disabled={busy||(!visible.length&&!visibleFolders.length)} onClick={async()=>{if(await confirmDialog({title:"覆蓋分類顏色？",message:"將覆蓋所有"+(type==="expense"?"支出":"收入")+"分類及資料夾的顏色。原有自訂顏色將被取代，其他資料不受影響。"})){const next=recolorFinanceCategories(categories,folders,type);void save(next.categories,undefined,next.folders)}}}><Palette size={16}/>一鍵配色</button><button type="button" className="grid size-10 shrink-0 place-items-center" aria-label="新增" disabled={busy} onClick={()=>setMenu({id:"",folder:false})}><Plus size={22}/></button></div></div><div className="flex items-center justify-between"><span className="text-sm opacity-60">{visibleFolders.filter(f=>!f.parent).length+visible.filter(c=>!c.folder).length} 個主分類</span><button type="button" className="ml-auto text-sm" onClick={()=>setExpanded(visibleFolders.some(f=>expanded.includes(f.id))?[]:visibleFolders.map(f=>f.id))}>{visibleFolders.some(f=>expanded.includes(f.id))?"全部收合":"全部展開"}</button>
     </div>
     {!visible.length&&!visibleFolders.length&&<p>尚無分類。</p>}
-    {tree("",0)}
+    <div className="w-full min-w-0 overflow-hidden">{tree("",0)}</div>
     {menu&&<FinancePanel size="compact" aria-label="更多操作" dismissOnBackdrop onDismiss={()=>setMenu(undefined)}>
       <div className="space-y-1 p-3">
       {!menu.id&&<><button className={actionClass} onClick={()=>{setMenu(undefined);newCategory()}}>新增分類</button><button className={actionClass} onClick={()=>{setMenu(undefined);newFolder()}}>新增資料夾</button></>}
