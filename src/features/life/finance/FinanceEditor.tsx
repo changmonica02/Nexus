@@ -1,5 +1,5 @@
 import { localDateInput } from "../../../lib/todoCalendar";
-import { ArrowLeft, ChevronDown, ChevronRight, Check, Folder, FolderOpen, MoreHorizontal } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Check, Folder, FolderOpen, MoreHorizontal, Search, Link, RefreshCw } from "lucide-react";
 import CategoryPicker from "./CategoryPicker";
 import { isSharedBilling } from "./sharedBalance";
 import { SharedPlanEditor } from "./SharedPlanDialogs";
@@ -8,7 +8,7 @@ import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspa
 import { OutlinedField, OutlinedFieldGroup } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
-import {currencyDigits, decimalText, minorUnits, money} from "./money";
+import {currencyDigits, decimalText, minorUnits, money, currencies} from "./money";
 import { useId, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { confirmDialog } from "../../../lib/confirmDialog";
@@ -112,13 +112,13 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const [quoteQuery,setQuoteQuery]=useState(()=>row?.kind==="instrument"?row.payload.quoteSymbol??row.payload.title:"");
+  const [manualQuote,setManualQuote]=useState(!draft.quoteSymbol);
   const [quoteResults,setQuoteResults]=useState<OfficialQuote[]>([]);
   const [quoteBusy,setQuoteBusy]=useState(false);
   const [quoteNotice,setQuoteNotice]=useState("");
   async function searchQuotes(refresh=false) {
     if(quoteBusy||busy)return;
-    const query=(refresh?draft.quoteSymbol:quoteQuery)?.trim();
+    const query=(refresh?draft.quoteSymbol:draft.title)?.trim();
     if(!query)return;
     setQuoteBusy(true);setQuoteNotice("");setQuoteResults([]);
     try {
@@ -139,8 +139,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   }
   function applyQuote(q:OfficialQuote) {
     if(row?.kind==="instrument"&&row.payload.currency!=="TWD"){setQuoteNotice("既有商品幣別非新臺幣，無法連結台股行情。");return;}
-    setDraft(current=>({...current,quoteSymbol:q.symbol,quoteMarket:q.market,currency:"TWD",title:current.title.trim()||q.symbol+" "+q.name,price:q.price,priceDate:q.date}));
-    setQuoteQuery(q.symbol);setQuoteResults([]);setQuoteNotice("已取得 "+q.date+" 官方收盤價，儲存後生效。");
+    setDraft(current=>({...current,quoteSymbol:q.symbol,quoteMarket:q.market,currency:"TWD",title:q.name,quoteName:q.name,type:/^00\d/.test(q.symbol)?"etf":"stock",price:q.price,priceDate:q.date}));
+    setManualQuote(false);setQuoteResults([]);setQuoteNotice("已取得 "+q.date+" 官方收盤價，儲存後生效。");
   }
   const dirty = scope !== (occurrence ? "single" : "all") || JSON.stringify(initial) !== JSON.stringify(draft);
   const stashDraft = draftKey && !saveLinked
@@ -191,7 +191,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if(row?.kind==="budget")Object.assign(payload,{history:budgetHistory(row.payload,String(payload.month))});
         }
         if (kind === "instrument") {
-          if(draft.quoteSymbol&&draft.quoteMarket)Object.assign(payload,{quoteSymbol:draft.quoteSymbol,quoteMarket:draft.quoteMarket});
+          if(draft.quoteSymbol&&draft.quoteMarket)Object.assign(payload,{quoteSymbol:draft.quoteSymbol,quoteMarket:draft.quoteMarket,quoteName:draft.quoteName||draft.title});
           const date = String(payload.priceDate);
           delete payload.priceDate;
           const history={...(row?.kind==="instrument"?row.payload.prices:{})};
@@ -317,7 +317,19 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       void submit();
     }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
     {isRecurring&&!occurrence&&<PlanSelectors shared={false} type={draft.type||"expense"} canSwitch={!recurringRow||!!canSwitch} onPlan={value=>{if(value==="shared")chooseScenario("shared");}} onType={value=>{setScenario(value==="income"?"income":"expense");setDraft(current=>({...current,type:value,scenario:value==="income"?"income":"expense",category:current.type===value?current.category:"",billingMode:value==="expense"?current.billingMode:"manual"}));}}/>}
-    {(!isRecurring || scenario) &&
+    {kind==="instrument"&&<fieldset disabled={busy||quoteBusy} className="min-w-0 space-y-4">
+      {!priceOnly&&<><div className="space-y-2">
+        <label className="block text-sm opacity-75" htmlFor={formId+"-product"}>商品名稱或代號</label>
+        <div className="flex gap-2"><input id={formId+"-product"} aria-label="名稱" required className={control+" min-w-0 flex-1"} value={draft.title} onChange={e=>{setDraft(current=>({...current,title:e.target.value}));setQuoteResults([]);}}/><button type="button" aria-label="搜尋商品" className={control+" grid place-items-center"} disabled={!draft.title.trim()} onClick={()=>void searchQuotes()}><Search size={20}/></button></div>
+        {quoteResults.map(q=><button type="button" key={q.market+q.symbol} className="block w-full rounded-lg border border-[var(--color-border)] p-3 text-left" onClick={()=>applyQuote(q)}><strong>{q.symbol} {q.name}</strong><span className="block text-xs opacity-70">{q.market==="TWSE"?"臺灣證券交易所":"櫃買中心"} · TWD</span></button>)}
+        {draft.quoteSymbol&&<p className="flex items-center gap-1 text-sm text-[#4387CC]"><Link size={15}/>已連結公開行情 · {draft.quoteSymbol}</p>}
+      </div><div className="grid grid-cols-2 gap-3"><label className="grid gap-1 text-sm">類型<select className={control+" w-full"} value={draft.type} onChange={e=>setDraft(old=>({...old,type:e.target.value}))}>{[["stock","股票"],["etf","ETF"],["fund","基金"],["other","其他"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label className="grid gap-1 text-sm">幣別<select className={control+" w-full"} disabled={!!row||!!draft.quoteSymbol} value={draft.currency} onChange={e=>setDraft(old=>({...old,currency:e.target.value}))}>{currencies.map(code=><option key={code}>{code}</option>)}</select></label></div></>}
+      <div className="border-t border-[var(--color-border)] pt-4 flex items-center gap-3"><div className="min-w-0 flex-1"><p className="text-sm opacity-70">目前估值 · {draft.currency}</p><p className="text-3xl font-semibold tabular-nums">{hideAmounts?"••••":draft.price||"未估值"}</p><p className="text-sm opacity-70">{draft.quoteSymbol?"收盤行情":"手動估值"} · {draft.priceDate}</p></div>{draft.quoteSymbol&&<button type="button" className={control+" flex items-center gap-2"} onClick={()=>void searchQuotes(true)}><RefreshCw size={16}/>更新</button>}</div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualQuote} onChange={e=>{if(e.target.checked){setManualQuote(true);setDraft(old=>({...old,quoteSymbol:"",quoteMarket:"",quoteName:""}));}else{if(!draft.quoteSymbol){void searchQuotes();setQuoteNotice("請選取搜尋結果以連結行情。");}else setManualQuote(false);}}}/>使用手動估值</label>
+      {manualQuote&&<div className="grid grid-cols-2 gap-3"><label className="grid gap-1 text-sm">單價<input aria-label={"目前單價（手動估值）（"+draft.currency+"）"} className={control+" w-full"} inputMode="decimal" type={hideAmounts?"password":"text"} value={draft.price} onChange={e=>setDraft(old=>({...old,price:e.target.value}))}/></label><label className="grid gap-1 text-sm">估值日期<input aria-label="估值日期" className={control+" w-full"} type="date" required value={draft.priceDate} onChange={e=>setDraft(old=>({...old,priceDate:e.target.value}))}/></label></div>}
+      {quoteNotice&&<p role="status" className="text-sm opacity-75">{quoteNotice}</p>}
+    </fieldset>}
+    {kind!=="instrument"&&(!isRecurring || scenario) &&
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
         {row?.kind === "subscription" && occurrence && <OutlinedField label="套用範圍">
           <select className={control} value={scope} onChange={event => {
@@ -454,7 +466,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       {problem && <p role="alert">{problem}</p>}
     </form>
     {kind!=="transaction"&&<FinancePanelActions>
-      {row && row.kind !== "account" && row.kind !== "subscription" && !priceOnly && <button type="button" className={control} disabled={busy} onClick={async () => {
+      {row && row.kind !== "account" && row.kind !== "subscription" && !priceOnly && <button type="button" className={control+(kind==="instrument"?" mr-auto text-red-600 border-transparent":"")} disabled={busy} onClick={async () => {
         if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
       }}>刪除</button>}
       <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
@@ -462,15 +474,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         stashDraft();
         close();
       }}>暫存並關閉</button>}
-      {kind==="instrument"&&<section className="space-y-2 rounded-xl border border-[var(--color-border)] p-3" aria-label="行情連結">
-       {draft.quoteSymbol&&draft.quoteMarket?<><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">已連結公開行情 · {draft.quoteSymbol}</span><span className="text-xs opacity-70">{draft.quoteMarket==="TWSE"?"臺灣證券交易所":"櫃買中心"}</span></div>
-       <div className="flex flex-wrap gap-2"><button type="button" className={control} disabled={busy||quoteBusy} onClick={()=>void searchQuotes(true)}>{quoteBusy?"更新中…":"取得最新收盤價"}</button><button type="button" className={control} disabled={busy||quoteBusy} onClick={()=>{setDraft(current=>({...current,quoteSymbol:"",quoteMarket:""}));setQuoteNotice("已切換為手動估值，儲存後生效。");}}>解除連結</button></div></>:
-       <><label className="block text-sm font-medium">搜尋商品名稱或代號</label><div className="flex gap-2"><input aria-label="搜尋商品名稱或代號" className={control+" min-w-0 flex-1"} value={quoteQuery} placeholder="例如 0050" onChange={e=>{setQuoteQuery(e.target.value);setQuoteResults([])}} disabled={busy||quoteBusy}/><button type="button" className={control} disabled={busy||quoteBusy||!quoteQuery.trim()} onClick={()=>void searchQuotes()}>{quoteBusy?"搜尋中…":"搜尋"}</button></div>
-       {quoteResults.map(q=><button type="button" key={q.market+q.symbol} className="block w-full rounded-lg border border-[var(--color-border)] p-2 text-left" onClick={()=>applyQuote(q)} disabled={busy||quoteBusy}><strong>{q.symbol} {q.name}</strong><span className="block text-xs opacity-70">{q.market} · TWD {q.price} · {q.date}</span></button>)}
-       <p className="text-xs opacity-70">選取搜尋結果即可連結官方行情，或直接使用下方手動估值。</p></>}
-       {quoteNotice&&<p role="status" className="text-sm">{quoteNotice}</p>}
-     </section>}
-     {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy}>儲存</button>}
+     {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy||quoteBusy}>儲存</button>}
     </FinancePanelActions>}
   </FinancePanel>;
 }
