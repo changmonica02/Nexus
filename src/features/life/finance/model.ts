@@ -8,7 +8,7 @@ export const accountKinds = { cash: "現金", bank: "銀行帳戶", card: "信�
 export const transactionKinds = { income: "收入", expense: "支出", transfer: "轉帳", cardPayment: "信用卡繳款", adjustment: "餘額調整", repayment: "清償貸款" } as const;
 export const optionalFinanceSections = { budget:"預算", subscription:"週期交易", asset:"負債", goal:"財務目標", instrument:"投資" } as const;
 export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
-export const defaultCategories = ["餐飲", "交通", "居住", "日用品", "娛樂", "訂閱", "醫療", "學習", "薪資", "其他"];
+
 export type FinanceFolder = { id: string; name: string; type: "income" | "expense"; color: string; parent?: string };
 export type FinanceCategory = {
   id: string; name: string; type: "income" | "expense"; color: string; archived: boolean; folder?: string;
@@ -92,7 +92,252 @@ export function settlementPlan(row: FinanceRecord<"subscription">): FinanceRecor
 }
 export const financeKinds: FinanceKind[] = ["account", "transaction", "estimate", "preferences", "budget", "subscription", "asset", "goal", "contribution", "instrument", "trade", "shared_event"];
 export const preferencesId = (owner: string | null) => "finance-preferences:" + JSON.stringify(owner);
-export const defaultPreferences: FinancePayloads["preferences"] = { currency: "TWD", rates: {}, categories: defaultCategories };
+// Initial template only: saved user preferences retain their own hierarchy and colors.
+export const defaultCategoryFolders: FinanceFolder[] = [
+  {
+    "id": "default-folder-food",
+    "name": "餐飲",
+    "type": "expense",
+    "color": "#DDB438"
+  },
+  {
+    "id": "default-folder-essential",
+    "name": "必需品",
+    "type": "expense",
+    "color": "#E69530"
+  },
+  {
+    "id": "default-folder-study",
+    "name": "學習",
+    "type": "expense",
+    "color": "#DF7041"
+  },
+  {
+    "id": "default-folder-medical",
+    "name": "醫療",
+    "type": "expense",
+    "color": "#D74747"
+  },
+  {
+    "id": "default-folder-leisure",
+    "name": "休閒娛樂",
+    "type": "expense",
+    "color": "#BD3B71"
+  },
+  {
+    "id": "default-folder-gift",
+    "name": "饋贈",
+    "type": "income",
+    "color": "#29A9BD"
+  },
+  {
+    "id": "default-folder-salary",
+    "name": "薪資",
+    "type": "income",
+    "color": "#4169CC"
+  }
+];
+export const defaultCategorySettings: FinanceCategory[] = [
+  {
+    "id": "正餐",
+    "name": "正餐",
+    "type": "expense",
+    "color": "#B58A19",
+    "archived": false,
+    "folder": "default-folder-food"
+  },
+  {
+    "id": "點心",
+    "name": "點心",
+    "type": "expense",
+    "color": "#EBD17B",
+    "archived": false,
+    "folder": "default-folder-food"
+  },
+  {
+    "id": "飲品",
+    "name": "飲品",
+    "type": "expense",
+    "color": "#C8B16A",
+    "archived": false,
+    "folder": "default-folder-food"
+  },
+  {
+    "id": "交通",
+    "name": "交通",
+    "type": "expense",
+    "color": "#B97520",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "居住",
+    "name": "居住",
+    "type": "expense",
+    "color": "#F4B768",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "日用品",
+    "name": "日用品",
+    "type": "expense",
+    "color": "#D3A16A",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "通訊",
+    "name": "通訊",
+    "type": "expense",
+    "color": "#955B24",
+    "archived": false,
+    "folder": "default-folder-essential"
+  },
+  {
+    "id": "書籍",
+    "name": "書籍",
+    "type": "expense",
+    "color": "#B74A24",
+    "archived": false,
+    "folder": "default-folder-study"
+  },
+  {
+    "id": "課程",
+    "name": "課程",
+    "type": "expense",
+    "color": "#F3A68A",
+    "archived": false,
+    "folder": "default-folder-study"
+  },
+  {
+    "id": "文具",
+    "name": "文具",
+    "type": "expense",
+    "color": "#C78B72",
+    "archived": false,
+    "folder": "default-folder-study"
+  },
+  {
+    "id": "就醫",
+    "name": "就醫",
+    "type": "expense",
+    "color": "#A52D2D",
+    "archived": false,
+    "folder": "default-folder-medical"
+  },
+  {
+    "id": "藥品",
+    "name": "藥品",
+    "type": "expense",
+    "color": "#EA8989",
+    "archived": false,
+    "folder": "default-folder-medical"
+  },
+  {
+    "id": "課金",
+    "name": "課金",
+    "type": "expense",
+    "color": "#8E2250",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "訂閱",
+    "name": "訂閱",
+    "type": "expense",
+    "color": "#D879A1",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "娛樂",
+    "name": "娛樂",
+    "type": "expense",
+    "color": "#EAA9C4",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "購物",
+    "name": "購物",
+    "type": "expense",
+    "color": "#A75C7C",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "旅遊",
+    "name": "旅遊",
+    "type": "expense",
+    "color": "#691A3C",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "彩票",
+    "name": "彩票",
+    "type": "income",
+    "color": "#197C94",
+    "archived": false,
+    "folder": "default-folder-gift"
+  },
+  {
+    "id": "生活費",
+    "name": "生活費",
+    "type": "income",
+    "color": "#60C9D9",
+    "archived": false,
+    "folder": "default-folder-gift"
+  },
+  {
+    "id": "利息",
+    "name": "利息",
+    "type": "income",
+    "color": "#82ADB8",
+    "archived": false,
+    "folder": "default-folder-gift"
+  },
+  {
+    "id": "正職",
+    "name": "正職",
+    "type": "income",
+    "color": "#28499F",
+    "archived": false,
+    "folder": "default-folder-salary"
+  },
+  {
+    "id": "兼職",
+    "name": "兼職",
+    "type": "income",
+    "color": "#819FE9",
+    "archived": false,
+    "folder": "default-folder-salary"
+  },
+  {
+    "id": "投資",
+    "name": "投資",
+    "type": "expense",
+    "color": "#762B4D",
+    "archived": false
+  },
+  {
+    "id": "其他",
+    "name": "其他",
+    "type": "expense",
+    "color": "#A18A82",
+    "archived": false
+  },
+  {
+    "id": "income-other",
+    "name": "其他",
+    "type": "income",
+    "color": "#8361B8",
+    "archived": false
+  }
+];
+export const defaultCategories = defaultCategorySettings.map(category => category.id);
+export const defaultPreferences: FinancePayloads["preferences"] = { currency: "TWD", rates: {}, categories: defaultCategories, categorySettings: defaultCategorySettings, categoryFolders: defaultCategoryFolders };
 
 export function financeRows<K extends FinanceKind>(records: FinanceRecord[], kind: K): FinanceRecord<K>[] {
   return records.filter(row => row.kind === kind) as FinanceRecord<K>[];
