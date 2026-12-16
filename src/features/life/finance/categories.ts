@@ -64,7 +64,7 @@ export function categoryBreakdown(values: Map<string,bigint>, categories: Financ
 export function recolorFinanceCategories(categories: FinanceCategory[], folders: FinanceFolder[], type: FinanceCategory["type"]) {
   const roots = [...folders.filter(f => f.type === type && !f.parent), ...categories.filter(c => c.type === type && !c.folder)];
   const colors = new Map<string, string>();
-  const hues = type === "expense" ? [46, 32, 18, 3, 350, 332, 315] : [184, 200, 215, 230, 245, 260];
+  const hues = type === "expense" ? [46, 34, 23, 12, 3, 355, 350] : [184, 195, 205, 215, 225, 235, 240];
   const hex = (h: number, s: number, l: number) => {
     const a = s * Math.min(l, 100 - l) / 100;
     const channel = (n: number) => {
@@ -76,8 +76,8 @@ export function recolorFinanceCategories(categories: FinanceCategory[], folders:
   const paint = (id: string, hue: number, depth: number) => {
     const children = [...folders.filter(f => f.type === type && f.parent === id), ...categories.filter(c => c.type === type && c.folder === id)];
     children.forEach((child, i) => {
-      const light = children.length === 1 ? 43 : 34 + 38 * i / (children.length - 1);
-      colors.set(child.id, hex(hue, Math.max(35, 78 - depth * 8 - (i % 3) * 12), light));
+      const light = children.length === 1 ? 53 : 74 - 40 * i / (children.length - 1);
+      colors.set(child.id, hex(hue, Math.max(50, 78 - depth * 5), light));
       paint(child.id, hue, depth + 1);
     });
   };
@@ -87,11 +87,16 @@ export function recolorFinanceCategories(categories: FinanceCategory[], folders:
     // Interpolate across red without crossing the opposite side of the color wheel.
     const a = hues[low], b = hues[high], delta = ((b - a + 540) % 360) - 180;
     const hue = (a + delta * (pos - low) + 360) % 360;
-    colors.set(root.id, hex(hue, 68, 49));
+    colors.set(root.id, hex(hue, 68, 61 - 22 * i / Math.max(1, roots.length - 1)));
     paint(root.id, hue, 1);
   });
   return {
     categories: categories.map(c => c.type === type && colors.has(c.id) ? {...c, color: colors.get(c.id)!} : c),
     folders: folders.map(f => f.type === type && colors.has(f.id) ? {...f, color: colors.get(f.id)!} : f),
   };
+}
+
+/** Render a gradient from any saved HEX color without changing the persisted format. */
+export function financeCategoryGradient(color: string): string {
+  return `linear-gradient(135deg, color-mix(in srgb, ${color} 62%, white), ${color} 60%, color-mix(in srgb, ${color} 76%, black))`;
 }
