@@ -74,7 +74,7 @@ export type FinancePayloads = {
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
-  instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string> };
+  instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string>; quoteSymbol?: string; quoteMarket?: "TWSE" | "TPEx" };
   trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; amount?: string; price?: string; fee?: string; account?: string };
 };
 /** Exact net settlement in minor units; legacy records retain their original calculation. */
@@ -486,7 +486,8 @@ export function validateFinance(row: FinanceRecord) {
     case "contribution": valid = !!row.payload.goal && units(row.payload.amount, true) && financeDate(row.payload.date); break;
     case "instrument": valid = ["stock", "etf", "fund", "other"].includes(row.payload.type)
       && (row.payload.price === "" || units(row.payload.price))
-      && (!row.payload.prices||Object.entries(row.payload.prices).every(([date,value])=>financeDate(date)&&units(value))); break;
+      && (!row.payload.prices||Object.entries(row.payload.prices).every(([date,value])=>financeDate(date)&&units(value)))
+      && (row.payload.quoteSymbol===undefined&&row.payload.quoteMarket===undefined||row.payload.currency==="TWD"&&typeof row.payload.quoteSymbol==="string"&&/^[0-9A-Z]{1,12}$/.test(row.payload.quoteSymbol)&&["TWSE","TPEx"].includes(row.payload.quoteMarket??"")); break;
     case "trade": valid = !!row.payload.instrument && ["buy", "sell", "dividend"].includes(row.payload.type)
       && financeDate(row.payload.date) && units(row.payload.quantity)
       && (row.payload.amount !== undefined ? units(row.payload.amount) : units(row.payload.price ?? "") && units(row.payload.fee ?? ""))
