@@ -98,43 +98,43 @@ export const defaultCategoryFolders: FinanceFolder[] = [
     "id": "default-folder-food",
     "name": "餐飲",
     "type": "expense",
-    "color": "#DDB438"
+    "color": "#E8C34A"
   },
   {
     "id": "default-folder-essential",
     "name": "必需品",
     "type": "expense",
-    "color": "#E69530"
+    "color": "#ECA43B"
   },
   {
     "id": "default-folder-study",
     "name": "學習",
     "type": "expense",
-    "color": "#DF7041"
+    "color": "#ED8437"
   },
   {
     "id": "default-folder-medical",
     "name": "醫療",
     "type": "expense",
-    "color": "#D74747"
+    "color": "#E96142"
   },
   {
     "id": "default-folder-leisure",
     "name": "休閒娛樂",
     "type": "expense",
-    "color": "#BD3B71"
+    "color": "#D94343"
   },
   {
     "id": "default-folder-gift",
     "name": "饋贈",
     "type": "income",
-    "color": "#29A9BD"
+    "color": "#50CFD5"
   },
   {
     "id": "default-folder-salary",
     "name": "薪資",
     "type": "income",
-    "color": "#4169CC"
+    "color": "#3887D7"
   }
 ];
 export const defaultCategorySettings: FinanceCategory[] = [
@@ -142,7 +142,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "正餐",
     "name": "正餐",
     "type": "expense",
-    "color": "#B58A19",
+    "color": "#EDD78C",
     "archived": false,
     "folder": "default-folder-food"
   },
@@ -150,7 +150,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "點心",
     "name": "點心",
     "type": "expense",
-    "color": "#EBD17B",
+    "color": "#DFB734",
     "archived": false,
     "folder": "default-folder-food"
   },
@@ -158,7 +158,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "飲品",
     "name": "飲品",
     "type": "expense",
-    "color": "#C8B16A",
+    "color": "#967817",
     "archived": false,
     "folder": "default-folder-food"
   },
@@ -166,7 +166,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "交通",
     "name": "交通",
     "type": "expense",
-    "color": "#B97520",
+    "color": "#EDC38C",
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -174,7 +174,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "居住",
     "name": "居住",
     "type": "expense",
-    "color": "#F4B768",
+    "color": "#E4A451",
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -182,7 +182,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "日用品",
     "name": "日用品",
     "type": "expense",
-    "color": "#D3A16A",
+    "color": "#D18421",
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -190,7 +190,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "通訊",
     "name": "通訊",
     "type": "expense",
-    "color": "#955B24",
+    "color": "#965F17",
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -198,7 +198,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "書籍",
     "name": "書籍",
     "type": "expense",
-    "color": "#B74A24",
+    "color": "#EDB18C",
     "archived": false,
     "folder": "default-folder-study"
   },
@@ -206,7 +206,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "課程",
     "name": "課程",
     "type": "expense",
-    "color": "#F3A68A",
+    "color": "#DF7634",
     "archived": false,
     "folder": "default-folder-study"
   },
@@ -214,7 +214,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "文具",
     "name": "文具",
     "type": "expense",
-    "color": "#C78B72",
+    "color": "#964817",
     "archived": false,
     "folder": "default-folder-study"
   },
@@ -222,7 +222,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "就醫",
     "name": "就醫",
     "type": "expense",
-    "color": "#A52D2D",
+    "color": "#EDA08C",
     "archived": false,
     "folder": "default-folder-medical"
   },
@@ -230,7 +230,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "藥品",
     "name": "藥品",
     "type": "expense",
-    "color": "#EA8989",
+    "color": "#963117",
     "archived": false,
     "folder": "default-folder-medical"
   },
@@ -238,7 +238,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "課金",
     "name": "課金",
     "type": "expense",
-    "color": "#8E2250",
+    "color": "#ED918C",
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -246,7 +246,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "訂閱",
     "name": "訂閱",
     "type": "expense",
-    "color": "#D879A1",
+    "color": "#E66760",
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -254,7 +254,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "娛樂",
     "name": "娛樂",
     "type": "expense",
-    "color": "#EAA9C4",
+    "color": "#DF3D34",
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -262,7 +262,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "購物",
     "name": "購物",
     "type": "expense",
-    "color": "#A75C7C",
+    "color": "#C2261E",
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -270,7 +270,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "旅遊",
     "name": "旅遊",
     "type": "expense",
-    "color": "#691A3C",
+    "color": "#961E17",
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -278,7 +278,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "彩票",
     "name": "彩票",
     "type": "income",
-    "color": "#197C94",
+    "color": "#8CE7ED",
     "archived": false,
     "folder": "default-folder-gift"
   },
@@ -286,7 +286,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "生活費",
     "name": "生活費",
     "type": "income",
-    "color": "#60C9D9",
+    "color": "#34D4DF",
     "archived": false,
     "folder": "default-folder-gift"
   },
@@ -294,7 +294,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "利息",
     "name": "利息",
     "type": "income",
-    "color": "#82ADB8",
+    "color": "#178E96",
     "archived": false,
     "folder": "default-folder-gift"
   },
@@ -302,7 +302,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "正職",
     "name": "正職",
     "type": "income",
-    "color": "#28499F",
+    "color": "#8CB5ED",
     "archived": false,
     "folder": "default-folder-salary"
   },
@@ -310,7 +310,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "兼職",
     "name": "兼職",
     "type": "income",
-    "color": "#819FE9",
+    "color": "#174C96",
     "archived": false,
     "folder": "default-folder-salary"
   },
@@ -318,21 +318,21 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "投資",
     "name": "投資",
     "type": "expense",
-    "color": "#762B4D",
+    "color": "#B72D3E",
     "archived": false
   },
   {
     "id": "其他",
     "name": "其他",
     "type": "expense",
-    "color": "#A18A82",
+    "color": "#801C30",
     "archived": false
   },
   {
     "id": "income-other",
     "name": "其他",
     "type": "income",
-    "color": "#8361B8",
+    "color": "#293580",
     "archived": false
   }
 ];
