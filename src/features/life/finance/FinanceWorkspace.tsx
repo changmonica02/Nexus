@@ -24,7 +24,7 @@ import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
 import { budgetAt, budgetMode, budgetSpent, defaultPreferences, financeDate, financeRow, financeRows, settlementPlan, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
 import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, reversedSharedSources } from "./ledger";
-import { currencies, displayDecimal, money, roundRatio, minorUnits, decimalText, currencyDigits } from "./money";
+import { currencies, displayDecimal, money, roundRatio, decimalText, currencyDigits } from "./money";
 
 import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric, financeTabClass } from "./FinancePresentation";
 import {financeSyncNotice,type FinanceSyncStatus} from "./financeSyncStatus";
@@ -280,50 +280,43 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const today = localDateInput(new Date());
   const [quotesBusy,setQuotesBusy]=useState(false);
   const [quotesMessage,setQuotesMessage]=useState("");
-  const quotesAttempt=useRef("");
   const quoteLock=useRef(false);
+  const quoteAttempt=useRef(new Map<string,number>());
+  const editingRef=useRef(false);
+  useLayoutEffect(()=>{editingRef.current=!!editor;},[editor]);
+  const quoteKey=useMemo(()=>financeRows(records,"instrument").filter(r=>r.payload.quoteSymbol&&r.payload.quoteMarket).map(r=>r.id+":"+r.payload.quoteMarket+":"+r.payload.quoteSymbol).sort().join(","),[records]);
   async function refreshQuotes(automatic=false) {
-    if(quoteLock.current||editor||!localReady||localError)return;
+    if(quoteLock.current||editingRef.current||!localReady||localError)return;
     const linked=financeRows(records,"instrument").filter(r=>r.payload.quoteSymbol&&r.payload.quoteMarket);
     if(!linked.length)return;
+    const key=String(owner)+":"+quoteKey;
+    if(automatic&&(Date.now()-(quoteAttempt.current.get(key)??0)<300000))return;
+    quoteAttempt.current.set(key,Date.now());
     quoteLock.current=true;setQuotesBusy(true);setQuotesMessage("");
-    let updated=0,failed=0;
     try {
-      const cache=new Map<string,Promise<{quotes:{symbol:string;market:string;price:string;date:string}[]}>>();
-      for(const row of linked){
-        const p=row.payload;
-        try{
-          const symbol=p.quoteSymbol!;
-          if(!cache.has(symbol))cache.set(symbol,fetch("/api/finance-quotes?q="+encodeURIComponent(symbol)).then(async res=>{if(!res.ok)throw Error("行情無法使用");return await res.json()}));
-          const data=await cache.get(symbol)!;
-          const q=data.quotes.find(q=>q.symbol===symbol&&q.market===p.quoteMarket);
-          if(!q||!financeDate(q.date))throw Error("無有效行情");
-          const history={...p.prices};
-          const latest=Object.keys(history).sort().at(-1);
-          if(latest&&q.date<=latest)continue;
-          if(!latest&&p.price)continue; // Legacy undated manual valuations require explicit refresh.
-          const price=minorUnits(q.price,p.currency).toString();
-          if(BigInt(price)<=0)throw Error("無有效價格");
-          // Re-read before writing so an intervening edit or unlink is not overwritten.
-          const fresh=financeRows(await repository.readFinance(),"instrument").find(r=>r.id===row.id);
-          if(!fresh||fresh.revision!==row.revision||fresh.payload.quoteSymbol!==symbol||fresh.payload.quoteMarket!==p.quoteMarket)continue;
-          await repository.saveFinance({...fresh,payload:{...fresh.payload,price,prices:{...fresh.payload.prices,[q.date]:price}}});
-          updated++;
-        }catch{failed++;}
-      }
-      if(!automatic||failed)setQuotesMessage(failed?`已更新 ${updated} 項，${failed} 項無法取得行情；保留原有估值。`:`已更新 ${updated} 項，其餘已是最新估值。`);
-    }finally{quoteLock.current=false;setQuotesBusy(false);}
+      const symbols=[...new Set(linked.map(r=>r.payload.quoteMarket+":"+r.payload.quoteSymbol))].sort();
+      const groups=Array.from({length:Math.ceil(symbols.length/100)},(_,i)=>symbols.slice(i*100,(i+1)*100));
+      const results=await Promise.allSettled(groups.map(async group=>{
+        const res=await fetch("/api/finance-quotes?symbols="+encodeURIComponent(group.join(",")),{signal:AbortSignal.timeout(10000)});
+        if(!res.ok)throw Error("行情暫時無法使用");
+        const data=await res.json() as {quotes:{symbol:string;market:string;price:string;date:string}[]};
+        if(!Array.isArray(data.quotes))throw Error("行情格式異常");
+        return data.quotes;
+      }));
+      if(editingRef.current){quoteAttempt.current.delete(key);return;}
+      const quotes=results.flatMap(r=>r.status==="fulfilled"?r.value:[]);
+      const {updated,failed,skipped}=await repository.saveInvestmentQuotes(linked,quotes,()=>editingRef.current);
+      if(editingRef.current){quoteAttempt.current.delete(key);return;}
+      if(!automatic||failed)setQuotesMessage(failed?`已更新 ${updated} 項，${failed} 項無法取得行情；保留原有估值。`:`已更新 ${updated} 項，${skipped} 項未變更。`);
+    }catch(error){setQuotesMessage(error instanceof Error?error.message:"行情更新失敗，已保留原有估值。");}
+    finally{quoteLock.current=false;setQuotesBusy(false);}
   }
-  const quoteKey=financeRows(records,"instrument").filter(r=>r.payload.quoteSymbol&&r.payload.quoteMarket).map(r=>r.id+":"+r.payload.quoteMarket+":"+r.payload.quoteSymbol).sort().join(",");
   useEffect(()=>{
     if(!localReady||localError||editor||cloudStatus?.state==="loading"||!quoteKey)return;
-    const key=String(owner)+":"+today+":"+quoteKey;
-    if(quotesAttempt.current===key)return;
-    quotesAttempt.current=key;
     void refreshQuotes(true);
-    // The key intentionally excludes quote revisions to prevent repeated refresh after saving.
+    // Recheck on navigation and after closing an editor, with a five-minute cooldown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[owner,today,quoteKey,localReady,localError,editor,cloudStatus?.state]);
+  },[owner,quoteKey,localReady,localError,editor,tab,settingsPage,cloudStatus?.state]);
   const first = month + "-01";
   const last = civilAdvance(civilAdvance(first, "month", 1), "day", -1);
   const totals = useMemo(() => financeTotals(records, first, last), [records, first, last]);
@@ -642,7 +635,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tab==="settings"?settingsTitles[settingsPage]:tabs[tab])}</h2>
       <div className="flex shrink-0 items-center gap-1">
         {tab!=="settings"&&<button type="button" className={control+" flex items-center gap-2"} aria-pressed={hide} aria-label={hide?"顯示金額":"隱藏金額"} onClick={()=>setHide(!hide)}>{hide?<Eye size={17}/>:<EyeOff size={17}/>}<span className="hidden sm:inline">{hide?"顯示金額":"隱藏金額"}</span></button>}
-        {tab==="settings"&&settingsPage==="products"&&<><button type="button" aria-label="全部更新" title="全部更新" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" disabled={quotesBusy||!quoteKey} onClick={()=>void refreshQuotes()}><RefreshCw size={19} className={quotesBusy?"animate-spin":""}/></button><button type="button" aria-label="新增商品" title="新增商品" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" disabled={quotesBusy} onClick={()=>setEditor({kind:"instrument"})}><Plus size={22}/></button></>}
+        {tab==="settings"&&settingsPage==="products"&&<><button type="button" aria-label="全部更新" title="全部更新" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" disabled={quotesBusy||!quoteKey} onClick={()=>void refreshQuotes()}><RefreshCw size={19} className={quotesBusy?"animate-spin":""}/></button><button type="button" aria-label="新增商品" title="新增商品" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" onClick={()=>setEditor({kind:"instrument"})}><Plus size={22}/></button></>}
         {tab==="settings"&&settingsPage==="accounts"&&<button type="button" aria-label="新增帳戶" title="新增帳戶" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" onClick={()=>setEditor({kind:"account"})}><Plus size={22}/></button>}
         <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" aria-label="財務設定" aria-pressed={tab==="settings"} onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
       </div>
@@ -1043,7 +1036,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       {settingsPage==="products"&&<section className="mx-auto w-full min-w-0 max-w-3xl space-y-3" aria-label="投資商品清單">
         {quotesMessage&&<p role="status" className="break-words rounded-lg bg-zinc-500/5 px-3 py-2 text-sm opacity-75">{quotesMessage}</p>}
         <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel-bg)]">
-          {financeRows(records,"instrument").map(row=>{const p=row.payload,linked=!!p.quoteSymbol,valuationDate=Object.keys(p.prices??{}).sort().at(-1);return <button key={row.id} type="button" className="flex min-h-20 w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-500/5 disabled:opacity-60" disabled={quotesBusy} onClick={()=>edit(row)}>
+          {financeRows(records,"instrument").map(row=>{const p=row.payload,linked=!!p.quoteSymbol,valuationDate=Object.keys(p.prices??{}).sort().at(-1);return <button key={row.id} type="button" className="flex min-h-20 w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-500/5 disabled:opacity-60" onClick={()=>edit(row)}>
             <span className="min-w-0 flex-1 space-y-1"><strong className="block break-words font-semibold">{linked?p.quoteSymbol:p.title}</strong>{linked&&<span className="block break-words text-xs opacity-75">{p.quoteName||p.title}</span>}<span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"><span className="opacity-60">{({stock:"股票",etf:"ETF",fund:"基金",other:"其他"})[p.type]}</span><span className={"inline-flex items-center gap-1 "+(linked?"text-[#4387CC]":"opacity-60")}>{linked?<Link size={12}/>:<Pencil size={12}/>} {linked?"自動估值":"手動估值"}</span></span></span>
             <span className="min-w-0 max-w-[46%] shrink-0 space-y-1 text-right"><strong className="block break-words text-lg font-semibold tabular-nums sm:text-xl">{hide?"••••":p.price?decimalText(BigInt(p.price),currencyDigits(p.currency)).replace(/\B(?=(\d{3})+(?!\d))/g,","):"未估值"} <span className="text-xs font-normal opacity-65">{p.currency}</span></strong>{valuationDate&&<span className="block text-xs tabular-nums opacity-55">{valuationDate}</span>}</span><ChevronRight size={16} className="shrink-0 opacity-35"/>
           </button>})}
