@@ -74,7 +74,7 @@ export type FinancePayloads = {
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
-  instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string>; quoteSymbol?: string; quoteMarket?: "TWSE" | "TPEx" };
+  instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string>; quoteSymbol?: string; quoteName?: string; quoteMarket?: "TWSE" | "TPEx" };
   trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; amount?: string; price?: string; fee?: string; account?: string };
 };
 /** Exact net settlement in minor units; legacy records retain their original calculation. */
