@@ -393,6 +393,37 @@ export class LifeRepository {
     })), rows.map(row => ({ type: "life_finance_records", id: row.id, revision: row.revision })));
   }
 
+  /** Apply only newer official quotes; use revision preconditions in a single local transaction. */
+  async saveInvestmentQuotes(rows: FinanceRecord<"instrument">[], quotes: {symbol:string;market:string;price:string;date:string}[], isEditing:()=>boolean = ()=>false) {
+    const owner=this.owner();
+    if(rows.some(row=>row.workspace_owner_id!==owner))throw Error("帳號已切換");
+    if(isEditing())return {updated:0,skipped:rows.length,failed:0};
+    const current=new Map(financeRows(await this.readFinance(),"instrument").map(row=>[row.id,row]));
+    const byKey=new Map(quotes.map(q=>[q.market+":"+q.symbol,q]));
+    const pending:FinanceRecord<"instrument">[]=[];
+    let skipped=0,failed=0;
+    for(const expected of rows){
+      const row=current.get(expected.id);
+      if(!row||row.revision!==expected.revision||row.payload.quoteSymbol!==expected.payload.quoteSymbol||row.payload.quoteMarket!==expected.payload.quoteMarket){skipped++;continue;}
+      const p=row.payload;
+      const q=byKey.get(p.quoteMarket+":"+p.quoteSymbol);
+      if(!q||!financeDate(q.date)||p.currency!=="TWD"){failed++;continue;}
+      const latest=Object.keys(p.prices??{}).sort().at(-1);
+      if(latest&&q.date<=latest||!latest&&p.price){skipped++;continue;}
+      try{
+        const price=minorUnits(q.price,p.currency).toString();
+        if(BigInt(price)<=0)throw Error("無有效價格");
+        pending.push({...row,payload:{...p,price,prices:{...p.prices,[q.date]:price}}});
+      }catch{failed++;}
+    }
+    if(this.owner()!==owner)throw Error("帳號已切換");
+    if(isEditing())return {updated:0,skipped:skipped+pending.length,failed};
+    if(pending.length)await new WorkspacePersistence(this.db).mutate(owner,pending.map(row=>({
+      type:"life_finance_records",kind:"save",value:{...row,updated_at:Date.now()},
+    })),pending.map(row=>({type:"life_finance_records",id:row.id,revision:row.revision})));
+    return {updated:pending.length,skipped,failed};
+  }
+
   async saveFinance(row: FinanceRecord, remove = false) {
     const owner = this.owner();
     if (row.workspace_owner_id !== owner) throw Error("帳號已切換");
