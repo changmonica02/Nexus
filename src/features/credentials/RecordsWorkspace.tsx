@@ -69,7 +69,7 @@ export default function RecordsWorkspace({owner,registerSave}:{owner:string|null
   if(!validItems(items)){setError("資料超出限制或格式不符。");throw Error("資料格式不符。");}
   desired.current=items;setSnapshot({...previous,items});return flush();
  }
- if(!snapshot)return <main className="p-4"><PageHeader title="資料簿"/><p role="status">{error||"正在載入資料簿…"}</p><button disabled={busy||!owner} onClick={()=>{if(life.current&&!life.current.signal.aborted)void load(life.current);}}>重新載入</button></main>;
+ if(!snapshot)return <main className="flex h-full min-h-0 min-w-0 w-full flex-1 flex-col"><PageHeader title="資料簿"/><section className="w-full flex-1 px-4 py-4 sm:px-6 lg:px-8" aria-busy={!error}><div className="flex flex-col items-center gap-3 py-12 text-center text-sm text-[var(--color-text)]"><p role={error?"alert":"status"} className="opacity-70">{error||"正在載入資料簿…"}</p>{error&&<button type="button" className="rounded-lg border border-[var(--color-border)] px-4 py-2 disabled:opacity-50" disabled={busy||!owner} onClick={()=>{if(life.current&&!life.current.signal.aborted)void load(life.current);}}>重新載入</button>}</div></section></main>;
  return <div className="flex min-h-0 flex-1 flex-col">
  {error&&<div role="alert" className="px-4 py-2 text-sm text-red-600">{error}<button disabled={busy} className="ml-2 underline" onClick={()=>void flush().catch(()=>{})}>重試儲存</button><button disabled={busy} className="ml-2 underline" onClick={async()=>{const controller=life.current;if(controller&&!controller.signal.aborted&&await confirmDialog("捨棄未儲存修改並重新載入？")&&life.current===controller&&!controller.signal.aborted&&!writing.current){desired.current=null;void load(controller);}}}>重新載入</button></div>}
  <fieldset disabled={!!error} className="flex min-h-0 min-w-0 flex-1 border-0 p-0">
