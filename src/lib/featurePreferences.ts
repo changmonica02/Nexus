@@ -28,7 +28,7 @@ export const DEFAULT_FEATURE_ITEMS: { id: FeatureFilter; label: string }[] = [
   { id: "tools", label: "工具" },
   { id: "dictionary", label: "字典" },
   { id: "screenshots", label: "截圖" },
-  { id: "credentials", label: "帳密" },
+  { id: "credentials", label: "資料簿" },
 ];
 
 export function getStoredFeatureOrderMode(): FeatureOrderMode {

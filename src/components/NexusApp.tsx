@@ -66,7 +66,7 @@ import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
 import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
 import UtilityView from "./UtilityView";
 import {ScreenshotWorkspace} from "./PrivateTools";
-import CredentialVault from "../features/credentials/CredentialVault";
+import RecordsWorkspace from "../features/credentials/RecordsWorkspace";
 import FeatureOverview from "./FeatureOverview";
 import DevicePreview from "./DevicePreview";
 import AccountButton from "./AccountButton";
@@ -502,6 +502,7 @@ function NexusAppInner({
     workspaceFlushersRef.current.set(id,flush);
     return () => {if(workspaceFlushersRef.current.get(id)===flush)workspaceFlushersRef.current.delete(id);};
   },[]);
+  const registerRecordsFlush=useCallback((flush:()=>Promise<void>)=>registerWorkspaceFlush('private-records',flush),[registerWorkspaceFlush]);
   const registerStudySettingsFlush=useCallback((flush:()=>Promise<void>)=>registerWorkspaceFlush('study-settings',flush),[registerWorkspaceFlush]);
   const flushAllSaves = useCallback(async () => {
     for(const flush of workspaceFlushersRef.current.values()) await flush();
@@ -777,7 +778,7 @@ function NexusAppInner({
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
       try {
-        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", credentials:"未命名帳密", quick_note: "隨手記", todo: "新事項" };
+        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", credentials:"未命名資料", quick_note: "隨手記", todo: "新事項" };
         await createAndOpenPage({ kind: type as PageKind, format: "flow", title: titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
       } finally { sidebarCreateInFlightRef.current = false; }
       return;
@@ -1566,7 +1567,7 @@ function NexusAppInner({
             </button>
             <FloatingPanel open={isAppLauncherOpen} onClose={()=>setIsAppLauncherOpen(false)} label={t('ui.overview')} corner>
               {launcherBounds&&!switcherFromTitle&&<button type="button" aria-label={t('ui.overview')} aria-expanded="true" onClick={()=>setIsAppLauncherOpen(false)} className="fixed grid grid-cols-2 gap-1 rounded-full p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]" style={{left:launcherBounds.left,top:launcherBounds.top,width:launcherBounds.width,height:launcherBounds.height}}><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/></button>}
-              <div className="fixed grid w-[min(320px,calc(100vw-24px))] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[var(--color-bg)] p-3" style={{right:Math.max(12,typeof window==='undefined'?12:window.innerWidth-(launcherBounds?.right??window.innerWidth)),top:(launcherBounds?.bottom??48)+8,maxHeight:'calc(100dvh - '+((launcherBounds?.bottom??48)+20)+'px)'}}>
+              <div className="fixed grid w-[min(320px,calc(100vw-24px))] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[var(--color-bg)] p-3" style={{left:Math.max(12,Math.min(launcherFromTitle?(launcherBounds?.left??12):(launcherBounds?.right??(typeof window==='undefined'?332:window.innerWidth))-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24),(typeof window==='undefined'?344:window.innerWidth)-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24)-12)),top:(launcherBounds?.bottom??48)+8,maxHeight:'calc(100dvh - '+((launcherBounds?.bottom??48)+20)+'px)'}}>
                 {[
                   {id:'calendar',action:handleShowTodoList},
                   {id:'study',action:handleShowStudySets},
@@ -1742,7 +1743,7 @@ function NexusAppInner({
       ) : utilityMode === "screenshots" ? (
         <ScreenshotWorkspace/>
       ) : utilityMode === "credentials" ? (
-        <CredentialVault key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
+        <RecordsWorkspace registerSave={registerRecordsFlush} key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
       ) : utilityMode ? (
         activePage?.kind === utilityMode ? (
           <UtilityView page={activePage} onBack={() => { if(utilityMode==='draw'||utilityMode==='counter'){const kind=utilityMode;void flushAllSaves().then(()=>{setToolKind(kind);handleShowTools();}).catch(()=>setRefreshError(t("ui.saveFailed")));}else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
