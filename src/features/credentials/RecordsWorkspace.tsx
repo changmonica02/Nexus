@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {CredentialWorkspace} from "../../components/PrivateTools";
+import {confirmDialog} from "../../lib/confirmDialog";
 import {PageHeader} from "../../components/WorkspaceNavigation";
 import {getSupabase} from "../../infrastructure/supabase/client";
 import {validItems,type CredentialItem} from "./model";
@@ -70,7 +71,7 @@ export default function RecordsWorkspace({owner,registerSave}:{owner:string|null
  }
  if(!snapshot)return <main className="p-4"><PageHeader title="資料簿"/><p role="status">{error||"正在載入資料簿…"}</p><button disabled={busy||!owner} onClick={()=>{if(life.current&&!life.current.signal.aborted)void load(life.current);}}>重新載入</button></main>;
  return <div className="flex min-h-0 flex-1 flex-col">
- {error&&<div role="alert" className="px-4 py-2 text-sm text-red-600">{error}<button disabled={busy} className="ml-2 underline" onClick={()=>void flush().catch(()=>{})}>重試儲存</button><button disabled={busy} className="ml-2 underline" onClick={()=>{if(life.current&&window.confirm("捨棄未儲存修改並重新載入？")){desired.current=null;void load(life.current);}}}>重新載入</button></div>}
+ {error&&<div role="alert" className="px-4 py-2 text-sm text-red-600">{error}<button disabled={busy} className="ml-2 underline" onClick={()=>void flush().catch(()=>{})}>重試儲存</button><button disabled={busy} className="ml-2 underline" onClick={async()=>{const controller=life.current;if(controller&&!controller.signal.aborted&&await confirmDialog("捨棄未儲存修改並重新載入？")&&life.current===controller&&!controller.signal.aborted&&!writing.current){desired.current=null;void load(controller);}}}>重新載入</button></div>}
  <fieldset disabled={!!error} className="flex min-h-0 min-w-0 flex-1 border-0 p-0">
  <CredentialWorkspace pages={snapshot.items} page={snapshot.items.find(x=>x.id===active)} onOpen={setActive} onBack={()=>setActive(null)}
  onCreate={()=>{const id=crypto.randomUUID();const names=new Set(snapshot.items.map(x=>x.title));let title="未命名資料",i=1;while(names.has(title))title="未命名資料（"+i+++"）";void mutate(items=>[...items,{id,title,content_json:{fields:[{id:crypto.randomUUID(),label:"未命名欄位",value:""}]}}]).catch(()=>{});setActive(id);}}
