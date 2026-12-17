@@ -502,6 +502,7 @@ function NexusAppInner({
     workspaceFlushersRef.current.set(id,flush);
     return () => {if(workspaceFlushersRef.current.get(id)===flush)workspaceFlushersRef.current.delete(id);};
   },[]);
+  const registerRecordsFlush=useCallback((flush:()=>Promise<void>)=>registerWorkspaceFlush('private-records',flush),[registerWorkspaceFlush]);
   const registerStudySettingsFlush=useCallback((flush:()=>Promise<void>)=>registerWorkspaceFlush('study-settings',flush),[registerWorkspaceFlush]);
   const flushAllSaves = useCallback(async () => {
     for(const flush of workspaceFlushersRef.current.values()) await flush();
@@ -1742,7 +1743,7 @@ function NexusAppInner({
       ) : utilityMode === "screenshots" ? (
         <ScreenshotWorkspace/>
       ) : utilityMode === "credentials" ? (
-        <RecordsWorkspace key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
+        <RecordsWorkspace registerSave={registerRecordsFlush} key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
       ) : utilityMode ? (
         activePage?.kind === utilityMode ? (
           <UtilityView page={activePage} onBack={() => { if(utilityMode==='draw'||utilityMode==='counter'){const kind=utilityMode;void flushAllSaves().then(()=>{setToolKind(kind);handleShowTools();}).catch(()=>setRefreshError(t("ui.saveFailed")));}else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
