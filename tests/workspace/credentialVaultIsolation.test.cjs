@@ -53,3 +53,38 @@ test("vault RPC isolates environment, owner, session and CAS without service-rol
  await assert.rejects(db.query("select * from nexus_vault_private.vaults"),/permission denied/);
  }finally{await db.close();}
 });
+
+test("private records migration: persistence, stale revision, owner and anonymous isolation",{timeout:60000},async()=>{
+ const db=new PGlite();
+ const a="00000000-0000-0000-0000-000000000001",b="00000000-0000-0000-0000-000000000002";
+ try{
+ await db.exec(`create role anon; create role authenticated; create schema auth;
+ create table auth.users(id uuid primary key);
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid',true),'')::uuid $$;
+ create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('is_anonymous',current_setting('request.anonymous',true)) $$;
+ grant usage on schema auth to authenticated;`);
+ await db.query("insert into auth.users values ($1),($2)",[a,b]);
+ await db.exec(fs.readFileSync("supabase/records/001_private_records.sql","utf8"));
+ await db.exec("set role authenticated");
+ const login=(id,anonymous="false")=>db.query("select set_config('request.uid',$1,false),set_config('request.anonymous',$2,false)",[id,anonymous]);
+ const read=id=>db.query("select revision,items from public.nexus_private_records where owner_id=$1",[id]);
+ const insert=(id,items)=>db.query("insert into public.nexus_private_records values ($1,1,$2::jsonb) returning revision",[id,JSON.stringify(items)]);
+ const update=(id,rev,items)=>db.query("update public.nexus_private_records set revision=revision+1,items=$3::jsonb where owner_id=$1 and revision=$2 returning revision",[id,rev,JSON.stringify(items)]);
+ const items=[{id:"test",title:"Synthetic",content_json:{fields:[{id:"f",label:"Field",value:"Value"}]}}];
+ await login(a);assert.deepEqual((await read(a)).rows,[]);
+ assert.equal((await insert(a,items)).rows[0].revision,1);
+ assert.deepEqual((await read(a)).rows[0].items,items);
+ assert.equal((await update(a,1,[])).rows[0].revision,2);
+ assert.deepEqual((await update(a,1,items)).rows,[]);
+ assert.deepEqual((await read(a)).rows[0].items,[]);
+ await login(b);assert.deepEqual((await read(a)).rows,[]);
+ assert.deepEqual((await update(a,2,items)).rows,[]);
+ await assert.rejects(insert(a,items),/row-level security/);
+ assert.equal((await insert(b,items)).rows[0].revision,1);
+ await login(b,"true");assert.deepEqual((await read(b)).rows,[]);
+ assert.deepEqual((await update(b,1,[])).rows,[]);
+ await login(a);assert.equal((await read(a)).rows[0].revision,2);
+ await db.exec("reset role; set role anon");
+ await assert.rejects(read(a),/permission denied/);
+ }finally{await db.close();}
+});
