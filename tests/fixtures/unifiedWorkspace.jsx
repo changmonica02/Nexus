@@ -34,7 +34,7 @@ window.dictionaryClient = {
     if(name==='search_dictionary_catalog'){window.rpcCalls.push({name,args});return catalogFixture(entries,args);}
     window.rpcCalls.push({ name, args });
     if (name === "dictionary_admin_first_senses") return {data:[]};
-    if (name === "is_dictionary_admin") return { data: true };
+    if (name === "is_ordo_admin") return { data: true };
     if (name === "list_dictionary_admin_work") {
       const scoped = entries.filter(
         (e) =>

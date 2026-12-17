@@ -18,7 +18,7 @@ window.dictionaryClient={
  async rpc(name,args){
  const contracts={save_dictionary_review:['candidate','expected_revision','review_uuid'],discard_dictionary_review:['expected_revision','review_uuid'],approve_dictionary_review:['content_verified','expected_revision','review_uuid']};
  if(contracts[name]&&JSON.stringify(Object.keys(args).sort())!==JSON.stringify(contracts[name]))return {error:{message:'RPC signature mismatch: '+name}};
- if(name==='is_dictionary_admin')return {data:!new URLSearchParams(location.search).has('reader')};
+ if(name==='is_ordo_admin')return {data:!new URLSearchParams(location.search).has('reader')};
  const f=window.fixture;
  if(name==='dictionary_import_review_capabilities')return {data:{version:1}};
  if(name==='get_dictionary_import_reviews')return {data:{total:window.pendingReview?1:0,items:window.pendingReview?[{id:id(250),pending_count:1,item:{status:'pending'}}]:[]}};
