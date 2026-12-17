@@ -729,6 +729,7 @@ export default function Sidebar({
         {renderPageSections()}
       </div>
 
+      <a href="https://ordo-web-sigma.vercel.app/feedback.html?product=nexus" target="_blank" rel="noopener noreferrer" className="border-t px-4 py-2 text-xs opacity-75 hover:opacity-100" style={{borderColor:"var(--color-border)"}}>意見回饋 ↗</a>
       <AccountSettingsRow theme={theme} onThemeChange={onThemeChange} onExportBackup={onExportBackup} onImportBackup={onImportBackup} syncState={syncState} accountEmail={accountEmail} onSignOut={onSignOut} />
     </aside>
   );
