@@ -66,7 +66,7 @@ import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
 import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
 import UtilityView from "./UtilityView";
 import {ScreenshotWorkspace} from "./PrivateTools";
-import CredentialVault from "../features/credentials/CredentialVault";
+import RecordsWorkspace from "../features/credentials/RecordsWorkspace";
 import FeatureOverview from "./FeatureOverview";
 import DevicePreview from "./DevicePreview";
 import AccountButton from "./AccountButton";
@@ -777,7 +777,7 @@ function NexusAppInner({
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
       try {
-        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", credentials:"未命名帳密", quick_note: "隨手記", todo: "新事項" };
+        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", credentials:"未命名資料", quick_note: "隨手記", todo: "新事項" };
         await createAndOpenPage({ kind: type as PageKind, format: "flow", title: titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
       } finally { sidebarCreateInFlightRef.current = false; }
       return;
@@ -1742,7 +1742,7 @@ function NexusAppInner({
       ) : utilityMode === "screenshots" ? (
         <ScreenshotWorkspace/>
       ) : utilityMode === "credentials" ? (
-        <CredentialVault key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
+        <RecordsWorkspace key={storageRef.current?.getWorkspaceOwner?.()??"anonymous"} owner={storageRef.current?.getWorkspaceOwner?.()??null}/>
       ) : utilityMode ? (
         activePage?.kind === utilityMode ? (
           <UtilityView page={activePage} onBack={() => { if(utilityMode==='draw'||utilityMode==='counter'){const kind=utilityMode;void flushAllSaves().then(()=>{setToolKind(kind);handleShowTools();}).catch(()=>setRefreshError(t("ui.saveFailed")));}else setActivePageId(null); }} onUpdate={(patch) => patchPage(activePage.id, patch)} />
