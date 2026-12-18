@@ -3,6 +3,10 @@
   "description": "Nexus test ownership inventory. Each active test file has one primary group; retired tests are removed from inventory and CI.",
   "groups": {
     "dictionary": [
+      "tests/dictionary/batchSpeed.test.cjs",
+      "tests/dictionary/catalogPosition.browser.test.cjs",
+      "tests/dictionary/catalogReturn.test.cjs",
+      "tests/dictionary/reviewSync.test.cjs",
       "tests/dictionary/currentImportBoundary.test.cjs",
       "tests/dictionary/dictionaryAdminActions.test.cjs",
       "tests/dictionary/dictionaryAdminUI.test.cjs",
@@ -129,6 +133,7 @@
       "tests/life/recurringOverview.test.cjs"
     ],
     "workspace": [
+      "tests/workspace/windowControls.browser.test.cjs",
       "tests/workspace/accountDeletion.test.cjs",
       "tests/workspace/attachmentSync.browser.test.cjs",
       "tests/workspace/creationRetirement.test.cjs",
