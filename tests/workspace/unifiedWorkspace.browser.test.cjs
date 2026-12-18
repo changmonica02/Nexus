@@ -191,6 +191,10 @@ test(
           await drawer.getByRole('button',{name:'字卡',exact:true}).click();
           await drawer.waitFor({state:'hidden'});
           await page.getByText('Sample study_set',{exact:true}).first().waitFor({timeout:5000});
+          assert.equal((await page.locator('[data-workspace-header]').innerText()).replace(/[\s▾]/g,''),'Nexus｜字卡');
+          for(const kind of ['note','document','presentation','score','web']) {
+            assert.equal(await page.evaluate(async kind=>{try{await window.fixtureStorage.createPage({kind});return false;}catch{return true;}},kind),true);
+          }
           await page.getByRole('button',{name:'功能總覽',exact:true}).first().click();
           const menu=page.getByRole('dialog',{name:'功能總覽'});
           await menu.getByRole('button',{name:'字典',exact:true}).waitFor({timeout:5000});

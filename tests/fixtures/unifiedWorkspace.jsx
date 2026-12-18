@@ -86,10 +86,6 @@ storage.setWorkspaceOwner(owner);
 if (!(await storage.listPages()).length) {
   await storage.setLanguagePreference("zh-TW");
   for (const kind of [
-    "note",
-    "document",
-    "presentation",
-    "web",
     "counter",
     "draw",
     "study_set",
@@ -125,22 +121,8 @@ if (!(await storage.listPages()).length) {
       });
     }
     if(kind==='todo')await storage.savePage({...page,due_date:Date.now(),completed:false});
-    if (kind === "web")
-      await storage.savePage({
-        ...page,
-        content_json: {
-          intro: "Link introduction",
-          links: [
-            { id: "link", label: "Nexus", url: "https://example.invalid" },
-          ],
-        },
-        content_text: "Link introduction",
-      });
   }
   for(const title of ['Trash restore','Trash permanent']){const p=await storage.createPage({kind:'counter',title,format:'flow'});await storage.deletePage(p.id);}
-  for(const [title,age] of [['A note',4],['Z note',2],['😀 Custom note',0]]){
-    const p=await storage.createPage({kind:'note',title,format:'flow'});await storage.savePage({...p,content_text:'🌍 user content',updated_at:Date.now()-age*86400000});
-  }
 }
 window.fixtureStorage = storage;
 const originalSave = IndexedDBAdapter.prototype.savePage;

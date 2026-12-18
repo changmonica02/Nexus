@@ -487,7 +487,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
         <button className={actionRow} disabled={bulk.disabled} onClick={bulk.inspect}>{t('exchange.publishAll')}</button>
 
       </DictionaryListActions>;
-      return <PageHeader title="字典管理" backHref="/dictionary" actions={actions}/>;
+      return <PageHeader feature="字典" title="字典管理" backHref="/dictionary" actions={actions}/>;
     }}</DictionaryBulkPublish>
     {modal==='sync'&&<DictionaryReviewSync button={button} onClose={()=>setModal(null)} onRefresh={()=>{setPage(0);setReload(n=>n+1);}}/>}
     {listing.error&&<p role="alert">{listing.error}<button className="ml-2 underline" onClick={listing.retry}>重試</button></p>}
@@ -520,5 +520,5 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
 }
 export default function DictionaryAdmin({entryId,newKind}:{entryId?:string;newKind?:DictionaryEntry['kind']}={}){
   const {access,error}=useDictionaryAdminAccess();
-  return <main className="h-full min-w-0 flex-1 overflow-y-auto" style={{color:'var(--color-text)',background:'var(--color-bg)'}}><div className="dictionary-frame mx-auto max-w-5xl space-y-5 [&_*]:border-[var(--color-border)]">{(entryId||newKind||!access?.allowed||error)&&<PageHeader title="字典管理" backHref={entryId||newKind?(adminReturnPath(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('from'):null)):'/dictionary'}/>}{!getSupabase()?<p>尚未設定 Supabase。</p>:error?<p role="alert">{error}</p>:access?.allowed?<DictionaryWorkspace key={`${access.owner}:${entryId??newKind??"list"}`} entryId={entryId} newKind={newKind} owner={access.owner}/>:access?<p>此帳號沒有字典管理權限。</p>:<p>確認管理權限中…</p>}</div></main>;
+  return <main className="h-full min-w-0 flex-1 overflow-y-auto" style={{color:'var(--color-text)',background:'var(--color-bg)'}}><div className="dictionary-frame mx-auto max-w-5xl space-y-5 [&_*]:border-[var(--color-border)]">{(entryId||newKind||!access?.allowed||error)&&<PageHeader feature="字典" title="字典管理" backHref={entryId||newKind?(adminReturnPath(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('from'):null)):'/dictionary'}/>}{!getSupabase()?<p>尚未設定 Supabase。</p>:error?<p role="alert">{error}</p>:access?.allowed?<DictionaryWorkspace key={`${access.owner}:${entryId??newKind??"list"}`} entryId={entryId} newKind={newKind} owner={access.owner}/>:access?<p>此帳號沒有字典管理權限。</p>:<p>確認管理權限中…</p>}</div></main>;
 }

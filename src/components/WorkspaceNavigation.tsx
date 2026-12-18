@@ -40,11 +40,18 @@ export function SidebarToggle() {
 }
 
 /** One title strip per page; the shell yields its generic header while this is mounted. */
-export function PageHeader({title,onBack,backHref,backLabel,actions,backDisabled=false,globalActions=true,autoFocusBack=false,divider=true}:{title:ReactNode;onBack?:()=>void;backHref?:string;backLabel?:string;actions?:ReactNode;backDisabled?:boolean;globalActions?:boolean;autoFocusBack?:boolean;divider?:boolean}){
+export function workspaceTitle(feature: string, item?: string) {
+  return ["Nexus", feature, item].filter(Boolean).join(" ｜ ");
+}
+
+export function PageHeader({title: rawTitle,feature,onBack,backHref,backLabel,actions,backDisabled=false,globalActions=true,autoFocusBack=false,divider=true}:{title:ReactNode;feature?:string;onBack?:()=>void;backHref?:string;backLabel?:string;actions?:ReactNode;backDisabled?:boolean;globalActions?:boolean;autoFocusBack?:boolean;divider?:boolean}){
  const context=useContext(HeaderContext),{t}=usePaginationLanguage();
+ const title = typeof rawTitle === "string"
+   ? workspaceTitle(feature ?? rawTitle, feature ? rawTitle : undefined)
+   : rawTitle;
  const control="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
  const back=backLabel??t('ui.back');
- return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 py-1 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined} aria-label={typeof title==='string'?title:undefined}>
+ return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 h-14 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined} aria-label={typeof title==='string'?title:undefined}>
    {globalActions && typeof title === "string" ? <WorkspaceTitleSwitch title={title}/> : title}
  </h1><div className="flex shrink-0 items-center gap-1">{actions}{globalActions&&context.actions}</div></header>;
 }
@@ -60,8 +67,8 @@ export function WorkspaceTitleSwitch({ title, className = "" }: { title: string;
     : <span className={"truncate " + className}>{title}</span>;
 }
 
-export function EditableWorkspaceTitle({ title, placeholder, renameLabel, onChange, className = "" }: {
-  title: string; placeholder: string; renameLabel: string; onChange: (title: string) => void; className?: string;
+export function EditableWorkspaceTitle({ feature, title, placeholder, renameLabel, onChange, className = "" }: {
+  feature: string; title: string; placeholder: string; renameLabel: string; onChange: (title: string) => void; className?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const rename = useRef<HTMLButtonElement>(null);
@@ -77,7 +84,7 @@ export function EditableWorkspaceTitle({ title, placeholder, renameLabel, onChan
           }
         }}/>
     </OutlinedField> : <>
-      <WorkspaceTitleSwitch title={title || placeholder}/>
+      <WorkspaceTitleSwitch title={workspaceTitle(feature,title || placeholder)}/>
       <button ref={rename} type="button" aria-label={renameLabel} title={renameLabel} onClick={() => setEditing(true)}
         className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10">
         <Pencil size={16} aria-hidden="true"/>

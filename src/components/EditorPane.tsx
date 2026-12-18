@@ -289,7 +289,7 @@ export default function EditorPane({
               ←
             </button>
           )}
-          <EditableWorkspaceTitle key={page.id} title={page.title} placeholder={t("editor.title.placeholder")} renameLabel="重新命名" className="flex-1 text-xl font-medium" onChange={handleTitleWithAutoSave}/>
+          <EditableWorkspaceTitle feature={page.kind==="todo"?t("ui.feature.calendar"):t("ui.feature.quicknotes")} key={page.id} title={page.title} placeholder={t("editor.title.placeholder")} renameLabel="重新命名" className="flex-1 text-xl font-medium" onChange={handleTitleWithAutoSave}/>
           <div className="shrink-0 flex flex-wrap items-center gap-1 justify-end">
             {currentTags.map((tag) => (
               <span key={tag} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700 text-[11px]">#{tag}<button onClick={() => onTagsChange(currentTags.filter((tt) => tt !== tag))} className="hover:text-red-500 font-bold ml-0.5 text-[10px]">×</button></span>

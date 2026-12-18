@@ -40,7 +40,7 @@ import { getSupabase, isSupabaseConfigured } from "../infrastructure/supabase/cl
 import { SyncEngine, type SyncState } from "../infrastructure/sync/syncEngine";
 import type { Session } from "@supabase/supabase-js";
 import { measureRefreshPull } from "../lib/pullToRefresh";
-import {TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
+import {workspaceTitle, TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 const ToolsOverview=lazy(()=>import("./ToolsOverview"));
 import FeatureIcon from "./FeatureIcon";
@@ -49,13 +49,11 @@ import { useAttachmentPreview } from "./useAttachmentPreview";
 import type { PageSaveState } from "./SaveStatus";
 import Sidebar from "./Sidebar";
 import WorkspacePane from "./WorkspacePane";
-import RightPanel from "./RightPanel";
 import StudyHomeOverview from "../features/study/components/StudyHomeOverview";
 import {deleteOfficialPack,packDeleteMessage} from "../features/study/officialPacks";
 import DictionaryAddRequest from '../features/dictionary/DictionaryAddRequest';
 import HomeScreen from "./HomeScreen";
 import CommandPalette, { type CommandPaletteAction } from "./CommandPalette";
-import ResizablePanel from "./ResizablePanel";
 const QuickNotesView=lazy(()=>import("./QuickNotesView"));
 import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "../features/life/workspaceSession";
 const TodoView=lazy(()=>import("./TodoView"));
@@ -151,7 +149,6 @@ function NexusAppInner({
     const observer=new ResizeObserver(sync);if(launcherTrigger.current)observer.observe(launcherTrigger.current);
     return()=>{window.removeEventListener('resize',sync);window.removeEventListener('scroll',sync,true);observer.disconnect();};
   },[isAppLauncherOpen]);
-  const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [activePageId, setActivePageId] = useState<string | null>(null);
   const [studySource,setStudySource]=useState<"home"|"sets">("sets");
@@ -205,6 +202,8 @@ function NexusAppInner({
   }, [activePage]);
 
   const isFeatureInterface = isToolsMode || !!externalContent || isHomeMode || isQuickNoteMode || isTodoMode || isStudySetMode || !!utilityMode;
+  const overviewFeature = isStudySetMode ? "study" : isQuickNoteMode ? "quicknotes" :
+    isToolsMode || utilityMode==="counter" || utilityMode==="draw" ? "tools" : utilityMode;
   const showWorkspaceHeader = pageHeaderCount===0 && !trashRoute && isFeatureInterface && !externalContent && !(utilityMode && activePage);
   const isTabletViewport = viewportWidth < 1024;
 
@@ -220,11 +219,6 @@ function NexusAppInner({
     setSecondaryActivePageId(null);
   }, [isTabletViewport, secondaryActivePageId]);
 
-  useEffect(() => {
-    // On tablets and phones the auxiliary panel is a drawer, never a second
-    // column competing with the editor's usable width.
-    if (isTabletViewport) setIsRightPanelCollapsed(true);
-  }, [isTabletViewport]);
 
   const { url: activePdfUrl, error: pdfLoadError } = useAttachmentPreview(activeAttachment, storageRef);
   const { url: secondaryPdfUrl, error: secondaryPdfLoadError } = useAttachmentPreview(secondaryActiveAttachment, storageRef);
@@ -619,12 +613,11 @@ function NexusAppInner({
   };
 
   const closeMobilePanelsWhenEditing = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!isTabletViewport || isFeatureInterface || (!isNavigationOpen && isRightPanelCollapsed)) return;
+    if (!isTabletViewport || isFeatureInterface || !isNavigationOpen) return;
     const target = event.target as HTMLElement;
     if (target.closest("[data-side-panel], [role='dialog'], dialog")) return;
     if (target.closest("[contenteditable='true'], textarea, input")) {
       setIsNavigationOpen(false);
-      setIsRightPanelCollapsed(true);
     }
   };
 
@@ -742,7 +735,7 @@ function NexusAppInner({
       attachment_ids: [],
       primary_attachment_id: source.primary_attachment_id ?? null,
       parent_id: source.parent_id ?? null,
-      kind: source.kind ?? "note",
+      kind: source.kind,
       format: source.format ?? "flow",
       margins: source.margins,
     });
@@ -754,7 +747,6 @@ function NexusAppInner({
       color:source.color,
       ...(source.kind==='todo'?{due_date:source.due_date,priority:source.priority,task_start_at:source.task_start_at,
         task_plan:source.task_plan?{...source.task_plan,legacyHabitId:undefined}:undefined,task_repeat:source.task_repeat,task_repeat_day:source.task_repeat_day,task_steps:source.task_steps?.map(step=>({...step,id:crypto.randomUUID(),done:false})),completed:false}:{}),
-      presentation_data: source.presentation_data ? structuredClone(source.presentation_data) : duplicated.presentation_data,
       updated_at: Date.now(),
       revision: duplicated.revision + 1,
     };
@@ -834,15 +826,6 @@ function NexusAppInner({
       window.location.reload();
     } catch (error) { console.error(error); await notifyDialog(error instanceof Error&&error.message.startsWith('study.')?studyErrorMessage(error,t):t("app.backupImportFailed")); }
   }, [storageRef, t]);
-
-  const handleSelectPageByTitle = useCallback(async (targetTitle: string) => {
-    const exists = pages.find((p) => p.title.trim().toLowerCase() === targetTitle.trim().toLowerCase());
-    if (exists) { await handleSelectPage(exists.id); return; }
-    if (await confirmDialog(t("app.confirmCreatePageFromLink", { title: targetTitle }))) {
-      const newPage = await createAndOpenPage({ title: targetTitle });
-      if (newPage) syncEngineRef.current?.pushPage(newPage);
-    }
-  }, [pages, handleSelectPage, t, createAndOpenPage]);
 
   // Task 1: PageFormat toggle - any paginated can convert to flow
   const handleFormatChange = useCallback((newFormat: PageFormat) => {
@@ -1067,7 +1050,6 @@ function NexusAppInner({
   };
   const managementActive=deckManagement&&(storageRef.current?.getWorkspaceOwner?.()??null)===deckManagement.owner;
   const managementPage=managementActive?pages.find(p=>p.id===deckManagement.id&&!p.deleted_at&&p.kind==='study_set'&&(p.workspace_owner_id??null)===deckManagement.owner):undefined;
-  const showAssistantPanel=!isFeatureInterface&&!managementActive&&!trashRoute&&!isTrashMode&&!!activePage&&(!activePage.kind||activePage.kind==='note'||activePage.kind==='presentation');
   const refreshStudyPages=async()=>{const storage=storageRef.current;if(!storage)return;const owner=storage.getWorkspaceOwner?.();await syncEngineRef.current?.fullSync();const next=await storage.listPages();if(storage.getWorkspaceOwner?.()===owner)setPages(next);};
 
   if (storageInitError && !externalContent) return (
@@ -1174,10 +1156,10 @@ function NexusAppInner({
         <header data-workspace-header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b px-3" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}>
           <button data-window-leading type="button" onClick={() => { setIsNavigationOpen((open) => !open); setIsAppLauncherOpen(false); }} className="flex h-10 w-10 items-center justify-center rounded-full text-xl hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label={t("ui.navigation")} title={t("ui.navigation")}><FeatureIcon feature="menu"/></button>
           <button type="button" onClick={()=>navigate(handleShowHome)} className="ml-2 text-base font-semibold tracking-tight" style={{ color: "var(--color-text)" }}>Nexus</button>
-          {isTodoMode ? <div id="life-header-navigation" /> : !isHomeMode && (
-            <TitleSwitchButton className="ml-2 max-w-[min(55vw,22rem)] border-l border-[var(--color-border)] pl-2 text-sm"
+          {isTodoMode ? <div id="life-header-navigation" /> : !isHomeMode && overviewFeature && (
+            <TitleSwitchButton className="max-w-[min(55vw,22rem)] text-base font-semibold"
               label={language === "en" ? "Switch workspace" : "切換工作區"} expanded={switcherFromTitle} onToggle={event=>openWorkspaceSwitcher(event.currentTarget)}>
-              <span className="truncate">{activePage?.title || t("ui.overview")}</span>
+              <span className="truncate">{workspaceTitle(t("ui.feature."+overviewFeature)).slice("Nexus".length)}</span>
             </TitleSwitchButton>
           )}
           <div className="flex-1" />
@@ -1211,19 +1193,6 @@ function NexusAppInner({
           onSignOut={handleSignOut}
         />
       </FloatingSidebar>
-
-      {showAssistantPanel && isTabletViewport && (
-        <button
-          type="button"
-          onClick={() => { setIsNavigationOpen(false); setIsRightPanelCollapsed((collapsed) => !collapsed); }}
-          className="absolute right-3 top-2 z-30 flex h-10 w-10 items-center justify-center rounded-lg border text-base shadow-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          style={{ backgroundColor: "var(--color-panel-bg)", borderColor: "var(--color-border)", color: "var(--color-text)" }}
-          aria-label="開啟輔助頁"
-          title="開啟輔助頁"
-        >
-          {isRightPanelCollapsed ? "☷" : "×"}
-        </button>
-      )}
 
       <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${showWorkspaceHeader?"mt-14 h-[calc(100dvh-3.5rem)]":"h-full"}`}>
       {managementActive&&<>{managementPage?<StudySetView key={`${deckManagement.owner}:${managementPage.id}`} managementOnly registerSettingsSave={registerStudySettingsFlush} page={managementPage} repository={storageRef.current!.getStudyRepository()} onOfficialChanged={refreshStudyPages} backLabel={t(deckManagement.from==='home'?'deck.backHome':'study.backToStudySets')} onBackToInterface={async()=>{await flushAllSaves();setDeckManagement(null);}}/>:<main className="flex-1 p-6"><p role="alert">{t('study.noDeck')}</p><button onClick={()=>setDeckManagement(null)}>{t('home.close')}</button></main>}</>}
@@ -1326,20 +1295,6 @@ function NexusAppInner({
       ) : renderPane(activePage))}
       </Suspense>
 
-      {showAssistantPanel && isTabletViewport && (
-        <>
-          {!isRightPanelCollapsed && <button type="button" className="fixed inset-0 z-40 cursor-default bg-black/25" onClick={() => setIsRightPanelCollapsed(true)} aria-label="關閉輔助頁" />}
-          <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} collapsedWidth={0} isCollapsed={isRightPanelCollapsed} overlay>
-            <RightPanel page={activePage} pages={pages} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
-          </ResizablePanel>
-        </>
-      )}
-
-      {showAssistantPanel && !isTabletViewport && (
-        <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} isCollapsed={isRightPanelCollapsed}>
-          <RightPanel page={activePage} pages={pages} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
-        </ResizablePanel>
-      )}
       </div></div>
 
       {initialFeature==='study'&&isAuthenticated&&storageRef.current&&<DictionaryAddRequest storage={storageRef.current} onChanged={async()=>{setPages(await storageRef.current!.listPages());}}/>}
