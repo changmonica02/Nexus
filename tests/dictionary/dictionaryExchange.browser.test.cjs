@@ -94,6 +94,7 @@ test(
         };
         await page.goto(url);
         await page.getByLabel("搜尋單字或構詞", { exact: true }).fill("item1");
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "匯出資料", exact: true })
           .click();
@@ -144,6 +145,7 @@ test(
         assert.equal(all.scope.query, "");
         await page.getByRole("button", { name: "關閉", exact: true }).click();
         await page.getByLabel("搜尋單字或構詞", { exact: true }).fill("");
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "匯入資料", exact: true })
           .click();
@@ -195,6 +197,7 @@ test(
         await analysis.getByRole("button", { name: "關閉", exact: true }).click();
         await page.getByRole("button", { name: "關閉", exact: true }).click();
         await reload();
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page.getByRole("button", { name: "匯入資料", exact: true }).click();
         await page.getByRole("button", { name: "恢復匯入分析", exact: true }).click();
         assert.equal(await page.evaluate(() => window.fixtureState().records.length), 28);
@@ -251,6 +254,7 @@ test(
         await importDialog.waitFor({ state: "detached" });
         const modified = structuredClone(doc.records.find((r) => r.snapshot.detail.entry.headword === "item2"));
         modified.snapshot.detail.senses[0].gloss_zh_tw = "待審核的新義項";
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page.getByRole("button", { name: "匯入資料", exact: true }).click();
         await upload("review.json", JSON.stringify({ ...doc, records: [modified] }));
         await analyze.click();
@@ -293,6 +297,7 @@ test(
           .getByLabel("搜尋單字或構詞", { exact: true })
           .fill("no-visible-match");
         await page.getByRole("tab", { name: "構詞", exact: true }).click();
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", {
             name: "發布全部草稿",
@@ -314,6 +319,7 @@ test(
           .click();
         await page.getByText(/已發布 200 · 待處理 205/).waitFor();
         await reload();
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "恢復已保存的批次發布", exact: true })
           .click();
@@ -346,6 +352,7 @@ test(
           assert.equal(call.content_verified, true);
         }
         await page.goto(url + "/?language=en");
+        await page.getByRole("button", { name: "More actions", exact: true }).click();
         await page
           .getByRole("button", { name: "Export data", exact: true })
           .waitFor();
@@ -440,6 +447,7 @@ test(
       mobilePage.on("pageerror", (e) => errors.push(e.message));
       await mobilePage.goto(url + "/?embedded");
       await mobilePage.locator("[data-dictionary-list] li").first().waitFor();
+      await mobilePage.getByRole("button", { name: "更多操作", exact: true }).tap();
       await mobilePage.getByRole("button", { name: "匯出資料", exact: true }).tap();
       const mobileExport = mobilePage.getByRole("dialog", { name: "匯出資料", exact: true });
       await mobileExport.waitFor({ timeout: 10000 }).catch(async error => {
@@ -457,6 +465,7 @@ test(
       await mobileExport.getByRole("button", { name: "開始完整匯出", exact: true }).waitFor();
       await mobileExport.getByRole("button", { name: "關閉", exact: true }).click();
       await mobileExport.waitFor({ state: "detached" });
+      await mobilePage.getByRole("button", { name: "更多操作", exact: true }).tap();
       await mobilePage.getByRole("button", { name: "匯入資料", exact: true }).tap();
       const mobileImport = mobilePage.getByRole("dialog", { name: "匯入資料", exact: true });
       await mobileImport.waitFor();

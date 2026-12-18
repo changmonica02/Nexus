@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {observeWindowControls} from "./windowControls";
 import Link from "next/link";
 import { OutlinedField } from "./OutlinedField";
 import { ArrowLeft, Menu, Pencil } from "lucide-react";
@@ -16,6 +17,7 @@ export function WorkspaceNavigationProvider({
   onHeaderPresenceChange?:(present:boolean)=>void;actions?:ReactNode;
   openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean;
 }) {
+  useLayoutEffect(observeWindowControls, []);
   return <Navigation.Provider value={open}><HeaderContext.Provider value={{changed:onHeaderPresenceChange,actions,openSwitcher,titleSwitcherOpen}}>{children}</HeaderContext.Provider></Navigation.Provider>;
 }
 /** Inserted in existing title strips, never a second editor header. */
@@ -27,6 +29,7 @@ export function SidebarToggle() {
   return open ? (
     <button
       type="button"
+      data-window-leading
       onClick={open}
       aria-label={t("ui.navigation")}
       className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-[var(--color-text)] hover:bg-zinc-500/10"

@@ -656,3 +656,46 @@ dialog.life-finance-editor[data-keyboard-viewport] {
   outline: 2px solid #458ac9;
   outline-offset: 1px;
 }
+
+/* iPadOS standalone windows can put the traffic lights over web content.
+   There is no reliable iPadOS API reporting whether those controls are visible. */
+:root {
+  --window-leading-space: max(env(safe-area-inset-left, 0px), env(titlebar-area-x, 0px));
+}
+:root[data-ipad-app] {
+  --window-leading-space: max(4.5rem, env(safe-area-inset-left, 0px), env(titlebar-area-x, 0px));
+}
+[data-window-leading] {
+  margin-inline-start: max(0px, calc(var(--window-leading-space) - .75rem));
+}
+[data-collapsed-sidebar] {
+  padding-top: max(.875rem, var(--window-leading-space));
+}
+/* A docked sidebar already separates the editor from the window corner. */
+[data-note-sidebar="docked"] ~ * [data-window-leading] { margin-inline-start: 0; }
+
+.dictionary-frame {
+  --dictionary-gutter: 1rem;
+  padding: 0 var(--dictionary-gutter) var(--dictionary-gutter);
+}
+@media (min-width: 40rem) {
+  .dictionary-frame { --dictionary-gutter: 1.5rem; }
+}
+.dictionary-frame [data-page-header] {
+  height: 3.5rem;
+  padding: 0 .75rem;
+  margin-inline: calc(-1 * var(--dictionary-gutter));
+}
+.dictionary-frame:not(.space-y-5) > [data-page-header] { margin-bottom: 1.25rem; }
+:root[data-ipad-app] .dictionary-frame [data-page-header] [data-window-leading] {
+  margin-inline-start: max(0px, calc(var(--window-leading-space) - .75rem - max(0px, 50vw - 32rem)));
+}
+@media (max-width: 26rem) {
+  :root[data-ipad-app] .dictionary-frame [data-page-header],
+  :root[data-ipad-app] .dictionary-frame [data-page-header] > div {
+    gap: 0;
+  }
+  :root[data-ipad-app] .dictionary-frame [data-page-header] {
+    padding-right: .25rem;
+  }
+}

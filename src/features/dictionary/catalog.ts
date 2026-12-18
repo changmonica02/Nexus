@@ -1,3 +1,4 @@
+import {catalogPage} from './catalogMemory';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {DictionaryKind,DictionaryEntry} from './dictionary';
 import {validSemanticCategory} from './semanticDomains';
@@ -14,9 +15,14 @@ export function catalogText(item:Pick<CatalogItem,'headword'|'kind'|'variants'|'
  const name=[item.headword,...(item.kind==='word'?[]:(item.variants??[]).map(v=>v.form).filter((v,i,all)=>!!v&&v!==item.headword&&all.indexOf(v)===i))].join(' / ');
  return name+' — '+(item.kind==='word'&&item.part_of_speech?`(${item.part_of_speech}) `:'')+(item.summary||'尚無中文意思');
 }
-export async function readCatalog(client:Pick<SupabaseClient,'rpc'>,filter:CatalogFilter,page:number,admin=false,work:string[]=[],statuses:string[]=[]):Promise<{items:CatalogItem[];total:number;has_more:boolean;page:number;stats:{red:number;yellow:number;green:number}|null}>{
- const {data,error}=await client.rpc('search_dictionary_catalog',{scope:filter.scope,query_text:filter.query,domain:filter.domain,subdomain:filter.subdomain,kind_filters:filter.kinds,work_filters:work,page_number:page,admin_mode:admin,status_filters:statuses});
+export async function readCatalog(client:Pick<SupabaseClient,'rpc'>,filter:CatalogFilter,page:number,admin=false,work:string[]=[],statuses:string[]=[],owner?:string):Promise<{items:CatalogItem[];total:number;has_more:boolean;page:number;stats:{red:number;yellow:number;green:number}|null}>{
+ const args={scope:filter.scope,query_text:filter.query,domain:filter.domain,subdomain:filter.subdomain,kind_filters:filter.kinds,work_filters:work,page_number:page,admin_mode:admin,status_filters:statuses};
+ const load=async()=>{
+ const {data,error}=await client.rpc('search_dictionary_catalog',args);
  if(error)throw Error(error.code==='PGRST202'?'新版構詞資料契約尚未啟用，請先完成授權的資料庫更新。':error.message);
  return data;
+ };
+ if(typeof window==='undefined'||(admin&&!owner))return load();
+ return catalogPage(JSON.stringify([admin?owner:'published',args]),load);
 }
 export const catalogScope=(kinds:string[]):CatalogFilter['scope']=>kinds.length&&kinds.every(k=>k==='word')?'word':kinds.length&&kinds.every(k=>morphemeKinds.includes(k as Exclude<DictionaryKind,'word'>))?'morpheme':'all';

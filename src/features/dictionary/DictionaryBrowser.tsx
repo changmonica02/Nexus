@@ -1,6 +1,7 @@
 "use client";
 import DictionaryCatalogNavigation from './DictionaryCatalogNavigation';
-import {catalogFilter,catalogText,type CatalogItem} from './catalog';
+import {useCatalogPosition} from "./useCatalogPosition";
+import {readCatalog,catalogFilter,catalogText,type CatalogItem} from './catalog';
 import {PageHeader} from "../../components/WorkspaceNavigation";
 import {Pagination} from '../../components/pagination/Pagination';
 import {usePagedList} from '../../components/pagination/usePagedList';
@@ -19,7 +20,7 @@ import {DictionaryArticle} from './DictionaryArticle';
 export {DictionaryArticle} from './DictionaryArticle';
 import {dictionaryReturn,entryHref} from './browseRelations';
 const box='rounded-xl border p-4';
-function Content({path,admin}:{path:string[];admin:boolean}){
+function Content({path,admin,owner}:{path:string[];admin:boolean;owner:string}){
   const params=useSearchParams(),router=useRouter();
   const kind:DictionaryKind|'all'=params.get('kind')==='prefix'?'prefix':params.get('kind')==='root'?'root':params.get('kind')==='word'?'word':'all';
   const navigationFilter=catalogFilter(new URLSearchParams(params));
@@ -44,6 +45,17 @@ function Content({path,admin}:{path:string[];admin:boolean}){
   },p=>change({page:String(p)}));
   const browseFrom=new URL(from,'https://nexus.invalid');if(!component&&!variant&&!category)browseFrom.searchParams.set('catalog','1');browseFrom.searchParams.set('page',String(browse.data?.page??page));
   const current:typeof result=id?(result?.key===key?result:null):browse.data?{key,list:browse.data,candidates:browse.data.candidates}:null;
+  const positionKey=JSON.stringify([owner,navigationFilter,component,sense,variant,category,page]);
+  const listRef=useCatalogPosition(positionKey,!id&&!browse.loading&&!!browse.data?.items.length,'reader');
+  const canPrefetch=!id&&!component&&!variant&&!category&&!browse.loading&&!browse.error&&browse.data?.has_more;
+  const navKey=JSON.stringify(navigationFilter);
+  useEffect(()=>{
+    if(!canPrefetch||offline())return;
+    const timer=setTimeout(()=>{
+      if(document.visibilityState==='visible'&&!offline())void readCatalog(getSupabase()!,JSON.parse(navKey),page+1).catch(()=>{});
+    },300);
+    return ()=>clearTimeout(timer);
+  },[canPrefetch,navKey,page]);
   if(path.length>1)return <p>找不到此詞條。</p>;
   return <>
     {!id&&browse.loading&&<p role="status">讀取中…</p>}
@@ -54,7 +66,7 @@ function Content({path,admin}:{path:string[];admin:boolean}){
       {(component||variant||category)&&<div className="mb-4 flex flex-wrap gap-2 text-sm">{component&&<Link className="underline" href={entryHref(component,from,sense)}>目前條件：使用此字首／字根{ sense?'義項':''}的單字</Link>}{variant&&<span>同字變體：{variant}</span>}{category&&<span>分類：{category==='__ungrouped__'?'未分類':category}</span>}<button className="underline" onClick={()=>change({component:'',sense:'',variant:'',category:'',page:''})}>清除條件</button></div>}
     </>}
     {!current?<p role="status">讀取中…</p>:current.error?<div role="alert"><p>{current.error}</p><button onClick={()=>setRetry(n=>n+1)}>重試</button></div>:id?<ReaderEntry key={id} id={id} data={current.detail??null} from={from} admin={admin}/>:current.list&&<>
-      {!current.list.items.length?<p>沒有符合的已發布詞條。</p>:<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.list.items.map(e=><li key={e.id} className="min-w-0"><Link className={`${box} block break-words [overflow-wrap:anywhere]`} href={entryHref(e.id,browseFrom.pathname+browseFrom.search,'sense_id' in e?String(e.sense_id??''):undefined)}>{'summary' in e?catalogText(e as CatalogItem):e.headword}<p className="mt-1 line-clamp-2 text-sm opacity-70">{'summary' in e?'':current.candidates?.find(c=>c.detail.entry.id===e.id)?.summary}</p></Link></li>)}</ul>}
+      {!current.list.items.length?<p>沒有符合的已發布詞條。</p>:<ul ref={listRef} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.list.items.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><Link className={`${box} block break-words [overflow-wrap:anywhere]`} href={entryHref(e.id,browseFrom.pathname+browseFrom.search,'sense_id' in e?String(e.sense_id??''):undefined)}>{'summary' in e?catalogText(e as CatalogItem):e.headword}<p className="mt-1 line-clamp-2 text-sm opacity-70">{'summary' in e?'':current.candidates?.find(c=>c.detail.entry.id===e.id)?.summary}</p></Link></li>)}</ul>}
       <Pagination label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/>
 
     </>}
@@ -93,7 +105,7 @@ export default function DictionaryBrowser({path}:{path:string[]}){
     event.preventDefault();event.stopPropagation();
     // Public reading stays in the loaded client UI: no Next RSC fetch is needed offline.
     window.history.pushState(null,'',url.pathname+url.search+url.hash);
-  }} className="h-full min-w-0 flex-1 overflow-y-auto" style={{background:'var(--color-editor-bg)',color:'var(--color-text)'}}><div className="mx-auto max-w-5xl break-words px-4 py-6 sm:px-8"><PageHeader title="字典／百科" backHref={back} actions={owner&&admin?.owner===owner&&admin.allowed?<Link href="/dictionary/admin" className="min-h-11 shrink-0 p-2 text-sm underline">管理字典</Link>:undefined}/>
-    {!client?<p>資料服務尚未設定，字典目前無法讀取。</p>:owner===undefined?<p role="status">正在確認登入…</p>:!owner?<p>請先回到 Nexus 登入，再搜尋字典。</p>:<Content key={owner} path={path} admin={!!(admin?.owner===owner&&admin.allowed)}/>}
+  }} className="h-full min-w-0 flex-1 overflow-y-auto" style={{background:'var(--color-editor-bg)',color:'var(--color-text)'}}><div className="dictionary-frame mx-auto max-w-5xl break-words"><PageHeader title="字典／百科" backHref={back} actions={owner&&admin?.owner===owner&&admin.allowed?<Link href="/dictionary/admin" className="min-h-11 shrink-0 p-2 text-sm underline">管理字典</Link>:undefined}/>
+    {!client?<p>資料服務尚未設定，字典目前無法讀取。</p>:owner===undefined?<p role="status">正在確認登入…</p>:!owner?<p>請先回到 Nexus 登入，再搜尋字典。</p>:<Content key={owner} owner={owner} path={path} admin={!!(admin?.owner===owner&&admin.allowed)}/>}
   </div></main>;
 }
