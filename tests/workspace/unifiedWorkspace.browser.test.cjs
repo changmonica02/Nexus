@@ -1162,12 +1162,16 @@ test(
               exact: true,
             })
             .waitFor();
+          const more = page.locator("[data-page-header]").getByRole("button", { name: "More actions", exact: true });
+          await more.click();
           await page
             .getByRole("link", {
               name: "Open unreviewed entries",
               exact: true,
             })
             .waitFor();
+          await page.keyboard.press("Escape");
+          await page.getByRole("group", { name: "More actions", exact: true }).waitFor({ state: "hidden" });
           await page
             .getByRole("button", { name: "Open navigation", exact: true })
             .click();
