@@ -139,8 +139,15 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
   };
   const fixedValue=(table:'dictionary_pronunciations'|'dictionary_learning_notes'|'dictionary_etymologies'|'dictionary_public_notes',key:'ipa'|'body')=>String(bundle[table]?.[0]?.[key]??'');
   const fixedSection=(table:'dictionary_pronunciations'|'dictionary_learning_notes'|'dictionary_etymologies'|'dictionary_public_notes',title:string,key:'ipa'|'body',multiline=false)=>(
-      <div data-fixed-word-field={table}>
-        <Field label={tr(title)} value={fixedValue(table,key)} multiline={multiline} onChange={value=>setFixedField(table,key,value)}/>
+      <div data-fixed-word-field={table} className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label={tr(title)} value={fixedValue(table,key)} multiline={multiline} onChange={value=>setFixedField(table,key,value)}/>
+        </div>
+        {key==='body'&&<button type="button" className={addButton+' min-w-11 shrink-0'}
+          aria-label={tr('清空')+tr(title)} disabled={!fixedValue(table,key)||bundle[table]?.length!==1}
+          onClick={()=>setFixedField(table,key,'')}>
+          <FeatureIcon feature="delete" size={16}/>
+        </button>}
       </div>
   );
   // Keep both inputs mounted even if the last save removed an empty example.

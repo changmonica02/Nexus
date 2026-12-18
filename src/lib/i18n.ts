@@ -479,6 +479,7 @@ const en: Dictionary = {
   "dictionary.text.待整理的舊資料": "Legacy data to organize",
   "dictionary.text.舊分類（待整理）": "Legacy category (unassigned)",
   "dictionary.text.概念": "Concept",
+  "dictionary.text.清空": "Clear ",
   "dictionary.text.記憶法": "Mnemonic",
   "dictionary.text.衍生意思": "Derived meaning",
   "dictionary.text.＋新增衍生意思": "＋Add derived meaning",
@@ -1650,6 +1651,7 @@ const zhTW: Dictionary = {
   "dictionary.text.刪除衍生意思": "刪除衍生意思",
   "dictionary.text.＋新增衍生意思": "＋新增衍生意思",
   "dictionary.text.衍生意思": "衍生意思",
+  "dictionary.text.清空": "清空",
   "dictionary.text.記憶法": "記憶法",
 
   "dictionary.text.類型：": "類型：",
