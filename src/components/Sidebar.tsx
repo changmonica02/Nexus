@@ -566,7 +566,7 @@ export default function Sidebar({
 
   if (isCollapsed) {
     return (
-      <aside className="flex flex-col items-center pt-3.5 gap-3 select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--color-sidebar-bg)", borderColor: "var(--color-border)" }}>
+      <aside data-collapsed-sidebar className="flex flex-col items-center pt-3.5 gap-3 select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--color-sidebar-bg)", borderColor: "var(--color-border)" }}>
         <button onClick={onToggleCollapse} className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-zinc-200 transition-all text-sm" style={{ color: "var(--color-text)" }} title={t("sidebar.expand")}>
           ›
         </button>
@@ -577,8 +577,8 @@ export default function Sidebar({
 
   return (
     <aside className="flex min-h-0 flex-1 flex-col select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--color-sidebar-bg)", borderColor: "var(--color-border)" }}>
-      <div className="flex items-center justify-between px-4 py-3.5 border-b" style={{ borderColor: "var(--color-border)" }}>
-        <button onClick={onToggleCollapse} autoFocus aria-label={t("ui.closeNavigation")} className="flex items-center justify-center w-11 h-11 hover:bg-zinc-500/10 text-lg" style={{color:"var(--color-text)"}} title={t("ui.closeNavigation")}><FeatureIcon feature="closeSidebar"/></button>
+      <div data-sidebar-header className="flex h-14 shrink-0 items-center justify-between px-3 border-b" style={{ borderColor: "var(--color-border)" }}>
+        <button data-window-leading onClick={onToggleCollapse} autoFocus aria-label={t("ui.closeNavigation")} className="flex items-center justify-center w-11 h-11 hover:bg-zinc-500/10 text-lg" style={{color:"var(--color-text)"}} title={t("ui.closeNavigation")}><FeatureIcon feature="closeSidebar"/></button>
         <button onClick={onShowHome} className="flex items-center gap-2 rounded-md px-1 py-1 -mr-1 transition-all hover:bg-zinc-200" title={t("sidebar.logoGoHome")}>
           <div className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
           <span className="text-base font-semibold tracking-wide" style={{ color: "var(--color-text)" }}>Nexus</span>

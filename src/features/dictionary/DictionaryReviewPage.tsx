@@ -13,7 +13,7 @@ export default function DictionaryReviewPage({entryId,from}:{entryId?:string;fro
   const {access,error}=useDictionaryAdminAccess();
   const {t}=usePaginationLanguage();
   return <main className="h-full min-w-0 flex-1 overflow-y-auto" style={{color:"var(--color-text)",background:"var(--color-bg)"}}>
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="dictionary-frame mx-auto max-w-5xl space-y-5">
       <PageHeader title={t("persistent.queue")} backHref={back}/>
       <Link className="underline" href={back}>返回字典管理</Link>
       {!getSupabase()?<p role="alert">尚未設定資料服務。</p>
