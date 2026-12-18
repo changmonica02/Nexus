@@ -138,10 +138,23 @@ export function resolveImportItem(item:ImportItem):{draft:DictionaryDraftInput;e
 }
 export async function inspectDrafts(client:Client,drafts:DictionaryDraftInput[],options:{exchange?:boolean;strictIdentity?:boolean;onProgress?:(done:number,total:number)=>void}={}):Promise<ImportContext[]>{
   const contexts:ImportContext[]=[];
-  for(let offset=0;offset<drafts.length;offset+=25){
-    const {data,error}=await client.rpc(options.exchange?'inspect_dictionary_exchange':'inspect_dictionary_import',{drafts:drafts.slice(offset,offset+25).map(mapDictionaryDraft)});
-    if(error)throw Error(error.message);if(!Array.isArray(data)||data.length!==Math.min(25,drafts.length-offset))throw Error('Invalid import context response');
-    contexts.push(...data);options.onProgress?.(contexts.length,drafts.length);
+  // Only overlap independent reads. Preserve input order and keep all writes serial.
+  const width = options.exchange ? 3 : 1;
+  for (let start = 0; start < drafts.length; start += 25 * width) {
+    const pages = await Promise.all(
+      Array.from({length: Math.min(width, Math.ceil((drafts.length - start) / 25))}, async (_, i) => {
+        const offset = start + i * 25;
+        const batch = drafts.slice(offset, offset + 25).map(mapDictionaryDraft);
+        const {data, error} = await client.rpc(options.exchange ? 'inspect_dictionary_exchange' : 'inspect_dictionary_import', {drafts: batch});
+        if (error) throw Error(error.message);
+        if (!Array.isArray(data) || data.length !== batch.length) throw Error('Invalid import context response');
+        return data;
+      }),
+    );
+    for (const page of pages) {
+      contexts.push(...page);
+      options.onProgress?.(contexts.length, drafts.length);
+    }
   }
   return contexts;
 }

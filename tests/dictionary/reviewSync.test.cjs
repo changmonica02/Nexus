@@ -3,7 +3,7 @@ const fs=require('node:fs'),test=require('node:test'),assert=require('node:asser
 test('review sync',async t=>{
  const pg=await database(); t.after(()=>pg.close())
  await pg.exec('reset role')
- for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^20261218120000_dictionary/.test(n))){
+ for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[23]0000_dictionary/.test(n))){
   try{await pg.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'))}catch(e){throw Error(name+' '+e.message)}
  }
  await pg.exec('set role authenticated')
@@ -17,6 +17,11 @@ test('review sync',async t=>{
  const base=await sql(pg,'select get_dictionary_ai_snapshot($1) v',[d.entry_id])
  const patch=mapDictionaryDraft({...d,senses:d.senses.slice(0,1),pronunciations:[{id:id(113),ipa:'/test/',sort_order:0,sense_id:null}]})
  const review=await sql(pg,"select create_dictionary_review($1,$2,$3,'json',false) v",[d.entry_id,base,patch])
+ const exportArgs="(array['word'],array[]::text[],'',null::text,null,false,false) v"
+ const legacy=await sql(pg,'select export_dictionary_exchange_page'+exportArgs)
+ assert.equal(legacy.large_pages,true)
+ assert.deepEqual(await sql(pg,'select export_dictionary_exchange_large_page'+exportArgs),legacy)
+ await assert.rejects(sql(pg,"select export_dictionary_exchange_large_page(array['word'],array[]::text[],'',null::text,'stale',false,false) v"),/scope changed/)
  const stats=()=>sql(pg,'select search_dictionary_catalog(admin_mode=>true) v')
  assert.equal((await stats()).stats.yellow,1)
  const req={word:'water',id:d.entry_id,base:base.detail.entry.revision,keep:[id(111)]}

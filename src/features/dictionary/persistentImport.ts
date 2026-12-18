@@ -1,3 +1,4 @@
+import {importOrder} from "./importOrder";
 import {cleanPronunciation,cleanIpaRecord} from './retiredPronunciation';
 import {reviewFailure,ReviewFailure,withReviewDeadline} from './reviewApproval';
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -825,16 +826,7 @@ async function applyRecordsInOrder(
       !["applied", "unchanged", "skipped"].includes(r.item.status) ||
       r.pending_count > 0,
   );
-  const ordered: ImportReviewRecord[] = [];
-  while (remaining.length) {
-    const ids = new Set(remaining.map((r) => r.entry_id));
-    let n = remaining.findIndex(
-      (r) =>
-        !r.item.draft.relations.some((x) => ids.has(String(x.target_entry_id))),
-    );
-    if (n < 0) n = 0;
-    ordered.push(remaining.splice(n, 1)[0]);
-  }
+  const ordered = importOrder(remaining);
   for (let offset = 0; offset < ordered.length; offset += 25) {
     if (signal?.aborted) break;
     const operations = ordered.slice(offset, offset + 25).map((record) => {

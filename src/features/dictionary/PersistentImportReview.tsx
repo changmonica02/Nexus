@@ -5,7 +5,7 @@ import {
   type ReviewFailure,
 } from "./reviewApproval";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "../../infrastructure/supabase/client";
 import { confirmDialog } from "../../lib/confirmDialog";
 import { usePaginationLanguage } from "../../lib/LanguageContext";
@@ -188,15 +188,22 @@ export function PersistentImportReview({
         (n, total) => setProgress(`${n} / ${total}`),
         controller.current?.signal,
       );
+    const stagedIds = new Set(staged.map(r=>r.id));
     setRecords((previous) => [
-      ...previous.filter((r) => !staged.some((n) => n.id === r.id)),
+      ...previous.filter((r) => !stagedIds.has(r.id)),
       ...staged,
     ]);
     const safeEntries = new Set(safe.map((i) => i.draft.entry_id));
-    const update = (row: ImportReviewRecord) =>
-      setRecords((previous) =>
-        previous.map((r) => (r.id === row.id ? row : r)),
-      );
+    // One immutable state update per response batch, including partial successes.
+    const updates = new Map<string, ImportReviewRecord>();
+    const update = (row: ImportReviewRecord) => {
+      if (!updates.size) queueMicrotask(() => {
+        const batch = new Map(updates);
+        updates.clear();
+        setRecords(previous => previous.map(r => batch.get(r.id) ?? r));
+      });
+      updates.set(row.id, row);
+    };
     const results = [
       ...(await applyPersistentRecords(
         client,
@@ -219,9 +226,7 @@ export function PersistentImportReview({
         update,
       )),
     ];
-    setRecords((previous) =>
-      previous.map((r) => results.find((n) => n.id === r.id) ?? r),
-    );
+
     // Failed/unknown outcomes retain their durable row and proposal. Original RPC recovery checks status before retry.
     const byEntry = new Map(
       [...staged, ...results].map((r) => [r.entry_id, r]),
@@ -262,6 +267,11 @@ export function PersistentImportReview({
     } else await analyze();
   };
   const categories = ["safe", "review", "invalid"] as const;
+  const groups = useMemo(() => {
+    const result: Record<ReturnType<typeof importSafety>, ImportSession["items"]> = {safe:[],review:[],invalid:[]};
+    for (const item of session?.items ?? []) result[importSafety(item)].push(item);
+    return result;
+  }, [session]);
   return (
     <section className="min-w-0 space-y-3">
       <div className="flex flex-wrap justify-end gap-2">
@@ -317,15 +327,13 @@ export function PersistentImportReview({
           <p role="status">
             {t("transfer.total", { n: session.items.length })} ·{" "}
             {t("transfer.new", {
-              n: session.items.filter(
-                (i) => !i.context?.snapshot && importSafety(i) === "safe",
-              ).length,
+              n: groups.safe.filter(i => !i.context?.snapshot).length,
             })}{" "}
             ·{" "}
             {categories
               .map(
                 (c) =>
-                  `${t("transfer." + c)} ${session.items.filter((i) => importSafety(i) === c).length}`,
+                  `${t("transfer." + c)} ${groups[c].length}`,
               )
               .join(" · ")}{" "}
             · {t("exchange.unchanged")}{" "}
@@ -340,9 +348,7 @@ export function PersistentImportReview({
             {session.preview_at}
           </p>
           {categories.map((category) => {
-            const items = session.items.filter(
-                (i) => importSafety(i) === category,
-              ),
+            const items = groups[category],
               page = Math.min(
                 pages[category] ?? 0,
                 Math.max(0, Math.ceil(items.length / 25) - 1),

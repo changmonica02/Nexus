@@ -26,13 +26,14 @@ export interface ExportJob {
   total: number;
   complete: boolean;
   transfer?: boolean;
+  largePages?: boolean;
 }
 export const loadExportJob = (owner: string) =>
   loadDictionaryJob<ExportJob>(owner, "export");
 export async function createExportJob(
   owner: string,
   scope: ExchangeScope,
-  preview?: {scope_version:string;total:number},
+  preview?: {scope_version:string;total:number;largePages?:boolean},
 ): Promise<ExportJob> {
   const job: ExportJob = {
     id: crypto.randomUUID(),
@@ -46,6 +47,7 @@ export async function createExportJob(
     total: preview?.total??0,
     complete: false,
     transfer: !!preview,
+    largePages: preview?.largePages === true,
   };
   await saveDictionaryJob(owner, "export", job);
   return job;
@@ -59,7 +61,7 @@ export async function continueExport(
   let job = { ...saved };
   while (!job.complete && !signal?.aborted) {
     const { data, error } = await client.rpc(
-      "export_dictionary_exchange_page",
+      job.largePages ? "export_dictionary_exchange_large_page" : "export_dictionary_exchange_page",
       {
         kind_filters: job.scope.kinds,
         status_filters: job.scope.statuses,
@@ -73,7 +75,7 @@ export async function continueExport(
     if (
       !data ||
       !Array.isArray(data.records) ||
-      data.records.length > 100 ||
+      data.records.length > (job.largePages ? 300 : 100) ||
       !Number.isSafeInteger(data.total) ||
       typeof data.scope_version !== "string" ||
       (job.scope_version !== null &&
@@ -194,5 +196,5 @@ export async function previewExport(client:Pick<SupabaseClient,"rpc">,scope:Exch
  const {data,error}=await client.rpc("export_dictionary_exchange_page",{kind_filters:scope.kinds,status_filters:[],query_text:"",after_id:null,expected_scope:null,pending_only:!!scope.pending_only,preview_only:true});
  if(error)throw Error(error.message);
  if(!data||!Number.isSafeInteger(data.total)||typeof data.scope_version!=="string")throw Error("Invalid export preview");
- return {total:data.total as number,scope_version:data.scope_version as string};
+ return {total:data.total as number,scope_version:data.scope_version as string,...(data.large_pages===true?{largePages:true}:{})};
 }
