@@ -1,4 +1,6 @@
 "use client";
+import {adminReviewHref} from './adminNavigation';
+import {clearCatalogPages} from './catalogMemory';
 import {
   reviewFailure,
   reviewFailureText,
@@ -675,9 +677,10 @@ function AnalysisPreview({ item }: { item: ImportSession["items"][number] }) {
 }
 export function PersistentReviewPanel({
   entryId,
-  onChanged, compact=false,
+  onChanged, compact=false, returnTo,
 }: {
   compact?:boolean;
+  returnTo?:string;
   entryId?: string;
   onChanged?: () => void;
 }) {
@@ -691,6 +694,7 @@ export function PersistentReviewPanel({
     [epoch, setEpoch] = useState(0),
     [notice, setNotice] = useState("");
   const refresh = () => {
+    clearCatalogPages();
     setEpoch((e) => e + 1);
     onChanged?.();
   };
@@ -753,7 +757,7 @@ export function PersistentReviewPanel({
     ) : <p role="status">{t("common.loading")}</p>;
   if(compact){
     if(!total&&!error)return null;
-    return <aside className="flex flex-wrap items-center gap-2 py-2 text-sm" aria-label={t('persistent.queue')}>{error?<span role="alert">{error}</span>:<span>{t('persistent.red')}</span>}<a className="underline" href={'/dictionary/admin/reviews'+(entryId?'?entry='+encodeURIComponent(entryId):'')}>{t('persistent.openQueue')}</a>{error&&<button onClick={refresh}>{t('persistent.reload')}</button>}</aside>;
+    return <aside className="flex flex-wrap items-center gap-2 py-2 text-sm" aria-label={t('persistent.queue')}>{error?<span role="alert">{error}</span>:<span>{t('persistent.red')}</span>}<a className="underline" href={adminReviewHref(entryId,typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('from'))}>{t('persistent.openQueue')}</a>{error&&<button onClick={refresh}>{t('persistent.reload')}</button>}</aside>;
   }
   return (
     <section className="min-w-0 space-y-3 rounded border p-3">
@@ -871,7 +875,7 @@ export function PersistentReviewPanel({
             {r.item.context?.snapshot && (
               <Link
                 className={button}
-                href={`/dictionary/admin?entry=${encodeURIComponent(r.entry_id)}`}
+                href={'/dictionary/admin?entry='+encodeURIComponent(r.entry_id)+(returnTo?'&from='+encodeURIComponent(returnTo):'')}
               >
                 {t("persistent.editor")}
               </Link>

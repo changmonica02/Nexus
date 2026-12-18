@@ -28,8 +28,8 @@ export async function readRelationTarget(client:Pick<SupabaseClient,'rpc'>,id:st
 export async function relationTargetSenses(client:Pick<SupabaseClient,'rpc'>,id:string):Promise<DictionarySense[]>{return (await readRelationTarget(client,id))?.senses??[];}
 
 export interface AdminWorkEntry extends DictionaryEntry {work_status?:'red'|'yellow'|'green';pending_count?:number;import_pending_count?:number;editor_pending_count?:number;summary?:string;variants?:{form:string}[];sense_id?:string}
-export async function listAdminWork(client:Pick<SupabaseClient,'rpc'|'from'>,filter:AdminFilter):Promise<{items:AdminWorkEntry[];total:number;stats:{red:number;yellow:number;green:number}|null;workAvailable:boolean}>{
- if(filter.catalog){const data=await readCatalog(client,{scope:filter.scope??catalogScope(filter.kinds),kinds:filter.kinds.filter(k=>k!=='word'),query:filter.query,domain:filter.domain??null,subdomain:filter.subdomain??null},filter.page,true,Array.isArray(filter.work)?filter.work:filter.work?[filter.work]:[],filter.statuses);return {...data,workAvailable:true};}
+export async function listAdminWork(client:Pick<SupabaseClient,'rpc'|'from'>,filter:AdminFilter,owner?:string):Promise<{items:AdminWorkEntry[];total:number;stats:{red:number;yellow:number;green:number}|null;workAvailable:boolean}>{
+ if(filter.catalog){const data=await readCatalog(client,{scope:filter.scope??catalogScope(filter.kinds),kinds:filter.kinds.filter(k=>k!=='word'),query:filter.query,domain:filter.domain??null,subdomain:filter.subdomain??null},filter.page,true,Array.isArray(filter.work)?filter.work:filter.work?[filter.work]:[],filter.statuses,owner);return {...data,workAvailable:true};}
  const requested=Array.isArray(filter.work)?[...new Set(filter.work)].filter(v=>['red','yellow','green'].includes(v)):[];
  // Existing production RPC accepts one color. Read its bounded, already-sorted
  // all-color stream for a two-color union; never filter just the current page.

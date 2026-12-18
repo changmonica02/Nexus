@@ -3,7 +3,7 @@ const fs=require('node:fs'),test=require('node:test'),assert=require('node:asser
 test('review sync',async t=>{
  const pg=await database(); t.after(()=>pg.close())
  await pg.exec('reset role')
- for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[23]0000_dictionary/.test(n))){
+ for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[234]0000_dictionary/.test(n))){
   try{await pg.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'))}catch(e){throw Error(name+' '+e.message)}
  }
  await pg.exec('set role authenticated')
