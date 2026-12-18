@@ -703,3 +703,25 @@ dialog.life-finance-editor[data-keyboard-viewport] {
 dialog[data-workspace-drawer]::backdrop {
   background: rgb(0 0 0 / var(--shade, .3));
 }
+
+.study-frame {
+  container-type: inline-size;
+  max-width: 1100px;
+  --study-gutter: clamp(12px, 3vw, 40px);
+  padding: 0 var(--study-gutter) var(--study-gutter);
+}
+.study-frame > [data-page-header] {
+  height: 3.5rem;
+  padding: 0 .75rem;
+  margin: 0 calc(-1 * var(--study-gutter)) .75rem;
+}
+.study-frame :is(.study-history,.study-start) svg { display: none; }
+@container (max-width: 38rem) {
+  .study-frame [data-page-header] .study-history span { display: none; }
+  .study-frame [data-page-header] .study-history svg { display: block; }
+}
+@container (max-width: 26rem) {
+  .study-frame [data-page-header] .study-start span { display: none; }
+  .study-frame [data-page-header] .study-start svg { display: block; }
+  .study-frame > [data-page-header] { padding-inline: 0; gap: 0; }
+}

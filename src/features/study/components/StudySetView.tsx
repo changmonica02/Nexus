@@ -1,6 +1,6 @@
 "use client";
 import { OutlinedField } from "../../../components/OutlinedField";
-import {Eye,EyeOff} from "lucide-react";
+import {Eye,EyeOff,History,Play} from "lucide-react";
 import {useOfficialContent} from "../useOfficialContent";
 import ModalDialog from "../../../components/ModalDialog";
 import {isOfficialLinked,resolveOfficialContent} from "../officialContent";
@@ -82,7 +82,16 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
   const [page,setPage]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:page`, 0);
   const filtered=useMemo(()=>{
     const text=query.trim().toLocaleLowerCase();
-    const matches=studyItems.filter(card=>(!text||card.front.toLocaleLowerCase().includes(text)||card.back.toLocaleLowerCase().includes(text))&&(filter==='all'||(filter==='linked'?!!card.dictionary_entry_id:!card.dictionary_entry_id)));
+    const matches=studyItems.filter(card=>{
+      if(text&&!card.front.toLocaleLowerCase().includes(text)&&!card.back.toLocaleLowerCase().includes(text))return false;
+      switch(filter){
+        case 'linked': return !!card.dictionary_entry_id;
+        case 'unlinked': return !card.dictionary_entry_id;
+        case 'hidden': return !!card.hidden;
+        case 'visible': return !card.hidden;
+        default: return true;
+      }
+    });
     const sorted=displayStudyCards(matches,order==='custom'?'custom':'az');return order==='za'?sorted.reverse():sorted;
   },[studyItems,query,order,filter]);
   const currentPage=validDataPage(page,filtered.length,50),visible=filtered.slice(currentPage*50,(currentPage+1)*50);
@@ -97,7 +106,7 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
     <div className="flex flex-wrap gap-2">
       <OutlinedField className="flex-1" label={t('deck.searchCards')}><input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="min-h-11 min-w-0 flex-1 rounded border bg-transparent px-3" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/></OutlinedField>
       <OutlinedField label={t('deck.sortCards')}><select aria-label={t('deck.sortCards')} value={order} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setOrder(event.target.value);setPage(0);}}><option value="az">A–Z</option><option value="za">Z–A</option><option value="custom">{t('deck.originalOrder')}</option></select></OutlinedField>
-      <OutlinedField label={t('deck.filterCards')}><select aria-label={t('deck.filterCards')} value={filter} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select></OutlinedField>
+      <OutlinedField label={t('deck.filterCards')}><select aria-label={t('deck.filterCards')} value={filter} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked','hidden','visible'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select></OutlinedField>
     </div>
     {filtered.length === 0 ? <div className="rounded-xl border border-dashed py-12 text-center text-sm opacity-50">{t("studySet.emptyCards")}</div> :
       <div className="overflow-hidden rounded-lg border" style={{ borderColor: "var(--color-border)" }}>
@@ -290,14 +299,16 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
     if(values.dictionaryEntryId!==undefined){const client=getSupabase();if(!client)throw Error('字卡已保存在本機，連結需要登入與網路；請重試。');const {data:{user}}=await client.auth.getUser();if(!user)throw Error('請先登入');await syncStudy(repository,client,user.id);await setCardDictionaryLink(client,id!,values.dictionaryEntryId);}
     refresh.current();
   };
-  if(!snapshot)return <main className="flex-1 p-4"><PageHeader title={t("deck.manageTitle")+"。"+page.title} onBack={()=>void leave()}/>{error||t("study.loadingCards")}</main>;
+  const deckTitle=`Nexus ｜ ${t('study.cards')} ｜ ${page.title}`;
+  if(!snapshot)return <main className="study-frame flex-1"><PageHeader title={showingCards?deckTitle:page.title} onBack={()=>void leave()}/>{error||t("study.loadingCards")}</main>;
+  const startButton=<button aria-label={t('study.start')} title={t('study.start')} className="study-start flex h-10 min-w-10 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"  disabled={!snapshot.settings.direction_confirmed||startingStudy} onClick={()=>{if(starting.current)return;starting.current=true;setStartingStudy(true);prepareStudySpeech();void settingsFlush.current().then(()=>setMode('scheduled')).catch(e=>setError(String(e))).finally(()=>{starting.current=false;setStartingStudy(false);});}}><Play size={18} aria-hidden="true"/><span>{t('study.start')}</span></button>;
+  const historyButton=<button aria-label={t('study.history')} title={t('study.history')} className="study-history flex h-10 min-w-10 items-center justify-center rounded-lg px-2 text-sm hover:bg-zinc-500/10"  onClick={()=>setMode('history')}><History size={18} aria-hidden="true"/><span>{t('study.history')}</span></button>;
   return <main data-study-management={managementOnly?page.id:undefined} className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto" style={{backgroundColor:"var(--color-editor-bg)",color:"var(--color-text)"}}>
-    <div className="mx-auto w-full" style={{maxWidth:1100,padding:mode==='scheduled'?"8px clamp(12px, 3vw, 40px) 0":"24px clamp(12px, 3vw, 40px)"}}>
-      <PageHeader divider={mode!=='scheduled'} backDisabled={exiting} autoFocusBack={managementOnly} globalActions={mode!=='scheduled'} title={mode==='scheduled'?page.title:t(mode==='history'?'study.history':managementOnly&&!showCards?'deck.manageTitle':'deck.viewCards')+'。'+page.title} onBack={(onBackToInterface||(managementOnly&&showCards)||mode==='scheduled')?()=>void leave():undefined} backLabel={managementOnly&&showCards?t('deck.backSettings'):backLabel??t('study.backToStudySets')} actions={mode==='scheduled'?<span aria-label={t('study.batchProgress')} aria-live="polite">{sessionProgress.done}／{sessionProgress.total}</span>:mode==='history'?<button className="min-h-11 rounded border border-red-400 px-3 text-sm text-red-600" onClick={()=>setShowClear(true)}>{t('study.clearHistory')}</button>:undefined}/>
-      {mode!=='scheduled'&&<div data-study-actions className="my-3 flex flex-wrap items-center gap-2">{mode==='manage'?<>
+    <div className="study-frame mx-auto w-full">
+      <PageHeader divider={mode!=='scheduled'} backDisabled={exiting} autoFocusBack={managementOnly} globalActions={mode!=='scheduled'} title={mode==='scheduled'?page.title:showingCards?deckTitle:t(mode==='history'?'study.history':'deck.manageTitle')+'。'+page.title} onBack={(onBackToInterface||(managementOnly&&showCards)||mode==='scheduled')?()=>void leave():undefined} backLabel={managementOnly&&showCards?t('deck.backSettings'):backLabel??t('study.backToStudySets')} actions={showingCards?<>{historyButton}{startButton}</>:mode==='scheduled'?<span aria-label={t('study.batchProgress')} aria-live="polite">{sessionProgress.done}／{sessionProgress.total}</span>:mode==='history'?<button className="min-h-11 rounded border border-red-400 px-3 text-sm text-red-600" onClick={()=>setShowClear(true)}>{t('study.clearHistory')}</button>:undefined}/>
+      {!showingCards&&mode!=='scheduled'&&<div data-study-actions className="my-3 flex flex-wrap items-center gap-2">{mode==='manage'?<>
         {managementOnly&&!showCards&&<button className="min-h-11 rounded border px-3 text-sm" onClick={()=>void settingsFlush.current().then(()=>setShowCards(true)).catch(e=>setError(String(e)))}>{t('deck.viewCards')} · {t('studySet.cardCount',{count:cards.length})}</button>}
-        <button className="min-h-11 rounded border px-3 text-sm disabled:opacity-40" disabled={!snapshot.settings.direction_confirmed||startingStudy} onClick={()=>{if(starting.current)return;starting.current=true;setStartingStudy(true);prepareStudySpeech();void settingsFlush.current().then(()=>setMode('scheduled')).catch(e=>setError(String(e))).finally(()=>{starting.current=false;setStartingStudy(false);});}}>{t('study.start')}</button>
-        <button className="min-h-11 rounded border px-3 text-sm" onClick={()=>setMode('history')}>{t('study.history')}</button>
+        {startButton}{historyButton}
       </>:<button className="min-h-11 rounded border px-3 text-sm" onClick={()=>setMode('manage')}>{t('study.previewAll')}</button>}</div>}
       {clearStatus&&<p role="status" className="mb-3 text-sm">{clearStatus}</p>}
       {error&&<div role="alert" className="mb-3 rounded border border-red-400 p-3 text-sm text-red-600">{error}</div>}
