@@ -22,11 +22,27 @@ test('dictionary publish/resume revalidates list, stats and exact pages; preserv
  const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});const errors=[];
  try{const context=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true}),page=await context.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});const url='http://127.0.0.1:'+server.address().port;
  await page.goto(url);await page.getByRole('link',{name:/item000/}).waitFor();
+ const header=page.locator('[data-page-header]')
+ const more=header.getByRole('button',{name:'更多操作',exact:true})
+ await header.getByRole('button',{name:'新增',exact:true}).tap()
+ const create=page.getByRole('dialog',{name:'新增詞條'})
+ await create.getByRole('button',{name:'關閉'}).click()
+ await more.click()
+ await header.getByRole('button',{name:'匯出資料',exact:true}).waitFor()
+ await page.keyboard.press('Escape')
+ assert.equal(await more.getAttribute('aria-expanded'),'false')
+ await more.tap()
+ await header.getByRole('button',{name:'重新分析與同步',exact:true}).tap()
+ const sync=page.getByRole('dialog',{name:'重新分析與同步'})
+ await sync.getByRole('button',{name:'關閉'}).click()
+ assert.equal(await more.getAttribute('aria-expanded'),'false')
+ await page.getByRole("button", { name: "更多操作", exact: true }).click();
  await page.getByRole('button',{name:'發布全部草稿',exact:true}).click();await page.getByRole('dialog',{name:'批次發布預覽'}).getByRole('button',{name:'確認批次發布',exact:true}).click();await page.getByRole('dialog',{name:'確認批次發布',exact:true}).getByRole('button',{name:'確認批次發布',exact:true}).click();
  await page.getByRole('button',{name:'停止未開始的批次',exact:true}).click();await page.getByText(/已發布 51/).waitFor();
  await page.reload();await page.getByRole('link',{name:/item000/}).waitFor();
  await page.getByRole('textbox',{name:'搜尋單字或構詞'}).fill('item');await page.getByRole('tab',{name:'單字',exact:true}).click();await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).check();
  await page.getByRole('button',{name:'下一頁',exact:true}).first().click();await page.getByRole('link',{name:/item102.*有草稿/}).waitFor();
+ await page.getByRole("button", { name: "更多操作", exact: true }).click();
  await page.getByRole('button',{name:'恢復已保存的批次發布',exact:true}).click();await page.getByRole('dialog',{name:'批次發布預覽'}).getByRole('button',{name:'恢復已保存的批次發布',exact:true}).click();await page.getByText(/已發布 102 · 待處理 0/).waitFor();
  await page.getByRole('link',{name:/item102.*有草稿/}).waitFor();
  await page.waitForFunction(()=>document.querySelectorAll('[data-dictionary-list] li').length===1);

@@ -20,11 +20,11 @@ async function rpc<T>(name:string,args:Record<string,unknown>):Promise<T>{
   return data as T;
 }
 
-export function DictionaryReviewSync({disabled,button,onRefresh}:{
-  disabled:boolean;button:string;onRefresh:()=>void;
+export function DictionaryReviewSync({onClose,button,onRefresh}:{
+  onClose:()=>void;button:string;onRefresh:()=>void;
 }){
   const tr=useDictionaryText();
-  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState(false);
   const [note,setNote]=useState(""),[rows,setRows]=useState<Result[]>([]);
   const [confirm,setConfirm]=useState(false),[limit,setLimit]=useState(50);
   const ready=rows.filter(r=>r.status==="ready");
@@ -82,9 +82,7 @@ export function DictionaryReviewSync({disabled,button,onRefresh}:{
     if(!items.length)throw Error(tr("找不到單字"));
     await batch(items,false);
   }
-  return <>
-    <button className={button} disabled={disabled||busy} onClick={()=>{setRows([]);setNote("");setOpen(true);}}>{tr("重新分析與同步")}</button>
-    {open&&<DictionaryModal title={tr("重新分析與同步")} busy={busy} onClose={()=>setOpen(false)}>
+  return <DictionaryModal title={tr("重新分析與同步")} busy={busy} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <p>{tr("重新比對所有 JSON 匯入草稿與發布版本，只更新分類，不發布。")}</p>
         <button disabled={busy} className={button} onClick={()=>void run(analyze)}>{tr("重新分析待審核")}</button>
@@ -110,6 +108,5 @@ export function DictionaryReviewSync({disabled,button,onRefresh}:{
           <div><button disabled={busy||!confirm} className={button} onClick={()=>void run(()=>batch(ready,true))}>{tr("從草稿移除")}（{count}）</button></div>
         </div>}
       </div>
-    </DictionaryModal>}
-  </>;
+  </DictionaryModal>;
 }

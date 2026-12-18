@@ -6,7 +6,7 @@ import {ReviewApproval,reviewFailure,reviewFailureText,type ReviewFailure} from 
 import {useDictionaryText} from './useDictionaryText';
 import {clearCatalogPages} from './catalogMemory';
 import {useCatalogPosition} from './useCatalogPosition';
-import {adminReturnPath,adminContext,adminListHref,adminEntryHref,adminNeighbours,adminWorkHref} from './adminNavigation';
+import {adminReviewHref,adminReturnPath,adminContext,adminListHref,adminEntryHref,adminNeighbours,adminWorkHref} from './adminNavigation';
 import {invalidateDictionary,observeDictionaryInvalidation} from './dictionaryInvalidation';
 import {useDictionaryAdminAccess} from './useDictionaryAdminAccess';
 import AutoTextarea from "./AutoTextarea";
@@ -24,6 +24,7 @@ import {compositionRow} from './composition';
 import {entryKey} from './entryIdentity';
 import {listAdminEntries,listAdminWork,adminSummaries,adminPageSize} from './adminQueries';
 import {DictionaryReviewSync} from "./DictionaryReviewSync";
+import {DictionaryListActions,actionRow} from "./DictionaryListActions";
 import {DictionaryBulkPublish} from './DictionaryBulkPublish';
 import {confirmDialog} from '../../lib/confirmDialog';
 
@@ -342,10 +343,6 @@ export function DictionaryListFilters({kinds,statuses,onKinds,onStatuses,hideSta
   const {t}=usePaginationLanguage();
   return <div className="flex min-w-0 flex-wrap gap-4">{[{title:'類型',values:kinds,options:labels,change:onKinds},{title:'狀態',values:statuses,options:{draft:'草稿',published:'已發布'},change:onStatuses}].filter(group=>!hideStatuses||group.title!=='狀態').map(group=><fieldset key={group.title} className="min-w-0"><legend className="mb-2 text-sm">{t(group.title==='類型'?'ui.kind':'ui.status')}</legend><div className="flex flex-wrap gap-3">{Object.entries(group.options).map(([value])=><label key={value} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={group.values.includes(value)} onChange={e=>group.change(e.target.checked?[...group.values,value]:group.values.filter(v=>v!==value))}/>{t('ui.'+value)}</label>)}</div></fieldset>)}</div>;
 }
-export function DictionaryListActions({busy,onNew,onImport,onExport}:{busy:boolean;onNew:()=>void;onImport:()=>void;onExport:()=>void}){
- const {t}=usePaginationLanguage();
- return <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={onNew}>{t("ui.new")}</button><button className={button} disabled={busy} onClick={onImport}>{t("exchange.import")}</button><button className={button} disabled={busy} onClick={onExport}>{t("exchange.export")}</button></div>;
-}
 export function PublishedWorkspace({detail,entries,senses,refresh,onCommitted,neighbours}:{neighbours?:{previous:string|null;next:string|null};onCommitted?:()=>void;detail:DictionaryDetail;entries:DictionaryEntry[];senses:DictionarySense[];refresh:(id:string)=>Promise<void>}){
   const tr=useDictionaryText(),{t}=usePaginationLanguage();
   const [reviews,setReviews]=useState<DictionaryReview[]>([]),[chosen,setChosen]=useState<DictionaryReview|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -410,7 +407,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const [format,setFormat]=useState<'json'|'ai'>('json');
   const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState('');
 
-  const [modal,setModal]=useState<'new'|'import'|'export'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
+  const [modal,setModal]=useState<'new'|'import'|'export'|'sync'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
   const [reviewDraft,setReviewDraft]=useState(false);
   const closeModal=async ()=>{if(!busy&&(!fileText||await confirmDialog('有尚未匯入的內容，確定關閉？'))){setModal(null);setFileText('');}};
   async function loadDetail(id:string){const d=await getDictionaryEntry(getSupabase()!,id);const {data:meta,error}=await getSupabase()!.from('dictionary_ai_metadata').select('published_entry_id,component_order').eq('entry_id',id).maybeSingle();if(error)throw new Error(error.message);if(d&&meta?.component_order){const order:string[]=meta.component_order;d.relations.sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):999999)-(order.includes(b.id)?order.indexOf(b.id):999999));}return {d,review:!!meta?.published_entry_id};}
@@ -461,9 +458,19 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   return <div className="space-y-5">
     {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('deleted')==='1'&&<p role="status">{t('dictionary.entryDeleted')}</p>}
     {reviewTarget&&<DictionaryModal title={t('persistent.queue')} onClose={()=>setReviewTarget(null)}><PersistentReviewPanel entryId={reviewTarget==='*'?undefined:reviewTarget} onChanged={()=>setReload(n=>n+1)}/></DictionaryModal>}
-    <div className="flex flex-wrap items-center justify-between gap-3"><DictionaryListActions busy={busy||loading} onNew={()=>setModal('new')} onImport={()=>setModal('import')} onExport={()=>setModal('export')}/><div className="flex flex-wrap items-center gap-2">{listing.data?.workAvailable&&<Link className={button} href="/dictionary/admin/reviews">{t('persistent.openQueue')}</Link>}
-     <DictionaryReviewSync button={button} disabled={busy||loading} onRefresh={()=>{setPage(0);setReload(n=>n+1);}}/>
-     <DictionaryBulkPublish disabled={busy||loading}/></div></div>
+    <DictionaryBulkPublish disabled={busy||loading}>{bulk=>{
+      const actions=<DictionaryListActions busy={busy||loading} onNew={()=>setModal('new')}>
+        <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('import')}>{t("exchange.import")}</button>
+        <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('export')}>{t("exchange.export")}</button>
+        <hr className="my-1"/>
+        {listing.data?.workAvailable&&<Link className={actionRow} href={adminReviewHref(undefined,listKey)}>{t('persistent.openQueue')}</Link>}
+        <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('sync')}>{t("dictionary.syncReviews")}</button>
+        <button className={actionRow} disabled={bulk.disabled} onClick={bulk.inspect}>{t('exchange.publishAll')}</button>
+        {bulk.resume&&<button className={actionRow} disabled={bulk.disabled} onClick={bulk.resume}>{t('exchange.resumePublish')}</button>}
+      </DictionaryListActions>;
+      return <PageHeader title="字典管理" backHref="/dictionary" actions={actions}/>;
+    }}</DictionaryBulkPublish>
+    {modal==='sync'&&<DictionaryReviewSync button={button} onClose={()=>setModal(null)} onRefresh={()=>{setPage(0);setReload(n=>n+1);}}/>}
     {listing.error&&<p role="alert">{listing.error}<button className="ml-2 underline" onClick={listing.retry}>重試</button></p>}
 
 
@@ -494,5 +501,5 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
 }
 export default function DictionaryAdmin({entryId,newKind}:{entryId?:string;newKind?:DictionaryEntry['kind']}={}){
   const {access,error}=useDictionaryAdminAccess();
-  return <main className="h-full min-w-0 flex-1 overflow-y-auto" style={{color:'var(--color-text)',background:'var(--color-bg)'}}><div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6 [&_*]:border-[var(--color-border)]"><PageHeader title="字典管理" backHref={entryId||newKind?(adminReturnPath(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('from'):null)):'/dictionary'}/>{!getSupabase()?<p>尚未設定 Supabase。</p>:error?<p role="alert">{error}</p>:access?.allowed?<DictionaryWorkspace key={`${access.owner}:${entryId??newKind??"list"}`} entryId={entryId} newKind={newKind} owner={access.owner}/>:access?<p>此帳號沒有字典管理權限。</p>:<p>確認管理權限中…</p>}</div></main>;
+  return <main className="h-full min-w-0 flex-1 overflow-y-auto" style={{color:'var(--color-text)',background:'var(--color-bg)'}}><div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6 [&_*]:border-[var(--color-border)]">{(entryId||newKind||!access?.allowed||error)&&<PageHeader title="字典管理" backHref={entryId||newKind?(adminReturnPath(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('from'):null)):'/dictionary'}/>}{!getSupabase()?<p>尚未設定 Supabase。</p>:error?<p role="alert">{error}</p>:access?.allowed?<DictionaryWorkspace key={`${access.owner}:${entryId??newKind??"list"}`} entryId={entryId} newKind={newKind} owner={access.owner}/>:access?<p>此帳號沒有字典管理權限。</p>:<p>確認管理權限中…</p>}</div></main>;
 }

@@ -135,6 +135,7 @@ test(
           page = await context.newPage();
         page.on("pageerror", (e) => errors.push(e.message));
         await page.goto(base);
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "匯出資料", exact: true })
           .click();
@@ -189,6 +190,7 @@ test(
           true,
         );
         await dialog.getByRole("button", { name: "關閉", exact: true }).click();
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "匯入資料", exact: true })
           .click();
@@ -291,6 +293,7 @@ test(
         bulkPage = await bulkContext.newPage();
       bulkPage.on("pageerror", (e) => errors.push(e.message));
       await bulkPage.goto(base);
+      await bulkPage.getByRole("button", { name: "更多操作", exact: true }).click();
       await bulkPage
         .getByRole("button", { name: "匯入資料", exact: true })
         .click();

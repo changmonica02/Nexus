@@ -1,6 +1,6 @@
 "use client";
 import {invalidateDictionary} from './dictionaryInvalidation';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {getSupabase} from '../../infrastructure/supabase/client';
 import {confirmDialog} from '../../lib/confirmDialog';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
@@ -17,7 +17,7 @@ export async function continueDictionaryBulk(next:()=>Promise<BulkResult>,onProg
   if(result.attempted===0)throw Error('批次沒有進展，已停止；請重新預覽。');
  }
 }
-export function DictionaryBulkPublish({disabled}:{disabled:boolean}){
+export function DictionaryBulkPublish({disabled,children}:{disabled:boolean;children:(actions:{inspect:()=>void;resume?:()=>void;disabled:boolean})=>ReactNode}){
  const {t}=usePaginationLanguage();const [preview,setPreview]=useState<PublicationJob|null>(null),[saved,setSaved]=useState<PublicationJob|null>(null),[owner,setOwner]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');const controller=useRef<AbortController|null>(null);
  useEffect(()=>{let active=true;void getSupabase()!.auth.getUser().then(async({data,error})=>{if(error||!data.user)throw Error('Sign in again');const job=await loadDictionaryJob<PublicationJob>(data.user.id,'publish');if(active){setOwner(data.user.id);setSaved(job&&job.kinds.length===0&&!job.query?job:null);}}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;controller.current?.abort();};},[]);
  const run=async(work:()=>Promise<void>)=>{setBusy(true);setError('');try{await work();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
@@ -27,7 +27,11 @@ export function DictionaryBulkPublish({disabled}:{disabled:boolean}){
  controller.current=new AbortController();try{await continueDictionaryBulk(async()=>{const {data,error}=await getSupabase()!.rpc('publish_dictionary_bulk',{kind_filters:[],query_text:'',expected_signature:job.result.signature,content_verified:true});if(error)throw Error(error.message);return data;},async result=>{job={...job,result};await saveDictionaryJob(owner,'publish',job);setSaved(job);setPreview(job);},controller.current.signal);}finally{invalidateDictionary();}}
  async function report(){if(!preview)return;const rows:unknown[]=[];for(let page=0;;page++){const {data,error}=await getSupabase()!.rpc('dictionary_bulk_publish_report',{preview_id:preview.result.signature,page_number:page});if(error)throw Error(error.message);rows.push(...data.items);if(rows.length>=data.total)break;if(!data.items.length)throw Error('Invalid publication report page');}downloadDictionaryJSON({preview_id:preview.result.signature,scope:{kinds:preview.kinds,query:preview.query},items:rows},'dictionary-publish-results.json');}
  const button='rounded border px-3 py-2 text-sm disabled:opacity-40';
- return <><div className="flex flex-wrap gap-2"><button className={button} disabled={disabled||busy||!owner} onClick={()=>void run(inspect)}>{t('exchange.publishAll')}</button>{saved&&<button className={button} disabled={busy||!owner} onClick={()=>{setPreview(saved);setError('');}}>{t('exchange.resumePublish')}</button>}</div>{!preview&&error&&<p role="alert">{error}</p>}{preview&&<DictionaryModal title={t('exchange.publishPreview')} busy={busy} onClose={()=>{if(!busy){setPreview(null);setError('');}}}>
+ return <>{children({
+   disabled:disabled||busy||!owner,
+   inspect:()=>void run(inspect),
+   resume:saved?()=>{setPreview(saved);setError('');}:undefined,
+ })}{!preview&&error&&<p role="alert">{error}</p>}{preview&&<DictionaryModal title={t('exchange.publishPreview')} busy={busy} onClose={()=>{if(!busy){setPreview(null);setError('');}}}>
  <p>{t('exchange.draftScope')} · {preview.kinds.join(' / ')||t('exchange.all')} · {preview.query||t('exchange.all')}</p><p>{t('exchange.publishProgress',{total:preview.result.total,done:preview.result.published_total,remaining:preview.result.remaining,blocked:preview.result.blocked,invalid:preview.result.invalid})}</p><p className="text-sm">{t('exchange.publishHint',{n:preview.result.batch_size})}</p>
  {preview.result.issues.map(i=><p key={i.id}>{i.headword}: {i.status} · {i.reason}</p>)}{error&&<p role="alert">{error}</p>}
  <div className="flex flex-wrap gap-2"><button disabled={busy||!preview.result.ready} className={button} onClick={()=>void run(publish)}>{t(preview.confirmed?'exchange.resumePublish':'exchange.confirmPublish')}</button>{busy&&<button type="button" className={button} onClick={()=>controller.current?.abort()}>{t('exchange.pause')}</button>}<button disabled={busy} className={button} onClick={()=>void run(inspect)}>{t('exchange.repreview')}</button><button disabled={busy} className={button} onClick={()=>void run(report)}>{t('exchange.report')}</button></div>

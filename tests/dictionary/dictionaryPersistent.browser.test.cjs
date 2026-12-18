@@ -135,6 +135,7 @@ test(
         const base = "http://127.0.0.1:" + server.address().port;
         await page.goto(base);
         await page.getByRole("link", { name: /throw.*新發布/ }).waitFor();
+        await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "匯入資料", exact: true })
           .click();
