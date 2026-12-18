@@ -17,13 +17,14 @@ test('current Word example writer creates, updates and rereads linked bilingual 
    create table public.dictionary_senses(id uuid primary key,entry_id uuid not null references public.dictionary_entries(id),unique(entry_id,id));
    create table public.dictionary_examples(
     id uuid primary key,entry_id uuid not null references public.dictionary_entries(id),
-    sense_id uuid,body text not null,sort_order int not null default 0,
+    sense_id uuid,body text not null check(length(btrim(body))>0),sort_order int not null default 0,
     revision bigint not null default 1,updated_at timestamptz not null default now(),
     foreign key(entry_id,sense_id) references public.dictionary_senses(entry_id,id));`);
   await pg.exec(schema);
   await pg.exec('alter table public.dictionary_examples alter column derivation_id set not null');
   await pg.exec('create unique index dictionary_examples_one_per_derivation on public.dictionary_examples(derivation_id)');
   await pg.exec(helper);
+  await pg.exec(fs.readFileSync('supabase/migrations/20261218150000_dictionary_optional_example_text.sql','utf8'));
   await pg.query('insert into public.dictionary_entries(id,kind,status) values($1,$2,$3)',[id(1),'word','draft']);
   await pg.query('insert into public.dictionary_senses(id,entry_id) values($1,$2)',[id(2),id(1)]);
   const derivation={id:id(3),entry_id:id(1),sense_id:id(2),gloss_zh_tw:'工作',sort_order:0};
@@ -46,6 +47,9 @@ test('current Word example writer creates, updates and rereads linked bilingual 
   assert.equal(saved.body,'New example');
   assert.equal(saved.translation_zh_tw,'新例句');
   assert.equal(Number(saved.revision),2);
+  await run({...candidate,examples:[{...revised,revision:2,body:''}]});
+  assert.equal((await pg.query('select translation_zh_tw from dictionary_examples')).rows[0].translation_zh_tw,'新例句');
+  await assert.rejects(run({...candidate,examples:[{...revised,revision:3,body:'',translation_zh_tw:''}]}),/Invalid bilingual/);
   await assert.rejects(run({...candidate,examples:[{...example,id:id(5)}]}),/unique|duplicate/i);
   await assert.rejects(run({...candidate,examples:[{...example,id:id(5),derivation_id:null}]}),/Invalid bilingual Example fields/);
   await assert.rejects(run({...candidate,examples:[{...example,id:id(5),sense_id:id(99)}]}),/same Word and Sense/);

@@ -61,7 +61,7 @@ export function validateDictionaryDraft(drafts:DictionaryDraftInput[]):DraftIssu
       if(seen.has(r.id))issue(field,'重複 ID');seen.add(r.id);
       if(['source_id','citation','license','level'].some(k=>k in r))issue(field,'不接受來源授權或 Study level 欄位');
       if(field==='examples'){
-        if(typeof r.body!=='string'||!r.body.trim())issue(field,'內容必填');
+        if(typeof r.body!=='string'||(!r.body.trim()&&!(r.derivation_id&&typeof r.translation_zh_tw==='string'&&r.translation_zh_tw.trim())))issue(field,'內容必填');
         if(r.sort_order!==undefined&&(!Number.isSafeInteger(r.sort_order)||Number(r.sort_order)<0))issue(field,'排序必須為非負整數');
       }
       if(field==='etymologies'&&('verification' in r||'verification_note' in r))issue(field,'審核狀態欄位已移除；來源請使用 data_source。');

@@ -114,6 +114,7 @@ export function parseJSONBundleWithIgnored(raw:string):{bundle:Bundle;ignoredFie
         const text=v as string;
         if(key==='id'||key.endsWith('_id')){if(!uuid.test(text))fail(`${key} 必須為穩定 UUID`);row[key]=text.toLowerCase();}
         else if(key==='gloss_zh_tw'&&table==='dictionary_senses'&&row.part_of_speech==null&&Array.isArray(value.dictionary_entries)&&value.dictionary_entries.some(e=>object(e)&&e.id===row.entry_id&&['prefix','root','suffix'].includes(String(e.kind))))continue;
+        else if(table==='dictionary_examples'&&key==='body'&&typeof row.translation_zh_tw==='string'&&row.translation_zh_tw.trim())continue;
         else if(key!=='raw_text'&&(schema.required.includes(key)||key==='part_of_speech')&&!text.trim())fail(`缺少 ${key}`);
       }
       if(table==='dictionary_sense_derivations'&&row.sort_order===undefined)row.sort_order=0;

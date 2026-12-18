@@ -331,30 +331,12 @@ window.dictionaryClient = {
       }
       return success(rows);
     }
-    if (name === "preview_dictionary_bulk_publish") {
-      server.signature = id(88888);
-      server.published = 0;
-      persist();
-      return {
-        data: {
-          total: 405,
-          ready: 405,
-          blocked: 0,
-          invalid: 0,
-          published: 0,
-          published_total: 0,
-          remaining: 405,
-          continuation: true,
-          no_progress: false,
-          attempted: 0,
-          batch_size: 200,
-          signature: server.signature,
-          issues: [],
-        },
-        error: null,
-      };
-    }
-    if (name === "publish_dictionary_bulk") {
+    if (name === "publish_safe_dictionary_drafts") {
+      if (!args.previous_token) {
+        server.signature = id(88888);
+        server.published = 0;
+      }
+      const published = Math.min(200,405-server.published);
       await new Promise((r) => setTimeout(r, 220));
       server.published = Math.min(405, server.published + 200);
       persist();
@@ -364,7 +346,7 @@ window.dictionaryClient = {
           ready: 405 - server.published,
           blocked: 0,
           invalid: 0,
-          published: 200,
+          published,
           published_total: server.published,
           remaining: 405 - server.published,
           continuation: server.published < 405,

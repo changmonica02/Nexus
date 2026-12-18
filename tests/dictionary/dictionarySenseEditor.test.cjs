@@ -79,3 +79,13 @@ test('Word-only singleton database guards reject second row while preserving mor
  }finally{await pg.close();}
 });
 
+
+test('either side of a paired example can stand alone',()=>{
+ for(const key of ['body','translation_zh_tw']){
+  const bundle=data();
+  bundle.dictionary_examples[0][key]='';
+  const rows=draftsFromBundle(bundle);
+  assert.deepEqual(validateDictionaryDraft(rows),[]);
+  assert.equal(mapDictionaryDraft(rows[0]).examples[0][key],'');
+ }
+});

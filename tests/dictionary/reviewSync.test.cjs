@@ -3,7 +3,7 @@ const fs=require('node:fs'),test=require('node:test'),assert=require('node:asser
 test('review sync',async t=>{
  const pg=await database(); t.after(()=>pg.close())
  await pg.exec('reset role')
- for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[234]0000_dictionary/.test(n))){
+ for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[2346]0000_dictionary/.test(n))){
   try{await pg.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'))}catch(e){throw Error(name+' '+e.message)}
  }
  await pg.exec('set role authenticated')
@@ -73,11 +73,22 @@ test('review sync',async t=>{
  assert.equal(row.item.status,'applied',JSON.stringify(row.result))
  const rev=await sql(pg,'select get_dictionary_ai_snapshot($1) v',[d2.entry_id])
  assert.equal((await stats()).stats.yellow,1)
+ await assert.rejects(sql(pg,'select publish_safe_dictionary_drafts(false) v'),/administrator/)
+ await pg.exec('begin')
+ const first=draft(310)
+ first.headword='wind'
+ await sql(pg,'select apply_dictionary_drafts($1,false,true) v',[JSON.stringify([mapDictionaryDraft(first)])])
+ const published=await sql(pg,'select publish_safe_dictionary_drafts(true) v')
+ assert.equal(published.published,2,JSON.stringify(published))
+ assert.equal((await stats()).stats.red,1)
+ assert.equal((await stats()).stats.yellow,0)
+ await pg.exec('rollback')
  const music={id:d2.entry_id,word:'music',base:rev.detail.entry.revision,keep:[id(211)]}
  const plan={...music,...await sync(music)}
  assert.equal(plan.status,'ready')
  await pg.exec('reset role; update dictionary_import_review_items set pending_count=1; set role authenticated')
  assert.equal((await stats()).stats.red,2)
+ assert.equal((await sql(pg,'select publish_safe_dictionary_drafts(true) v')).published,0)
  assert.equal((await sync(plan,true)).status,'pending')
  await pg.exec('reset role; update dictionary_import_review_items set pending_count=0; set role authenticated')
  assert.equal((await sync(plan,true)).status,'saved')
