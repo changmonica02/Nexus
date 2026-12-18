@@ -6,8 +6,6 @@ import {studyErrorMessage} from '../features/study/studySync';
 import StudySetView from "../features/study/components/StudySetView";
 import { defaultStudyStyle } from "../features/study/studyStyles";
 import {lazy, Suspense} from "react";
-const ScoreWorkspace=lazy(()=>import("../features/score/ScoreWorkspace"));
-const ScoreOverview=lazy(()=>import("../features/score/ScoreWorkspace").then(m=>({default:m.ScoreOverview})));
 import {notifyDialog,confirmDialog} from '../lib/confirmDialog';
 
 import {
@@ -42,7 +40,6 @@ import { getSupabase, isSupabaseConfigured } from "../infrastructure/supabase/cl
 import { SyncEngine, type SyncState } from "../infrastructure/sync/syncEngine";
 import type { Session } from "@supabase/supabase-js";
 import { measureRefreshPull } from "../lib/pullToRefresh";
-import type { CreateItemType } from "../lib/creationOptions";
 import {TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 const ToolsOverview=lazy(()=>import("./ToolsOverview"));
@@ -162,7 +159,6 @@ function NexusAppInner({
   const [deckManagement,setDeckManagement]=useState<{id:string;owner:string|null;from:"home"|"sets"}|null>(null);
   const [pageHeaderCount,setPageHeaderCount]=useState(0);
   const pageHeaderChanged=useCallback((present:boolean)=>setPageHeaderCount(n=>Math.max(0,n+(present?1:-1))),[]);
-  const [pendingRenameId, setPendingRenameId] = useState<string | null>(null);
   // Task 3: Split view (Obsidian style) - left/right closable
   const [secondaryActivePageId, setSecondaryActivePageId] = useState<string | null>(null);
   const [splitPrimaryWidth, setSplitPrimaryWidth] = useState(50);
@@ -173,7 +169,7 @@ function NexusAppInner({
   const [isStudySetMode, setIsStudySetMode] = useState(initialFeature==="study");
   const [isToolsMode,setIsToolsMode]=useState(false);
   const [toolKind,setToolKind]=useState<"counter"|"draw"|"timer">("draw");
-  const [utilityMode, setUtilityMode] = useState<"web" | "counter" | "draw" | "score" | "credentials" | "screenshots" | null>(null);
+  const [utilityMode, setUtilityMode] = useState<"counter" | "draw" | "credentials" | "screenshots" | null>(null);
   const [isPageNightAdapt, setIsPageNightAdapt] = useState(false);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const activePageRef = useRef<Page | null>(null);
@@ -184,7 +180,7 @@ function NexusAppInner({
   const pendingSavesRef = useRef(new Map<string, Page>());
   const activeSavesRef = useRef(new Map<string, Promise<void>>());
   const syncEngineRef = useRef<SyncEngine | null>(null);
-  const sidebarCreateInFlightRef = useRef(false);
+  const toolCreateInFlightRef = useRef(false);
   const [syncState, setSyncState] = useState<SyncState>({ status: "idle", lastSyncAt: 0, error: null, pendingPushes: 0 });
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
 
@@ -514,7 +510,7 @@ function NexusAppInner({
     const target = pages.find((p) => p.id === id);
     if (target && !isWorkspacePage(target)) { setIsToolsMode(false); setUtilityMode(null); setIsHomeMode(true); setActivePageId(null); return; }
     setIsToolsMode(false);
-    setUtilityMode(target?.kind==='web'||target?.kind==='counter'||target?.kind==='draw'||target?.kind==='score'||target?.kind==='credentials'?target.kind:null);
+    setUtilityMode(target?.kind==='counter'||target?.kind==='draw'||target?.kind==='credentials'?target.kind:null);
     if(target?.kind==='counter'||target?.kind==='draw')setToolKind(target.kind);
     setActivePageId(id);
     if (storageRef.current) await storageRef.current.setActivePageId(id);
@@ -551,7 +547,7 @@ function NexusAppInner({
     }
     setIsToolsMode(false);
     if(input.kind==='counter'||input.kind==='draw')setToolKind(input.kind);
-    setUtilityMode(input.kind === "web" || input.kind === "counter" || input.kind === "draw" || input.kind === "score" ? input.kind : null);
+    setUtilityMode(input.kind === "counter" || input.kind === "draw" ? input.kind : null);
     setIsTrashMode(false);
     setIsHomeMode(false);
     setIsQuickNoteMode(false);
@@ -568,120 +564,6 @@ function NexusAppInner({
   const handleCreateStudySet = useCallback(async () => {
     await createAndOpenPage({ title: "Untitled Study Set", kind: "study_set" });
   }, [createAndOpenPage]);
-
-  const handleAddSubPage = useCallback(async (parentId: string, kind?: string) => {
-    const parent = pages.find((p) => p.id === parentId);
-    if(parent?.kind!=="study_set"||kind!=="study_set")return;
-    const pageKind = "study_set";
-    const newPage = await createAndOpenPage({
-      title: "",
-      kind: pageKind,
-      format: parent?.format ?? "flow",
-      parent_id: parentId,
-      folder: parent?.folder ?? null,
-      tags: parent?.tags ?? [],
-    });
-    if (newPage) setPendingRenameId(newPage.id);
-  }, [createAndOpenPage, pages]);
-
-  const handleMovePage = useCallback(async (draggedId: string, targetId: string, position: "above" | "below" | "child") => {
-    if (!storageRef.current) return;
-    const draggedPage = pages.find((p) => p.id === draggedId);
-    const targetPage = pages.find((p) => p.id === targetId);
-    if (!draggedPage || !targetPage) return;
-    const now = Date.now();
-
-    if (position === "child") {
-      // Only same type can be child, presentation has no child concept
-      if ((targetPage.kind || "note") === "presentation") return;
-      if ((draggedPage.kind || "note") !== (targetPage.kind || "note")) return;
-      const targetDepth = targetPage.parent_id ? 1 : 0;
-      if (targetDepth >= 2) return;
-      const updated: Page = { ...draggedPage, parent_id: targetId, updated_at: now, revision: draggedPage.revision + 1 };
-      await storageRef.current.savePage(updated);
-      setPages((prev) => prev.map((p) => (p.id === draggedId ? updated : p)));
-      syncEngineRef.current?.pushPage(updated);
-      return;
-    }
-
-    const newParentId = targetPage.parent_id ?? null;
-    const normalizedDraggedPage: Page = draggedPage.parent_id !== newParentId
-      ? { ...draggedPage, parent_id: newParentId, updated_at: now, revision: draggedPage.revision + 1 }
-      : draggedPage;
-
-    if (normalizedDraggedPage !== draggedPage) {
-      await storageRef.current.savePage(normalizedDraggedPage);
-      syncEngineRef.current?.pushPage(normalizedDraggedPage);
-    }
-
-    const siblings = pages.filter((p) => (p.parent_id ?? null) === newParentId && p.id !== draggedId);
-    const targetIdx = siblings.findIndex((p) => p.id === targetId);
-    const insertIdx = position === "above" ? targetIdx : targetIdx + 1;
-    const newOrder = [...siblings];
-    newOrder.splice(insertIdx, 0, normalizedDraggedPage);
-
-    const changed = new Map<string, Page>();
-    for (let i = 0; i < newOrder.length; i += 1) {
-      const page = newOrder[i];
-      if (page.sort_order !== i || (page.id === draggedId && page.parent_id !== draggedPage.parent_id)) {
-        const updated: Page = { ...page, sort_order: i, updated_at: now, revision: page.revision + 1 };
-        await storageRef.current.savePage(updated);
-        syncEngineRef.current?.pushPage(updated);
-        changed.set(updated.id, updated);
-      }
-    }
-    setPages((prev) => prev.map((p) => changed.get(p.id) ?? p));
-  }, [storageRef, pages]);
-
-  const handleCreateItem = useCallback(async (type: CreateItemType) => {
-    if(type==="credentials"){setIsToolsMode(false);setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setIsStudySetMode(false);setUtilityMode("credentials");setActivePageId(null);return;}
-    if (["score", "web", "counter", "draw", "quick_note", "todo"].includes(type)) {
-      if (sidebarCreateInFlightRef.current) return;
-      sidebarCreateInFlightRef.current = true;
-      try {
-        const titles: Record<string, string> = { score: "新樂譜", web: "新網頁", counter: "新計數", draw: "新抽選", credentials:"未命名資料", quick_note: "隨手記", todo: "新事項" };
-        await createAndOpenPage({ kind: type as PageKind, format: "flow", title: titles[type],...(type==='todo'?{due_date:isTodoMode?lifeState.date:Date.now(),completed:false}:{}) });
-      } finally { sidebarCreateInFlightRef.current = false; }
-      return;
-    }
-    if(type!=="study_set")return;
-    const newPage = await createAndOpenPage({kind:"study_set",title:""});
-    if (newPage) setPendingRenameId(newPage.id);
-  }, [createAndOpenPage, patchPage,isTodoMode,lifeState.date,pages]);
-
-  const handleClearPendingRename = useCallback(() => setPendingRenameId(null), []);
-
-  const handleReorderPages = useCallback(async (orderedIds: string[]) => {
-    if (!storageRef.current) return;
-    const idToIndex = new Map(orderedIds.map((id, idx) => [id, idx]));
-    const now = Date.now();
-    const changed = new Map<string, Page>();
-    for (const page of pages) {
-      const newOrder = idToIndex.get(page.id);
-      if (newOrder !== undefined && page.sort_order !== newOrder) {
-        const updated: Page = { ...page, sort_order: newOrder, updated_at: now, revision: page.revision + 1 };
-        await storageRef.current.savePage(updated);
-        syncEngineRef.current?.pushPage(updated);
-        changed.set(updated.id, updated);
-      }
-    }
-    if (changed.size > 0) setPages((prev) => prev.map((p) => changed.get(p.id) ?? p));
-  }, [storageRef, pages]);
-
-  const handleSetPagesFolder = useCallback(async (ids: string[], folder: string | null) => {
-    if (!storageRef.current || ids.length === 0) return;
-    const idSet = new Set(ids);
-    const now = Date.now();
-    const changed = new Map<string, Page>();
-    for (const page of pages) {
-      if (!idSet.has(page.id)) continue;
-      const updated = { ...page, folder, updated_at: now, revision: page.revision + 1 };
-      await storageRef.current.savePage(updated);
-      syncEngineRef.current?.pushPage(updated);
-      changed.set(page.id, updated);
-    }
-    setPages((current) => current.map((page) => changed.get(page.id) ?? page));
-  }, [pages, storageRef]);
 
   const cancelGlobalPull = () => {
     globalPullStartRef.current = null;
@@ -775,7 +657,7 @@ function NexusAppInner({
     });
   }, [isReady, isAuthenticated, handleShowTodoList]);
   const handleShowStudySets = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(true); setActivePageId(null); }, []);
-  const handleShowUtility = useCallback((kind: "web" | "counter" | "draw" | "score" | "credentials" | "screenshots") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); if(kind==="draw"){setToolKind("draw");setIsToolsMode(true);setUtilityMode(null);}else setUtilityMode(kind); setActivePageId(null); }, []);
+  const handleShowUtility = useCallback((kind: "counter" | "draw" | "credentials" | "screenshots") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); if(kind==="draw"){setToolKind("draw");setIsToolsMode(true);setUtilityMode(null);}else setUtilityMode(kind); setActivePageId(null); }, []);
 
   const navigate = useCallback((action:()=>void,leaveExternal=true) => {
     const owner=storageRef.current?.getWorkspaceOwner?.();
@@ -801,8 +683,8 @@ function NexusAppInner({
   const handleShowTools=useCallback(()=>{closeFeatureOverviews();setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setActivePageId(null);setIsToolsMode(true);},[]);
   useEffect(() => {
     const openUtility = (event: Event) => {
-      const kind = (event as CustomEvent<"web" | "counter" | "draw" | "score" | "credentials" | "screenshots">).detail;
-      if (kind === "web" || kind === "counter" || kind === "draw" || kind === "score" || kind==="credentials" || kind==="screenshots") navigate(()=>handleShowUtility(kind));
+      const kind = (event as CustomEvent<"counter" | "draw" | "credentials" | "screenshots">).detail;
+      if (kind === "counter" || kind === "draw" || kind==="credentials" || kind==="screenshots") navigate(()=>handleShowUtility(kind));
     };
     const tools=()=>navigate(handleShowTools);window.addEventListener("nexus-open-tools",tools);
     const study=()=>navigate(handleShowStudySets);
@@ -815,7 +697,6 @@ function NexusAppInner({
   const [trashError,setTrashError]=useState(''),[trashLoading,setTrashLoading]=useState(false);
   const refreshTrash=useCallback(async()=>{setTrashLoading(true);setTrashError('');try{await loadTrashPages();}catch(e){setTrashError(String(e));}finally{setTrashLoading(false);}},[loadTrashPages]);
   useEffect(()=>{if(trashRoute&&isReady&&isAuthenticated)void refreshTrash();},[trashRoute,isReady,isAuthenticated,refreshTrash]);
-  const handleShowTrash = useCallback(async () => {await refreshTrash();setIsTrashMode(true);},[refreshTrash]);
 
   const handleRestorePage = useCallback(async (id: string) => {
     if (!storageRef.current) return;
@@ -1274,8 +1155,6 @@ function NexusAppInner({
                   {id:'calendar',action:handleShowTodoList},
                   {id:'study',action:handleShowStudySets},
                   {id:'dictionary',action:()=>window.dispatchEvent(new Event('nexus-open-dictionary'))},
-                  {id:'web',action:()=>handleShowUtility('web')},
-                  {id:'score',action:()=>handleShowUtility('score')},
                   {id:'tools',action:handleShowTools},
                   {id:'screenshots',action:()=>handleShowUtility('screenshots')},
                   {id:'credentials',action:()=>handleShowUtility('credentials')},
@@ -1308,50 +1187,28 @@ function NexusAppInner({
 
       <FloatingSidebar open={isNavigationOpen} onOpen={()=>{setIsAppLauncherOpen(false);setIsNavigationOpen(true);}} onClose={()=>setIsNavigationOpen(false)}>
         <Sidebar
-          pages={((isTrashMode||trashRoute) ? trashPages : pages).filter(isWorkspacePage)}
-          activePageId={trashRoute || isTrashMode || isHomeMode ? null : activePageId}
-          isTrashMode={isTrashMode||trashRoute}
-          isHomeMode={!trashRoute&&isHomeMode}
-          isCollapsed={false}
+          active={trashRoute ? "trash" : externalContent ? null : isHomeMode ? "home" : isTodoMode ? "calendar" :
+            isQuickNoteMode || activePage?.kind === "quick_note" ? "quicknotes" :
+            isStudySetMode || activePage?.kind === "study_set" ? "study" :
+            utilityMode === "credentials" || utilityMode === "screenshots" ? utilityMode : isToolsMode || utilityMode ? "tools" : null}
           onToggleCollapse={() => setIsNavigationOpen(false)}
-          onSelectPage={(id)=>navigate(()=>void handleSelectPage(id))}
-          onShowHome={()=>navigate(handleShowHome)}
-          onShowTrash={()=>void handleShowTrash()} onExitTrash={()=>setIsTrashMode(false)} onOpenTrash={()=>navigate(()=>onOpenTrash?.(),false)}
-          onDeletePage={handleDeletePage}
-          onRestorePage={handleRestorePage}
-          onPermanentDeletePage={handlePermanentDeletePage}
-          onDuplicatePage={handleDuplicatePage}
-          onBulkDeletePages={handleBulkDeletePages}
-          onBulkRestorePages={handleBulkRestorePages}
-          onBulkPermanentDeletePages={handleBulkPermanentDeletePages}
-          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onToggleFavorite={handleToggleFavorite}
-          onRenamePage={(id,title)=>{void handleRenamePage(id,title).catch(()=>setRefreshError(t("ui.saveFailed")));}}
-          onExportPageMarkdown={handleExportPageMarkdown}
-          onExportPageAsPdf={handleExportPageAsPdf}
-          onExportPageAsNexusJson={handleExportPageAsNexusJson}
-          onAddSubPage={handleAddSubPage}
+          onOpen={id => {
+            if (id === "trash") return navigate(() => onOpenTrash?.(), false);
+            const destinations = {
+              home: handleShowHome, calendar: handleShowTodoList, study: handleShowStudySets,
+              quicknotes: handleShowQuickNotes, tools: handleShowTools,
+              credentials: () => handleShowUtility("credentials"),
+              screenshots: () => handleShowUtility("screenshots"),
+            };
+            navigate(destinations[id]);
+          }}
           theme={theme}
           onThemeChange={onThemeChange}
           onExportBackup={handleExportBackup}
           onImportBackup={handleImportBackupClick}
-          onReorderPages={handleReorderPages}
-          pendingRenameId={pendingRenameId}
-          onClearPendingRename={handleClearPendingRename}
-          utilityMode={utilityMode}
-          onCreateItem={type=>navigate(()=>void handleCreateItem(type))}
           syncState={syncState}
           accountEmail={accountEmail}
-          onSetFolder={handleSetPagesFolder}
           onSignOut={handleSignOut}
-          onMovePage={handleMovePage}
-          onOpenInSplit={id=>navigate(()=>void handleOpenInSplit(id))}
-          isQuickNoteMode={isQuickNoteMode}
-          isTodoMode={isTodoMode}
-          isStudySetMode={isStudySetMode}
-          onShowQuickNotes={()=>navigate(handleShowQuickNotes)}
-          onShowTodoList={()=>navigate(handleShowTodoList)}
-          onShowStudySets={()=>navigate(handleShowStudySets)}
         />
       </FloatingSidebar>
 
@@ -1425,11 +1282,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isToolsMode ? (
-        <ToolsOverview storage={storageRef.current!} kind={toolKind} onKind={setToolKind} pages={pages} onOpen={handleSelectPage} onCreate={(kind,title)=>{if(title!==undefined)void createAndOpenPage({kind,title,format:"flow"});else void handleCreateItem(kind);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}/>
-      ) : activePage?.kind === "score" ? (
-        <ScoreWorkspace key={activePage.id} page={activePage} onChange={patch=>patchPage(activePage.id,patch)} onSave={async()=>{if(activePageRef.current)await flushSave(activePageRef.current);}} onBack={async()=>{if(activePageRef.current)await flushSave(activePageRef.current);if(utilityMode)setActivePageId(null);else handleShowHome();}}/>
-      ) : utilityMode === "score" ? (
-        <ScoreOverview onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(p=>p.kind==='score'&&!p.deleted_at)} onCreate={()=>void createAndOpenPage({kind:'score',title:'新樂譜'})} onOpen={handleSelectPage}/>
+        <ToolsOverview storage={storageRef.current!} kind={toolKind} onKind={setToolKind} pages={pages} onOpen={handleSelectPage} onCreate={(kind,title)=>{if(toolCreateInFlightRef.current)return;toolCreateInFlightRef.current=true;void createAndOpenPage({kind,title:title??(kind==="counter"?"新計數":"新抽選"),format:"flow"}).finally(()=>{toolCreateInFlightRef.current=false;});}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}/>
       ) : utilityMode === "screenshots" ? (
         <ScreenshotWorkspace/>
       ) : utilityMode === "credentials" ? (
@@ -1444,7 +1297,7 @@ function NexusAppInner({
             feature={utilityMode}
             actionLabel={t("ui.create."+utilityMode)}
             pages={pages.filter((page) => page.kind === utilityMode && !page.deleted_at)}
-            onCreate={() => { const kind = utilityMode; void createAndOpenPage({ kind, title: kind === "web" ? "新網頁" : kind === "counter" ? "新計數" : "新抽選", format: "flow" }); }}
+            onCreate={() => { const kind = utilityMode; void createAndOpenPage({ kind, title: kind === "counter" ? "新計數" : "新抽選", format: "flow" }); }}
             onSelectPage={handleSelectPage}
           />
         )

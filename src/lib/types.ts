@@ -185,7 +185,7 @@ export function isSupportedPage(page: Pick<Page, "kind">): boolean {
 
 /** Keep retired formats in backups and sync, but never offer them in the workspace. */
 export function isWorkspacePage(page: Pick<Page,"kind">): boolean {
-  return !!page.kind && isSupportedPage(page) && !["note","document","presentation"].includes(page.kind);
+  return !!page.kind && isSupportedPage(page) && !["note","document","presentation","web","score"].includes(page.kind);
 }
 
 export interface PageQuery {
