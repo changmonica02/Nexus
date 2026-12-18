@@ -4,7 +4,7 @@ import { validateTaskPlan, type TaskExecution } from "../../features/life/taskPl
 import type { HealthRecord } from "../../features/life/health/model";
 import type { FinanceRecord } from "../../features/life/finance/model";
 import { categoryReferences } from "../../features/life/finance/categories";
-import { validateFinanceRelations } from "../../features/life/finance/ledger";
+import { accountBalances, validateFinanceRelations } from "../../features/life/finance/ledger";
 import { nextTaskId, nextTaskOccurrence } from "../../features/life/taskRepeat";
 import { dashboardSettingsKey, isDashboardConfig, type LifeDashboardConfig } from "../../features/life/dashboard/model";
 import type { IDBPTransaction } from "idb";
@@ -146,7 +146,8 @@ export class WorkspacePersistence {
   }
 
   async mutate(owner: string | null, changes: WorkspaceChange[], guards: {type: EntityType; id:string; revision:number | null}[] = [],
-    categoryGuard?: { source: string; expectedIds: readonly string[] }): Promise<void> {
+    categoryGuard?: { source: string; expectedIds: readonly string[] },
+    balanceGuard?: { account: string; date: string; target: bigint }): Promise<void> {
     const work = [...changes];
     const repeatIds = new Map(await Promise.all(work.flatMap(change => {
       const page = change.value as Page;
@@ -296,6 +297,10 @@ export class WorkspacePersistence {
         const finance = (await tx.objectStore("life_finance_records").getAll() as FinanceRecord[])
           .filter(row => row.workspace_owner_id === owner && row.deleted_at == null);
         validateFinanceRelations(finance);
+        // Check the target inside the same transaction so concurrent changes roll back this adjustment.
+        if (balanceGuard && accountBalances(finance, balanceGuard.date).get(balanceGuard.account) !== balanceGuard.target) {
+          throw Error("帳戶餘額已變更，請重新確認");
+        }
       }
       if (changes.some(change => change.type==="life_health_records" && change.kind==="save"
         && (change.value as HealthRecord).data.managedSlot===true)) {

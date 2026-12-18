@@ -162,6 +162,34 @@ test(
         page.on("pageerror", (e) => errors.push(e.message));
         if(process.env.NEXUS_LIFE)await page.clock.setFixedTime(new Date('2026-03-08T12:00:00Z'));
         await page.goto(`http://127.0.0.1:${server.address().port}`);
+        if(process.env.NEXUS_DRAWER){
+          await page.locator('[data-learning-home]').waitFor();
+          assert.equal(await page.getByLabel('切換首頁',{exact:true}).count(),0);
+          const drawer=page.locator('[data-workspace-drawer]');
+          const swipe=async(from,to)=>{
+            const cdp=await context.newCDPSession(page);
+            const touch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y:315}]});
+            await touch('touchStart',from);
+            for(let step=1;step<=8;step++)await touch('touchMove',Math.round(from+(to-from)*step/8));
+            await touch('touchEnd');
+            await cdp.detach();
+            await page.waitForTimeout(260);
+          };
+          if(width===1440)await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
+          else await swipe(16,275);
+          await drawer.waitFor();
+          assert.ok(await drawer.getByRole('button',{name:'字卡',exact:true}).isVisible());
+          assert.equal(await drawer.getByText(/^(筆記|文檔|簡報|Sample (note|presentation|document))$/).count(),0);
+          if(width===1440)await page.keyboard.press('Escape');
+          else await swipe(257,22);
+          await drawer.waitFor({state:'hidden'});
+          await page.keyboard.press('Control+k');
+          const input=page.locator('input[placeholder]').filter({visible:true}).last();
+          await input.fill('Sample note');
+          assert.equal(await page.getByText('Sample note',{exact:true}).count(),0);
+          await context.close();
+          continue;
+        }
         if(process.env.NEXUS_STAGE_A){
           await page.getByLabel('切換首頁',{exact:true}).waitFor();assert.equal(await page.locator('[data-assistant-panel]').count(),0,'home mounts no assistant panel');
           const records=await page.evaluate(async()=>{const rows=(await window.fixtureStorage.listPages()).filter(p=>p.title?.startsWith('Sample '));for(const row of rows)await window.fixtureStorage.savePage({...row,assistant_blocks:[{id:'legacy-'+row.id,title:'Retained notes',content:'Keep existing script',created_at:1,updated_at:1}]});return rows.map(r=>({id:r.id,title:r.title}));});await page.reload();await page.getByLabel('切換首頁',{exact:true}).waitFor();

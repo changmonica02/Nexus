@@ -24,6 +24,13 @@ test('review sync',async t=>{
  await assert.rejects(sql(pg,"select export_dictionary_exchange_large_page(array['word'],array[]::text[],'',null::text,'stale',false,false) v"),/scope changed/)
  const stats=()=>sql(pg,'select search_dictionary_catalog(admin_mode=>true) v')
  assert.equal((await stats()).stats.yellow,1)
+ const queries=["admin_mode=>true","admin_mode=>false","admin_mode=>true,work_filters=>array['yellow']","scope=>'word',query_text=>'wat'","admin_mode=>true,page_number=>1"]
+ const readPages=()=>Promise.all(queries.map(args=>sql(pg,'select search_dictionary_catalog('+args+') v')))
+ const original=await readPages()
+ await pg.exec('reset role')
+ await pg.exec(fs.readFileSync('supabase/migrations/20261218170000_dictionary_browse_page.sql','utf8'))
+ await pg.exec('set role authenticated')
+ assert.deepEqual(await readPages(),original)
  const req={word:'water',id:d.entry_id,base:base.detail.entry.revision,keep:[id(111)]}
  const sync=async(q,apply=false)=>(await sql(pg,'select sync_dictionary_review_senses($1,$2) v',[JSON.stringify([q]),apply]))[0]
  assert.equal((await sync(req)).status,'unmatched')

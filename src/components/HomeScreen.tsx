@@ -1,7 +1,6 @@
 "use client";
-import { OutlinedField } from "./OutlinedField";
 import {prepareStudySpeech} from "../features/study/prepareStudySpeech";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, Play, Check, X } from 'lucide-react';
 import type { Page } from '../lib/types';
 import { useLanguage } from '../lib/LanguageContext';
@@ -11,17 +10,17 @@ import type { StudySnapshot } from '../features/study/studyFSRS';
 import { scheduledCounts } from '../features/study/scheduledStudy';
 import ModalDialog from './ModalDialog';
 
-type Preferences = { mode: 'classic' | 'learning'; deckId: string | null };
+type Preferences = { deckId: string | null };
 function readPreferences(key: string): Preferences {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? '{}');
-    return { mode: value?.mode === 'learning' ? 'learning' : 'classic', deckId: typeof value?.deckId === 'string' ? value.deckId : null };
-  } catch { return { mode: 'classic', deckId: null }; }
+    return { deckId: typeof value?.deckId === 'string' ? value.deckId : null };
+  } catch { return { deckId: null }; }
 }
 
 /** Presentation only: cards, sessions and todos stay in their existing repositories. */
-export default function HomeScreen({ owner, pages, repository, classic, onStudy, onOpenPage, onOpenTodos, onCreateStudySet, suspended = false }: {
-  owner: string | null; pages: Page[]; repository: StudyRepository; classic: ReactNode;
+export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPage, onOpenTodos, onCreateStudySet, suspended = false }: {
+  owner: string | null; pages: Page[]; repository: StudyRepository;
   onStudy: (id: string, mode: 'manage' | 'scheduled') => void;
   onOpenPage: (id: string) => void; onOpenTodos: (date?:Date) => void; onCreateStudySet: () => void; suspended?: boolean;
 }) {
@@ -45,21 +44,21 @@ export default function HomeScreen({ owner, pages, repository, classic, onStudy,
   const [now, setNow] = useState(() => Date.now());
   const [result, setResult] = useState<{ deckId: string; snapshot?: StudySnapshot; error?: string } | null>(null);
   useEffect(() => {
-    if (preferences.mode !== 'learning' || suspended) return;
+    if (suspended) return;
     const refresh = () => setNow(Date.now());
     const timer = window.setInterval(refresh, 30000);
     window.addEventListener('nexus-study-changed', refresh);
     window.addEventListener('focus', refresh);
     return () => { window.clearInterval(timer); window.removeEventListener('nexus-study-changed', refresh); window.removeEventListener('focus', refresh); };
-  }, [preferences.mode, suspended]);
+  }, [suspended]);
   useEffect(() => {
-    if (preferences.mode !== 'learning' || suspended || !deck) return;
+    if (suspended || !deck) return;
     let active = true;
     void repository.ensureDeck(deck, false).then(() => repository.readScheduledDeck(deck.id, now))
       .then(snapshot => { if (active) setResult({ deckId: deck.id, snapshot }); })
       .catch(error => { if (active) setResult({ deckId: deck.id, error: String(error) }); });
     return () => { active = false; };
-  }, [deck, repository, now, preferences.mode, suspended]);
+  }, [deck, repository, now, suspended]);
   const current = result?.deckId === deck?.id ? result : null;
   const snapshot = current?.snapshot;
   const counts = useMemo(() => snapshot ? scheduledCounts(snapshot, now) : null, [snapshot, now]);
@@ -80,14 +79,8 @@ export default function HomeScreen({ owner, pages, repository, classic, onStudy,
     </button>)}
   </div>;
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
-    <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-end gap-2 px-4 pt-3 shrink-0 sm:px-8">
-      <OutlinedField className="flex min-h-11 max-w-full items-center gap-2 text-sm" label={t('home.switch')}><select aria-label={t('home.switch')} value={preferences.mode} onChange={event => change({ mode: event.target.value as Preferences['mode'] })} className="min-h-11 min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2">
-          <option value="classic">{t('home.classic')}</option><option value="learning">{t('home.learning')}</option>
-        </select>
-      </OutlinedField>
       {preferenceError && <p role="status" className="w-full text-right text-xs">{t('home.preferenceError')}</p>}
-    </div>
-    {preferences.mode === 'classic' ? classic : <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <h1 className="sr-only">{t('home.learning')}</h1>
       <section data-learning-home aria-label={t('home.learning')} className="mx-auto mt-auto w-full max-w-xl shrink-0 text-center">
         {current?.error?<div className="mb-4 text-sm"><p role="alert">{t('home.loadError')}</p><button className={button} onClick={()=>setNow(Date.now())}>{t('home.retry')}</button></div>:snapshot&&(!snapshot.settings.direction_confirmed||!cardCount)?<p className="mb-4 text-sm opacity-65">{t(!snapshot.settings.direction_confirmed?'home.confirmDirection':'home.emptyDeck')}</p>:null}
@@ -101,7 +94,7 @@ export default function HomeScreen({ owner, pages, repository, classic, onStudy,
         </div>
 
       </section>
-    </main>}
+    </main>
     {picker && !suspended && <ModalDialog dismissOnBackdrop returnFocusRef={pickerTrigger} aria-label={t('home.chooseDeck')} onDismiss={()=>setPicker(false)} className={sheet}>
       <header className="mb-4 flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">{t('home.chooseDeck')}</h2><button className={button} aria-label={t('home.close')} onClick={()=>setPicker(false)}><X aria-hidden="true" size={20}/></button></header>
       <div role="radiogroup" aria-label={t('home.chooseDeck')} className="space-y-2">{decks.map(item=><div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--color-border)] p-2">

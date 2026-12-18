@@ -1,6 +1,13 @@
 /** Monetary values are JSON strings of integer minor units. Rates are decimal ratios. */
 export const currencies = ["TWD", "USD", "JPY", "EUR", "SGD", "GBP", "HKD", "KRW", "CAD", "AUD", "CHF", "CNY", "KWD"];
-export const currencyDigits = (code: string) => new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits ?? 2;
+const digitsByCurrency = new Map<string,number>();
+export function currencyDigits(code:string) {
+  const cached=digitsByCurrency.get(code);
+  if(cached!==undefined)return cached;
+  const digits=new Intl.NumberFormat("en",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits??2;
+  digitsByCurrency.set(code,digits);
+  return digits;
+}
 
 export function decimalUnits(input: string, digits: number): bigint {
   const match = /^(-?)(\d{1,18})(?:\.(\d+))?$/.exec(input.trim());

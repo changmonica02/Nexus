@@ -110,6 +110,15 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await fill(dialog,"期初餘額（負債請填負數）（TWD）","25000");
       await fill(dialog,"期初日期","2026-01-01");
     });
+    await page.getByRole("button",{name:/日常帳戶/}).first().click();
+    const accountPanel=page.getByRole("dialog",{name:"日常帳戶"});
+    for(const target of ["4900","25000"]){
+      await accountPanel.getByRole("button",{name:"調整餘額"}).click();
+      await fill(accountPanel,"新餘額 (TWD)",target);
+      await accountPanel.getByRole("button",{name:"確認調整"}).click();
+      await accountPanel.getByText("目前餘額 NT$"+Number(target).toLocaleString("en-US")).waitFor();
+    }
+    await accountPanel.getByRole("button",{name:"返回清單"}).click();
     await enter("新增帳戶",async dialog=>{
       await fill(dialog,"名稱","生活信用卡");
       await choose(dialog,"帳戶類型","card");

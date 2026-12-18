@@ -138,6 +138,7 @@ export const defaultCategoryFolders: FinanceFolder[] = [
   }
 ];
 export const defaultCategorySettings: FinanceCategory[] = [
+  { id: "調整", name: "調整", type: "expense", color: "#748399", archived: false },
   {
     "id": "正餐",
     "name": "正餐",

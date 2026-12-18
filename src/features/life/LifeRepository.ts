@@ -424,6 +424,22 @@ export class LifeRepository {
     return {updated:pending.length,skipped,failed};
   }
 
+  async adjustAccountBalance(account: FinanceRecord<"account">, current: bigint, target: bigint) {
+    const owner = this.owner();
+    const date = localDateInput(new Date());
+    if (account.workspace_owner_id !== owner || account.deleted_at || account.payload.archived ||
+        (account.payload.opened && account.payload.opened > date)) throw Error("無法調整此帳戶");
+    if (target === current) return;
+    const entry = financeRow(owner, "transaction", {
+      type: "adjustment", title: "餘額調整", category: "調整", date, account: account.id,
+      amount: (target - current).toString(), target: "", targetAmount: "0", attachment: "", source: "", notes: "",
+    });
+    await new WorkspacePersistence(this.db).mutate(owner,
+      [{type:"life_finance_records", kind:"save", value:entry, createOnce:true}],
+      [{type:"life_finance_records", id:account.id, revision:account.revision}],
+      undefined, {account:account.id, date, target});
+  }
+
   async saveFinance(row: FinanceRecord, remove = false) {
     const owner = this.owner();
     if (row.workspace_owner_id !== owner) throw Error("帳號已切換");

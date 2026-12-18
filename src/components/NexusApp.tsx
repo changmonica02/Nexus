@@ -1,17 +1,18 @@
 "use client";
-import { healthTabFromUrl } from "../features/life/health/HealthWorkspace";
+import {healthTabFromUrl,financeTabFromUrl,initialLifeView,type LifeViewState} from "../features/life/navigation";
 
-import { financeTabFromUrl } from "../features/life/finance/FinanceWorkspace";
 import { nextTaskId } from "../features/life/taskRepeat";
 import {studyErrorMessage} from '../features/study/studySync';
 import StudySetView from "../features/study/components/StudySetView";
 import { defaultStudyStyle } from "../features/study/studyStyles";
-import ScoreWorkspace,{ScoreOverview} from "../features/score/ScoreWorkspace";
+import {lazy, Suspense} from "react";
+const ScoreWorkspace=lazy(()=>import("../features/score/ScoreWorkspace"));
+const ScoreOverview=lazy(()=>import("../features/score/ScoreWorkspace").then(m=>({default:m.ScoreOverview})));
 import {notifyDialog,confirmDialog} from '../lib/confirmDialog';
-
 
 import {
   useState,
+  useMemo,
   useEffect,
   useRef,
   useCallback,
@@ -20,7 +21,7 @@ import {
   type TouchEvent,
 } from "react";
 import { IndexedDBAdapter } from "../infrastructure/storage/IndexedDBAdapter";
-import { nanoid } from "nanoid";
+
 import type {
   Page,
   Attachment,
@@ -29,10 +30,10 @@ import type {
   CreatePageInput,
   PageKind,
 } from "../lib/types";
-import { isSupportedPage } from "../lib/types";
+import { isWorkspacePage } from "../lib/types";
 import type { StorageAdapter } from "../infrastructure/storage/StorageAdapter";
-import { createResearchNoteContent, titleFromPdfFileName } from "../lib/pdfNote";
-import { titleFromMarkdownFileName, createMarkdownContent, pageToMarkdown } from "../lib/markdown";
+
+import { pageToMarkdown } from "../lib/markdown";
 import { extractWikilinks } from "../lib/wikilinks";
 import { downloadTextFile, safeFileName, downloadJsonFile, formatBackupFileName } from "../lib/fileDownload";
 import { DEFAULT_LANGUAGE, detectDefaultLanguage, type Language } from "../lib/i18n";
@@ -44,29 +45,26 @@ import { measureRefreshPull } from "../lib/pullToRefresh";
 import type { CreateItemType } from "../lib/creationOptions";
 import {TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
-import ToolsOverview from "./ToolsOverview";
+const ToolsOverview=lazy(()=>import("./ToolsOverview"));
 import FeatureIcon from "./FeatureIcon";
-import TrashPage from "./TrashPage";
+const TrashPage=lazy(()=>import("./TrashPage"));
 import { useAttachmentPreview } from "./useAttachmentPreview";
 import type { PageSaveState } from "./SaveStatus";
 import Sidebar from "./Sidebar";
-import { noteToPresentation } from "../lib/presentation";
 import WorkspacePane from "./WorkspacePane";
 import RightPanel from "./RightPanel";
 import StudyHomeOverview from "../features/study/components/StudyHomeOverview";
 import {deleteOfficialPack,packDeleteMessage} from "../features/study/officialPacks";
 import DictionaryAddRequest from '../features/dictionary/DictionaryAddRequest';
-import Dashboard from "./Dashboard";
 import HomeScreen from "./HomeScreen";
 import CommandPalette, { type CommandPaletteAction } from "./CommandPalette";
 import ResizablePanel from "./ResizablePanel";
-import QuickNotesView from "./QuickNotesView";
+const QuickNotesView=lazy(()=>import("./QuickNotesView"));
 import { readWorkspaceView, workspaceKey, writeWorkspaceView } from "../features/life/workspaceSession";
-import TodoView,{initialLifeView,type LifeViewState} from "./TodoView";
-import NewPageDialog, { type NewPageKindChoice } from "./NewPageDialog";
-import UtilityView from "./UtilityView";
+const TodoView=lazy(()=>import("./TodoView"));
+const UtilityView=lazy(()=>import("./UtilityView"));
 import {ScreenshotWorkspace} from "./PrivateTools";
-import RecordsWorkspace from "../features/credentials/RecordsWorkspace";
+const RecordsWorkspace=lazy(()=>import("../features/credentials/RecordsWorkspace"));
 import FeatureOverview from "./FeatureOverview";
 import DevicePreview from "./DevicePreview";
 import AccountButton from "./AccountButton";
@@ -74,7 +72,7 @@ import FloatingSidebar from "./FloatingSidebar";
 import {navigateDictionary} from "../features/dictionary/useUnsavedDraft";
 
 function getWorkspaceEntryPage(pages: Page[], preferredId?: string | null): Page | null {
-  const visible = pages.filter(page => page.deleted_at === null && isSupportedPage(page));
+  const visible = pages.filter(page => page.deleted_at === null && isWorkspacePage(page));
   return visible.find(page => page.id === preferredId) ?? visible[0] ?? null;
 }
 
@@ -134,7 +132,8 @@ function NexusAppInner({
   const [storageInitError,setStorageInitError]=useState<string|null>(null);
   const [isAuthResolved, setIsAuthResolved] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [pages, setPages] = useState<Page[]>([]);
+  const [storedPages, setPages] = useState<Page[]>([]);
+  const pages = useMemo(()=>storedPages.filter(isWorkspacePage),[storedPages]);
   const [trashPages, setTrashPages] = useState<Page[]>([]);
   const [isTrashMode, setIsTrashMode] = useState(false);
   const [isHomeMode, setIsHomeMode] = useState(initialFeature==="home");
@@ -144,7 +143,6 @@ function NexusAppInner({
 
   // Every workspace view uses one overlay drawer, closed by default.
   const [isNavigationOpen, setIsNavigationOpen] = useState(false);
-  const [noteSidebarOpen, setNoteSidebarOpen] = useState(true);
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
   const [launcherFromTitle, setLauncherFromTitle] = useState(false);
   const launcherTrigger=useRef<HTMLButtonElement|null>(null);
@@ -173,21 +171,10 @@ function NexusAppInner({
   const [isTodoMode, setIsTodoMode] = useState(false);
   const [lifeState,setLifeState]=useState<LifeViewState>(initialLifeView);
   const [isStudySetMode, setIsStudySetMode] = useState(initialFeature==="study");
-  const [isDocumentMode, setIsDocumentMode] = useState(false);
-  const [isNoteMode, setIsNoteMode] = useState(false);
-  const [isPresentationMode, setIsPresentationMode] = useState(false);
   const [isToolsMode,setIsToolsMode]=useState(false);
   const [toolKind,setToolKind]=useState<"counter"|"draw"|"timer">("draw");
   const [utilityMode, setUtilityMode] = useState<"web" | "counter" | "draw" | "score" | "credentials" | "screenshots" | null>(null);
   const [isPageNightAdapt, setIsPageNightAdapt] = useState(false);
-  // 2026-08-11：側邊欄「新增筆記」→ 模式選擇對話框（流動/分頁）
-  const [createDialog, setCreateDialog] = useState<{ open: boolean; initialKind: PageKind | null }>({ open: false, initialKind: null });
-  // 2026-08-11：Markdown 拖曳匯入提示
-  const [isDragImportOver, setIsDragImportOver] = useState(false);
-  const dragDepthRef = useRef(0);
-
-  const pdfInputRef = useRef<HTMLInputElement | null>(null);
-  const markdownInputRef = useRef<HTMLInputElement | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const activePageRef = useRef<Page | null>(null);
   // A page owns its own debounce. A single global timer made simultaneous
@@ -209,11 +196,11 @@ function NexusAppInner({
   const [refreshReady, setRefreshReady] = useState(false);
   const [refreshError, setRefreshError] = useState("");
 
-  const activePage = pages.find((p) => p.id === activePageId && isSupportedPage(p)) || null;
+  const activePage = pages.find((p) => p.id === activePageId && isWorkspacePage(p)) || null;
   const activeAttachment = activePage?.primary_attachment_id
     ? attachments.find((a) => a.id === activePage.primary_attachment_id) || null
     : null;
-  const secondaryActivePage = pages.find((p) => p.id === secondaryActivePageId && isSupportedPage(p)) || null;
+  const secondaryActivePage = pages.find((p) => p.id === secondaryActivePageId && isWorkspacePage(p)) || null;
   const secondaryActiveAttachment = secondaryActivePage?.primary_attachment_id
     ? attachments.find((a) => a.id === secondaryActivePage.primary_attachment_id) || null
     : null;
@@ -221,15 +208,9 @@ function NexusAppInner({
     activePageRef.current = activePage;
   }, [activePage]);
 
-  const isFeatureInterface = isToolsMode || !!externalContent || isHomeMode || isQuickNoteMode || isTodoMode || isStudySetMode || isDocumentMode || isNoteMode || isPresentationMode || !!utilityMode;
+  const isFeatureInterface = isToolsMode || !!externalContent || isHomeMode || isQuickNoteMode || isTodoMode || isStudySetMode || !!utilityMode;
   const showWorkspaceHeader = pageHeaderCount===0 && !trashRoute && isFeatureInterface && !externalContent && !(utilityMode && activePage);
   const isTabletViewport = viewportWidth < 1024;
-  const isDockedNoteSidebar = activePage?.kind === "note" && !isTabletViewport && !isFeatureInterface;
-  useEffect(() => { setNoteSidebarOpen(window.localStorage.getItem("nexus:noteSidebarOpen") !== "false"); }, []);
-  const toggleNoteSidebar = (open: boolean) => {
-    setNoteSidebarOpen(open);
-    window.localStorage.setItem("nexus:noteSidebarOpen", String(open));
-  };
 
   useEffect(() => {
     const updateViewport = () => setViewportWidth(window.innerWidth);
@@ -288,42 +269,25 @@ function NexusAppInner({
         setIsAuthResolved(true);
       }
 
-      let allPages: Page[] = [];
-      let allAttachments: Attachment[] = [];
-      if (hasAuthenticatedSession) {
-        allPages = await adapter.listPages();
-        allAttachments = await adapter.listAttachments();
-      }
-
-      // 2026-08-11：舊資料遷移——筆記/文檔若為 a4/16:9/4:3/custom，
-      // 一律改為流動（分頁已改為「手動 A4 頁面」新模式，舊自動分頁資料以流動顯示）
-      const LEGACY_PAGED = new Set(["a4", "16:9", "4:3", "custom"]);
-      let migratedAny = false;
-      for (const p of allPages) {
-        if ((p.kind === "note" || p.kind === "document") && p.format && LEGACY_PAGED.has(p.format)) {
-          await adapter.savePage({ ...p, format: "flow" });
-          migratedAny = true;
-        }
-      }
-      if (migratedAny) allPages = await adapter.listPages();
-
+      const [allPages, allAttachments, savedLanguage, savedTheme, savedNightAdapt, savedId] = await Promise.all([
+        hasAuthenticatedSession ? adapter.listPages() : [],
+        hasAuthenticatedSession ? adapter.listAttachments() : [],
+        adapter.getLanguagePreference(), adapter.getThemePreference(), adapter.getPageNightAdaptPreference(),
+        hasAuthenticatedSession ? adapter.getActivePageId() : null,
+      ]);
       setPages(allPages);
       setAttachments(allAttachments);
 
-      const savedLanguage = await adapter.getLanguagePreference();
       if (savedLanguage === "en" || savedLanguage === "zh-TW") onLanguageLoaded(savedLanguage);
       else onLanguageLoaded(detectDefaultLanguage());
 
-      const savedTheme = await adapter.getThemePreference();
       if (savedTheme === "dark" || savedTheme === "light") onThemeChange(savedTheme);
 
-      const savedNightAdapt = await adapter.getPageNightAdaptPreference();
       if (savedNightAdapt === true) setIsPageNightAdapt(true);
 
-      const savedId = hasAuthenticatedSession ? await adapter.getActivePageId() : null;
       const savedPage = getWorkspaceEntryPage(allPages, savedId);
       setActivePageId(savedPage?.id ?? null);
-      await adapter.setActivePageId(savedPage?.id ?? null);
+      if(savedId!==(savedPage?.id??null))await adapter.setActivePageId(savedPage?.id ?? null);
 
       setIsReady(true);
 
@@ -359,8 +323,7 @@ function NexusAppInner({
             engine.setOnRemoteChange(async () => {
               if (cancelled || thisRun !== syncRun || syncEngineRef.current !== engine) return;
               const editsAtRead = new Map(pendingSavesRef.current);
-              const syncedPages = await adapter.listPages();
-              const syncedAttachments = await adapter.listAttachments();
+              const [syncedPages,syncedAttachments] = await Promise.all([adapter.listPages(),adapter.listAttachments()]);
               if (cancelled || thisRun !== syncRun || syncEngineRef.current !== engine) return;
               // A refresh can finish during the local debounce or an in-flight
               // write. Its IndexedDB snapshot must not replace newer edits.
@@ -533,58 +496,6 @@ function NexusAppInner({
     });
   }, [scheduleSave]);
 
-  // 2026-08-11：Markdown 拖曳匯入（視窗級 dragover/drop）
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const hasMarkdownFile = (dt: DataTransfer | null): boolean => {
-      if (!dt) return false;
-      return Array.from(dt.items || []).some((item) => {
-        if (item.kind !== "file") return false;
-        const name = (item.getAsFile()?.name || "").toLowerCase();
-        return name.endsWith(".md") || name.endsWith(".markdown") || name.endsWith(".txt");
-      });
-    };
-    const onDragOver = (e: DragEvent) => {
-      if (hasMarkdownFile(e.dataTransfer)) {
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-      }
-    };
-    const onDragEnter = (e: DragEvent) => {
-      if (hasMarkdownFile(e.dataTransfer)) {
-        e.preventDefault();
-        dragDepthRef.current += 1;
-        setIsDragImportOver(true);
-      }
-    };
-    const onDragLeave = (e: DragEvent) => {
-      if (hasMarkdownFile(e.dataTransfer)) {
-        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-        if (dragDepthRef.current === 0) setIsDragImportOver(false);
-      }
-    };
-    const onDrop = (e: DragEvent) => {
-      e.preventDefault();
-      dragDepthRef.current = 0;
-      setIsDragImportOver(false);
-      const file = Array.from(e.dataTransfer?.files || []).find((f) => {
-        const n = f.name.toLowerCase();
-        return n.endsWith(".md") || n.endsWith(".markdown") || n.endsWith(".txt") || f.type === "text/markdown" || f.type === "text/plain";
-      });
-      if (file) void importMarkdownFileRef.current(file);
-    };
-    window.addEventListener("dragover", onDragOver);
-    window.addEventListener("dragenter", onDragEnter);
-    window.addEventListener("dragleave", onDragLeave);
-    window.addEventListener("drop", onDrop);
-    return () => {
-      window.removeEventListener("dragover", onDragOver);
-      window.removeEventListener("dragenter", onDragEnter);
-      window.removeEventListener("dragleave", onDragLeave);
-      window.removeEventListener("drop", onDrop);
-    };
-  }, [isAuthenticated]);
-
   useEffect(() => {
     const handleBeforeUnload = () => {
       if (activePageRef.current) void flushSave(activePageRef.current);
@@ -599,12 +510,9 @@ function NexusAppInner({
     setIsQuickNoteMode(false);
     setIsTodoMode(false);
     setIsStudySetMode(false);
-    
-    setIsDocumentMode(false);
-    setIsNoteMode(false);
-    setIsPresentationMode(false);
+
     const target = pages.find((p) => p.id === id);
-    if (target && !isSupportedPage(target)) { setIsToolsMode(false); setUtilityMode(null); setIsHomeMode(true); setActivePageId(null); return; }
+    if (target && !isWorkspacePage(target)) { setIsToolsMode(false); setUtilityMode(null); setIsHomeMode(true); setActivePageId(null); return; }
     setIsToolsMode(false);
     setUtilityMode(target?.kind==='web'||target?.kind==='counter'||target?.kind==='draw'||target?.kind==='score'||target?.kind==='credentials'?target.kind:null);
     if(target?.kind==='counter'||target?.kind==='draw')setToolKind(target.kind);
@@ -649,10 +557,7 @@ function NexusAppInner({
     setIsQuickNoteMode(false);
     setIsTodoMode(false);
     setIsStudySetMode(false);
-    
-    setIsDocumentMode(false);
-    setIsNoteMode(false);
-    setIsPresentationMode(false);
+
     setPages((prev) => [newPage, ...prev]);
     setActivePageId(newPage.id);
     await storageRef.current.setActivePageId(newPage.id);
@@ -660,51 +565,14 @@ function NexusAppInner({
     return newPage;
   }, [flushAllSaves, storageRef]);
 
-  // Task 1 optimization: kind decides default format
-  // Document = A4 paper (like Word), Note = flow (infinite)
-  const handleCreatePage = useCallback(async (format: PageFormat = "flow") => {
-    await createAndOpenPage({ kind: "note", format });
-  }, [createAndOpenPage]);
-
-  const handleCreateDocument = useCallback(async () => {
-    // 2026-08-11：文檔一律流動
-    await createAndOpenPage({ kind: "document", format: "flow" });
-  }, [createAndOpenPage]);
-
   const handleCreateStudySet = useCallback(async () => {
     await createAndOpenPage({ title: "Untitled Study Set", kind: "study_set" });
   }, [createAndOpenPage]);
 
-
-
-  const handleConvertToPresentation = useCallback(async (id?: string) => {
-    const targetId = id || activePageId;
-    if (!targetId || !storageRef.current) return;
-    const source = pages.find((p) => p.id === targetId);
-    if (!source) return;
-    if (activePageRef.current) await flushSave(activePageRef.current);
-    const presData = noteToPresentation(source);
-    const created = await storageRef.current.createPage({ 
-      title: `${source.title || "Untitled"} - 簡報`, 
-      kind: "presentation", 
-      format: "16:9",
-      folder: source.folder ?? null,
-      tags: source.tags ?? [],
-    });
-    const pageToSave = { ...created, presentation_data: presData, updated_at: Date.now(), revision: created.revision + 1 };
-    await storageRef.current.savePage(pageToSave);
-    setIsTrashMode(false);
-    setIsHomeMode(false);
-    setPages((prev) => [pageToSave, ...prev]);
-    setActivePageId(pageToSave.id);
-    await storageRef.current.setActivePageId(pageToSave.id);
-    syncEngineRef.current?.pushPage(pageToSave);
-    return pageToSave;
-  }, [activePageId, pages, flushSave]);
-
   const handleAddSubPage = useCallback(async (parentId: string, kind?: string) => {
     const parent = pages.find((p) => p.id === parentId);
-    const pageKind = kind === "document" || kind === "study_set" || kind === "note" ? kind : (parent?.kind ?? "note");
+    if(parent?.kind!=="study_set"||kind!=="study_set")return;
+    const pageKind = "study_set";
     const newPage = await createAndOpenPage({
       title: "",
       kind: pageKind,
@@ -766,14 +634,7 @@ function NexusAppInner({
   }, [storageRef, pages]);
 
   const handleCreateItem = useCallback(async (type: CreateItemType) => {
-    if(type==="credentials"){setIsToolsMode(false);setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setIsStudySetMode(false);setIsDocumentMode(false);setIsNoteMode(false);setIsPresentationMode(false);setUtilityMode("credentials");setActivePageId(null);return;}
-    if (type === "note_flow" || type === "note_paged") {
-      if (sidebarCreateInFlightRef.current) return;
-      sidebarCreateInFlightRef.current = true;
-      try { await createAndOpenPage({ kind: "note", format: type === "note_flow" ? "flow" : "paged", title: "" }); }
-      finally { sidebarCreateInFlightRef.current = false; }
-      return;
-    }
+    if(type==="credentials"){setIsToolsMode(false);setIsTrashMode(false);setIsHomeMode(false);setIsQuickNoteMode(false);setIsTodoMode(false);setIsStudySetMode(false);setUtilityMode("credentials");setActivePageId(null);return;}
     if (["score", "web", "counter", "draw", "quick_note", "todo"].includes(type)) {
       if (sidebarCreateInFlightRef.current) return;
       sidebarCreateInFlightRef.current = true;
@@ -783,47 +644,10 @@ function NexusAppInner({
       } finally { sidebarCreateInFlightRef.current = false; }
       return;
     }
-    if (type === "presentation") {
-      setCreateDialog({ open: true, initialKind: "presentation" });
-      return;
-    }
-    if (type === "note") {
-      // 2026-08-11：筆記建立後選「流動 / 分頁」（開啟模式選擇對話框）
-      setCreateDialog({ open: true, initialKind: "note" });
-      return;
-    }
-    if (type === "document") {
-      // 文檔一律流動，直接建立（單一使用者事件，防重複）
-      if (sidebarCreateInFlightRef.current) return;
-      sidebarCreateInFlightRef.current = true;
-      try {
-        const newPage = await createAndOpenPage({ kind: "document", format: "flow", title: "" });
-        if (newPage) setPendingRenameId(newPage.id);
-      } finally {
-        sidebarCreateInFlightRef.current = false;
-      }
-      return;
-    }
-    const input: CreatePageInput = type === "folder"
-      ? { kind: "note", folder: "New Folder", title: "" }
-      : { kind: "study_set", title: "" };
-    const newPage = await createAndOpenPage(input);
+    if(type!=="study_set")return;
+    const newPage = await createAndOpenPage({kind:"study_set",title:""});
     if (newPage) setPendingRenameId(newPage.id);
   }, [createAndOpenPage, patchPage,isTodoMode,lifeState.date,pages]);
-
-  // 2026-08-11：模式選擇對話框確認（筆記：流動/分頁）
-  const handleConfirmCreateDialog = useCallback(async (kind: NewPageKindChoice, format: PageFormat) => {
-    setCreateDialog({ open: false, initialKind: null });
-    if (kind === "creative" || kind === "novel_chapter") return;
-    if (sidebarCreateInFlightRef.current) return;
-    sidebarCreateInFlightRef.current = true;
-    try {
-      const newPage = await createAndOpenPage({ kind, format, title: "" });
-      if (newPage) setPendingRenameId(newPage.id);
-    } finally {
-      sidebarCreateInFlightRef.current = false;
-    }
-  }, [createAndOpenPage]);
 
   const handleClearPendingRename = useCallback(() => setPendingRenameId(null), []);
 
@@ -843,25 +667,6 @@ function NexusAppInner({
     }
     if (changed.size > 0) setPages((prev) => prev.map((p) => changed.get(p.id) ?? p));
   }, [storageRef, pages]);
-
-  const handlePinPages = useCallback(async (ids: string[]) => {
-    if (!storageRef.current || ids.length === 0) return;
-    const idSet = new Set(ids);
-    const now = Date.now();
-    const changed = new Map<string, Page>();
-    const allPinned = ids.every((id) => (pages.find((item) => item.id === id)?.sort_order ?? 0) < 0);
-    ids.forEach((id, index) => {
-      const page = pages.find((item) => item.id === id);
-      if (!page) return;
-      const updated = { ...page, sort_order: allPinned ? undefined : -10000 + index, updated_at: now, revision: page.revision + 1 };
-      changed.set(id, updated);
-    });
-    for (const page of changed.values()) {
-      await storageRef.current.savePage(page);
-      syncEngineRef.current?.pushPage(page);
-    }
-    if (idSet.size) setPages((current) => current.map((page) => changed.get(page.id) ?? page));
-  }, [pages, storageRef]);
 
   const handleSetPagesFolder = useCallback(async (ids: string[], folder: string | null) => {
     if (!storageRef.current || ids.length === 0) return;
@@ -941,16 +746,13 @@ function NexusAppInner({
     }
   };
 
-
-
   const loadTrashPages = useCallback(async () => {
     if (!storageRef.current) return;
     const allPages = await storageRef.current.listPages({ includeDeleted: true });
     setTrashPages(allPages.filter((page) => page.deleted_at !== null));
   }, [storageRef]);
 
-  const closeFeatureOverviews = () => { setIsToolsMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); setUtilityMode(null); };
-  const handleShowNotes = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); closeFeatureOverviews(); }, []);
+  const closeFeatureOverviews = () => { setIsToolsMode(false); setIsStudySetMode(false); setUtilityMode(null); };
 
   // Q-7: night adapt is a global preference, persisted via StorageAdapter (settings store)
   const handleTogglePageNightAdapt = useCallback(() => {
@@ -972,11 +774,8 @@ function NexusAppInner({
       setLifeState(current => ({ ...current, tab: mode, scroll: 0 }));
     });
   }, [isReady, isAuthenticated, handleShowTodoList]);
-  const handleShowStudySets = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsDocumentMode(false); setIsStudySetMode(true); setActivePageId(null); }, []);
-  const handleShowDocuments = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(true); setActivePageId(null); }, []);
-  const handleShowNotesOverview = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsPresentationMode(false); setIsNoteMode(true); setActivePageId(null); }, []);
-  const handleShowPresentations = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(true); setActivePageId(null); }, []);
-  const handleShowUtility = useCallback((kind: "web" | "counter" | "draw" | "score" | "credentials" | "screenshots") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); setIsDocumentMode(false); setIsNoteMode(false); setIsPresentationMode(false); if(kind==="draw"){setToolKind("draw");setIsToolsMode(true);setUtilityMode(null);}else setUtilityMode(kind); setActivePageId(null); }, []);
+  const handleShowStudySets = useCallback(() => { closeFeatureOverviews(); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(true); setActivePageId(null); }, []);
+  const handleShowUtility = useCallback((kind: "web" | "counter" | "draw" | "score" | "credentials" | "screenshots") => {setIsToolsMode(false); setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(false); setIsStudySetMode(false); if(kind==="draw"){setToolKind("draw");setIsToolsMode(true);setUtilityMode(null);}else setUtilityMode(kind); setActivePageId(null); }, []);
 
   const navigate = useCallback((action:()=>void,leaveExternal=true) => {
     const owner=storageRef.current?.getWorkspaceOwner?.();
@@ -1094,53 +893,6 @@ function NexusAppInner({
     syncEngineRef.current?.pushPages([pageToSave]);
   }, [flushSave, pages, storageRef]);
 
-  const handleImportPdfClick = useCallback(() => pdfInputRef.current?.click(), []);
-  const handleImportMarkdownClick = useCallback(() => markdownInputRef.current?.click(), []);
-
-  // 2026-08-11：Markdown 匯入核心（供檔案選擇與拖曳匯入共用）
-  const importMarkdownFile = useCallback(async (file: File) => {
-    const lowerName = file.name.toLowerCase();
-    const isMarkdown = lowerName.endsWith(".md") || lowerName.endsWith(".markdown") || lowerName.endsWith(".txt") || file.type === "text/markdown" || file.type === "text/plain";
-    if (!isMarkdown) { await notifyDialog(t("app.chooseMarkdownFile")); return; }
-    const storage = storageRef.current;
-    if (!storage) return;
-    try {
-      if (activePageRef.current) await flushSave(activePageRef.current);
-      const markdown = await file.text();
-      const createdPage = await storage.createPage({
-        title: titleFromMarkdownFileName(file.name),
-        tags: ["imported"],
-        folder: "Imports",
-        kind: "document",
-        format: "flow",
-      });
-      const importedPage: Page = {
-        ...createdPage,
-        content_json: createMarkdownContent(markdown),
-        content_text: markdown,
-        updated_at: Date.now(),
-        revision: createdPage.revision + 1,
-      };
-      await storage.savePage(importedPage);
-      setIsTrashMode(false);
-      setIsHomeMode(false);
-      setPages((prev) => [importedPage, ...prev]);
-      setActivePageId(importedPage.id);
-      await storage.setActivePageId(importedPage.id);
-      syncEngineRef.current?.pushPage(importedPage);
-    } catch (error) { console.error(error); await notifyDialog(t("app.markdownImportFailed")); }
-  }, [flushSave, storageRef, t]);
-
-  const importMarkdownFileRef = useRef(importMarkdownFile);
-  useEffect(() => { importMarkdownFileRef.current = importMarkdownFile; }, [importMarkdownFile]);
-
-  const handleImportMarkdownFile = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    await importMarkdownFile(file);
-  }, [importMarkdownFile]);
-
   const handleExportPageMarkdown = useCallback(async (id: string) => {
     const page = id === activePageRef.current?.id ? activePageRef.current : pages.find((p) => p.id === id);
     if (!page) { await notifyDialog(t("app.noActivePageToExport")); return; }
@@ -1202,39 +954,6 @@ function NexusAppInner({
     } catch (error) { console.error(error); await notifyDialog(error instanceof Error&&error.message.startsWith('study.')?studyErrorMessage(error,t):t("app.backupImportFailed")); }
   }, [storageRef, t]);
 
-  const handleImportPdfFile = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    if (!isPdf) { await notifyDialog(t("app.choosePdfFile")); return; }
-    const storage = storageRef.current;
-    if (!storage || !storage.createAttachment) { await notifyDialog(t("app.attachmentNotAvailable")); return; }
-    try {
-      if (activePageRef.current) await flushSave(activePageRef.current);
-      const attachment = await storage.createAttachment({ kind: "pdf", name: file.name, mime_type: file.type || "application/pdf", size_bytes: file.size });
-      await storage.attachBinary(attachment.id, file);
-      const createdPage = await storage.createPage({ title: titleFromPdfFileName(file.name), tags: ["research"], folder: "Research", attachment_ids: [attachment.id], primary_attachment_id: attachment.id });
-      const researchPage: Page = {
-        ...createdPage,
-        content_json: createResearchNoteContent(file.name),
-        content_text: `PDF Notes\nSource PDF: ${file.name}`,
-        updated_at: Date.now(),
-        revision: createdPage.revision + 1,
-      };
-      await storage.savePage(researchPage);
-      setIsTrashMode(false);
-      setIsHomeMode(false);
-      setAttachments((prev) => [attachment, ...prev]);
-      setPages((prev) => [researchPage, ...prev]);
-      setActivePageId(researchPage.id);
-      await storage.setActivePageId(researchPage.id);
-      syncEngineRef.current?.pushAttachment(attachment);
-      syncEngineRef.current?.flushPendingWorkspaceChanges();
-      syncEngineRef.current?.pushPage(researchPage);
-    } catch (error) { console.error(error); await notifyDialog(t("app.pdfImportFailed")); }
-  }, [flushSave, storageRef, t]);
-
   const handleSelectPageByTitle = useCallback(async (targetTitle: string) => {
     const exists = pages.find((p) => p.title.trim().toLowerCase() === targetTitle.trim().toLowerCase());
     if (exists) { await handleSelectPage(exists.id); return; }
@@ -1243,9 +962,6 @@ function NexusAppInner({
       if (newPage) syncEngineRef.current?.pushPage(newPage);
     }
   }, [pages, handleSelectPage, t, createAndOpenPage]);
-
-
-
 
   // Task 1: PageFormat toggle - any paginated can convert to flow
   const handleFormatChange = useCallback((newFormat: PageFormat) => {
@@ -1298,16 +1014,9 @@ function NexusAppInner({
     window.addEventListener("mouseup", onUp);
   }, []);
 
-
-
-
-
-
   const handleSecondaryFormatChange = useCallback((newFormat: PageFormat) => {
     if (secondaryActivePageId) patchPage(secondaryActivePageId, { format: newFormat });
   }, [secondaryActivePageId, patchPage]);
-
-
 
   const handleDeletePage = useCallback(async (id: string) => {
     if (!storageRef.current) return;
@@ -1448,13 +1157,8 @@ function NexusAppInner({
 
   const commandPaletteActions: CommandPaletteAction[] = [
     { id: "go-home", label: t("commandPalette.goHome"), icon: "??", keywords: "dashboard home", run: handleShowHome },
-    { id: "go-notes", label: t("commandPalette.goNotes"), icon: "??", keywords: "notes", run: handleShowNotes },
     { id: "go-trash", label: t("commandPalette.goTrash"), icon: "??", keywords: "trash", run: () => navigate(()=>onOpenTrash?.(),false) },
-    { id: "new-document", label: t("commandPalette.newDocument"), icon: "??", keywords: "new create document", run: () => void handleCreateDocument() },
-    { id: "new-note", label: t("commandPalette.newNote"), icon: "??", keywords: "new create note", run: () => setCreateDialog({ open: true, initialKind: "note" }) },
     { id: "new-study-set", label: t("commandPalette.newStudySet"), icon: "??", keywords: "study set flashcard", run: () => void handleCreateStudySet() },
-    { id: "import-pdf", label: t("commandPalette.importPdf"), icon: "??", keywords: "pdf import", run: handleImportPdfClick },
-    { id: "import-markdown", label: t("commandPalette.importMarkdown"), icon: "??", keywords: "markdown md import", run: handleImportMarkdownClick },
     { id: "export-current-page", label: t("commandPalette.exportCurrentPage"), icon: "?", keywords: "export markdown pdf", run: () => {
       const page = activePageRef.current;
       if (!page) return;
@@ -1509,15 +1213,13 @@ function NexusAppInner({
     const patch = (value: Partial<Page>) => { if (page) patchPage(page.id, value); };
     return <WorkspacePane page={page}
       study={{ onOfficialChanged:refreshStudyPages, initialMode: !secondary && studyLaunch === page?.id ? "scheduled" : "manage", repository: storageRef.current!.getStudyRepository(), backLabel:studySource==="home"?t("study.backHome"):undefined, onBackToInterface: studySource==="home"?handleShowHome:handleShowStudySets }}
-      presentation={{ onTitleChange, onUpdatePresentation: value => patch({ presentation_data: value }), onBackToInterface: handleShowHome }}
       editor={{
         attachment: secondary ? secondaryActiveAttachment : activeAttachment, pdfUrl: secondary ? secondaryPdfUrl : activePdfUrl,
         pdfLoadError: secondary ? secondaryPdfLoadError : pdfLoadError, onTitleChange,
         onTagsChange: tags => patch({ tags }), onContentChange: ({json, text}) => patch({ content_json: json, content_text: text, links: extractWikilinks(text) }),
         onFormatChange: secondary ? handleSecondaryFormatChange : handleFormatChange, onMarginsChange: margins => patch({ margins }), margins: page?.margins,
         onExportMarkdown: () => { if (page) void handleExportPageMarkdown(page.id); }, onExportPdf: () => { if (page) void handleExportPageAsPdf(page.id); },
-        onExportNexus: () => { if (page) void handleExportPageAsNexusJson(page.id); }, onNewNote: () => handleCreatePage("flow"), onNewDocument: () => handleCreateDocument(),
-        onImportPdf: handleImportPdfClick, onImportMd: handleImportMarkdownClick, onConvertToPresentation: () => handleConvertToPresentation(page?.id),
+        onExportNexus: () => { if (page) void handleExportPageAsNexusJson(page.id); },
         nightAdapt: isPageNightAdapt, onToggleNightAdapt: handleTogglePageNightAdapt, onBackToInterface: page?.kind==='todo'?()=>navigate(handleShowTodoList):handleShowHome,
         onTaskChange: value=>patch(value),
         taskAttachments: page?.kind === "todo" ? {
@@ -1572,9 +1274,6 @@ function NexusAppInner({
                   {id:'calendar',action:handleShowTodoList},
                   {id:'study',action:handleShowStudySets},
                   {id:'dictionary',action:()=>window.dispatchEvent(new Event('nexus-open-dictionary'))},
-                  {id:'notes',action:handleShowNotesOverview},
-                  {id:'documents',action:handleShowDocuments},
-                  {id:'presentations',action:handleShowPresentations},
                   {id:'web',action:()=>handleShowUtility('web')},
                   {id:'score',action:()=>handleShowUtility('score')},
                   {id:'tools',action:handleShowTools},
@@ -1586,12 +1285,10 @@ function NexusAppInner({
           </div>);
   return (
 
-    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{if (isDockedNoteSidebar) toggleNoteSidebar(true); else setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
+    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
     <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
-      <input ref={pdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleImportPdfFile} />
-      <input ref={markdownInputRef} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" className="hidden" onChange={handleImportMarkdownFile} />
       <input ref={backupInputRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportBackupFile} />
 
       {showWorkspaceHeader && (
@@ -1609,17 +1306,15 @@ function NexusAppInner({
         </header>
       )}
 
-      <FloatingSidebar docked={isDockedNoteSidebar} open={isDockedNoteSidebar ? noteSidebarOpen : isNavigationOpen} onClose={() => isDockedNoteSidebar ? toggleNoteSidebar(false) : setIsNavigationOpen(false)}>
+      <FloatingSidebar open={isNavigationOpen} onOpen={()=>{setIsAppLauncherOpen(false);setIsNavigationOpen(true);}} onClose={()=>setIsNavigationOpen(false)}>
         <Sidebar
-          pages={((isTrashMode||trashRoute) ? trashPages : pages).filter(isSupportedPage)}
+          pages={((isTrashMode||trashRoute) ? trashPages : pages).filter(isWorkspacePage)}
           activePageId={trashRoute || isTrashMode || isHomeMode ? null : activePageId}
           isTrashMode={isTrashMode||trashRoute}
           isHomeMode={!trashRoute&&isHomeMode}
           isCollapsed={false}
-          onToggleCollapse={() => isDockedNoteSidebar ? toggleNoteSidebar(false) : setIsNavigationOpen(false)}
+          onToggleCollapse={() => setIsNavigationOpen(false)}
           onSelectPage={(id)=>navigate(()=>void handleSelectPage(id))}
-          onImportPdf={handleImportPdfClick}
-          onImportMarkdown={handleImportMarkdownClick}
           onShowHome={()=>navigate(handleShowHome)}
           onShowTrash={()=>void handleShowTrash()} onExitTrash={()=>setIsTrashMode(false)} onOpenTrash={()=>navigate(()=>onOpenTrash?.(),false)}
           onDeletePage={handleDeletePage}
@@ -1654,15 +1349,9 @@ function NexusAppInner({
           isQuickNoteMode={isQuickNoteMode}
           isTodoMode={isTodoMode}
           isStudySetMode={isStudySetMode}
-          isDocumentMode={isDocumentMode}
-          isNoteMode={isNoteMode}
-          isPresentationMode={isPresentationMode}
           onShowQuickNotes={()=>navigate(handleShowQuickNotes)}
           onShowTodoList={()=>navigate(handleShowTodoList)}
           onShowStudySets={()=>navigate(handleShowStudySets)}
-          onShowDocuments={()=>navigate(handleShowDocuments)}
-          onShowNotesOverview={()=>navigate(handleShowNotesOverview)}
-          onShowPresentations={()=>navigate(handleShowPresentations)}
         />
       </FloatingSidebar>
 
@@ -1682,13 +1371,14 @@ function NexusAppInner({
       <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${showWorkspaceHeader?"mt-14 h-[calc(100dvh-3.5rem)]":"h-full"}`}>
       {managementActive&&<>{managementPage?<StudySetView key={`${deckManagement.owner}:${managementPage.id}`} managementOnly registerSettingsSave={registerStudySettingsFlush} page={managementPage} repository={storageRef.current!.getStudyRepository()} onOfficialChanged={refreshStudyPages} backLabel={t(deckManagement.from==='home'?'deck.backHome':'study.backToStudySets')} onBackToInterface={async()=>{await flushAllSaves();setDeckManagement(null);}}/>:<main className="flex-1 p-6"><p role="alert">{t('study.noDeck')}</p><button onClick={()=>setDeckManagement(null)}>{t('home.close')}</button></main>}</>}
       <div style={{display:managementActive?'none':'contents'}}>
-      {trashRoute ? <TrashPage pages={trashPages.filter(isSupportedPage)} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
+      <Suspense fallback={<p role="status" className="m-auto">{t("common.loading")}</p>}>
+      {trashRoute ? <TrashPage pages={trashPages.filter(isWorkspacePage)} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
         <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()}
           suspended={!!managementActive} onCreateStudySet={()=>void createManagedStudySet()} onStudy={(id, mode) => {if(mode==='manage')void openDeckManagement(id);else void handleSelectPage(id, mode, 'home');}} onOpenPage={id => void handleSelectPage(id)} onOpenTodos={date=>navigate(()=>{handleShowTodoList();const day=date??new Date();setLifeState({...initialLifeView(),date:day.getTime(),month:new Date(day.getFullYear(),day.getMonth(),1).getTime()});})}
-          classic={<Dashboard onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(isSupportedPage)} onSelectPage={handleSelectPage} onDeletePages={handleBulkDeletePages} onPinPages={handlePinPages} onReorderPages={handleReorderPages} onSetFolder={handleSetPagesFolder} />} />
+        />
       ) : isQuickNoteMode ? (
         <QuickNotesView onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
-          pages={pages.filter(isSupportedPage)}
+          pages={pages}
           onCreate={(txt) => {
             const title = txt.slice(0, 30) || "隨手記";
             void createAndOpenPage({ title, kind: "quick_note" as any, folder: "QuickNotes" }).then((p) => {
@@ -1763,36 +1453,6 @@ function NexusAppInner({
           onCreate={()=>void createManagedStudySet()} onManage={id=>void openDeckManagement(id)} onSelectPage={handleSelectPage}
           onChanged={async()=>{await syncEngineRef.current?.fullSync();if(storageRef.current)setPages(await storageRef.current.listPages());}}/>
 
-      ) : isDocumentMode ? (
-        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
-          title={t("ui.feature.documents")}
-          description={t("ui.description.documents")}
-          feature="documents"
-          actionLabel={t("ui.create.documents")}
-          pages={pages.filter((p) => p.kind === "document" && !p.deleted_at)}
-          onCreate={() => void handleCreateDocument()}
-          onSelectPage={handleSelectPage}
-        />
-      ) : isNoteMode ? (
-        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
-          title={t("ui.feature.notes")}
-          description={t("ui.description.notes")}
-          feature="notes"
-          actionLabel={t("ui.create.notes")}
-          pages={pages.filter((p) => (!p.kind || p.kind === "note") && !p.parent_id && !p.deleted_at)}
-          onCreate={() => setCreateDialog({ open: true, initialKind: "note" })}
-          onSelectPage={handleSelectPage}
-        />
-      ) : isPresentationMode ? (
-        <FeatureOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage}
-          title={t("ui.feature.presentations")}
-          description={t("ui.description.presentations")}
-          feature="presentations"
-          actionLabel={t("ui.create.presentations")}
-          pages={pages.filter((p) => p.kind === "presentation" && !p.deleted_at)}
-          onCreate={() => setCreateDialog({ open: true, initialKind: "presentation" })}
-          onSelectPage={handleSelectPage}
-        />
       ) : secondaryActivePageId && secondaryActivePage && !isTabletViewport ? (
         <div ref={splitContainerRef} className="flex flex-1 overflow-hidden gap-2">
           {/* Primary pane */}
@@ -1811,42 +1471,27 @@ function NexusAppInner({
           </div>
         </div>
       ) : renderPane(activePage))}
+      </Suspense>
 
       {showAssistantPanel && isTabletViewport && (
         <>
           {!isRightPanelCollapsed && <button type="button" className="fixed inset-0 z-40 cursor-default bg-black/25" onClick={() => setIsRightPanelCollapsed(true)} aria-label="關閉輔助頁" />}
           <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} collapsedWidth={0} isCollapsed={isRightPanelCollapsed} overlay>
-            <RightPanel page={activePage} pages={pages.filter(isSupportedPage)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
+            <RightPanel page={activePage} pages={pages} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
           </ResizablePanel>
         </>
       )}
 
       {showAssistantPanel && !isTabletViewport && (
         <ResizablePanel side="right" defaultWidth={320} minWidth={240} maxWidth={520} isCollapsed={isRightPanelCollapsed}>
-          <RightPanel page={activePage} pages={pages.filter(isSupportedPage)} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
+          <RightPanel page={activePage} pages={pages} isCollapsed={isRightPanelCollapsed} onToggleCollapse={() => setIsRightPanelCollapsed((prev) => !prev)} onSelectPageTitle={handleSelectPageByTitle} onUpdateAssistantBlocks={(blocks) => { if (activePage) patchPage(activePage.id, { assistant_blocks: blocks }); }} />
         </ResizablePanel>
       )}
       </div></div>
 
       {initialFeature==='study'&&isAuthenticated&&storageRef.current&&<DictionaryAddRequest storage={storageRef.current} onChanged={async()=>{setPages(await storageRef.current!.listPages());}}/>}
-      <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} pages={pages.filter(isSupportedPage)} actions={commandPaletteActions} onSelectPage={handleSelectPage} />
+      <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} pages={pages} actions={commandPaletteActions} onSelectPage={handleSelectPage} />
       {isDevicePreviewOpen && <DevicePreview onClose={() => setIsDevicePreviewOpen(false)} />}
-
-      <NewPageDialog
-        isOpen={createDialog.open}
-        initialKind={createDialog.initialKind}
-        onClose={() => setCreateDialog({ open: false, initialKind: null })}
-        onConfirm={handleConfirmCreateDialog}
-      />
-
-      {/* 2026-08-11：Markdown 拖曳匯入提示 */}
-      {isDragImportOver && (
-        <div className="pointer-events-none fixed inset-0 z-[10000] flex items-center justify-center" style={{ backgroundColor: "rgba(59,130,246,0.10)" }}>
-          <div className="rounded-2xl px-8 py-6 text-sm font-medium" style={{ border: "2px dashed #3b82f6", color: "#3b82f6", backgroundColor: "var(--color-bg)" }}>
-            {t("app.dropMarkdownHint")}
-          </div>
-        </div>
-      )}
 
     </div>
     </WorkspaceNavigationProvider>

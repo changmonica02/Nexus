@@ -18,9 +18,6 @@ export type FeatureFilter =
 export type FeatureOrderMode = "recent" | "default" | "custom";
 
 export const DEFAULT_FEATURE_ITEMS: { id: FeatureFilter; label: string }[] = [
-  { id: "notes", label: "筆記" },
-  { id: "documents", label: "文檔" },
-  { id: "presentations", label: "簡報" },
   { id: "study", label: "字卡" },
   { id: "quicknotes", label: "隨手記" },
   { id: "web", label: "網頁" },

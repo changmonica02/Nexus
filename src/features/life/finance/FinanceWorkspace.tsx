@@ -24,29 +24,19 @@ import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
 import { budgetAt, budgetMode, budgetSpent, defaultPreferences, financeDate, financeRow, financeRows, settlementPlan, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
 import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, reversedSharedSources } from "./ledger";
-import { currencies, displayDecimal, money, roundRatio, decimalText, currencyDigits } from "./money";
+import { minorUnits, currencies, displayDecimal, money, roundRatio, decimalText, currencyDigits } from "./money";
 
 import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric, financeTabClass } from "./FinancePresentation";
 import {financeSyncNotice,type FinanceSyncStatus} from "./financeSyncStatus";
 
-const tabs = {
-  overview: "總覽", transaction: "收支", subscription: "週期款項",
-  assetOverview: "全部", account: "資金帳戶", instrument: "投資", debt: "負債",
-  budget: "預算", goal: "財務目標", analysis: "分析", settings: "設定",
-} as const;
-export type FinanceTab = keyof typeof tabs;
+import {tabs, type FinanceTab, financeTabFromUrl} from "../navigation";
+export {type FinanceTab, financeTabFromUrl} from "../navigation";
 const navigation = [
   { title: "總覽", views: ["overview"] },
   { title: "收支", views: ["transaction"] },
   { title: "週期款項", views: ["subscription"] },
   { title: "資產", views: ["assetOverview", "account", "instrument", "debt", "analysis"] },
 ] as const;
-
-export function financeTabFromUrl() {
-  const value = new URLSearchParams(window.location.search).get("finance");
-  if (value === "asset") return "assetOverview";
-  return value && Object.hasOwn(tabs, value) ? value as FinanceTab : undefined;
-}
 
 const recurringCycle = { week: "每週", month: "每月", quarter: "每季", year: "每年", custom: "自訂週期" } as const;
 function cycleText({cycle,interval}:FinancePayloads["subscription"]) {
@@ -169,6 +159,40 @@ function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies,
         setDraft(prefs); setExtraCurrencies([]); setHistoryDate(""); setHistoryCurrency(""); setHistoryRate(""); setMessage("");
       }}>捨棄修改</button>}
       <button className={control} disabled={busy}>儲存設定</button>
+    </div>
+  </form>;
+}
+
+function BalanceAdjustment({account,balance,repository,hidden}:{
+  account:FinanceRecord<"account">; balance:bigint; repository:LifeRepository; hidden:boolean;
+}) {
+  const [value,setValue]=useState<string|null>(null);
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState("");
+  const currency=account.payload.currency;
+  if(value===null)return <button type="button" className={control+" w-full"} onClick={()=>{
+    setError("");
+    setValue(hidden?"":decimalText(balance,currencyDigits(currency)));
+  }}>調整餘額</button>;
+  return <form className="grid gap-3" onSubmit={async event=>{
+    event.preventDefault();
+    if(pending)return;
+    setPending(true);
+    try {
+      await repository.adjustAccountBalance(account,balance,minorUnits(value,currency));
+      setValue(null);
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setPending(false);}
+  }}>
+    <OutlinedField label={"新餘額 ("+currency+")"}>
+      <input autoFocus required className={control} disabled={pending} value={value}
+        onFocus={e=>e.target.select()} onChange={e=>setValue(e.target.value)}/>
+    </OutlinedField>
+    <p className="text-xs opacity-70">差額會記為餘額調整，不計入收入或支出。</p>
+    {error&&<p role="alert">{error}</p>}
+    <div className="flex justify-end gap-2">
+      <button type="button" className={control} disabled={pending} onClick={()=>setValue(null)}>取消</button>
+      <button type="submit" className={control} disabled={pending}>確認調整</button>
     </div>
   </form>;
 }
@@ -1068,6 +1092,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {selectedRecord.kind === "account" && <>
           <p>{accountKinds[selectedRecord.payload.type]} · {selectedRecord.payload.currency}</p>
           <p>目前餘額 {write(current.balances.get(selectedRecord.id) ?? BigInt(0), selectedRecord.payload.currency)}</p>
+          {!selectedRecord.payload.archived && current.balances.has(selectedRecord.id) &&
+            <BalanceAdjustment key={selectedRecord.id} account={selectedRecord} balance={current.balances.get(selectedRecord.id)!} repository={repository} hidden={hide}/>}
           {selectedRecord.payload.archived && <p>已封存</p>}
         </>}
         {selectedRecord.kind === "asset" && <p>估值 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)} · {selectedRecord.payload.date}</p>}

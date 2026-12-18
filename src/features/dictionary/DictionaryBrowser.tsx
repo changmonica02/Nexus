@@ -96,6 +96,11 @@ export default function DictionaryBrowser({path}:{path:string[]}){
   const [admin,setAdmin]=useState<{owner:string;allowed:boolean}|null>(null);
   useEffect(()=>{if(!client)return;const {data}=client.auth.onAuthStateChange((_event,session)=>setOwner(session?.user.id??null));return()=>data.subscription.unsubscribe();},[client]);
   useEffect(()=>{if(!client||!owner||offline())return;let active=true;void client.rpc('is_dictionary_admin').then(({data,error})=>{if(active)setAdmin({owner,allowed:!error&&data===true});});return()=>{active=false;};},[client,owner]);
+  const warmAdmin=()=>{
+    if(client&&owner&&admin?.owner===owner&&admin.allowed&&!offline()){
+      void readCatalog(client,{scope:'all',query:'',domain:null,subdomain:null,kinds:[]},0,true,[],[],owner).catch(()=>{});
+    }
+  };
   return <main onClickCapture={event=>{
     if(!offline()||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
     const link=(event.target as Element).closest<HTMLAnchorElement>('a[href]');
@@ -105,7 +110,7 @@ export default function DictionaryBrowser({path}:{path:string[]}){
     event.preventDefault();event.stopPropagation();
     // Public reading stays in the loaded client UI: no Next RSC fetch is needed offline.
     window.history.pushState(null,'',url.pathname+url.search+url.hash);
-  }} className="h-full min-w-0 flex-1 overflow-y-auto" style={{background:'var(--color-editor-bg)',color:'var(--color-text)'}}><div className="dictionary-frame mx-auto max-w-5xl break-words"><PageHeader title="字典／百科" backHref={back} actions={owner&&admin?.owner===owner&&admin.allowed?<Link href="/dictionary/admin" className="min-h-11 shrink-0 p-2 text-sm underline">管理字典</Link>:undefined}/>
+  }} className="h-full min-w-0 flex-1 overflow-y-auto" style={{background:'var(--color-editor-bg)',color:'var(--color-text)'}}><div className="dictionary-frame mx-auto max-w-5xl break-words"><PageHeader title="字典／百科" backHref={back} actions={owner&&admin?.owner===owner&&admin.allowed?<Link href="/dictionary/admin" onPointerEnter={warmAdmin} onFocus={warmAdmin} onPointerDown={warmAdmin} className="min-h-11 shrink-0 p-2 text-sm underline">管理字典</Link>:undefined}/>
     {!client?<p>資料服務尚未設定，字典目前無法讀取。</p>:owner===undefined?<p role="status">正在確認登入…</p>:!owner?<p>請先回到 Nexus 登入，再搜尋字典。</p>:<Content key={owner} owner={owner} path={path} admin={!!(admin?.owner===owner&&admin.allowed)}/>}
   </div></main>;
 }

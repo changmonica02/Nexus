@@ -10,7 +10,7 @@ import {confirmDialog} from '../lib/confirmDialog';
 
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { isSupportedPage, type Page } from "../lib/types";
+import { isWorkspacePage, type Page } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
 import PageItemMenu, { type PageMenuItem } from "./PageItemMenu";
 import {CollectionItemMenu} from "./PageCollection";
@@ -46,15 +46,10 @@ type SidebarProps = {
   isQuickNoteMode?: boolean;
   isTodoMode?: boolean;
   isStudySetMode?: boolean;
-  isDocumentMode?: boolean;
-  isNoteMode?: boolean;
-  isPresentationMode?: boolean;
   utilityMode?: "web" | "counter" | "draw" | "score" | "credentials" | "screenshots" | null;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   onSelectPage: (id: string) => void;
-  onImportPdf: () => void;
-  onImportMarkdown: () => void;
   onShowHome: () => void;
   onShowTrash: () => void;
   onOpenTrash?: () => void;
@@ -62,9 +57,6 @@ type SidebarProps = {
   onShowQuickNotes?: () => void;
   onShowTodoList?: () => void;
   onShowStudySets?: () => void;
-  onShowDocuments?: () => void;
-  onShowNotesOverview?: () => void;
-  onShowPresentations?: () => void;
   onDeletePage: (id: string) => void;
   onRestorePage: (id: string) => void;
   onPermanentDeletePage: (id: string) => void;
@@ -103,22 +95,14 @@ export default function Sidebar({
   isCollapsed,
   onToggleCollapse,
   onSelectPage,
-  onImportPdf,
-  onImportMarkdown,
   onShowHome,
   onShowTrash, onOpenTrash, onExitTrash,
   onShowQuickNotes,
   onShowTodoList,
   onShowStudySets,
-  onShowDocuments,
-  onShowNotesOverview,
-  onShowPresentations,
   isQuickNoteMode,
   isTodoMode,
   isStudySetMode,
-  isDocumentMode,
-  isNoteMode,
-  isPresentationMode,
   utilityMode,
   onDeletePage,
   onRestorePage,
@@ -168,7 +152,6 @@ export default function Sidebar({
   const [collapsedGroups,setCollapsedGroups]=useState<Set<string>>(new Set());
   const {askText,dialog:folderDialog}=useWorkspaceDialog({cancel:t('ui.cancel'),confirm:t('ui.save')});
   const setFolder=async(ids:string[],initial='')=>{const name=await askText(t('sidebar.folderName'),initial);if(name!==null)onSetFolder?.(ids,name.trim()||null);};
-  const [isFeaturesExpanded, setIsFeaturesExpanded] = useState(false);
   const [featureFilter, setFeatureFilter] = useState<FeatureFilter>("all");
   const [hasManualFeatureFilter, setHasManualFeatureFilter] = useState(false);
   const [featureOrderMode, setFeatureOrderMode] = useState<FeatureOrderMode>("recent");
@@ -188,18 +171,13 @@ export default function Sidebar({
   const currentPage = pages.find((page) => page.id === activePageId);
   const editorFeature: FeatureFilter | null = isHomeMode || isTrashMode || !currentPage ? null
     : currentPage.kind === "study_set" ? "study"
-    : currentPage.kind === "document" ? "documents"
-    : currentPage.kind === "presentation" ? "presentations"
     : currentPage.kind === "quick_note" ? "quicknotes"
     : currentPage.kind === "todo" ? "calendar"
     : currentPage.kind === "web" || currentPage.kind === "counter" || currentPage.kind === "draw" || currentPage.kind === "score" || currentPage.kind === "credentials" ? currentPage.kind
-    : "notes";
+    : null;
   const modeFeatureFilter: FeatureFilter = utilityMode ?? (isQuickNoteMode ? "quicknotes"
     : isTodoMode ? "calendar"
     : isStudySetMode ? "study"
-    : isPresentationMode ? "presentations"
-    : isDocumentMode ? "documents"
-    : isNoteMode ? "notes"
     : (editorFeature ?? featureFilter));
   // Clicking a feature only filters the list, even while another type of
   // editor (such as a study set) is open in a split pane.
@@ -248,10 +226,8 @@ export default function Sidebar({
     setSelectedIds(new Set());
   }, [isTrashMode]);
 
-  // 「功能」是一組次層導覽。每次側欄由收合狀態重新開啟時，都從收合開始並刷新排列順序
   useEffect(() => {
     if (!isCollapsed) {
-      setIsFeaturesExpanded(false);
       refreshFeatureOrderSnapshot();
     }
   }, [isCollapsed]);
@@ -313,7 +289,7 @@ export default function Sidebar({
 
 
   const filteredPages = pages.filter((page) => {
-    if (!isSupportedPage(page)) return false;
+    if (!isWorkspacePage(page)) return false;
     const query = searchQuery.trim().toLowerCase();
     const matchQuery = !query || (page.title || "").toLowerCase().includes(query) || (page.content_text || "").toLowerCase().includes(query);
     // Every feature owns its list. The fallback is the explicit「所有項目」view.
@@ -322,9 +298,6 @@ export default function Sidebar({
     if (activeFeatureFilter === "quicknotes") return (page.kind as any) === "quick_note" && matchQuery;
     if (activeFeatureFilter === "calendar") return (page.kind as any) === "todo" && matchQuery;
     if (activeFeatureFilter === "study") return page.kind === "study_set" && matchQuery;
-    if (activeFeatureFilter === "presentations") return page.kind === "presentation" && matchQuery;
-    if (activeFeatureFilter === "documents") return page.kind === "document" && matchQuery;
-    if (activeFeatureFilter === "notes") return (!page.kind || page.kind === "note") && matchQuery;
     if (activeFeatureFilter === "web" || activeFeatureFilter === "counter" || activeFeatureFilter === "draw" || activeFeatureFilter === "score" || activeFeatureFilter === "credentials") return page.kind === activeFeatureFilter && matchQuery;
     return matchQuery;
   });
@@ -373,13 +346,8 @@ export default function Sidebar({
 
   const renderSubPageTypeMenu = (page: Page) => {
     if (subPageMenuId !== page.id) return null;
-    const kind = page.kind || "note";
-    if (kind === "presentation") return null;
-    const options = kind === "document"
-      ? [{ k: "document", label: "文檔" }]
-      : kind === "study_set"
-        ? [{ k: "study_set", label: "學習集" }]
-        : [{ k: "note", label: "筆記" }];
+    if(page.kind!=="study_set")return null;
+    const options=[{k:"study_set",label:"學習集"}];
     return (
       <div ref={subPageMenuRef} className="absolute right-0 top-full mt-1 w-40 rounded-lg overflow-hidden shadow-xl z-40" style={{ backgroundColor: "var(--color-bg)", border: "1px solid var(--color-border)" }}>
         {options.map((opt) => (
@@ -397,7 +365,7 @@ export default function Sidebar({
     const children = childMap.get(page.id) || [];
     const hasChildren = children.length > 0;
     const isExpanded = expandedIds.has(page.id);
-    const canAddSubPage = !isTrashMode && (page.kind || "note") !== "presentation" && depth < 2;
+    const canAddSubPage = !isTrashMode && page.kind==="study_set" && depth < 2;
     const isDragTarget = dragOverId === page.id;
 
     const menuItems:PageMenuItem[]=[
@@ -539,12 +507,6 @@ export default function Sidebar({
     <FloatingPanel open={showCreateMenu} onClose={()=>setShowCreateMenu(false)} label={t("ui.create")}><div>
       <div className="px-3 pt-2.5 pb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase select-none">新建</div>
       {creationOptions[activeFeatureFilter].map((option) => <button key={option.type} onClick={() => { onCreateItem(option.type); setShowCreateMenu(false); }} className="w-full px-3 py-2.5 text-sm text-left hover:bg-zinc-200 dark:hover:bg-zinc-800" style={{ color: "var(--color-text)" }}><FeatureIcon feature={option.type} className="mr-2"/>{t("ui.createType."+option.type)}</button>)}
-      {(["all", "notes", "documents"] as string[]).includes(activeFeatureFilter) && <>
-      <div className="my-1 border-t" style={{ borderColor: "var(--color-border)" }} />
-      <div className="px-3 pt-1 pb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase select-none">匯入</div>
-      <button onClick={() => { onImportPdf(); setShowCreateMenu(false); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-left hover:bg-zinc-200" style={{ color: "var(--color-text)" }}><FeatureIcon feature="import"/><span>{t("sidebar.import.pdf")}</span></button>
-      <button onClick={() => { onImportMarkdown(); setShowCreateMenu(false); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-left hover:bg-zinc-200" style={{ color: "var(--color-text)" }}><FeatureIcon feature="documents"/><span>{t("sidebar.import.markdown")}</span></button>
-      </>}
     </div></FloatingPanel>
   );
 
@@ -586,7 +548,7 @@ export default function Sidebar({
       </div>
 
       {/* Google-style navigation: Home → Trash → collapsible Features, without dividers or card gaps. */}
-      <nav className="max-h-[45dvh] shrink-0 overflow-y-auto px-2 py-2" aria-label="功能導覽">
+      <nav className="max-h-[55dvh] shrink-0 overflow-y-auto px-2 py-2" aria-label="功能導覽">
         {[
           { id: "home", label: t("sidebar.nav.home"), active: isHomeMode, onClick: onShowHome },
           { id: "trash", label: t("sidebar.nav.trash"), active: isTrashMode, onClick: () => { if (isTrashMode) onExitTrash?.(); else onShowTrash(); } },
@@ -595,20 +557,12 @@ export default function Sidebar({
             <FeatureIcon feature={item.id}/><span>{item.label}</span>
           </SidebarNavigationButton>
         ))}
-        <div className="relative flex h-10 items-center">
-          <button type="button" onClick={() => setIsFeaturesExpanded((expanded) => !expanded)} className="flex h-10 min-w-0 flex-1 items-center gap-3 px-3 text-left text-sm font-medium transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-800" style={{ color: "var(--color-text)" }} aria-expanded={isFeaturesExpanded}>
-            <span className="w-5 text-center text-sm" aria-hidden="true">{isFeaturesExpanded ? "⌄" : "›"}</span><span>{t("ui.overview")}</span>
-          </button>
-        </div>
-        {isFeaturesExpanded && (() => {
+        {(() => {
           const fixed = [
             { id: "all" as const, label: "所有項目", onOpen: onShowHome },
             { id: "calendar" as const, label: t("life.title"), onOpen: () => onShowTodoList?.() },
           ];
           const others = [
-            { id: "notes" as const, label: "筆記", onOpen: () => onShowNotesOverview?.() },
-            { id: "documents" as const, label: "文檔", onOpen: () => onShowDocuments?.() },
-            { id: "presentations" as const, label: "簡報", onOpen: () => onShowPresentations?.() },
             { id: "study" as const, label: "字卡", onOpen: () => onShowStudySets?.() },
             { id: "quicknotes" as const, label: t("sidebar.nav.quickNote"), onOpen: () => onShowQuickNotes?.() },
             { id: "web" as const, label: "網頁", onOpen: () => window.dispatchEvent(new CustomEvent("nexus-open-utility", { detail: "web" })) },
@@ -633,7 +587,7 @@ export default function Sidebar({
               return (aIndex < 0 ? Number.MAX_SAFE_INTEGER : aIndex) - (bIndex < 0 ? Number.MAX_SAFE_INTEGER : bIndex);
             })
             : others;
-          return <><p className="px-3 py-1 text-[10px] opacity-60">{t("ui.filterOrOpen")}</p><div className="grid max-h-[176px] grid-cols-2 overflow-y-auto overscroll-contain border-t p-1" style={{ borderColor: "var(--color-border)" }} aria-label="功能篩選清單">
+          return <><p className="px-3 py-1 text-[10px] opacity-60">{t("ui.filterOrOpen")}</p><div className="grid grid-cols-2 border-t p-1" style={{ borderColor: "var(--color-border)" }} aria-label="功能篩選清單">
             {[...fixed, ...orderedOthers.filter(item=>!TOOL_FEATURES.includes(item.id)&&!hiddenFeatures.includes(item.id))].map((item) => (
               <div key={item.id} className="flex min-w-0 items-center">
                 <SidebarNavigationButton onFilter={() => {onExitTrash?.();setFeatureFilter(item.id);setHasManualFeatureFilter(true);rememberFeatureUse(item.id);}} onOpen={item.onOpen} className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs font-medium hover:bg-zinc-500/10" style={{backgroundColor:activeFeatureFilter===item.id?'rgba(26,115,232,0.12)':undefined}} title={t('ui.filterOrOpen')}>

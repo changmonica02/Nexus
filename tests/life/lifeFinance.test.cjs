@@ -494,3 +494,23 @@ test("automatic billing catches up individual and shared months without duplicat
   for(const row of financeRows(rows,"subscription"))assert.equal(row.payload.next,"2025-05-31");
  }finally{await db.close();}
 });
+
+test("target balance creates a signed adjustment and rejects stale concurrent edits",async()=>{
+ const db=new IndexedDBAdapter();await db.init();db.setWorkspaceOwner("balance-test");
+ try{
+  const repo=db.getLifeRepository();
+  await repo.saveFinance({...account("adjust-bank","bank","TWD","354800"),workspace_owner_id:"balance-test"});
+  const row=financeRows(await repo.readFinance(),"account")[0];
+  const adjust=(from,to)=>repo.adjustAccountBalance(row,BigInt(from),BigInt(to));
+  await adjust(354800,490000);
+  await assert.rejects(adjust(354800,300000),/餘額已變更/);
+  await adjust(490000,0);
+  await adjust(0,0);
+  const records=await repo.readFinance();
+  const totals=financeTotals(records,"2000-01-01","2099-12-31");
+  assert.equal(totals.balances.get(row.id),0n);
+  assert.equal(totals.income,0n);assert.equal(totals.expense,0n);
+  assert.deepEqual(financeRows(records,"transaction").map(r=>r.payload.amount).sort(),["-490000","135200"]);
+  assert.ok(totals.prefs.categories.includes("調整"));
+ }finally{await db.close();}
+});

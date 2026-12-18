@@ -699,3 +699,7 @@ dialog.life-finance-editor[data-keyboard-viewport] {
     padding-right: .25rem;
   }
 }
+
+dialog[data-workspace-drawer]::backdrop {
+  background: rgb(0 0 0 / var(--shade, .3));
+}

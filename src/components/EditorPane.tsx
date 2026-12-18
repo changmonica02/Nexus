@@ -33,7 +33,6 @@ export default function EditorPane({
   onNewDocument,
   onImportPdf,
   onImportMd,
-  onConvertToPresentation,
   isSplitView = false,
   onCloseSplit,
   onSwapSplit,
@@ -64,7 +63,6 @@ export default function EditorPane({
   onNewDocument?: () => void;
   onImportPdf?: () => void;
   onImportMd?: () => void;
-  onConvertToPresentation?: () => void;
   isSplitView?: boolean;
   onCloseSplit?: () => void;
   onSwapSplit?: () => void;
@@ -305,19 +303,9 @@ export default function EditorPane({
       <div className="shrink-0 border-b nexus-print-hide" style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-editor-bg)" }}>
         <div ref={menuRowRef} className="lesson-menu-row flex overflow-x-auto items-center px-2 py-0.5 gap-0.5">
           <FileMenu
-            currentFormat={currentFormat}
-            isDocument={isDocument}
-            isPresentation={isPresentation}
-            onFormatChange={onFormatChange}
-            onExportMarkdown={onExportMarkdown}
             onExportPdf={isLessonNote && !isPaged ? openExportPreview : onExportPdf}
             onExportNexus={onExportNexus}
             onPrint={isLessonNote && !isPaged ? openExportPreview : () => window.print()}
-            onNewNote={onNewNote}
-            onNewDocument={onNewDocument}
-            onImportPdf={onImportPdf}
-            onImportMd={onImportMd}
-            onConvertToPresentation={onConvertToPresentation}
             onDeleteBlankPages={isLessonNote ? undefined : handleDeleteBlankPages}
           />
           {isToolbarCompact ? (
@@ -333,7 +321,6 @@ export default function EditorPane({
                 <button type="button" onClick={() => setShowRuler((visible) => !visible)} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">{showRuler ? "隱藏尺規" : "顯示尺規"}</button>
                 <button type="button" onClick={() => setIsWordCountOpen(true)} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">字數統計</button>
                 <button type="button" onClick={() => onToggleNightAdapt?.()} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">{nightAdapt ? "原文字顏色" : "適配夜晚"}</button>
-                <button type="button" onClick={() => onConvertToPresentation?.()} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">轉為簡報</button>
               </div>
             </ToolbarDropdown>
           ) : <>
@@ -381,12 +368,6 @@ export default function EditorPane({
                 icon: nightAdapt ? "🌙" : "☀️",
                 label: nightAdapt ? "原文字顏色" : "適配夜晚",
                 onClick: () => onToggleNightAdapt?.(),
-              },
-              {
-                id: "convert-presentation",
-                icon: "📊",
-                label: "轉為簡報",
-                onClick: () => onConvertToPresentation?.(),
               },
             ]}
           />
