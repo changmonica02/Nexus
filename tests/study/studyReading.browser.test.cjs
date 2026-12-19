@@ -54,8 +54,8 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
   await page.evaluate(()=>window.voiceMode='unavailable');await replay().click();await page.getByText('語音引擎無法提供英文，請啟用或安裝英文語音後重試。',{exact:true}).waitFor();await show().click();await assertLayout();await page.getByRole('button',{name:'翻回題目',exact:true}).click();await page.evaluate(()=>Object.defineProperty(window,'speechSynthesis',{value:undefined,configurable:true}));await replay().click();await page.getByText('此瀏覽器不支援語音，仍可正常學習。',{exact:true}).waitFor();await show().click();assert.equal(await page.getByRole('region',{name:'衍生與例句'}).count(),0);assert.equal(await page.getByRole('button',{name:/^記得/}).isEnabled(),true);await assertLayout();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await context.close();
  }
- for(const scenario of ['failed','empty','delayed','slow','front-examples','fuzzy-examples','window','offline','chinese','unlinked','long-word','late-voices','poll-voices']){
-  const context=await browser.newContext(['long-word','front-examples'].includes(scenario)?{viewport:{width:320,height:660},colorScheme:'dark',isMobile:true,hasTouch:true}:{});await context.addInitScript(installReading);const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'?case='+scenario);
+ for(const scenario of ['failed','empty','delayed','slow','front-examples','fuzzy-examples','window','offline','chinese','unlinked','long-word','accomplishment','late-voices','poll-voices']){
+  const context=await browser.newContext(['long-word','accomplishment','front-examples'].includes(scenario)?{viewport:{width:320,height:660},colorScheme:'dark',isMobile:true,hasTouch:true}:{});await context.addInitScript(installReading);const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'?case='+scenario);
   const show=page.getByRole('button',{name:'翻至答案',exact:true});await show.waitFor();
   if(scenario==='window'){
    await page.waitForFunction(()=>window.readingCalls===3);await page.waitForTimeout(200);
@@ -101,14 +101,24 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
    await card.getByText('預覽頁面。',{exact:true}).waitFor();
    await context.close();continue;
   }
-  if(scenario==='long-word'){
-   const geometry=await card.evaluate(el=>{
-    const box=el.getBoundingClientRect(),word=el.querySelector('p[lang=en]').getBoundingClientRect(),audio=el.querySelector('[data-card-audio] button');
-    const before=word.x;
-    audio.style.display='none';
-    return {center:Math.abs(word.x+word.width/2-box.x-box.width/2),shift:Math.abs(before-el.querySelector('p[lang=en]').getBoundingClientRect().x),height:word.height,overflow:document.documentElement.scrollWidth>innerWidth};
-   });
-   assert.ok(geometry.center<1&&geometry.shift<1&&geometry.height>40&&!geometry.overflow,JSON.stringify(geometry));
+  if(['long-word','accomplishment'].includes(scenario)){
+   const checkSingleWord=async()=>{
+    const geometry=await card.evaluate(el=>{
+     const box=el.getBoundingClientRect(),word=el.querySelector('p[lang=en]'),audio=el.querySelector('[data-card-audio] button');
+     const line=word.getBoundingClientRect();
+     const range=document.createRange();range.selectNodeContents(word);
+     const text=range.getBoundingClientRect();
+     return {center:Math.abs(line.x+line.width/2-box.x-box.width/2), lines:range.getClientRects().length,
+       fits:text.width<=line.width+0.5, separated:text.right<=audio.getBoundingClientRect().left,
+       audioFits:audio.getBoundingClientRect().right<=box.right};
+    });
+    assert.ok(geometry.center<1&&geometry.lines===1&&geometry.fits&&geometry.separated&&geometry.audioFits,JSON.stringify(geometry));
+   };
+   await checkSingleWord();
+   await page.setViewportSize({width:390,height:740});
+   await checkSingleWord();
+   await page.setViewportSize({width:320,height:660});
+   await checkSingleWord();
   }
   if(scenario==='slow'||scenario==='delayed'){
    const geometry=await card.boundingBox();

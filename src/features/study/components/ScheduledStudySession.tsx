@@ -120,6 +120,35 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   const frontExamples=useMemo(()=>showFrontExamples?studyDictionaryFrontExamples(dictionary,card?.front??''):[],
     [showFrontExamples,dictionary,card?.front]);
   const cardId=card?.id,head=state?.head;
+  const wordHeading=useRef<HTMLParagraphElement>(null);
+  const singleWord=card?.direction==='en-zh' && /^\S+$/.test(card.front)
+    && !(revealed && card.dictionary_entry_id);
+  useLayoutEffect(()=>{
+    const word=wordHeading.current;
+    const row=word?.parentElement;
+    if(!word || !row || !singleWord)return;
+
+    function fit(){
+      if(!word || !word.clientWidth)return;
+      word.style.removeProperty('font-size');
+      const text=document.createRange();
+      text.selectNodeContents(word);
+      const naturalWidth=text.getBoundingClientRect().width;
+      const availableWidth=word.getBoundingClientRect().width;
+      if(naturalWidth>availableWidth){
+        const baseSize=parseFloat(getComputedStyle(word).fontSize);
+        word.style.fontSize=`${baseSize * Math.max(1,availableWidth-1) / naturalWidth}px`;
+      }
+    }
+
+    fit();
+    const observer=new ResizeObserver(fit);
+    observer.observe(row);
+    return ()=>{
+      observer.disconnect();
+      word.style.removeProperty('font-size');
+    };
+  },[card?.front,singleWord,revealed]);
   const readingQuestion=JSON.stringify([session?.id,cardId,head,card?.content_revision]);
   useLayoutEffect(()=>{if(scroll.current)scroll.current.scrollTop=0;},[readingQuestion,revealed]);
   useEffect(()=>{if(cardId)revealButton.current?.focus({preventScroll:true});},[cardId,head]);
@@ -199,7 +228,9 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
             <button ref={revealButton} type="button" className="absolute inset-0 rounded-3xl focus-visible:outline-2 focus-visible:-outline-offset-4" aria-label={t(revealed?'study.flipFront':'study.flipBack')} aria-pressed={revealed} disabled={saving||!!error||dictionaryEditing} onClick={flip}/>
             <div className={"pointer-events-none relative w-full min-w-0 "+(revealed?"":"my-auto")}>
               <div className={"grid w-full min-w-0 grid-cols-[minmax(3.25rem,1fr)_fit-content(calc(100%-6.5rem))_minmax(3.25rem,1fr)] items-start "+(revealed?"text-2xl leading-8 [--study-word-line:2rem] sm:text-3xl sm:leading-9 sm:[--study-word-line:2.25rem]":"text-4xl leading-10 [--study-word-line:2.5rem] sm:text-6xl sm:leading-none sm:[--study-word-line:3.75rem]")}>
-                <p className={'col-start-2 row-start-2 w-fit min-w-0 max-w-full justify-self-center whitespace-pre-wrap break-words text-center [overflow-wrap:anywhere] '+(revealed?'opacity-60':'font-medium')} lang={card.direction==='en-zh'?'en':undefined}>{revealed&&card.dictionary_entry_id?<StudyCompositionSummary inline detail={answerComposition?.front===card.front?answerComposition.detail:null} front={card.front}/>:card.front}</p>
+                <p ref={wordHeading} className={'col-start-2 row-start-2 w-fit min-w-0 max-w-full justify-self-center text-center '
+                  +(singleWord?'whitespace-nowrap [line-height:var(--study-word-line)] ':'whitespace-pre-wrap break-words [overflow-wrap:anywhere] ')
+                  +(revealed?'opacity-60':'font-medium')} lang={card.direction==='en-zh'?'en':undefined}>{revealed&&card.dictionary_entry_id?<StudyCompositionSummary inline detail={answerComposition?.front===card.front?answerComposition.detail:null} front={card.front}/>:card.front}</p>
                 <span className="contents" data-card-audio><StudyPronunciation ipa={revealed?dictionary?.pronunciations?.map(p=>p.ipa).join(" · "):undefined} inlineCard key={readingQuestion} question={readingQuestion} text={card.front} direction={card.direction} frontVisible={!revealed} automatic={reading?.auto_speech??true} rate={reading?.speech_rate??0.9} active={!saving&&!dictionaryEditing}/></span>
               </div>
               {!revealed&&frontExamples.length>0&&<ul data-study-front-examples lang="en" className="absolute inset-x-0 top-full mx-auto w-full max-w-prose space-y-2 px-2 pb-3 pt-4 text-sm leading-snug opacity-75 sm:px-4 sm:text-base">
