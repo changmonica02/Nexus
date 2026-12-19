@@ -2,7 +2,7 @@ const { test } = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const { build } = require('esbuild'), { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../..');
-test('learning home: actual IDB and study session, responsive layout, preview quota, account preferences, offline use and retained classic home', { timeout: 120000 }, async () => {
+test('learning home: actual IDB and study session, responsive layout, preview quota, account deck preferences and offline use on the unified home', { timeout: 120000 }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-learning-home-'));
   await build({ entryPoints: ['tests/fixtures/learningHome.jsx'], outfile: path.join(tmp, 'fixture.js'), format: 'esm', bundle: true, jsx: 'automatic', define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }) }, plugins: [{ name: 'isolated', setup(b) {
     b.onLoad({ filter: /infrastructure[\\/]supabase[\\/]client\.ts$/ }, () => ({ contents: 'export const getSupabase=()=>null;export const isSupabaseConfigured=()=>false;', loader: 'js' }));
@@ -17,11 +17,11 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
     for (const width of [1280,820,320]) {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, isMobile: width < 500, hasTouch: width < 900 }), page = await context.newPage();
       page.on('pageerror', e => errors.push(e.message)); await page.goto('http://127.0.0.1:' + server.address().port);
-      const mode = () => page.getByLabel('切換首頁', { exact: true });
-      await mode().waitFor(); assert.equal(await mode().inputValue(), 'classic');
-      await page.getByLabel('搜尋項目', { exact: true }).waitFor();
+      const home=page.locator('[data-learning-home]');
+      await home.waitFor();
+      assert.equal(await page.getByLabel('切換首頁', { exact: true }).count(),0);
       const choose=async title=>{await page.getByRole('button',{name:'切換學習組',exact:true}).click();await page.getByRole('dialog').getByRole('radio',{name:title,exact:true}).check();await page.getByRole('dialog').getByRole('button',{name:'關閉',exact:true}).click();};
-      await mode().selectOption('learning');await choose('English words');await page.getByText('新卡 2｜學習中 0｜待複習 0',{exact:true}).waitFor();
+      await choose('English words');await page.getByText('新卡 2｜學習中 0｜待複習 0',{exact:true}).waitFor();
       assert.equal(await page.evaluate(async()=>{const pages=await window.homeStorage.listPages();return(await window.homeStorage.getStudyRepository().readDeck(pages.find(p=>p.title==='English words').id,true)).events.length;}),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       const safeArea=await context.newCDPSession(page);let inset=0;
@@ -39,7 +39,7 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
       const selected=await panel.locator('div[aria-label="日曆與待辦"] button').last().getAttribute('aria-label');await panel.getByRole('button',{name:selected,exact:true}).click();const chosen=await panel.locator('h3').innerText();await page.mouse.click(3,3);await panel.waitFor({state:'detached'});assert.equal(await calendarTrigger.evaluate(el=>document.activeElement===el),true);await calendarTrigger.click();panel=page.getByRole('dialog');assert.equal(await panel.locator('h3').innerText(),chosen);await page.keyboard.press('Escape');await panel.waitFor({state:'detached'});assert.equal(await calendarTrigger.evaluate(el=>document.activeElement===el),true);
 
       await calendarTrigger.click();await page.getByRole('dialog').getByRole('button',{name:'生活',exact:true}).click();await page.getByRole('heading',{name:'生活',exact:true}).waitFor();assert.equal(await page.getByRole('tab',{name:'今日',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');assert.equal(await page.evaluate(()=>new Date(window.openedHomeLifeDate).toLocaleDateString('zh-TW')),chosen);await page.getByRole('button',{name:'Nexus Home',exact:true}).click();
-      await page.reload();assert.equal(await mode().inputValue(),'learning');await page.getByText('新卡 2｜學習中 0｜待複習 0',{exact:true}).waitFor();
+      await page.reload();await home.waitFor();await page.getByText('新卡 2｜學習中 0｜待複習 0',{exact:true}).waitFor();
       await context.setOffline(true);await page.getByRole('button',{name:'開始學習',exact:true}).click();await page.getByRole('button',{name:'翻至答案',exact:true}).waitFor();
       const session=await page.evaluate(async()=>{const pages=await window.homeStorage.listPages();return window.homeStorage.getStudyRepository().readDeck(pages.find(p=>p.title==='English words').id,true);});
       assert.equal(session.sessions.length,1);assert.equal(session.events.filter(e=>e.kind==='introduce').length,1);
@@ -52,14 +52,18 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
       const resumed=await page.evaluate(async()=>{const pages=await window.homeStorage.listPages();return window.homeStorage.getStudyRepository().readDeck(pages.find(p=>p.title==='English words').id,true);});
       assert.equal(resumed.sessions[0].id,session.sessions[0].id);assert.equal(resumed.events.filter(e=>e.kind==='introduce').length,1);
       await page.getByRole('button',{name:'Nexus Home',exact:true}).click();
-      await page.evaluate(()=>window.switchOwner('home-account-b'));await page.waitForFunction(()=>window.homeStorage.getWorkspaceOwner()==='home-account-b');assert.equal(await mode().inputValue(),'classic');
-      await page.evaluate(()=>window.switchOwner('home-account-a'));await page.waitForFunction(()=>window.homeStorage.getWorkspaceOwner()==='home-account-a');assert.equal(await mode().inputValue(),'learning');
+      await choose('Other words');
+      const verifyDeck=async title=>{await deckTrigger.click();const picker=page.getByRole('dialog');const option=picker.getByRole('radio',{name:title,exact:true});await option.waitFor();assert.equal(await option.isChecked(),true);await picker.getByRole('button',{name:'關閉',exact:true}).click();};
+      await context.setOffline(false);await page.reload();await verifyDeck('Other words');
+      await page.evaluate(()=>window.switchOwner('home-account-b'));await choose('B English words');await verifyDeck('B English words');
+      assert.notEqual(await page.evaluate(()=>localStorage.getItem('nexus-home:home-account-a')),await page.evaluate(()=>localStorage.getItem('nexus-home:home-account-b')));
+      await page.evaluate(()=>window.switchOwner('home-account-a'));await verifyDeck('Other words');
       if(width===320){
         await choose('Empty set');await page.getByText('學習組尚無字卡，請進入管理字卡新增。',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'開始學習',exact:true}).isDisabled(),true);
-        await page.evaluate(()=>window.failHomeRead());await page.getByRole('alert').waitFor();await mode().selectOption('classic');await page.getByLabel('搜尋項目',{exact:true}).waitFor();await page.evaluate(()=>window.restoreHomeRead());
-        await page.evaluate(()=>window.switchOwner('home-account-c'));await page.waitForFunction(()=>window.homeStorage.getWorkspaceOwner()==='home-account-c');await mode().selectOption('learning');
+        await page.evaluate(()=>window.failHomeRead());await page.getByRole('alert').waitFor();await page.evaluate(()=>window.restoreHomeRead());await page.getByRole('button',{name:'重試',exact:true}).click();await page.getByRole('alert').waitFor({state:'hidden'});
+        await page.evaluate(()=>window.switchOwner('home-account-c'));await page.waitForFunction(()=>window.homeStorage.getWorkspaceOwner()==='home-account-c');
         await page.getByRole('button',{name:'切換學習組',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'新增學習組'}).click();assert.equal(await page.evaluate(()=>window.studySetsOpened),true);await page.keyboard.press('Escape');
-        await mode().selectOption('classic');await page.evaluate(()=>{Storage.prototype.setItem=function(key){if(key.startsWith('nexus-home:'))throw Error('blocked');};});await mode().selectOption('learning');await page.getByRole('status').waitFor();
+        await page.evaluate(()=>window.switchOwner('home-account-a'));await verifyDeck('Empty set');await page.evaluate(()=>{const write=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key.startsWith('nexus-home:'))throw Error('blocked');return write.call(this,key,value);};});await choose('Other words');await page.getByRole('status').waitFor();
       }
       await context.setOffline(false); await context.close();
     }

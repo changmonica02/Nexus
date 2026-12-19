@@ -4,6 +4,7 @@ import { IndexedDBAdapter } from "../../src/infrastructure/storage/IndexedDBAdap
 import ToolsOverview from "../../src/components/ToolsOverview";
 import TodoView,{initialLifeView} from "../../src/components/TodoView";
 import { LanguageProvider } from "../../src/lib/LanguageContext";
+import {PageHeader} from "../../src/components/WorkspaceNavigation";
 import ConfirmDialog from "../../src/components/ConfirmDialog";
 const storage = new IndexedDBAdapter();
 await storage.init();
@@ -34,7 +35,7 @@ function App() {
   return (
     <LanguageProvider initialLanguage="zh-TW">
       <div className="flex h-dvh min-w-0 flex-col">
-        <header data-workspace-header className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-3"><strong>Nexus</strong>{mode === "life" && <div id="life-header-navigation"/>}</header>
+        <PageHeader shell feature={mode === "tools" ? "工具" : lifeState.tab === "finance" ? "財務" : "日曆"} title={mode === "life" && lifeState.tab !== "finance" ? <div id="life-header-navigation"/> : undefined}/>
         {mode==="tools"?<ToolsOverview storage={storage} pages={tasks} kind={toolKind} onKind={setToolKind} onCreate={()=>{}} onOpen={()=>{}}/>:<TodoView headerIntegrated
           key={owner}
           state={lifeState} onStateChange={setLifeState}

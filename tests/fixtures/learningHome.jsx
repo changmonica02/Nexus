@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { IndexedDBAdapter } from '../../src/infrastructure/storage/IndexedDBAdapter';
 import HomeScreen from '../../src/components/HomeScreen';
-import Dashboard from '../../src/components/Dashboard';
 import StudySetView from '../../src/features/study/components/StudySetView';
 import TodoView from '../../src/components/TodoView';
 import { LanguageProvider } from '../../src/lib/LanguageContext';
@@ -45,8 +44,7 @@ function App() {
       {view?.todos ? <TodoView pages={own} onCreate={() => {}} onUpdate={() => {}} onDelete={() => {}} onSelectPage={open}/>
       : page?.kind === 'study_set' ? <StudySetView managementOnly={view.mode==='manage'} page={page} repository={repo} initialMode={view.mode} onBackToInterface={() => setView(null)}/>
       : page ? <p>{page.title}</p>
-      : <HomeScreen key={owner} owner={owner} pages={pages} repository={repo} onStudy={(id, mode) => setView({ id, mode })} onOpenPage={open} onCreateStudySet={() => { window.studySetsOpened = true; }} onOpenTodos={date => {window.openedHomeLifeDate=date.getTime();setView({ todos: true });}}
-        classic={<Dashboard pages={own} onSelectPage={open} onDeletePages={() => {}} onPinPages={() => {}} onReorderPages={() => {}} onSetFolder={() => {}}/>}/>}
+      : <HomeScreen key={owner} owner={owner} pages={pages} repository={repo} onStudy={(id, mode) => setView({ id, mode })} onOpenPage={open} onCreateStudySet={() => { window.studySetsOpened = true; }} onOpenTodos={date => {window.openedHomeLifeDate=date.getTime();setView({ todos: true });}}/>}
     </div></WorkspaceNavigationProvider>
   </LanguageProvider>;
 }

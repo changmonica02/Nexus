@@ -27,7 +27,7 @@ test('isolated desktop/mobile editor: dirty/revert, same-page save/publish, fail
     const fixed=page.locator('[data-fixed-word-field="'+table+'"]');
     assert.equal(await fixed.count(),1,'fixed field '+label);
     assert.equal(await fixed.getByLabel(label,{exact:true}).count(),1);
-    assert.equal(await fixed.getByRole('button').count(),0,'no add/remove '+label);
+    assert.equal(await fixed.getByRole('button').count(),table==='dictionary_pronunciations'?0:1,'clear controls '+label);
   }
   assert.equal(await page.getByRole('button',{name:/新增讀音|刪除讀音|新增記憶法|刪除記憶法|新增詞源|刪除詞源|新增公共筆記|刪除公共筆記/}).count(),0);
   assert.equal(await page.locator('[data-editor-section="構詞關聯"]').count(),0);
@@ -52,7 +52,13 @@ test('isolated desktop/mobile editor: dirty/revert, same-page save/publish, fail
   assert.equal(saved.public_notes[0].body,'公共備註');
   const {waitForAsync}=require('../helpers/pwaBrowser.cjs');
   const fields=[['讀音（IPA）','/goʊ/'],['記憶法','記憶提示'],['詞源','Updated etymology'],['筆記','恢復筆記']];
-  for(const [label]of fields)await page.getByLabel(label,{exact:true}).fill('');
+  await page.getByLabel('讀音（IPA）',{exact:true}).fill('');
+  for(const [label] of fields.slice(1)){
+    const clear=page.getByRole('button',{name:'清空'+label,exact:true});
+    await clear.click();
+    assert.equal(await page.getByLabel(label,{exact:true}).inputValue(),'');
+    assert.ok(await clear.isDisabled());
+  }
   await page.evaluate(()=>document.activeElement?.blur());
   // Exercise automatic storage, including deletion of the four existing rows.
   await waitForAsync(page,()=>{const c=window.fixture.reviews[0].candidate;return c.pronunciations.length===0&&c.bundle.dictionary_learning_notes.length===0&&c.bundle.dictionary_etymologies.length===0&&c.public_notes.length===0;});

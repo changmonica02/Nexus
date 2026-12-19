@@ -24,21 +24,8 @@ type Field=[key:string,label:string,type?:string,options?:Record<string,string>]
 const overviewLabels={body:"身體",meal:"飲食",water:"飲水",exercise:"運動",sleep:"睡眠",recent:"近期紀錄"} as const;
 type OverviewBlock=keyof typeof overviewLabels;
 const localDay=(day:string)=>new Date(day+"T12:00:00").toLocaleDateString("zh-TW",{year:"numeric",month:"numeric",day:"numeric",weekday:"short"});
-const sections = {
- overview:"今日", body:"身體", diet:"飲食", activity:"活動與休息", medication:"照護", analysis:"分析",
-} as const;
-type HealthSection = keyof typeof sections;
-const recordSections = ["body","activity","medication"] as const;
-const legacySections = {
- cycle:"body", foods:"diet", exercise:"activity", sleep:"activity", care:"medication", goal:"analysis", goals:"analysis", settings:"privacy",
-} as const;
-export function healthTabFromUrl(){
- if(typeof window==="undefined")return undefined;
- const key=new URLSearchParams(window.location.search).get("health");
- if(!key)return undefined;
- if(key==="privacy"||Object.hasOwn(sections,key))return key as HealthSection|"privacy";
- return Object.hasOwn(legacySections,key)?legacySections[key as keyof typeof legacySections]:undefined;
-}
+import {sections, recordSections, type HealthSection, healthTabFromUrl} from "../navigation";
+export {healthTabFromUrl} from "../navigation";
 const sectionGroups: Partial<Record<HealthSection, Group[]>> = {
  body:["body","cycle"], diet:["diet"], activity:["exercise","sleep"], medication:["medication"],
 };

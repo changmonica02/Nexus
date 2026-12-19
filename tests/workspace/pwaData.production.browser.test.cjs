@@ -84,6 +84,19 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   const errors = []; context.on('page', p => p.on('pageerror', e => { errors.push(e.message); console.error('PAGE_ERROR',e.stack); })); page.on('pageerror', e => { errors.push(e.message); console.error('PAGE_ERROR',e.stack); });
   const inject = async () => { await page.addScriptTag({ type: 'module', content: helper }); await waitForAsync(page, () => !!window.pwaData); };
   const home = async () => { await inject(); await page.evaluate(() => window.pwaData.home()); await page.goto(origin); await page.locator('main').waitFor(); await inject(); };
+  const showQuickNotes = async () => {
+    await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+    await page.locator('[data-workspace-drawer]').getByRole('button',{name:'Quick notes',exact:true}).click();
+  };
+  const openQuickNote = async name => { await showQuickNotes();await page.locator('main').getByText(name,{exact:true}).first().click(); };
+  const openLife = async () => {
+    await page.getByRole('button',{name:'Calendar and todos',exact:true}).click();
+    await page.getByRole('button',{name:'Life',exact:true}).click();
+    const life=page.locator('[data-life-workspace]');
+    await life.getByRole('tab',{name:'Today',selected:true}).waitFor();
+    await life.getByRole('tab',{name:'Calendar',exact:true}).click();
+    return life;
+  };
   const switchAccount = async owner => {
     const tab = await newPage(); await tab.goto(origin, { waitUntil: 'domcontentloaded' });
     await tab.addScriptTag({ type: 'module', content: helper });
@@ -103,36 +116,39 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   await waitForAsync(page, async A => { const p = await window.pwaData.pending(A); return !p.workspace.length && !p.study.length; }, A);
   await waitForAsync(page, async () => !!await (await caches.open('nexus-shell-v2')).match('/'));
   await home();
-  await page.getByLabel('Switch home', { exact: true }).selectOption('learning');
   await page.getByRole('heading', { name: 'Learning home', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Start learning', exact: true }).waitFor();
   await page.waitForFunction(()=>!document.querySelector('[data-study-counts]')?.textContent.includes('Loading'));
   await page.evaluate(()=>window.dispatchEvent(new Event('nexus-study-changed')));
   await waitForAsync(page,async A=>!(await window.pwaData.pending(A)).study.length,A);
   assert.equal((await page.evaluate(({ A, id }) => window.pwaData.study(A, id), { A, id: ids.deck })).events.length, 0, 'home preview does not consume new-card quota');
+  // Exercise lazy workspace modules online as a returning user before the offline restart.
+  await openQuickNote('PWA Note');
+  await page.locator('.ProseMirror').first().waitFor();
+  await home();await openLife();await navigateLife(page,'Tasks');
+  await home();
   // Start offline assertions after both navigator and transport have changed; an online
   // pull already starting during the transition is not an offline cold-launch request.
   await setNetwork(page, true); await context.setOffline(true); offline = true;
   await page.close(); page = await newPage(); page.setDefaultTimeout(10000);
   await page.goto(origin); await page.locator('main').waitFor(); await inject();
-  assert.equal(await page.getByLabel('Switch home', { exact: true }).inputValue(), 'learning');
+  assert.equal(await page.getByLabel('Switch home', { exact: true }).count(), 0);
   await page.getByRole('heading', { name: 'Learning home', exact: true }).waitFor();
-  await page.getByLabel('Switch home', { exact: true }).selectOption('classic');
-  await page.locator('main').getByText('PWA Note', { exact: true }).first().click();
+  await openQuickNote('PWA Note');
   const editor = page.locator('.ProseMirror').first(); await editor.waitFor(); assert.match(await editor.innerText(), /original body/);
   await editor.click(); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.type(' OFFLINE_EDIT');
   await waitForAsync(page, async ({ A, id }) => (await window.pwaData.read(A, id)).content_text.includes('OFFLINE_EDIT'), { A, id: ids.note });
   await page.evaluate(async ({ A, id }) => window.pwaData.edit(A, id, 'LOCAL_CONFLICT_EDIT'), { A, id: ids.conflict });
   await page.close(); page = await newPage(); await page.goto(origin); await page.locator('main').waitFor(); await inject();
   assert.match((await page.evaluate(({ A, id }) => window.pwaData.read(A, id), { A, id: ids.note })).content_text, /OFFLINE_EDIT/);
-  await home(); await page.locator('main').getByText('PWA Cached PDF', { exact: true }).first().click();
+  await home(); await openQuickNote('PWA Cached PDF');
   await waitForAsync(page, () => !!document.querySelector('iframe[src^="blob:"], embed[src^="blob:"], object[data^="blob:"]'));
   const localPDF = await page.evaluate(async () => { const el = document.querySelector('iframe[src^="blob:"], embed[src^="blob:"], object[data^="blob:"]'); return (await (await fetch(el.src || el.data)).text()).slice(0, 8); }); assert.equal(localPDF, '%PDF-1.4');
-  await home(); await page.locator('main').getByText('PWA Missing PDF', { exact: true }).first().click(); await page.getByText(/not found|unavailable|無法|找不到/i).first().waitFor();
-  await home();await page.getByLabel('Switch home',{exact:true}).selectOption('learning');await page.getByRole('button',{name:'Calendar and todos',exact:true}).click();await page.getByRole('button',{name:'Life',exact:true}).click();const life=page.locator('[data-life-workspace]');await life.getByRole('tab',{name:'Today',selected:true}).waitFor();await life.getByRole('tab',{name:'Calendar',exact:true}).click();
-  await navigateLife(page,'Tasks');await life.getByLabel('Complete PWA Task',{exact:true}).check();await life.getByRole('group',{name:'Task views'}).getByRole('button',{name:'Completed',exact:true}).click();await life.getByRole('region',{name:'跨日期事項'}).getByRole('button',{name:/^PWA Task/}).click();await page.getByRole('dialog',{name:'編輯任務'}).getByRole('button',{name:'開啟完整任務',exact:true}).click();await page.getByLabel('Task date and time',{exact:true}).fill('2026-07-04T10:15');await page.locator('.ProseMirror').first().fill('OFFLINE_TASK_EDIT');await page.getByRole('button',{name:'回到功能介面',exact:true}).click();await life.getByRole('tab',{name:'Calendar',selected:true}).waitFor();assert.equal(await life.getByRole('group',{name:'Task views'}).getByRole('button',{name:'Completed',exact:true}).getAttribute('aria-pressed'),'true');
+  await home(); await openQuickNote('PWA Missing PDF'); await page.getByText(/not found|unavailable|無法|找不到/i).first().waitFor();
+  await home();const life=await openLife();
+  await navigateLife(page,'Tasks');await life.getByLabel('Complete PWA Task',{exact:true}).check();await life.getByRole('group',{name:'Task views'}).getByRole('button',{name:'Completed',exact:true}).click();await life.getByRole('region',{name:'跨日期事項'}).getByRole('button',{name:/^PWA Task/}).click();await page.getByRole('dialog',{name:'編輯任務'}).getByRole('button',{name:'開啟完整任務',exact:true}).click();await page.getByLabel('Task date and time',{exact:true}).fill('2026-07-04T10:15');await page.locator('.ProseMirror').first().fill('OFFLINE_TASK_EDIT');await page.getByRole('button',{name:'Back',exact:true}).click();await life.getByRole('tab',{name:'Calendar',selected:true}).waitFor();assert.equal(await life.getByRole('group',{name:'Task views'}).getByRole('button',{name:'Completed',exact:true}).getAttribute('aria-pressed'),'true');
   const task=await page.evaluate(({A,id})=>window.pwaData.read(A,id),{A,id:ids.task});assert.equal(task.completed,true);assert.match(task.content_text,/OFFLINE_TASK_EDIT/);assert.equal(await page.evaluate(time=>new Date(time).getDate(),task.due_date),4);
-  await home(); await page.getByLabel('Switch home', { exact: true }).selectOption('learning'); await page.getByRole('button', { name: 'Start learning', exact: true }).click();
+  await home(); await page.getByRole('button', { name: 'Start learning', exact: true }).click();
   assert.equal(await page.evaluate(()=>navigator.onLine),false); await page.getByRole('button', { name: /Flip card to answer|翻至答案/i, exact: true }).click();
   // The actual Next/PWA history implementation must close the bottom sheet
   // without navigating away or changing the already presented formal question.
@@ -166,7 +182,7 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   assert.equal([...studyReceipts.values()].filter(op => op.kind === 'event' && op.value.kind === 'review').length, 1);
   await page.evaluate(B => window.pwaData.seedOther(B), B);
   await switchAccount(B); await waitForAsync(page, () => !/PWA Study|offline word|offline answer/.test(document.querySelector('main')?.innerText || ''));
-  offline = true; await context.setOffline(true); await setNetwork(page, true); await home(); assert.equal(await page.getByLabel('Switch home', { exact: true }).inputValue(), 'classic'); await page.locator('main').getByText('ACCOUNT B PRIVATE', { exact: true }).first().waitFor();
+  offline = true; await context.setOffline(true); await setNetwork(page, true); await home(); await showQuickNotes(); await page.locator('main').getByText('ACCOUNT B PRIVATE', { exact: true }).first().waitFor();
   assert.ok(!/PWA Note|PWA Task/.test(await page.locator('main').innerText()));
   await switchAccount(null); await page.getByText(/Sign in to Nexus|登入 Nexus/).waitFor(); assert.equal(await page.locator('main').count(), 0);
   offline = false; await context.setOffline(false); await setNetwork(page, false);

@@ -1,11 +1,20 @@
 "use client";
-import {useId,type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
+import {X} from 'lucide-react';
+import {createContext,useContext,useState,useId,type ReactNode} from 'react';
 import ModalDialog from '../../components/ModalDialog';
+const HeaderSlot=createContext<HTMLDivElement|null>(null);
+export function VersionTabs({children}:{children:ReactNode}){
+  const slot=useContext(HeaderSlot);
+  return slot?createPortal(children,slot):children;
+}
 /** Native dialog provides the same focus/escape behaviour as the card editor. */
-export function DictionaryModal({title,children,onClose,busy=false,dismissOnBackdrop=false,headerActions}:{title:string;children:ReactNode;onClose:()=>void;busy?:boolean;dismissOnBackdrop?:boolean;headerActions?:ReactNode}){
+export function DictionaryModal({title,children,onClose,busy=false,dismissOnBackdrop=false,editor=false,headerActions}:{title:string;children:ReactNode;onClose:()=>void;busy?:boolean;dismissOnBackdrop?:boolean;editor?:boolean;headerActions?:ReactNode}){
   const id=useId();
+  const [slot,setSlot]=useState<HTMLDivElement|null>(null);
   return <ModalDialog aria-labelledby={id} onDismiss={onClose} busy={busy} dismissOnBackdrop={dismissOnBackdrop} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] shadow-xl backdrop:bg-black/50">
-    <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg)] p-4"><h2 id={id} className="font-semibold">{title}</h2><div className="ml-auto flex flex-wrap items-center justify-end gap-2"><button type="button" disabled={busy} className="rounded border border-[var(--color-border)] px-3 py-2 disabled:opacity-40" onClick={onClose}>關閉</button>{headerActions}</div></header>
-    <div className="space-y-4 p-4">{children}</div>
+    {editor?<header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-1 border-b border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2"><h2 id={id} className="font-semibold">{title}</h2><div ref={setSlot}/><div className="ml-auto flex flex-wrap items-center justify-end gap-2"><button type="button" disabled={busy} aria-label="關閉" className="grid size-11 place-items-center disabled:opacity-40" onClick={onClose}><X size={20}/></button>{headerActions}</div></header>:
+    <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg)] p-4"><h2 id={id} className="font-semibold">{title}</h2><div className="ml-auto flex flex-wrap items-center justify-end gap-2"><button type="button" disabled={busy} className="rounded border border-[var(--color-border)] px-3 py-2 disabled:opacity-40" onClick={onClose}>關閉</button>{headerActions}</div></header>}
+    <HeaderSlot.Provider value={slot}><div className="space-y-4 p-4 [--editor-top:3.875rem]">{children}</div></HeaderSlot.Provider>
   </ModalDialog>;
 }

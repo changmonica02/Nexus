@@ -11,7 +11,7 @@ export default function WordSegmentsEditor({entryId,segments,relations,senses=[]
   const update=(id:string,patch:Partial<WordSegment>)=>onChange(segments.map(s=>s.id===id?{...s,...patch}:s),relations);
   const otherRelations=relations.filter(r=>!segments.some(segment=>segment.relation_id===r.id));
   return <div className="min-w-0 space-y-2" data-word-segments>
-    <h3 className="font-semibold">{t('segments.title')}</h3>
+
     <output aria-label={t('segments.spelling')} className="block break-all text-xl">{wordSpelling(segments)}</output>
     {segments.map((segment,index)=>{const relation=relations.find(r=>r.id===segment.relation_id);return <div key={segment.id} data-segment-row className="min-w-0">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2">

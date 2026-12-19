@@ -61,7 +61,7 @@ test("time cutoff follows local midnight rather than UTC and remains stable acro
     else process.env.TZ = previous;
   }
 });
-test("retired creative pages are excluded from active workspaces", () => {
-  for (const kind of ["creative", "novel_chapter", "credentials"]) assert.equal(isSupportedPage({ kind }), false);
-  for (const kind of ["note", "study_set", "score", "document"]) assert.equal(isSupportedPage({ kind }), true);
+test("retired pages and private records are excluded from active workspaces", () => {
+  for (const kind of ["creative", "novel_chapter", "note", "document", "presentation", "web", "score", "credentials"]) assert.equal(isSupportedPage({ kind }), false);
+  for (const kind of ["quick_note", "study_set", "todo", "counter", "draw"]) assert.equal(isSupportedPage({ kind }), true);
 });

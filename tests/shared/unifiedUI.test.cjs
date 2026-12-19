@@ -155,7 +155,7 @@ test("a changing result scope during union fetch surfaces retry instead of claim
     /offline/,
   );
 });
-test("navigation preferences preserve old custom/recent order by mapping counter/draw to one tools feature, and hide only selected sidebar features", () => {
+test("navigation preferences preserve old custom/recent order by collapsing legacy tools and dropping retired features without changing sidebar order", () => {
   const previous = { window: global.window, localStorage: global.localStorage };
   const values = new Map(),
     events = [];
@@ -173,27 +173,27 @@ test("navigation preferences preserve old custom/recent order by mapping counter
       JSON.stringify(["web", "counter", "notes", "draw", "study"]),
     );
     const order = preferences.getStoredCustomFeatureOrder();
-    assert.deepEqual(order.slice(0, 4), ["web", "tools", "notes", "study"]);
+    assert.deepEqual(order, ["tools", "study", "finance", "quicknotes", "screenshots", "credentials"]);
     assert.equal(order.filter((id) => id === "tools").length, 1);
     for(const id of ["screenshots","credentials"])assert.equal(order.filter(x=>x===id).length,1);
     values.set(
       "nexus-recent-features",
-      JSON.stringify(["draw", "notes", "counter"]),
+      JSON.stringify(["draw", "notes", "study", "counter"]),
     );
     assert.deepEqual(preferences.getStoredRecentFeatureIds(), [
       "tools",
-      "notes",
+      "study",
     ]);
     preferences.recordFeatureUsage("counter");
     assert.deepEqual(preferences.getStoredRecentFeatureIds(), [
       "tools",
-      "notes",
+      "study",
     ]);
     assert.deepEqual(preferences.getHiddenFeatures(), []);
-    preferences.setHiddenFeatures(["web", "tools"]);
-    assert.deepEqual(preferences.getHiddenFeatures(), ["web", "tools"]);
+    preferences.setHiddenFeatures(["web", "tools", "study"]);
+    assert.deepEqual(preferences.getHiddenFeatures(), ["tools", "study"]);
     assert.deepEqual(preferences.getStoredCustomFeatureOrder(), order);
-    assert.ok(preferences.DEFAULT_FEATURE_ITEMS.some((f) => f.id === "web"));
+    assert.ok(!preferences.DEFAULT_FEATURE_ITEMS.some((f) => ["web", "notes", "documents", "presentations", "score"].includes(f.id)));
     assert.ok(
       !preferences.DEFAULT_FEATURE_ITEMS.some(
         (f) => f.id === "counter" || f.id === "draw",

@@ -4,7 +4,7 @@ import { validateTaskPlan, type TaskExecution } from "../../features/life/taskPl
 import type { HealthRecord } from "../../features/life/health/model";
 import type { FinanceRecord } from "../../features/life/finance/model";
 import { categoryReferences } from "../../features/life/finance/categories";
-import { validateFinanceRelations } from "../../features/life/finance/ledger";
+import { accountBalances, validateFinanceRelations } from "../../features/life/finance/ledger";
 import { nextTaskId, nextTaskOccurrence } from "../../features/life/taskRepeat";
 import { dashboardSettingsKey, isDashboardConfig, type LifeDashboardConfig } from "../../features/life/dashboard/model";
 import type { IDBPTransaction } from "idb";
@@ -16,9 +16,10 @@ import {OFFICIAL_CLEANUP_STORES,purgeOfficialDeck} from '../../features/study/of
 
 /** Retired Page fields are read-only compatibility inputs, never persisted or sent again. */
 export function withoutRetiredStudyItems<T extends object>(row:T):T {
-  const clean={...row} as T & {study_items?:unknown;default_mode?:unknown;creative_type?:unknown;character_data?:unknown;novel_settings?:unknown};
+  const clean={...row} as T & {presentation_data?:unknown;study_items?:unknown;default_mode?:unknown;creative_type?:unknown;character_data?:unknown;novel_settings?:unknown};
   delete clean.study_items;
   delete clean.default_mode;
+  delete clean.presentation_data;
   delete clean.creative_type;
   delete clean.character_data;
   delete clean.novel_settings;
@@ -81,12 +82,12 @@ export class WorkspacePersistence {
     const pages=tx.objectStore("pages");
     for(const page of await pages.getAll() as Page[]){
       if(!isSupportedPage(page)){await pages.delete(page.id);continue;}
-      if(["creative_type","character_data","novel_settings"].some(field=>Object.hasOwn(page,field)))await pages.put(withoutRetiredStudyItems(page));
+      if(["presentation_data","creative_type","character_data","novel_settings"].some(field=>Object.hasOwn(page,field)))await pages.put(withoutRetiredStudyItems(page));
     }
-    // Anonymous operations have never been sent to a server, so may be removed safely.
+    // Purge retired page payloads even for signed-in offline devices. Keep unrelated operation IDs intact.
     for(const batch of await tx.objectStore("workspace_outbox").getAll() as WorkspaceBatch[]){
-      if(batch.owner_id!==null)continue;
-      const retired=new Set(batch.operations.filter(op=>op.entity_type==="pages"&&op.value&&!isSupportedPage(op.value as Page)).map(op=>op.entity_id));
+
+      const retired=new Set(batch.operations.filter(op=>op.entity_type==="pages"&&op.value&&(batch.owner_id===null ? !isSupportedPage(op.value as Page) : ["note","document","presentation","web","score"].includes((op.value as Page).kind??""))).map(op=>op.entity_id));
       const operations=batch.operations.filter(op=>op.entity_type!=="pages"||!retired.has(op.entity_id));
       if(operations.length===batch.operations.length)continue;
       if(operations.length)await tx.objectStore("workspace_outbox").put({...batch,operations});
@@ -146,7 +147,8 @@ export class WorkspacePersistence {
   }
 
   async mutate(owner: string | null, changes: WorkspaceChange[], guards: {type: EntityType; id:string; revision:number | null}[] = [],
-    categoryGuard?: { source: string; expectedIds: readonly string[] }): Promise<void> {
+    categoryGuard?: { source: string; expectedIds: readonly string[] },
+    balanceGuard?: { account: string; date: string; target: bigint }): Promise<void> {
     const work = [...changes];
     const repeatIds = new Map(await Promise.all(work.flatMap(change => {
       const page = change.value as Page;
@@ -186,7 +188,7 @@ export class WorkspacePersistence {
         if (old && (old.workspace_owner_id ?? null) !== owner) throw new Error("Workspace ownership mismatch");
         if (type === "pages" && (kind === "save" || kind === "restore") &&
             (!isSupportedPage(value as Page) || (old && !isSupportedPage(old as Page)))) {
-          throw Error("Retired creative page cannot be saved or restored in Nexus");
+          throw Error("Retired page cannot be saved or restored in Nexus");
         }
         if(change.createOnce&&(old||(await metadata.get(key(owner,type,value.id)))?.hard_deleted))continue;
         if (type==="pages" && kind==="save" && (value as Page).task_plan) {
@@ -294,8 +296,13 @@ export class WorkspacePersistence {
       }
       if (changes.some(change => change.type === "life_finance_records")) {
         const finance = (await tx.objectStore("life_finance_records").getAll() as FinanceRecord[])
-          .filter(row => row.workspace_owner_id === owner && row.deleted_at == null);
-        validateFinanceRelations(finance);
+          .filter(row => row.workspace_owner_id === owner);
+        const activeFinance = finance.filter(row => row.deleted_at == null);
+        validateFinanceRelations(activeFinance, finance);
+        // Check the target inside the same transaction so concurrent changes roll back this adjustment.
+        if (balanceGuard && accountBalances(activeFinance, balanceGuard.date).get(balanceGuard.account) !== balanceGuard.target) {
+          throw Error("帳戶餘額已變更，請重新確認");
+        }
       }
       if (changes.some(change => change.type==="life_health_records" && change.kind==="save"
         && (change.value as HealthRecord).data.managedSlot===true)) {

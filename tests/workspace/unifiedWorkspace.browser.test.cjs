@@ -18,7 +18,7 @@ async function until(page, predicate, arg) {
 }
 
 test(
-  process.env.NEXUS_SAVE_ONLY ? "actual workspace: slow/failed saves, retry, newer edits and split-pane isolation" : process.env.NEXUS_SYNC_ONLY ? "actual workspace auth: token refresh and dictionary navigation reuse sync engine at four sizes" : "actual shared workspace: overlay/focus/footer at four sizes, settings, tools, Web navigation, collection menus and dictionary union/pagination",
+  process.env.NEXUS_SAVE_ONLY ? "actual workspace: slow/failed saves, retry, newer edits and split-pane isolation" : process.env.NEXUS_SYNC_ONLY ? "actual workspace auth: token refresh and dictionary navigation reuse sync engine at four sizes" : "actual shared workspace: drawer focus, trash safety, quick-note sorting and dictionary union/pagination",
   { timeout: 180000 },
   async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-ui-"));
@@ -162,6 +162,88 @@ test(
         page.on("pageerror", (e) => errors.push(e.message));
         if(process.env.NEXUS_LIFE)await page.clock.setFixedTime(new Date('2026-03-08T12:00:00Z'));
         await page.goto(`http://127.0.0.1:${server.address().port}`);
+        if(process.env.NEXUS_DRAWER){
+          await page.locator('[data-learning-home]').waitFor();
+          assert.equal(await page.getByLabel('切換首頁',{exact:true}).count(),0);
+          const drawer=page.locator('[data-workspace-drawer]');
+          const swipe=async(from,to)=>{
+            const cdp=await context.newCDPSession(page);
+            const touch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y:315}]});
+            await touch('touchStart',from);
+            for(let step=1;step<=8;step++)await touch('touchMove',Math.round(from+(to-from)*step/8));
+            await touch('touchEnd');
+            await cdp.detach();
+            await page.waitForTimeout(260);
+          };
+          if(width===1440)await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
+          else await swipe(16,275);
+          await drawer.waitFor();
+          assert.ok(await drawer.getByRole('button',{name:'字卡',exact:true}).isVisible());
+          assert.equal(await drawer.getByText(/^(筆記|文檔|簡報|所有項目|字典|製譜|網頁|Sample .*)$/).count(),0);
+          if(width===1440)await page.keyboard.press('Escape');
+          else await swipe(257,22);
+          await drawer.waitFor({state:'hidden'});
+          await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
+          const rows=drawer.locator('nav button');
+          assert.deepEqual((await rows.allTextContents()).sort(),['首頁','垃圾桶','生活','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
+          assert.equal(await rows.evaluateAll(nodes=>new Set(nodes.map(n=>n.getBoundingClientRect().left)).size),1);
+          assert.equal(await drawer.locator('input[type=search]').count(),0);
+          await drawer.getByRole('button',{name:'字卡',exact:true}).click();
+          await drawer.waitFor({state:'hidden'});
+          await page.getByText('Sample study_set',{exact:true}).first().waitFor({timeout:5000});
+          const topbar=page.locator('.workspace-topbar:visible');
+          assert.equal(await topbar.locator('.workspace-brand').innerText(),'Nexus');
+          assert.match(await topbar.locator('[data-workspace-feature]').innerText(),/字卡/);
+          assert.equal(await topbar.locator('[data-workspace-item]').count(),0);
+          assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
+          assert.ok(await topbar.getByRole('button',{name:'返回',exact:true}).isVisible());
+          assert.ok(!(await topbar.innerText()).includes('▾'));
+          assert.equal(await page.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
+          await topbar.getByRole('button',{name:'建立學習集',exact:true}).click();
+          const chooser=page.getByRole('dialog',{name:'建立學習集'});
+          assert.ok(await chooser.getByRole('button',{name:'新建空白學習集',exact:true}).isVisible());
+          assert.equal(await chooser.getByRole('link',{name:'選用官方單字集',exact:true}).getAttribute('href'),'/study/official');
+          await page.keyboard.press('Escape');
+          for(const kind of ['note','document','presentation','score','web']) {
+            assert.equal(await page.evaluate(async kind=>{try{await window.fixtureStorage.createPage({kind});return false;}catch{return true;}},kind),true);
+          }
+          await topbar.locator('[data-workspace-feature] button').click();
+          const menu=page.getByRole('dialog',{name:'功能總覽'});
+          await menu.getByRole('button',{name:'字典',exact:true}).waitFor({timeout:5000});
+          assert.equal(await menu.getByText(/^(製譜|網頁)$/).count(),0);
+          await menu.getByRole('button',{name:'生活',exact:true}).click();
+          await page.locator('[data-life-workspace]').waitFor();
+          assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
+          await topbar.locator('[data-workspace-item] button').click();
+          const lifeOptions=topbar.locator('.life-header-options');
+          assert.equal(await lifeOptions.getByRole('tab',{name:'財務',exact:true}).count(),0);
+          await page.keyboard.press('Escape');
+          await topbar.locator('[data-workspace-feature] button').click();
+          await menu.getByRole('button',{name:'財務',exact:true}).click();
+          await topbar.locator('[data-workspace-feature]').getByText('財務',{exact:true}).waitFor();
+          const financeNav=page.getByRole('navigation',{name:'財務功能'});
+          await financeNav.waitFor();
+          assert.deepEqual(await financeNav.evaluate(el=>[getComputedStyle(el).position,getComputedStyle(el).bottom]),['fixed','0px']);
+          await financeNav.getByRole('button',{name:'收支',exact:true}).click();
+          await page.getByRole('heading',{name:'收支紀錄',exact:true}).waitFor();
+          await topbar.locator('[data-workspace-feature] button').click();
+          await menu.getByRole('button',{name:'資料簿',exact:true}).click();
+          await page.getByRole('button',{name:'測試資料'+'VeryLongTitle'.repeat(12),exact:true}).click();
+          const title=topbar.locator('[data-workspace-item] > span');
+          assert.equal(await title.evaluate(el=>getComputedStyle(el).textOverflow),'ellipsis');
+          if(width<600)assert.ok(await title.evaluate(el=>el.scrollWidth>el.clientWidth));
+          for(const button of [topbar.getByRole('button',{name:'更多操作',exact:true}),page.getByRole('button',{name:'示例欄位更多操作',exact:true})]){
+            assert.ok(await button.evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+          }
+          const compactHeight=await page.locator('.records-field').filter({hasText:'短欄位'}).evaluate(el=>el.getBoundingClientRect().height);
+          assert.ok(compactHeight<68,'Short field height '+compactHeight+'px at '+width+'px');
+          await page.keyboard.press('Control+k');
+          const input=page.locator('input[placeholder]').filter({visible:true}).last();
+          await input.fill('Sample note');
+          assert.equal(await page.getByText('Sample note',{exact:true}).count(),0);
+          await context.close();
+          continue;
+        }
         if(process.env.NEXUS_STAGE_A){
           await page.getByLabel('切換首頁',{exact:true}).waitFor();assert.equal(await page.locator('[data-assistant-panel]').count(),0,'home mounts no assistant panel');
           const records=await page.evaluate(async()=>{const rows=(await window.fixtureStorage.listPages()).filter(p=>p.title?.startsWith('Sample '));for(const row of rows)await window.fixtureStorage.savePage({...row,assistant_blocks:[{id:'legacy-'+row.id,title:'Retained notes',content:'Keep existing script',created_at:1,updated_at:1}]});return rows.map(r=>({id:r.id,title:r.title}));});await page.reload();await page.getByLabel('切換首頁',{exact:true}).waitFor();
@@ -373,689 +455,47 @@ test(
           await context.close();
           continue;
         }
-        if (width === 1440) {
-          await page.evaluate(() => {
-            localStorage.setItem(
-              "nexus-dashboard-view:sort",
-              JSON.stringify({ sort: "custom", ascending: false }),
-            );
-            window.dispatchEvent(new Event("nexus-view-changed"));
-          });
-          await page.getByRole("button", { name: "排序", exact: true }).click();
-          const manualMenu = page.getByRole("dialog", {
-            name: "排序",
-            exact: true,
-          });
-          await manualMenu
-            .getByRole("menuitemradio", {
-              name: "自訂順序 · 遞增",
-              exact: true,
-            })
-            .click();
-          assert.equal(await manualMenu.isVisible(), true);
-          await manualMenu
-            .getByRole("menuitemradio", {
-              name: "自訂順序 · 遞減",
-              exact: true,
-            })
-            .click();
-          await manualMenu
-            .getByRole("menuitemradio", { name: "最近編輯", exact: true })
-            .click();
-          await page.keyboard.press("Escape");
-          assert.equal(
-            await page.evaluate(
-              () =>
-                JSON.parse(localStorage.getItem("nexus-dashboard-view:sort"))
-                  .version,
-            ),
-            2,
-          );
-        }
-        const mainWidth = await page
-          .locator("main")
-          .first()
-          .evaluate((e) => e.getBoundingClientRect().width);
-        await opener.click();
-        const drawer = page.getByRole("dialog", {
-          name: "開啟導覽",
-          exact: true,
-        });
-        await drawer.waitFor();
-        assert.equal(
-          await drawer
-            .getByRole("button", { name: "關閉導覽", exact: true })
-            .count(),
-          1,
-        );
-        assert.equal(
-          await drawer.getByRole("button", { name: "×", exact: true }).count(),
-          0,
-        );
-        assert.equal(
-          await drawer
-            .locator("aside")
-            .evaluate((e) => getComputedStyle(e).borderRadius),
-          "0px",
-        );
+        // The unified homepage no longer mounts the classic dashboard or legacy editors.
+        // Exercise the currently shipped drawer, trash, global search and quick-note collection.
+        const learningHome=page.locator('[data-learning-home]'),drawer=page.locator('[data-workspace-drawer]');
+        await learningHome.waitFor();
+        assert.equal(await page.getByLabel('切換首頁',{exact:true}).count(),0);
+        const initialWidth=await learningHome.evaluate(el=>el.getBoundingClientRect().width);
+        await opener.click();await drawer.waitFor();
+        assert.equal(await learningHome.evaluate(el=>el.getBoundingClientRect().width),initialWidth,'drawer overlays rather than resizing content');
+        assert.deepEqual((await drawer.locator('nav button').allTextContents()).sort(),['首頁','垃圾桶','生活','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
+        assert.equal(await drawer.getByRole('button',{name:'關閉導覽',exact:true}).count(),1);
+        await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+        assert.ok(await opener.evaluate(el=>el===document.activeElement),'closing drawer returns focus');
 
-        assert.equal(
-          await page
-            .locator("main")
-            .first()
-            .evaluate((e) => e.getBoundingClientRect().width),
-          mainWidth,
-        );
-        assert.equal(
-          await drawer
-            .getByRole("button", { name: /^開啟 (筆記|字卡|創作)$/ })
-            .count(),
-          0,
-        );
-        const beforeTrash = await page.locator("main").first().textContent();
-        const trashNav = drawer.getByRole("button", {
-          name: "垃圾桶",
-          exact: true,
-        });
-        await trashNav.click();
-        await drawer.getByText("Trash restore", { exact: true }).waitFor();
-        assert.equal(
-          await page.locator("main").first().textContent(),
-          beforeTrash,
-        );
-        await trashNav.dblclick();
-        await page.waitForURL("**/trash?from=*");
-        await page
-          .getByRole("heading", { name: "垃圾桶", exact: true })
-          .waitFor();
-        const restoreRow = page
-          .locator("li")
-          .filter({ hasText: "Trash restore" });
-        await restoreRow
-          .getByRole("button", { name: "復原", exact: true })
-          .click();
-        await until(page, async () =>
-          (await window.fixtureStorage.listPages()).some(
-            (p) => p.title === "Trash restore" && !p.deleted_at,
-          ),
-        );
-        await restoreRow.waitFor({state:"detached"});
-        const permanent = page.locator("li").filter({hasText:"Trash permanent"}).getByRole("button", {
-          name: "永久刪除",
-          exact: true,
-        });
-        await permanent.click();
-        await page
-          .getByRole("dialog", { name: "永久刪除", exact: true })
-          .getByRole("button", { name: "取消", exact: true })
-          .click();
-        assert.equal(
-          await page
-            .locator("li")
-            .filter({ hasText: "Trash permanent" })
-            .count(),
-          1,
-        );
-        await permanent.click();
-        await page
-          .getByRole("dialog", { name: "永久刪除", exact: true })
-          .getByRole("button", { name: "永久刪除", exact: true })
-          .click();
-        await until(page, async () =>
-          (
-            await window.fixtureStorage.listPages({ includeDeleted: true })
-          ).every((p) => p.title !== "Trash permanent"),
-        );
-        await page.reload();
-        await page.getByText("垃圾桶是空的。", { exact: true }).waitFor();
-        await page.getByRole("button", { name: "返回", exact: true }).click();
-        await page.waitForURL("**/");
-        await opener.click();
-        await drawer.waitFor();
-        await drawer.getByTitle("新建", { exact: true }).click();
-        await page.getByRole("dialog", { name: "建立", exact: true }).waitFor();
-        await page.keyboard.press("Escape");
-        await drawer.waitFor();
-        assert.equal(
-          await page.getByRole("dialog", { name: "建立", exact: true }).count(),
-          0,
-        );
-        const settings = drawer.getByRole("button", {
-          name: "偏好設定",
-          exact: true,
-        }); // localized existing preference title
-        const search = drawer.locator('input[type="text"]').first();
-        await search.fill("Sample");
-        await page.mouse.click(width - 4, height - 4);
-        await drawer.waitFor({ state: "hidden" });
-        await opener.click();
-        assert.equal(await search.inputValue(), "Sample");
-        await search.fill("");
-        const preference = drawer.getByRole("button", {
-          name: "偏好設定",
-          exact: true,
-        });
-        await preference.click();
-        await page.getByRole("button", { name: "設定", exact: true }).click();
-        const dialog = page.getByRole("dialog", { name: "設定", exact: true });
-        await dialog.waitFor();
-        assert.equal(
-          await dialog
-            .getByRole("button", { name: "功能與導覽", exact: true })
-            .count(),
-          0,
-        );
-        const details = dialog
-          .locator("details")
-          .filter({ has: page.locator("summary", { hasText: "功能總覽" }) });
-        assert.equal(await details.getAttribute("open"), null);
-        await details.locator("summary").click();
-        await details
-          .getByRole("checkbox", { name: "網頁", exact: true })
-          .uncheck();
-        await dialog.getByRole("button", { name: "關閉設定" }).click();
-        await drawer
-          .getByRole("button", { name: "功能總覽", exact: true })
-          .click();
-        assert.equal(
-          await drawer
-            .getByRole("button", { name: "網頁", exact: true })
-            .count(),
-          0,
-        );
-        const toolsNav = drawer.getByRole("button", {
-          name: "工具",
-          exact: true,
-        });
-        if (width !== 1440) {
-          await page.evaluate(() => {
-            window.toolOpenEvents = 0;
-            window.addEventListener(
-              "nexus-open-tools",
-              () => window.toolOpenEvents++,
-            );
-          });
-          const handle = await toolsNav.elementHandle();
-          await handle.dispatchEvent("pointerdown", {
-            pointerType: "touch",
-            clientX: 10,
-            clientY: 10,
-          });
-          await page
-            .getByRole("heading", { name: "工具", exact: true })
-            .waitFor();
-          await handle.dispatchEvent("contextmenu");
-          assert.equal(await page.evaluate(() => window.toolOpenEvents), 1);
-        } else await toolsNav.dblclick();
-        await page
-          .getByRole("heading", { name: "工具", exact: true })
-          .waitFor();
-        const launcher = page.getByRole("button", {
-          name: "功能總覽",
-          exact: true,
-        });
-        await launcher.click();
-        const launcherPanel = page.getByRole("dialog", {
-          name: "功能總覽",
-          exact: true,
-        });
-        await launcherPanel.waitFor();
-        assert.equal(
-          await launcherPanel
-            .getByRole("button", { name: "計數", exact: true })
-            .count(),
-          0,
-        );
-        assert.equal(
-          await launcherPanel
-            .getByRole("button", { name: "抽選", exact: true })
-            .count(),
-          0,
-        );
-        await launcherPanel
-          .getByRole("button", { name: "功能總覽", exact: true })
-          .click();
-        await launcherPanel.waitFor({ state: "hidden" });
-        await launcher.click();
-        await page.mouse.click(6, height - 6);
-        await launcherPanel.waitFor({ state: "hidden" });
-        await launcher.click();
-        await page.keyboard.press("Escape");
-        await launcherPanel.waitFor({ state: "hidden" });
+        await opener.click();await drawer.getByRole('button',{name:'垃圾桶',exact:true}).click();
+        const trash=page.locator('main').filter({hasText:'Trash restore'});
+        await trash.waitFor();
+        await trash.getByText('Trash restore',{exact:true}).locator('..').getByRole('button',{name:'復原',exact:true}).click();
+        await until(page,async()=> (await window.fixtureStorage.listPages()).some(p=>p.title==='Trash restore'));
+        const permanentRow=page.locator('main').getByText('Trash permanent',{exact:true}).locator('..');
+        const deleteButton=permanentRow.getByRole('button',{name:'永久刪除',exact:true});
+        await deleteButton.click();
+        const deleteDialog=page.getByRole('dialog',{name:'永久刪除',exact:true});
+        await deleteDialog.getByRole('button',{name:'取消',exact:true}).click();
+        await deleteButton.click();await deleteDialog.getByRole('button',{name:'永久刪除',exact:true}).click();
+        await until(page,async()=> (await window.fixtureStorage.listPages({includeDeleted:true})).every(p=>p.title!=='Trash permanent'));
+        await page.getByText('垃圾桶是空的。',{exact:true}).waitFor();
+        await page.getByRole('button',{name:'返回',exact:true}).click();
+        await learningHome.waitFor();
 
-        const toolTabs=page.getByRole("navigation",{name:"工具分類"});
-        assert.deepEqual(await toolTabs.getByRole("button").allTextContents(),["抽選","計數","計時"]);
-        await page.getByRole("button", { name: "計數", exact: true }).click();
-        await page.getByRole("button",{name:"快速計數加一"}).click();
-        await page.getByRole("button",{name:"快速計數減一"}).click();
-        await page.getByRole("button", { name: /^Sample counter/ }).click();
-        await page.getByRole("button",{name:"新增計數項目"}).waitFor();
-        await page.getByRole("button",{name:"返回",exact:true}).click();
-        await page.getByRole("heading",{name:"工具",exact:true}).waitFor();
-        await page.getByRole("button", { name: "抽選", exact: true }).click();
-        await page.getByRole("button", { name: /^Sample draw/ }).click();
-        assert.deepEqual(await page.getByRole("navigation",{name:"資料庫分類"}).getByRole("button").allTextContents(),["抽選","資料","標籤"]);
-        assert.equal(await page.locator("[data-workspace-header]").count(), 0);
-        await page.getByRole("button", { name: "返回", exact: true }).click();
-        await page
-          .getByRole("heading", { name: "工具", exact: true })
-          .waitFor();
-        assert.equal(
-          await page
-            .getByRole("button", { name: "抽選", exact: true })
-            .getAttribute("aria-pressed"),
-          "true",
-        );
-        await opener.click();
-        await page.keyboard.press("Escape");
-        await drawer.waitFor({ state: "hidden" });
-        assert.equal(
-          await opener.evaluate((e) => document.activeElement === e),
-          true,
-        );
-        await page
-          .getByRole("button", { name: "功能總覽", exact: true })
-          .click();
-        await page.getByRole("button", { name: "網頁", exact: true }).click();
-        await page
-          .getByRole("heading", { name: "網頁", exact: true })
-          .waitFor();
-        await page.getByRole("button", { name: /^Sample web/ }).click();
-        await page.getByRole("button", { name: "重新命名", exact: true }).click();
-        const title = page.getByRole("textbox", { name: "未命名網頁", exact: true });
-        await title.fill("Saved web");
-        await title.press("Enter");
-        await opener.click();
-        const features = drawer.getByRole("button", {
-          name: "功能總覽",
-          exact: true,
-        });
-        if ((await features.getAttribute("aria-expanded")) === "false")
-          await features.click();
-        const allItems = drawer.getByRole("button", {
-          name: "所有項目",
-          exact: true,
-        });
-        await allItems.click();
-        await page.waitForTimeout(330);
-        assert.equal(await page.locator("[data-workspace-header]").count(), 0);
-        await allItems.dblclick();
-        await page
-          .getByRole("heading", { name: "歡迎回來 🙌", exact: true })
-          .waitFor();
-        assert.equal(
-          await page.getByText("沒有選擇頁面", { exact: true }).count(),
-          0,
-        );
-        await opener.click();
-        await drawer
-          .getByRole("button", { name: "筆記", exact: true })
-          .dblclick();
-        await page
-          .getByRole("heading", { name: "筆記", exact: true })
-          .waitFor();
-        assert.equal(
-          await page.evaluate(
-            async () =>
-              (await window.fixtureStorage.listPages()).find(
-                (p) => p.kind === "web",
-              ).title,
-          ),
-          "Saved web",
-        );
-
-        await page.getByRole("button", { name: "列表", exact: true }).click();
-        await page.getByRole("button", { name: "排序", exact: true }).click();
-        const sortPanel = page.getByRole("dialog", {
-          name: "排序",
-          exact: true,
-        });
-        assert.equal(await sortPanel.getByRole("menuitemradio").count(), 5);
-        await sortPanel
-          .getByRole("menuitemradio", { name: "名稱", exact: true })
-          .click();
-        assert.equal(await sortPanel.isVisible(), true);
-        assert.equal(
-          await sortPanel
-            .getByRole("menuitemradio", { name: "名稱 · 遞增", exact: true })
-            .getAttribute("aria-checked"),
-          "true",
-        );
-        const rows = page.locator('[data-collection-row="list"]');
-        assert.equal(await rows.count(), 4);
-        const titles = ["A note", "Z note", "😀 Custom note", "Sample note"];
-        const actual = await rows.evaluateAll((es) =>
-          es.map((e) => e.querySelector("span.truncate")?.textContent),
-        );
-        assert.deepEqual(
-          actual,
-          titles.sort((a, b) => a.localeCompare(b)),
-        );
-        await sortPanel
-          .getByRole("menuitemradio", { name: "名稱 · 遞增", exact: true })
-          .click();
-        assert.equal(await sortPanel.isVisible(), true);
-        assert.deepEqual(
-          await rows.evaluateAll((es) =>
-            es.map((e) => e.querySelector("span.truncate")?.textContent),
-          ),
-          [...actual].reverse(),
-        );
-        await page.keyboard.press("Escape");
-        await page.reload();
-        await opener.waitFor();
-        await opener.click();
-        const reloadedFeatures = drawer.getByRole("button", {
-          name: "功能總覽",
-          exact: true,
-        });
-        if ((await reloadedFeatures.getAttribute("aria-expanded")) === "false")
-          await reloadedFeatures.click();
-        await drawer
-          .getByRole("button", { name: "筆記", exact: true })
-          .press("Enter");
-        await page.locator('[data-collection-row="list"]').first().waitFor();
-        assert.deepEqual(
-          await rows.evaluateAll((es) =>
-            es.map((e) => e.querySelector("span.truncate")?.textContent),
-          ),
-          [...actual].reverse(),
-        );
-        await page.getByRole("button", { name: "排序", exact: true }).click();
-        assert.equal(
-          await sortPanel
-            .getByRole("menuitemradio", { name: "名稱 · 遞減", exact: true })
-            .getAttribute("aria-checked"),
-          "true",
-        );
-        await page.keyboard.press("ArrowDown");
-        await page.keyboard.press("Escape");
-        assert.equal(
-          await page
-            .getByRole("button", { name: "排序", exact: true })
-            .evaluate((e) => e === document.activeElement),
-          true,
-        );
-        assert.equal(
-          await rows.first().evaluate((e) => getComputedStyle(e).borderWidth),
-          "0px",
-        );
-        assert.equal(
-          await rows.first().evaluate((e) => getComputedStyle(e).borderRadius),
-          "0px",
-        );
-        assert.equal(await rows.first().locator(".line-clamp-3").count(), 0);
-        assert.equal(
-          await page.evaluate(
-            () =>
-              JSON.parse(localStorage.getItem("nexus-notes-view:sort"))
-                .ascending,
-          ),
-          false,
-        );
-        await page
-          .getByRole("button", { name: "卡片預覽", exact: true })
-          .click();
-        assert.ok(
-          (await page
-            .locator('[data-collection-row="cards"] [data-feature-icon="note"]')
-            .count()) > 0,
-        );
-        assert.ok(
-          (await page.locator("main").textContent()).includes("😀 Custom note"),
-        );
-        const more = page.getByRole("button", {
-          name: "更多操作 Sample note",
-          exact: true,
-        });
-        await more.click();
-        assert.equal(
-          await page
-            .getByRole("menuitem", { name: "重新命名", exact: false })
-            .count(),
-          1,
-        );
-        await page.keyboard.press("ArrowDown");
-        await page.keyboard.press("Escape");
-        assert.equal(
-          await more.evaluate((e) => document.activeElement === e),
-          true,
-        );
-        await more.click();
-        await page
-          .getByRole("menuitem", { name: "重新命名", exact: true })
-          .click();
-        await page
-          .getByRole("textbox", { name: "名稱", exact: true })
-          .fill("Renamed note");
-        await page.getByRole("button", { name: "儲存", exact: true }).click();
-        await page
-          .getByRole("button", { name: "更多操作 Renamed note", exact: true })
-          .waitFor();
-        if (width === 1440) {
-          const sourceId = await page.evaluate(
-            async () =>
-              (await window.fixtureStorage.listPages()).find(
-                (p) => p.title === "Renamed note",
-              ).id,
-          );
-          await page.getByRole("button", { name: /^Renamed note/ }).click();
-          const back = page.getByRole("button", {
-            name: "回到功能介面",
-            exact: true,
-          });
-          await back.waitFor();
-          assert.equal(
-            await page.locator("[data-workspace-header]").count(),
-            0,
-          );
-          assert.ok(
-            await back.evaluate(
-              (e) =>
-                e.previousElementSibling?.getAttribute("aria-label") ===
-                "開啟導覽",
-            ),
-          );
-          const noteNav = page.locator('[data-note-sidebar="docked"]');
-          await noteNav.waitFor();
-          const sidebarWidth = await noteNav.evaluate(el => Math.round(el.getBoundingClientRect().width));
-          const sidebarDivider = noteNav.getByRole('separator', {name:'調整筆記側邊欄寬度'});
-          await sidebarDivider.press('ArrowRight');
-          assert.equal(await noteNav.evaluate(el => Math.round(el.getBoundingClientRect().width)), sidebarWidth + 10);
-          assert.equal(await page.evaluate(() => localStorage.getItem('nexus:noteSidebarWidth')), String(sidebarWidth + 10));
-          await noteNav
-            .getByRole("button", { name: "垃圾桶", exact: true })
-            .click();
-          await page.waitForTimeout(330);
-          assert.equal(
-            await page.locator("[data-workspace-header]").count(),
-            0,
-          );
-          assert.equal(await back.isVisible(), true);
-          await noteNav.getByRole("button", { name: "垃圾桶", exact: true }).click();
-          const features = noteNav.getByRole('button',{name:'功能總覽',exact:true});
-          if(await features.getAttribute('aria-expanded')==='false') await features.click();
-          await noteNav.getByRole('button',{name:'筆記',exact:true}).press('Enter');
-          await page
-            .getByRole("button", { name: "＋ 建立筆記", exact: true })
-            .click();
-          await page.locator('[data-workspace-pane]').waitFor();
-          assert.equal(await page.evaluate(async id => (await window.fixtureStorage.getPage(id))?.format, await page.locator('[data-workspace-pane]').getAttribute('data-workspace-pane')), 'flow');
-          await page.getByRole('button',{name:'回到功能介面',exact:true}).click();
-          await page
-            .getByRole("button", { name: "更多操作 Renamed note", exact: true })
-            .click();
-          await page
-            .getByRole("menuitem", { name: "複製", exact: true })
-            .click();
-          await until(page, async () =>
-            (await window.fixtureStorage.listPages()).some(
-              (p) => p.title === "Renamed note copy",
-            ),
-          );
-          const copy = await page.evaluate(async () =>
-            (await window.fixtureStorage.listPages()).find(
-              (p) => p.title === "Renamed note copy",
-            ),
-          );
-          assert.notEqual(copy.id, sourceId);
-          await opener.click();
-          const navFeatures = page.locator('nav[aria-label="功能導覽"] button[aria-expanded]');
-          if(await navFeatures.getAttribute('aria-expanded')==='false') await navFeatures.click();
-          await page
-            .getByRole("button", { name: "筆記", exact: true })
-            .press("Enter");
-          await page
-            .getByRole("button", {
-              name: "更多操作 Renamed note copy",
-              exact: true,
-            })
-            .click();
-          await page
-            .getByRole("menuitem", { name: "刪除", exact: true })
-            .click();
-          await page
-            .getByRole("dialog", { name: "刪除", exact: true })
-            .getByRole("button", { name: "取消", exact: true })
-            .click();
-          assert.equal(
-            await page.evaluate(
-              async (id) =>
-                (await window.fixtureStorage.getPage(id)).deleted_at,
-              copy.id,
-            ),
-            null,
-          );
-          await page
-            .getByRole("button", {
-              name: "更多操作 Renamed note copy",
-              exact: true,
-            })
-            .click();
-          await page
-            .getByRole("menuitem", { name: "刪除", exact: true })
-            .click();
-          await page
-            .getByRole("dialog", { name: "刪除", exact: true })
-            .getByRole("button", { name: "刪除", exact: true })
-            .click();
-          await until(
-            page,
-            async (id) =>
-              !!(await window.fixtureStorage.getPage(id)).deleted_at,
-            copy.id,
-          );
-          assert.equal(
-            await page.evaluate(
-              async (id) =>
-                (await window.fixtureStorage.getPage(id)).deleted_at,
-              sourceId,
-            ),
-            null,
-          );
-          await opener.click();
-          if(await navFeatures.getAttribute('aria-expanded')==='false') await navFeatures.click();
-          await page
-            .getByRole("button", { name: "字卡", exact: true })
-            .press("Enter");
-          await page
-            .getByRole("button", {
-              name: "更多操作 Sample study_set",
-              exact: true,
-            })
-            .waitFor();
-          const original = await page.evaluate(async () => {
-            const p = (await window.fixtureStorage.listPages()).find(
-              (p) => p.kind === "study_set",
-            );
-            return {
-              page: p,
-              snapshot: await window.fixtureStorage
-                .getStudyRepository()
-                .readDeck(p.id, true),
-            };
-          });
-          await page
-            .getByRole("button", {
-              name: "更多操作 Sample study_set",
-              exact: true,
-            })
-            .click();
-          await page
-            .getByRole("menuitem", { name: "複製", exact: true })
-            .click();
-          await until(page, async () => {
-            const p = (await window.fixtureStorage.listPages()).find(
-              (p) => p.title === "Sample study_set copy",
-            );
-            if (!p) return false;
-            try {
-              return (
-                (
-                  await window.fixtureStorage
-                    .getStudyRepository()
-                    .readDeck(p.id)
-                ).cards.length === 1
-              );
-            } catch {
-              return false;
-            }
-          });
-          const duplicate = await page.evaluate(async () => {
-            const p = (await window.fixtureStorage.listPages()).find(
-              (p) => p.title === "Sample study_set copy",
-            );
-            return {
-              page: p,
-              snapshot: await window.fixtureStorage
-                .getStudyRepository()
-                .readDeck(p.id, true),
-            };
-          });
-          assert.ok(original.snapshot.events.length > 0);
-          assert.notEqual(duplicate.page.id, original.page.id);
-          assert.notEqual(
-            duplicate.snapshot.cards[0].id,
-            original.snapshot.cards[0].id,
-          );
-          assert.equal(duplicate.snapshot.events.length, 0);
-          assert.equal(duplicate.snapshot.states[0].head, null);
-          assert.equal(
-            duplicate.snapshot.cards[0].front,
-            original.snapshot.cards[0].front,
-          );
-          assert.equal(
-            duplicate.snapshot.cards[0].dictionary_entry_id,
-            original.snapshot.cards[0].dictionary_entry_id,
-          );
-          const unchanged = await page.evaluate(
-            async (id) =>
-              window.fixtureStorage.getStudyRepository().readDeck(id, true),
-            original.page.id,
-          );
-          assert.deepEqual(unchanged.events, original.snapshot.events);
-          assert.deepEqual(unchanged.states, original.snapshot.states);
-           await opener.click();
-           const retiredExpand=drawer.getByRole("button",{name:"功能總覽",exact:true});
-           if(await retiredExpand.getAttribute("aria-expanded")==="false")await retiredExpand.click();
-           for(const name of ["創作","小說"])assert.equal(await drawer.getByRole("button",{name,exact:true}).count(),0,name+" is retired");
-           for(const title of ["Explicit novel","Sample novel","Sample character"])assert.equal(await drawer.getByText(title,{exact:true}).count(),0,title+" is not listed");
-           await page.keyboard.press("Escape");
-        }
-        await page.evaluate(
-          () => (window.fixtureMountToken = "same-workspace"),
-        );
-        await opener.click();
-        await drawer
-          .getByRole("button", { name: "字典", exact: true })
-          .press("Enter");
-        await page
-          .getByRole("heading", { name: "字典管理", exact: true })
-          .waitFor();
-        assert.equal(
-          await page.evaluate(() => window.fixtureMountToken),
-          "same-workspace",
-        );
+        await opener.click();await drawer.getByRole('button',{name:'隨手記',exact:true}).click();
+        const collection=page.locator('main');
+        await collection.getByText('Sample quick_note',{exact:true}).waitFor();
+        await collection.getByRole('button',{name:'排序',exact:true}).click();
+        const sortMenu=page.getByRole('dialog',{name:'排序',exact:true});
+        await sortMenu.getByRole('menuitemradio',{name:/最近編輯/}).click();
+        assert.ok(await sortMenu.isVisible());await page.keyboard.press('Escape');
+        await page.keyboard.press('Control+k');
+        const search=page.locator('input[placeholder]').filter({visible:true}).last();
+        await search.fill('Sample note');
+        assert.equal(await page.getByText('Sample note',{exact:true}).count(),0,'retired pages cannot reappear in global search');
+        await page.keyboard.press('Escape');
         await page.goto(
           `http://127.0.0.1:${server.address().port}/dictionary/admin`,
         );

@@ -264,7 +264,8 @@ export function draftFromExchange(
         for (const field of fields.filter((f) =>
           ["body", "form", "ipa", "gloss_zh_tw"].includes(f),
         ))
-          if (!(section === "senses" && field === "gloss_zh_tw" && r.part_of_speech === null && entry.kind !== "word") && (typeof r[field] !== "string" || !String(r[field]).trim()))
+          if (!(section === "examples" && field === "body" && typeof r.body === "string" && typeof r.translation_zh_tw === "string" && r.translation_zh_tw.trim()) &&
+              !(section === "senses" && field === "gloss_zh_tw" && r.part_of_speech === null && entry.kind !== "word") && (typeof r[field] !== "string" || !String(r[field]).trim()))
             throw Error(`${section}: invalid ${field}`);
         if (
           section === "learning_notes" &&

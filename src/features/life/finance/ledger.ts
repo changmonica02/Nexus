@@ -303,7 +303,7 @@ export function holdings(records: FinanceRecord[], through = "9999-12-31") {
   });
 }
 
-export function validateFinanceRelations(records: FinanceRecord[]) {
+export function validateFinanceRelations(records: FinanceRecord[], includingDeleted = records) {
   const accounts = new Map(financeRows(records, "account").map(row => [row.id, row.payload]));
   const goals = new Set(financeRows(records, "goal").map(row => row.id));
   const instruments = new Map(financeRows(records, "instrument").map(row => [row.id,row.payload]));
@@ -377,6 +377,7 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
     }
   }
   const sharedEvents=financeRows(records,"shared_event");
+  const cashPostings=new Map(includingDeleted.filter(row=>row.kind==="transaction").map(row=>[row.id,row]));
   for(const event of sharedEvents)if(!seriesById.get(event.payload.plan)?.sharedBalance)throw Error("共同分攤方案不存在");
   for(const row of subscriptionRows){
     const settings=row.payload.sharedBalance;
@@ -393,6 +394,10 @@ export function validateFinanceRelations(records: FinanceRecord[]) {
       const cash=sharedEventCash(e);
       const tx=transactions.find(t=>t.payload.source===row.id+"|shared|"+e.id);
       if(!cash){if(tx)throw Error("此異動沒有帳戶金流");continue;}
+      const source=row.id+"|shared|"+e.id;
+      const posting=cashPostings.get("subscription:"+source);
+      if(cash && posting?.kind==="transaction" && posting.payload.source===source &&
+          (posting.deleted_at!=null || posting.payload.cashOverride===true)) continue;
       if(!tx && reversed.has(e.id)) continue;
       if(!tx||tx.payload.account!==cash.account||tx.payload.date!==e.date||tx.payload.type!==(cash.delta< BigInt(0)?"expense":"income")||BigInt(tx.payload.amount)!==(cash.delta<BigInt(0)?-cash.delta:cash.delta)||accounts.get(cash.account)?.currency!==row.payload.currency)throw Error("共同分攤帳務紀錄不符");
     }

@@ -16,7 +16,10 @@ test('hide/restore, stable active question and safe Session exit in real Indexed
  const snapshot=()=>p.evaluate(()=>window.visibilityRepo.exportData());
  await p.getByRole('button',{name:'翻至答案',exact:true}).waitFor();
  assert.equal(await p.getByRole('button',{name:'離開',exact:true}).count(),0);
- assert.equal(await p.locator('[data-page-header]').evaluate(el=>getComputedStyle(el).borderBottomWidth),'0px');
+ const header=p.locator('[data-page-header]');
+ assert.equal(await header.count(),1,'scheduled mode uses the single shared header');
+ assert.equal(await header.evaluate(el=>getComputedStyle(el).borderBottomWidth),'1px');
+ assert.equal(await header.locator('[data-workspace-item]').innerText(),'Visibility');
  assert.equal(await p.getByText('此 Session 保留原批次',{exact:false}).count(),0);
  await p.getByRole('button',{name:'翻至答案',exact:true}).click();
  await p.getByRole('button',{name:'隱藏字卡',exact:true}).waitFor({timeout:3000}).catch(async e=>{console.error(await p.locator('body').innerText(),errors);throw e;});await p.getByRole('button',{name:'隱藏字卡',exact:true}).click();const dialog=p.getByRole('dialog');await dialog.getByRole('button',{name:'取消',exact:true}).click();assert.equal((await snapshot()).events.filter(e=>e.kind==='review').length,0);

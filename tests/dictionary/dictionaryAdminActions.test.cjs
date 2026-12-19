@@ -89,7 +89,8 @@ test("entry deletion is present for saved entries, including Published/Review; n
   assert.ok(!admin.includes("checked={selected.includes"));
   assert.ok(!admin.includes("onDelete={()=>"));
   assert.ok(!admin.includes("onPublish={()=>"));
-  assert.ok(publisher.includes("kind_filters:[],query_text:''"));
+  assert.ok(publisher.includes("publish_safe_dictionary_drafts"));
+  assert.ok(!publisher.includes("kind_filters"));
   assert.ok(!publisher.includes("kind_filters:job.kinds"));
   assert.ok(!publisher.includes("excludesDraft"));
 });

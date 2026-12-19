@@ -14,7 +14,7 @@ const { SyncEngine } = require('../../src/infrastructure/sync/syncEngine.ts');
 const {LIFE_SYNC_STORES}=require('../../src/features/life/syncRecords.ts');
 const {LIFE_STORES}=require('../../src/features/life/lists.ts');
 const owner = 'user-a';
-const page = (id = 'page-a') => ({ id, title: id, content_json: {}, content_text: '', default_mode: 'note', kind: 'note', created_at: 1, updated_at: 1, deleted_at: null, revision: 1, device_id: 'device', workspace_owner_id: owner });
+const page = (id = 'page-a') => ({ id, title: id, content_json: {}, content_text: '', default_mode: 'note', kind: 'quick_note', created_at: 1, updated_at: 1, deleted_at: null, revision: 1, device_id: 'device', workspace_owner_id: owner });
 const attachment = (id = 'att-a') => ({ id, kind: 'file', name: id, mime_type: 'text/plain', storage_key: id, size_bytes: 4, created_at: 1, updated_at: 1, deleted_at: null, device_id: 'device', workspace_owner_id: owner });
 async function device(t) {
   const name = crypto.randomUUID();
@@ -141,12 +141,12 @@ test('retired creative pages reject new saves and restores without altering exis
  const d=await device(t);
  for (const kind of ['creative','novel_chapter']) {
    const retired={...page('retired-'+kind),kind};
-   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:retired}]),/Retired creative page/);
+   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:retired}]),/Retired page/);
    assert.equal(await d.db.get('pages',retired.id),undefined);
    await d.db.put('pages',retired);
-   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:{...retired,kind:'note'}}]),/Retired creative page/);
+   await assert.rejects(d.local.mutate(owner,[{type:'pages',kind:'save',value:{...retired,kind:'quick_note'}}]),/Retired page/);
    await d.db.put('pages',{...retired,deleted_at:10});
-   await assert.rejects(d.adapter.restorePage(retired.id),/Retired creative page/);
+   await assert.rejects(d.adapter.restorePage(retired.id),/Retired page/);
    assert.equal((await d.db.get('pages',retired.id)).deleted_at,10);
  }
  assert.equal((await d.local.pending(owner)).length,0);

@@ -180,8 +180,10 @@ export interface AssistantBlock {
 
 /** Old page kinds remain readable until the retirement migration is applied. */
 export function isSupportedPage(page: Pick<Page, "kind">): boolean {
-  return page.kind !== "creative" && page.kind !== "novel_chapter" && page.kind !== "credentials";
+  return !!page.kind && ["quick_note","study_set","todo","counter","draw"].includes(page.kind);
 }
+
+export const isWorkspacePage = isSupportedPage;
 
 export interface PageQuery {
   includeDeleted?: boolean;

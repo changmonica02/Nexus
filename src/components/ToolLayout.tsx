@@ -7,7 +7,7 @@ export const toolPrimary=toolButton+" bg-[var(--color-text)] text-[var(--color-e
 export const toolInput="min-h-11 w-full min-w-0 bg-transparent px-3 py-2 outline-none";
 export const toolSurface="rounded-xl border border-[var(--color-border)] p-4";
 export function ToolLayout({title,onBack,actions,children}:{title:ReactNode;onBack?:()=>void;actions?:ReactNode;children:ReactNode}){
- return <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]"><div className="mx-auto w-full max-w-3xl shrink-0 px-4 sm:px-10"><PageHeader title={title} onBack={onBack} actions={actions}/></div><div className="min-h-0 flex-1 overflow-y-auto"><section className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-10">{children}</section></div></main>;
+ return <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]"><div className="shrink-0"><PageHeader feature={title==="工具"?undefined:"工具"} title={title} onBack={onBack} actions={actions}/></div><div className="min-h-0 flex-1 overflow-y-auto"><section className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 sm:px-10">{children}</section></div></main>;
 }
 export function ToolTabs<T extends string>({value,options,onChange,label}:{value:T;options:readonly (readonly [T,string])[];onChange:(v:T)=>void;label:string}){
  return <nav aria-label={label} className="flex gap-1 rounded-xl bg-zinc-500/10 p-1">{options.map(([v,text])=><button type="button" key={v} aria-pressed={value===v} onClick={()=>onChange(v)} className={toolButton+" min-w-0 flex-1 "+(value===v?"bg-[var(--color-bg)] font-semibold shadow-sm":"opacity-75")}>{text}</button>)}</nav>;
