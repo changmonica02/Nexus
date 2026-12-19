@@ -32,7 +32,10 @@ test('settings-first management and 6134-card searchable paginated list preserve
  assert.equal(await mobile.locator('[data-study-card]').count(),50);
  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  const header=mobile.locator('[data-page-header]');
- assert.match(await header.innerText(),/Nexus ｜ 字卡 ｜/);
+ assert.equal(await header.locator(".workspace-brand").innerText(),"Nexus");
+ assert.match(await header.locator("[data-workspace-feature]").innerText(),/字卡/);
+ assert.ok((await header.locator("[data-workspace-item]").innerText()).trim());
+ assert.equal(await header.evaluate(el=>el.getBoundingClientRect().height),56);
  const filter=mobile.getByLabel('篩選',{exact:true});
  await mobile.getByRole('button',{name:/^隱藏字卡 /}).first().click();
  await mobile.getByRole('button',{name:/^恢復字卡 /}).first().waitFor();

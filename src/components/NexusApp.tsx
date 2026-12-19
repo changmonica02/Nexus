@@ -40,7 +40,7 @@ import { getSupabase, isSupabaseConfigured } from "../infrastructure/supabase/cl
 import { SyncEngine, type SyncState } from "../infrastructure/sync/syncEngine";
 import type { Session } from "@supabase/supabase-js";
 import { measureRefreshPull } from "../lib/pullToRefresh";
-import {workspaceTitle, TitleSwitchButton, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
+import {PageHeader, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 const ToolsOverview=lazy(()=>import("./ToolsOverview"));
 import FeatureIcon from "./FeatureIcon";
@@ -121,7 +121,7 @@ function NexusAppInner({
   theme: "light" | "dark";
   onThemeChange: (t: "light" | "dark") => void;
 }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [isReady, setIsReady] = useState(false);
   const [storageInitError,setStorageInitError]=useState<string|null>(null);
@@ -1146,25 +1146,17 @@ function NexusAppInner({
           </div>);
   return (
 
-    <WorkspaceNavigationProvider onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
+    <WorkspaceNavigationProvider goHome={()=>navigate(handleShowHome)} onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
     <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
       <input ref={backupInputRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportBackupFile} />
 
       {showWorkspaceHeader && (
-        <header data-workspace-header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b px-3" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}>
-          <button data-window-leading type="button" onClick={() => { setIsNavigationOpen((open) => !open); setIsAppLauncherOpen(false); }} className="flex h-10 w-10 items-center justify-center rounded-full text-xl hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label={t("ui.navigation")} title={t("ui.navigation")}><FeatureIcon feature="menu"/></button>
-          <button type="button" onClick={()=>navigate(handleShowHome)} className="ml-2 text-base font-semibold tracking-tight" style={{ color: "var(--color-text)" }}>Nexus</button>
-          {isTodoMode ? <div id="life-header-navigation" /> : !isHomeMode && overviewFeature && (
-            <TitleSwitchButton className="max-w-[min(55vw,22rem)] text-base font-semibold"
-              label={language === "en" ? "Switch workspace" : "切換工作區"} expanded={switcherFromTitle} onToggle={event=>openWorkspaceSwitcher(event.currentTarget)}>
-              <span className="truncate">{workspaceTitle(t("ui.feature."+overviewFeature)).slice("Nexus".length)}</span>
-            </TitleSwitchButton>
-          )}
-          <div className="flex-1" />
-          {workspaceActions}
-        </header>
+        <div className="fixed inset-x-0 top-0 z-40">
+          <PageHeader shell feature={isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
+            title={isTodoMode ? <div id="life-header-navigation"/> : undefined}/>
+        </div>
       )}
 
       <FloatingSidebar open={isNavigationOpen} onOpen={()=>{setIsAppLauncherOpen(false);setIsNavigationOpen(true);}} onClose={()=>setIsNavigationOpen(false)}>

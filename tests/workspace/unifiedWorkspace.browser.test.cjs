@@ -191,15 +191,26 @@ test(
           await drawer.getByRole('button',{name:'字卡',exact:true}).click();
           await drawer.waitFor({state:'hidden'});
           await page.getByText('Sample study_set',{exact:true}).first().waitFor({timeout:5000});
-          assert.equal((await page.locator('[data-workspace-header]').innerText()).replace(/[\s▾]/g,''),'Nexus｜字卡');
+          const topbar=page.locator('.workspace-topbar:visible');
+          assert.equal(await topbar.locator('.workspace-brand').innerText(),'Nexus');
+          assert.match(await topbar.locator('[data-workspace-feature]').innerText(),/字卡/);
+          assert.equal(await topbar.locator('[data-workspace-item]').count(),0);
+          assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
+          assert.ok(await topbar.getByRole('button',{name:'返回',exact:true}).isVisible());
           for(const kind of ['note','document','presentation','score','web']) {
             assert.equal(await page.evaluate(async kind=>{try{await window.fixtureStorage.createPage({kind});return false;}catch{return true;}},kind),true);
           }
-          await page.getByRole('button',{name:'功能總覽',exact:true}).first().click();
+          await topbar.locator('[data-workspace-feature] button').click();
           const menu=page.getByRole('dialog',{name:'功能總覽'});
           await menu.getByRole('button',{name:'字典',exact:true}).waitFor({timeout:5000});
           assert.equal(await menu.getByText(/^(製譜|網頁)$/).count(),0);
-          await page.keyboard.press('Escape');
+          await menu.getByRole('button',{name:'生活',exact:true}).click();
+          await page.locator('[data-life-workspace]').waitFor();
+          assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
+          await topbar.locator('[data-workspace-item] button').click();
+          const lifeOptions=topbar.locator('.life-header-options');
+          await lifeOptions.getByRole('tab',{name:'財務',exact:true}).click();
+          await topbar.locator('[data-workspace-item] button').filter({hasText:'財務'}).waitFor();
           await page.keyboard.press('Control+k');
           const input=page.locator('input[placeholder]').filter({visible:true}).last();
           await input.fill('Sample note');
