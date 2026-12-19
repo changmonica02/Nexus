@@ -194,7 +194,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
     <div className="flex w-full flex-col items-center justify-center gap-4 py-3" style={{minHeight:space.height||'65dvh'}} data-study-card-space>
     {card&&state?<>
       <article className="relative h-[65dvh] w-full rounded-3xl border bg-[var(--color-sidebar-bg)] text-center shadow-sm" style={space.height?{height:Math.max(160,space.height-32)}:undefined} data-study-card data-side={revealed?'back':'front'}>
-        <div ref={scroll} className="absolute inset-x-0 bottom-8 top-0 overflow-y-auto overscroll-contain rounded-t-3xl [scrollbar-gutter:stable_both-edges]" data-study-card-scroll>
+        <div ref={scroll} className="absolute inset-x-0 bottom-8 top-0 overflow-y-auto overscroll-contain rounded-t-3xl" data-study-card-scroll>
           <div className="relative flex min-h-full flex-col px-5 pb-4 pt-5 sm:px-10 sm:pt-5">
             <button ref={revealButton} type="button" className="absolute inset-0 rounded-3xl focus-visible:outline-2 focus-visible:-outline-offset-4" aria-label={t(revealed?'study.flipFront':'study.flipBack')} aria-pressed={revealed} disabled={saving||!!error||dictionaryEditing} onClick={flip}/>
             <div className={"pointer-events-none relative w-full min-w-0 "+(revealed?"":"my-auto")}>
