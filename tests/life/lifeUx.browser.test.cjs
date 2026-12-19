@@ -23,8 +23,12 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.getByRole('button',{name:'自訂',exact:true}).waitFor();
     for (const section of ['今日', '行事曆', '健康管理', '財務', '我的清單']) {
       await navigateLife(page, section);
-      const title = page.locator('[data-workspace-header]').getByRole('heading', {level:1});
-      assert.equal(await title.getAttribute('aria-label'), '生活 '+(section==='健康管理'?'健康紀錄':section));
+      const header = page.locator('[data-workspace-header]');
+      assert.equal(await header.count(), 1);
+      assert.equal(await header.locator('[data-workspace-feature]').innerText(), section==='財務'?'財務':'日曆');
+      const sectionLabel = {'健康管理':'健康紀錄'}[section] ?? section;
+      if(section!=='財務') await header.getByRole('button',{name:'生活 '+sectionLabel+'，切換生活分頁',exact:true}).waitFor();
+      else assert.equal(await header.locator('#life-header-navigation').count(),0);
       assert.equal(await page.locator('#life-content').getByRole('heading', {name:section, exact:true}).count(), 0);
     }
     await navigateLife(page, '總覽');
@@ -46,7 +50,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await page.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).waitFor();
     const before=await page.evaluate(async()=>window.lifeStorage.getLifeRepository().readDashboard());
     await navigateLife(page,'日曆');
-    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','財務','健康紀錄','生活紀錄']);
+    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','健康紀錄','生活紀錄']);
     const details=page.getByRole('complementary',{name:'日期詳情'});
     const summary=(text)=>details.locator('summary').filter({hasText:text});
     const event=page.locator('.life-month-cell[data-selected=true] .life-calendar-item button').first();
