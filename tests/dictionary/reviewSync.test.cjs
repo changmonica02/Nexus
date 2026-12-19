@@ -6,6 +6,7 @@ test('review sync',async t=>{
  for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[2346]0000_dictionary/.test(n))){
   try{await pg.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'))}catch(e){throw Error(name+' '+e.message)}
  }
+ await pg.exec(fs.readFileSync('supabase/migrations/20261219023633_dictionary_publication_progress.sql','utf8'))
  await pg.exec('set role authenticated')
  await pg.query('select public.search_dictionary_catalog(admin_mode=>true)')
  const {mapDictionaryDraft}=require('../../src/features/dictionary/draftPipeline.ts')
@@ -85,8 +86,23 @@ test('review sync',async t=>{
  const first=draft(310)
  first.headword='wind'
  await sql(pg,'select apply_dictionary_drafts($1,false,true) v',[JSON.stringify([mapDictionaryDraft(first)])])
- const published=await sql(pg,'select publish_safe_dictionary_drafts(true) v')
- assert.equal(published.published,2,JSON.stringify(published))
+ const prepare=()=>sql(pg,'select publish_safe_dictionary_drafts(true,null,true) v')
+ const advance=token=>sql(pg,'select publish_safe_dictionary_drafts(true,$1,true) v',[token])
+ const initial=await prepare()
+ assert.equal(initial.prepared,true)
+ assert.equal(initial.remaining,2)
+ assert.equal(initial.published,0)
+ const published=await advance(initial.signature)
+ assert.equal(published.published,1)
+ assert.equal(published.remaining,1)
+ assert.equal(published.continuation,true)
+ // Abandon the first token as if the browser disconnected, then confirm again.
+ const resumed=await prepare()
+ assert.equal(resumed.remaining,1)
+ const final=await advance(resumed.signature)
+ assert.equal(final.published,1)
+ assert.equal(final.remaining,0)
+ assert.equal((await prepare()).remaining,0)
  assert.equal((await stats()).stats.red,1)
  assert.equal((await stats()).stats.yellow,0)
  await pg.exec('rollback')
@@ -103,4 +119,21 @@ test('review sync',async t=>{
  await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[id(900001)])
  await assert.rejects(pg.query('select recheck_dictionary_reviews()'),/admin required/)
  await assert.rejects(pg.query("select sync_dictionary_review_senses('[]')"),/admin required/)
+ // Each call runs in its own transaction, including the abandoned first batch.
+ await pg.exec("reset role");
+ await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+ await pg.exec(`insert into dictionary_entries(id,kind,headword)
+   select md5('restart-'||n)::uuid,'word','restart-'||n from generate_series(1,201) n;
+   insert into dictionary_senses(id,entry_id,part_of_speech,gloss_zh_tw)
+   select md5('sense:'||id)::uuid,id,'noun','測試' from dictionary_entries where headword like 'restart-%';
+   set role authenticated;`)
+ const interrupted=await prepare()
+ assert.equal(interrupted.remaining,201)
+ assert.equal((await advance(interrupted.signature)).published,200)
+ const restarted=await prepare()
+ assert.equal(restarted.remaining,1)
+ assert.equal((await advance(restarted.signature)).published,1)
+ assert.equal((await prepare()).remaining,0)
+ assert.equal(await sql(pg,"select count(*)::int v from dictionary_entries where status='published' and headword like 'restart-%'"),201)
+
 })

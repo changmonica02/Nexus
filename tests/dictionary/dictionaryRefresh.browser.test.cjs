@@ -3,7 +3,7 @@ const {build}=require('esbuild'),{chromium}=require('playwright');
 test('dictionary safe publication revalidates list, stats and exact pages; preserves filters and active Review, cross-tab/focus refresh',{timeout:120000},async()=>{
  const root=path.resolve(__dirname,'../..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'nexus-refresh-'));
  await build({entryPoints:['tests/fixtures/persistentImport.jsx'],outfile:path.join(tmp,'fixture.js'),bundle:true,format:'esm',jsx:'automatic',define:{'process.env':JSON.stringify({NODE_ENV:'development'})},plugins:[{name:'isolated',setup(b){b.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`import React from '${root}/node_modules/react/index.js';export default function Link(props){return React.createElement('a',props)}`,loader:'js',resolveDir:root}));b.onLoad({filter:/infrastructure\/supabase\/client\.ts$/},()=>({contents:'export const getSupabase=()=>window.dictionaryClient;export const isSupabaseConfigured=()=>true;',loader:'js'}));}}]});
- let completed=false,red=false,batches=0;const calls=[];
+ let completed=false,red=false,batches=0,interrupted=false;const calls=[];
  const server=http.createServer(async(req,res)=>{if(req.url==='/fixture.js'){res.setHeader('content-type','application/javascript');res.end(fs.readFileSync(path.join(tmp,'fixture.js')));return;}if(req.url==='/rpc'){
  let body='';for await(const chunk of req)body+=chunk;const {name,args}=JSON.parse(body);calls.push({name,args});let result;
  if(name==='list_dictionary_admin_work'||name==='search_dictionary_catalog'){
@@ -14,8 +14,17 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  if(args.work_filter)rows=rows.filter(x=>x.work_status===args.work_filter);
  result={data:{total:rows.length,stats,items:rows.slice(args.page_number*100,(args.page_number+1)*100)}};}
  }else if(name==='dictionary_admin_first_senses'){result={data:args.entry_ids.map(entry_id=>({id:'sense-'+entry_id,entry_id,part_of_speech:'v.',gloss_zh_tw:'first meaning'}))};}else if(name==='publish_safe_dictionary_drafts'){
- if(name==='publish_safe_dictionary_drafts'){await new Promise(r=>setTimeout(r,180));completed=++batches>=2;}
- result={data:{total:102,ready:completed?0:102,blocked:0,invalid:0,published:batches?51:0,published_total:completed?102:batches?51:0,remaining:completed?0:batches?51:102,continuation:!completed,no_progress:false,attempted:51,batch_size:51,signature:'token',issues:[]}};
+ if(!args.previous_token){
+   const remaining=102-batches*51;
+   result={data:{signature:'token',prepared:true,published:0,attempted:0,remaining,continuation:remaining>0}};
+ }else{
+   await new Promise(r=>setTimeout(r,350));
+   if(batches===1&&!interrupted){interrupted=true;result={error:{message:'connection lost'}};}
+   else{
+     completed=++batches>=2;
+     result={data:{signature:'token',published:51,attempted:51,remaining:completed?0:51,continuation:!completed}};
+   }
+ }
  }else result={error:{code:'42883',message:'fixture unavailable '+name}};
  res.setHeader('content-type','application/json');res.end(JSON.stringify(result));return;
  }res.end('<html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="/fixture.js"></script></html>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -48,7 +57,15 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  await page.getByRole("button", { name: "更多操作", exact: true }).click();
  await page.getByRole('button',{name:'發布全部草稿',exact:true}).click()
  await prompt.getByRole('button',{name:'確定'}).click()
- await page.getByText('已發布 102 筆草稿').waitFor()
+ const progress=page.getByRole('progressbar',{name:'草稿發布進度'});
+ await page.waitForFunction(()=>document.querySelector('progress')?.value===51);
+ assert.equal(await progress.getAttribute('max'),'102');
+ await page.getByText(/發布中斷，已確認發布 51 筆/).waitFor();
+ assert.equal(batches,1);
+ await more.click();
+ await page.getByRole('button',{name:'發布全部草稿',exact:true}).click();
+ await prompt.getByRole('button',{name:'確定'}).click();
+ await page.getByText('已發布 51 筆草稿',{exact:true}).waitFor()
  assert.equal(batches,2)
  await page.waitForFunction(()=>document.querySelectorAll('[data-dictionary-list] li').length===1);
  assert.equal(await page.getByRole('textbox',{name:'搜尋單字或構詞'}).inputValue(),'item');assert.equal(await page.getByRole('tab',{name:'單字',exact:true}).getAttribute('aria-selected'),'true');assert.equal(await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).isChecked(),true);

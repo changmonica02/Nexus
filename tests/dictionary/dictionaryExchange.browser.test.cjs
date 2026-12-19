@@ -312,10 +312,10 @@ test(
         const publishCalls = await page.evaluate(() =>
           window.calls.filter((c) => c.name === "publish_safe_dictionary_drafts"),
         );
-        assert.equal(publishCalls.length,3);
+        assert.equal(publishCalls.length,4);
         assert.equal(publishCalls[0].previous_token,null);
         assert.ok(publishCalls[1].previous_token);
-        assert.ok(publishCalls.every(call=>call.content_verified));
+        assert.ok(publishCalls.every(call=>call.content_verified&&call.progress_mode));
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.goto(url + "/?language=en");
         await page.getByRole("button", { name: "More actions", exact: true }).click();

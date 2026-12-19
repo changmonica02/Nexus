@@ -334,7 +334,12 @@ window.dictionaryClient = {
     if (name === "publish_safe_dictionary_drafts") {
       if (!args.previous_token) {
         server.signature = id(88888);
-        server.published = 0;
+        const remaining = 405 - server.published;
+        return {
+          data: {signature: server.signature, prepared: true, published: 0, attempted: 0,
+            remaining, continuation: remaining > 0},
+          error: null,
+        };
       }
       const published = Math.min(200,405-server.published);
       await new Promise((r) => setTimeout(r, 220));
