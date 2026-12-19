@@ -21,6 +21,17 @@ window.refreshAuth = () => {
   for (const listener of window.authListeners) listener('TOKEN_REFRESHED', session);
 };
 window.dictionaryClient = {
+  from: table => {
+    if (table !== 'nexus_private_records') throw new Error('Unexpected test table');
+    const query = {
+      select: () => query, eq: () => query, abortSignal: () => query,
+      maybeSingle: async () => ({data: {revision: 1, items: [{
+        id: 'fixture-record', title: '測試資料' + 'VeryLongTitle'.repeat(12),
+        content_json: {fields: [{id: 'fixture-field', label: '示例欄位', value: 'ExampleValue'.repeat(15)}, {id: 'fixture-short', label: '短欄位', value: 'Example'}]},
+      }]}}),
+    };
+    return query;
+  },
   auth: {
     signOut: async()=>{window.signOutCalls=(window.signOutCalls||0)+1;for(const listener of window.authListeners)listener('SIGNED_OUT',null);return{error:null};},
     getSession: async () => ({ data: { session } }),

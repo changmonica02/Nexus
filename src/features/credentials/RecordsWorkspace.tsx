@@ -70,9 +70,9 @@ export default function RecordsWorkspace({owner,registerSave}:{owner:string|null
   desired.current=items;setSnapshot({...previous,items});return flush();
  }
  if(!snapshot)return <main className="flex h-full min-h-0 min-w-0 w-full flex-1 flex-col"><PageHeader title="資料簿"/><section className="w-full flex-1 px-4 py-4 sm:px-6 lg:px-8" aria-busy={!error}><div className="flex flex-col items-center gap-3 py-12 text-center text-sm text-[var(--color-text)]"><p role={error?"alert":"status"} className="opacity-70">{error||"正在載入資料簿…"}</p>{error&&<button type="button" className="rounded-lg border border-[var(--color-border)] px-4 py-2 disabled:opacity-50" disabled={busy||!owner} onClick={()=>{if(life.current&&!life.current.signal.aborted)void load(life.current);}}>重新載入</button>}</div></section></main>;
- return <div className="flex min-h-0 flex-1 flex-col">
+ return <div className="flex min-h-0 min-w-0 flex-1 flex-col">
  {error&&<div role="alert" className="px-4 py-2 text-sm text-red-600">{error}<button disabled={busy} className="ml-2 underline" onClick={()=>void flush().catch(()=>{})}>重試儲存</button><button disabled={busy} className="ml-2 underline" onClick={async()=>{const controller=life.current;if(controller&&!controller.signal.aborted&&await confirmDialog("捨棄未儲存修改並重新載入？")&&life.current===controller&&!controller.signal.aborted&&!writing.current){desired.current=null;void load(controller);}}}>重新載入</button></div>}
- <fieldset disabled={!!error} className="flex min-h-0 min-w-0 flex-1 border-0 p-0">
+ <fieldset disabled={!!error} className="m-0 flex w-full min-h-0 min-w-0 flex-1 border-0 p-0">
  <CredentialWorkspace pages={snapshot.items} page={snapshot.items.find(x=>x.id===active)} onOpen={setActive} onBack={()=>setActive(null)}
  onCreate={()=>{const id=crypto.randomUUID();const names=new Set(snapshot.items.map(x=>x.title));let title="未命名資料",i=1;while(names.has(title))title="未命名資料（"+i+++"）";void mutate(items=>[...items,{id,title,content_json:{fields:[{id:crypto.randomUUID(),label:"未命名欄位",value:""}]}}]).catch(()=>{});setActive(id);}}
  onUpdate={patch=>{if(active)void mutate(items=>items.map(x=>x.id===active?{...x,...(typeof patch==="function"?patch(x):patch)}:x)).catch(()=>{});}}

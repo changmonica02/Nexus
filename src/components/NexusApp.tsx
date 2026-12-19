@@ -42,6 +42,8 @@ import type { Session } from "@supabase/supabase-js";
 import { measureRefreshPull } from "../lib/pullToRefresh";
 import {PageHeader, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
+import Link from "next/link";
+import {Plus} from "lucide-react";
 const ToolsOverview=lazy(()=>import("./ToolsOverview"));
 import FeatureIcon from "./FeatureIcon";
 const TrashPage=lazy(()=>import("./TrashPage"));
@@ -154,6 +156,7 @@ function NexusAppInner({
   const [studySource,setStudySource]=useState<"home"|"sets">("sets");
   const [studyLaunch, setStudyLaunch] = useState<string | null>(null);
   const [deckManagement,setDeckManagement]=useState<{id:string;owner:string|null;from:"home"|"sets"}|null>(null);
+  const [studyCreateOpen, setStudyCreateOpen] = useState(false);
   const [pageHeaderCount,setPageHeaderCount]=useState(0);
   const pageHeaderChanged=useCallback((present:boolean)=>setPageHeaderCount(n=>Math.max(0,n+(present?1:-1))),[]);
   // Task 3: Split view (Obsidian style) - left/right closable
@@ -1155,9 +1158,21 @@ function NexusAppInner({
       {showWorkspaceHeader && (
         <div className="fixed inset-x-0 top-0 z-40">
           <PageHeader shell feature={isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
-            title={isTodoMode ? <div id="life-header-navigation"/> : undefined}/>
+            title={isTodoMode ? <div id="life-header-navigation"/> : undefined}
+            actions={isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
+              aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
         </div>
       )}
+
+      {studyCreateOpen && <FloatingPanel open label={t("ui.create.study")} onClose={()=>setStudyCreateOpen(false)}>
+        <h2 className="mb-3 text-base font-semibold">{t("ui.create.study")}</h2>
+        <div className="grid gap-2">
+          <button type="button" className="min-h-11 rounded-lg border px-3 text-left hover:bg-zinc-500/10"
+            onClick={()=>{setStudyCreateOpen(false);void createManagedStudySet();}}>{t("study.createBlank")}</button>
+          <Link href="/study/official" className="flex min-h-11 items-center rounded-lg border px-3 hover:bg-zinc-500/10"
+            onClick={()=>setStudyCreateOpen(false)}>{t("study.chooseOfficial")}</Link>
+        </div>
+      </FloatingPanel>}
 
       <FloatingSidebar open={isNavigationOpen} onOpen={()=>{setIsAppLauncherOpen(false);setIsNavigationOpen(true);}} onClose={()=>setIsNavigationOpen(false)}>
         <Sidebar
@@ -1264,7 +1279,7 @@ function NexusAppInner({
         )
       ) : isStudySetMode ? (
         <StudyHomeOverview owner={storageRef.current?.getWorkspaceOwner?.() ?? null} suspended={!!managementActive} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage} onDeletePage={handleDeletePage} pages={pages.filter(p=>p.kind==='study_set'&&!p.deleted_at)} repository={storageRef.current!.getStudyRepository()}
-          onCreate={()=>void createManagedStudySet()} onManage={id=>void openDeckManagement(id)} onSelectPage={handleSelectPage}
+          onManage={id=>void openDeckManagement(id)} onSelectPage={handleSelectPage}
           onChanged={async()=>{await syncEngineRef.current?.fullSync();if(storageRef.current)setPages(await storageRef.current.listPages());}}/>
 
       ) : secondaryActivePageId && secondaryActivePage && !isTabletViewport ? (

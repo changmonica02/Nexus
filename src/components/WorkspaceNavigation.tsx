@@ -82,7 +82,7 @@ export function PageHeader({
         {typeof item === "string" ? <span className="truncate" title={item}>{item}</span> : item}
       </div>}
     </div>
-    <div className="flex shrink-0 items-center gap-1">{actions}{globalActions && workspaceActions}</div>
+    <div className="workspace-topbar-actions">{actions}{globalActions && workspaceActions}</div>
   </header>;
 }
 
@@ -119,7 +119,6 @@ export function TitleSwitchButton({ children, label, expanded, onToggle, classNa
     <button type="button" data-title-switch className={"inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 hover:bg-zinc-500/10 focus-visible:outline-2 " + className}
       aria-label={label} aria-expanded={expanded} onClick={onToggle}>
       {children}
-      <span aria-hidden="true" className="shrink-0">▾</span>
     </button>
   );
 }

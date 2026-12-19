@@ -197,6 +197,13 @@ test(
           assert.equal(await topbar.locator('[data-workspace-item]').count(),0);
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
           assert.ok(await topbar.getByRole('button',{name:'返回',exact:true}).isVisible());
+          assert.ok(!(await topbar.innerText()).includes('▾'));
+          assert.equal(await page.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
+          await topbar.getByRole('button',{name:'建立學習集',exact:true}).click();
+          const chooser=page.getByRole('dialog',{name:'建立學習集'});
+          assert.ok(await chooser.getByRole('button',{name:'新建空白學習集',exact:true}).isVisible());
+          assert.equal(await chooser.getByRole('link',{name:'選用官方單字集',exact:true}).getAttribute('href'),'/study/official');
+          await page.keyboard.press('Escape');
           for(const kind of ['note','document','presentation','score','web']) {
             assert.equal(await page.evaluate(async kind=>{try{await window.fixtureStorage.createPage({kind});return false;}catch{return true;}},kind),true);
           }
@@ -211,6 +218,17 @@ test(
           const lifeOptions=topbar.locator('.life-header-options');
           await lifeOptions.getByRole('tab',{name:'財務',exact:true}).click();
           await topbar.locator('[data-workspace-item] button').filter({hasText:'財務'}).waitFor();
+          await topbar.locator('[data-workspace-feature] button').click();
+          await menu.getByRole('button',{name:'資料簿',exact:true}).click();
+          await page.getByRole('button',{name:'測試資料'+'VeryLongTitle'.repeat(12),exact:true}).click();
+          const title=topbar.locator('[data-workspace-item] > span');
+          assert.equal(await title.evaluate(el=>getComputedStyle(el).textOverflow),'ellipsis');
+          if(width<600)assert.ok(await title.evaluate(el=>el.scrollWidth>el.clientWidth));
+          for(const button of [topbar.getByRole('button',{name:'更多操作',exact:true}),page.getByRole('button',{name:'示例欄位更多操作',exact:true})]){
+            assert.ok(await button.evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+          }
+          const compactHeight=await page.locator('.records-field').filter({hasText:'短欄位'}).evaluate(el=>el.getBoundingClientRect().height);
+          assert.ok(compactHeight<68,'Short field height '+compactHeight+'px at '+width+'px');
           await page.keyboard.press('Control+k');
           const input=page.locator('input[placeholder]').filter({visible:true}).last();
           await input.fill('Sample note');

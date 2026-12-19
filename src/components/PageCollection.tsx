@@ -188,6 +188,8 @@ export default function PageCollection({
   extraMenuItems,
   renderCardFooter,
   leadingControl,
+  toolbarContent,
+  compact = false,
   initialView = "cards",
   initialSort = "updated_at",
   initialAscending = false,
@@ -202,6 +204,8 @@ export default function PageCollection({
   extraMenuItems?: (page: Page) => PageMenuItem[];
   renderCardFooter?: (page: Page) => React.ReactNode;
   leadingControl?: (page: Page) => React.ReactNode;
+  toolbarContent?: React.ReactNode;
+  compact?: boolean;
   initialView?: "cards" | "list";
   initialSort?: string;
   initialAscending?: boolean;
@@ -232,8 +236,9 @@ export default function PageCollection({
     return ascending ? result : -result;
   });
   return (
-    <section aria-label={t("ui.items")} className="space-y-3">
-      <div className="flex justify-end">
+    <section aria-label={t("ui.items")} className={compact ? "space-y-2" : "space-y-3"}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {toolbarContent}
         <CollectionControls
           view={visibleView}
           onView={(view) => setPreferences({ view })}
@@ -251,7 +256,7 @@ export default function PageCollection({
         <div
           className={
             visibleView === "cards"
-              ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+              ? compact ? "grid grid-cols-1 gap-2 min-[28rem]:grid-cols-2 lg:grid-cols-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
               : "space-y-2"
           }
         >
@@ -287,7 +292,7 @@ export default function PageCollection({
                   </span>
                 </span>
                 {visibleView === "cards" && (
-                  <span className="my-3 block min-h-12 whitespace-pre-wrap break-words text-sm opacity-70 line-clamp-3">
+                  <span className={compact ? "my-1 block truncate text-xs opacity-70" : "my-3 block min-h-12 whitespace-pre-wrap break-words text-sm opacity-70 line-clamp-3"}>
                     {previews?.[page.id] ||
                       pagePreview(page) ||
                       t("ui.noPreview")}
