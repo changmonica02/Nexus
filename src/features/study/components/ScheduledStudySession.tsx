@@ -128,24 +128,40 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
     const row=word?.parentElement;
     if(!word || !row || !singleWord)return;
 
+    let disposed=false;
     function fit(){
-      if(!word || !word.clientWidth)return;
+      if(disposed || !word || !row || !row.clientWidth)return;
       word.style.removeProperty('font-size');
-      const text=document.createRange();
-      text.selectNodeContents(word);
-      const naturalWidth=text.getBoundingClientRect().width;
-      const availableWidth=word.getBoundingClientRect().width;
-      if(naturalWidth>availableWidth){
-        const baseSize=parseFloat(getComputedStyle(word).fontSize);
-        word.style.fontSize=`${baseSize * Math.max(1,availableWidth-1) / naturalWidth}px`;
+      const range=document.createRange();
+      range.selectNodeContents(word);
+      const size=parseFloat(getComputedStyle(word).fontSize);
+      const minimumSide=3.25*parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const rowBudget=row.clientWidth-2*minimumSide;
+      const target=Math.max(1,Math.min(word.getBoundingClientRect().width,rowBudget)-1);
+      if(!Number.isFinite(size)||range.getBoundingClientRect().width<=target)return;
+      // Layout can round shaped glyphs differently at each font size. Measure
+      // the actual text rather than assuming its width scales proportionally.
+      let low=1, high=size;
+      for(let i=0;i<9;i++){
+        const middle=(low+high)/2;
+        word.style.fontSize=`${middle}px`;
+        if(range.getBoundingClientRect().width<=target)low=middle;
+        else high=middle;
       }
+      word.style.fontSize=`${low}px`;
     }
 
     fit();
     const observer=new ResizeObserver(fit);
     observer.observe(row);
+    window.addEventListener('resize',fit);
+    document.fonts?.addEventListener('loadingdone',fit);
+    void document.fonts?.ready.then(fit);
     return ()=>{
+      disposed=true;
       observer.disconnect();
+      window.removeEventListener('resize',fit);
+      document.fonts?.removeEventListener('loadingdone',fit);
       word.style.removeProperty('font-size');
     };
   },[card?.front,singleWord,revealed]);

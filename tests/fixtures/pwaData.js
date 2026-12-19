@@ -11,7 +11,7 @@ window.pwaData = {
   async seed(owner, pdf) {
     storage.setWorkspaceOwner(owner);
     await storage.setLanguagePreference('en');
-    const create = async (title, kind = 'note', extra = {}) => {
+    const create = async (title, kind = 'quick_note', extra = {}) => {
       const page = await storage.createPage({ title, kind, format: 'flow' });
       return storage.savePage({ ...page, ...extra, content_json: { type: 'doc', retainedMetadata: 'KEEP', content: [{ type: 'paragraph', attrs: { id: 'pwa-body-' + page.id }, content: [{ type: 'text', text: title + ' original body' }] }] }, content_text: title + ' original body' });
     };
@@ -21,8 +21,8 @@ window.pwaData = {
     const cached = await storage.createAttachment({ kind: 'pdf', name: 'cached.pdf', mime_type: 'application/pdf', size_bytes: pdf.length });
     await storage.attachBinary(cached.id, new Blob([pdf], { type: 'application/pdf' }));
     const missing = await storage.createAttachment({ kind: 'pdf', name: 'missing.pdf', mime_type: 'application/pdf', size_bytes: pdf.length });
-    const pdfPage = await create('PWA Cached PDF', 'note', { attachment_ids: [cached.id], primary_attachment_id: cached.id });
-    const missingPage = await create('PWA Missing PDF', 'note', { attachment_ids: [missing.id], primary_attachment_id: missing.id });
+    const pdfPage = await create('PWA Cached PDF', 'quick_note', { attachment_ids: [cached.id], primary_attachment_id: cached.id });
+    const missingPage = await create('PWA Missing PDF', 'quick_note', { attachment_ids: [missing.id], primary_attachment_id: missing.id });
     const deck = await create('PWA Study', 'study_set');
     const repo = storage.getStudyRepository(); await repo.ensureDeck(deck);
     await repo.addCards(deck.id, [{ front: 'offline word', back: 'offline answer' }]);
@@ -34,6 +34,6 @@ window.pwaData = {
   async pending(owner) { storage.setWorkspaceOwner(owner); return { workspace: await storage.getWorkspacePersistence().pending(owner), study: await storage.getStudyRepository().pending() }; },
   async study(owner, id) { storage.setWorkspaceOwner(owner); return storage.getStudyRepository().readDeck(id, true); },
   async edit(owner, id, text) { storage.setWorkspaceOwner(owner); const page = await storage.getPage(id); await storage.savePage({ ...page, content_text: text, content_json: { ...page.content_json, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] } }); },
-  async seedOther(owner) { storage.setWorkspaceOwner(owner); const page = await storage.createPage({ title: 'ACCOUNT B PRIVATE', kind: 'note', format: 'flow' }); return page.id; },
+  async seedOther(owner) { storage.setWorkspaceOwner(owner); const page = await storage.createPage({ title: 'ACCOUNT B PRIVATE', kind: 'quick_note', format: 'flow' }); return page.id; },
   async home() { await storage.setActivePageId(null); },
 };

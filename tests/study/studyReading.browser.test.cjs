@@ -103,7 +103,8 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
   }
   if(['long-word','accomplishment'].includes(scenario)){
    const checkSingleWord=async()=>{
-    const geometry=await card.evaluate(el=>{
+    const geometry=await card.evaluate(async el=>{
+     const read=()=>{
      const box=el.getBoundingClientRect(),word=el.querySelector('p[lang=en]'),audio=el.querySelector('[data-card-audio] button');
      const line=word.getBoundingClientRect();
      const range=document.createRange();range.selectNodeContents(word);
@@ -111,6 +112,14 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
      return {center:Math.abs(line.x+line.width/2-box.x-box.width/2), lines:range.getClientRects().length,
        fits:text.width<=line.width+0.5, separated:text.right<=audio.getBoundingClientRect().left,
        audioFits:audio.getBoundingClientRect().right<=box.right};
+    };
+     let g=read();
+     const deadline=performance.now()+2500;
+     while(!(g.center<1&&g.lines===1&&g.fits&&g.separated&&g.audioFits)&&performance.now()<deadline){
+      await new Promise(requestAnimationFrame);
+      g=read();
+     }
+     return g;
     });
     assert.ok(geometry.center<1&&geometry.lines===1&&geometry.fits&&geometry.separated&&geometry.audioFits,JSON.stringify(geometry));
    };
