@@ -8,7 +8,7 @@ import {
 import FeatureIcon from "./FeatureIcon";
 import AccountSettingsRow from "./AccountSettingsRow";
 
-export type Destination = "home" | "trash" | "calendar" | "study" | "quicknotes" | "credentials" | "screenshots" | "tools";
+export type Destination = "home" | "trash" | "calendar" | "finance" | "study" | "quicknotes" | "credentials" | "screenshots" | "tools";
 
 function readDestinations(): Destination[] {
   const mode = getStoredFeatureOrderMode();

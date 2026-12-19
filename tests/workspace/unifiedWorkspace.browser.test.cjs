@@ -185,7 +185,7 @@ test(
           await drawer.waitFor({state:'hidden'});
           await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
           const rows=drawer.locator('nav button');
-          assert.deepEqual((await rows.allTextContents()).sort(),['首頁','垃圾桶','生活','字卡','隨手記','資料簿','截圖','工具'].sort());
+          assert.deepEqual((await rows.allTextContents()).sort(),['首頁','垃圾桶','生活','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
           assert.equal(await rows.evaluateAll(nodes=>new Set(nodes.map(n=>n.getBoundingClientRect().left)).size),1);
           assert.equal(await drawer.locator('input[type=search]').count(),0);
           await drawer.getByRole('button',{name:'字卡',exact:true}).click();
@@ -216,8 +216,16 @@ test(
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
           await topbar.locator('[data-workspace-item] button').click();
           const lifeOptions=topbar.locator('.life-header-options');
-          await lifeOptions.getByRole('tab',{name:'財務',exact:true}).click();
-          await topbar.locator('[data-workspace-item] button').filter({hasText:'財務'}).waitFor();
+          assert.equal(await lifeOptions.getByRole('tab',{name:'財務',exact:true}).count(),0);
+          await page.keyboard.press('Escape');
+          await topbar.locator('[data-workspace-feature] button').click();
+          await menu.getByRole('button',{name:'財務',exact:true}).click();
+          await topbar.locator('[data-workspace-feature]').getByText('財務',{exact:true}).waitFor();
+          const financeNav=page.getByRole('navigation',{name:'財務功能'});
+          await financeNav.waitFor();
+          assert.deepEqual(await financeNav.evaluate(el=>[getComputedStyle(el).position,getComputedStyle(el).bottom]),['fixed','0px']);
+          await financeNav.getByRole('button',{name:'收支',exact:true}).click();
+          await page.getByRole('heading',{name:'收支紀錄',exact:true}).waitFor();
           await topbar.locator('[data-workspace-feature] button').click();
           await menu.getByRole('button',{name:'資料簿',exact:true}).click();
           await page.getByRole('button',{name:'測試資料'+'VeryLongTitle'.repeat(12),exact:true}).click();

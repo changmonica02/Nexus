@@ -356,6 +356,26 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await plan.getByText(/待收 NT\$225/).first().waitFor();
     await page.keyboard.press("Escape");
     await plan.waitFor({state:"hidden"});
+    await page.getByRole("navigation",{name:"財務功能"}).getByRole("button",{name:"收支",exact:true}).click();
+    await page.getByRole("button",{name:/^家庭方案分攤 · 扣款/}).click();
+    const posting=page.getByRole("dialog",{name:"家庭方案分攤 · 扣款",exact:true});
+    await posting.getByRole("button",{name:"複製",exact:true}).click();
+    const copy=page.getByRole("dialog",{name:"新增交易",exact:true});
+    assert.equal(await copy.getByLabel("名稱",{exact:true}).inputValue(),"家庭方案分攤 · 扣款");
+    await page.keyboard.press("Escape");
+    await copy.waitFor({state:"hidden"});
+    await posting.getByRole("button",{name:"編輯",exact:true}).click();
+    const edit=page.getByRole("dialog",{name:"編輯交易",exact:true});
+    await fill(edit,"名稱","自動扣款更正");
+    await edit.getByRole("button",{name:"儲存",exact:true}).click();
+    await edit.waitFor({state:"hidden"});
+    const corrected=page.getByRole("dialog",{name:"自動扣款更正",exact:true});
+    await corrected.getByRole("button",{name:"刪除",exact:true}).click();
+    await page.getByRole("dialog",{name:"刪除已入帳交易",exact:true}).getByRole("button",{name:"刪除交易",exact:true}).click();
+    await corrected.waitFor({state:"hidden"});
+    await tab("訂閱");
+    await openPlan("家庭方案分攤");
+    await plan.getByText(/待收 NT\$225/).first().waitFor();
       assert.deepEqual(errors,[]);
     }));
     await t.test("負債、財務目標與投資",{timeout:45000},async()=>withPage(async ({page,errors})=>{

@@ -5,6 +5,7 @@ export type FeatureFilter =
   | "presentations"
   | "study"
   | "calendar"
+  | "finance"
   | "quicknotes"
   | "web"
   | "counter"
@@ -18,6 +19,7 @@ export type FeatureFilter =
 export type FeatureOrderMode = "recent" | "default" | "custom";
 
 export const DEFAULT_FEATURE_ITEMS = [
+  { id: "finance", label: "財務" },
   { id: "study", label: "字卡" },
   { id: "quicknotes", label: "隨手記" },
   { id: "tools", label: "工具" },

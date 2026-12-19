@@ -4,7 +4,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const {IndexedDBAdapter}=require("../../src/infrastructure/storage/IndexedDBAdapter.ts");
 const {budgetAt,budgetMode,budgetHistory,budgetSpent,financeRow,financeRows,preferencesId}=require("../../src/features/life/finance/model.ts");
 const {minorUnits,exchange}=require("../../src/features/life/finance/money.ts");
-const {financeTotals,holdings,subscriptionNext}=require("../../src/features/life/finance/ledger.ts");
+const {accountBalances,financeTotals,holdings,subscriptionNext}=require("../../src/features/life/finance/ledger.ts");
 const {scheduleOccurrences}=require("../../src/features/life/scheduleRecurrence.ts");
 const owner="finance-unit-owner";
 const common={title:"測試",notes:""};
@@ -467,6 +467,18 @@ test("shared period expense, payment direction, reversals and both conversions k
   totals=financeTotals(await rows(),"2025-04-01","2025-05-02");
   assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[30n,0n,30n,0n]);
   assert.ok(financeRows(await rows(),"transaction").some(t=>t.payload.source.endsWith(payment.id)));
+  const posted=financeRows(await rows(),"transaction").find(t=>t.payload.source.includes("|shared|")&&t.payload.account===cash.id);
+  const planBefore=await plan(), eventsBefore=await events();
+  await repo.saveFinance({...posted,payload:{...posted.payload,title:"修正扣款",amount:"350"}});
+  const edited=financeRows(await rows(),"transaction").find(t=>t.id===posted.id);
+  assert.equal(edited.payload.amount,"350");
+  assert.equal(accountBalances(await rows()).get(cash.id),9650n);
+  await repo.saveFinance(edited,true);
+  assert.equal(accountBalances(await rows()).get(cash.id),10000n);
+  assert.deepEqual(await plan(),planBefore);
+  assert.deepEqual(await events(),eventsBefore);
+  assert.equal(financeRows(await rows(),"transaction").some(t=>t.id===posted.id),false);
+
   assert.deepEqual(financeRows(await rows(),"subscription").map(row=>row.id),[id]);
   assert.equal(financeRows(await rows(),"transaction").filter(t=>t.payload.source===id+"|2025-01-31").length,1);
  }finally{await db.close();}

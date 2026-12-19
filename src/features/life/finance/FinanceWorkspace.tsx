@@ -268,7 +268,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [batchCategory, setBatchCategory] = useState("");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
-    return row&&row.kind!=="subscription"&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="transaction"&&(row.payload.settlement||row.payload.source.includes("|shared|")))&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
+    return row&&row.kind!=="subscription"&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
   });
   const openedFocus=useRef<string>(undefined);
   useEffect(()=>{
@@ -395,8 +395,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       const series=row.payload.settlement
         ? financeRows(records, "subscription").find(item=>row.payload.source.startsWith(item.id+"|settlement|"))
         : undefined;
-      if(row.payload.source.includes("|shared|")) { const [plan,,event]=row.payload.source.split("|"); const shared=subscriptions.find(item=>item.id===plan); if(!shared||!event)throw Error("找不到共同分攤紀錄"); await repository.reverseSharedBalance(shared,event,today); }
-      else if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
+      if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
       else await repository.saveFinance(row,true);
     } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除交易");}
     finally {setBusy(false);}
@@ -415,7 +414,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const syncNotice=financeSyncNotice(localReady,localError,cloudStatus,records.length>0);
   const write = (value: bigint, currency = prefs.currency) => hide ? "••••" : unavailable ? "—" : money(value, currency);
   const text = (row: FinanceRecord) => "title" in row.payload ? row.payload.title : "";
-  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event" && !(row.kind === "transaction" && (row.payload.settlement||row.payload.source.includes("|shared|")))) setEditor({ kind: row.kind, row }); };
+  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event") setEditor({ kind: row.kind, row }); };
   const accountName = (id: string) => accountsById.get(id)?.payload.title ?? "未指定";
   const empty = (label: string) => <FinanceEmpty title={unavailable?"財務資料尚未就緒":"尚無"+label+"。"} description={unavailable&&syncNotice?"尚未取得完整財務資料。":undefined} loading={unavailable&&!syncNotice}/>;
   const button = (title: string, action: () => void) => <button type="button" className={control} onClick={action}>{title}</button>;
@@ -664,12 +663,12 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" aria-label="財務設定" aria-pressed={tab==="settings"} onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
       </div>
     </header>
-    {tab!=="settings"&&<nav aria-label="財務功能" className="grid grid-cols-4 gap-x-1 gap-y-1 border-b border-[var(--color-border)]">
+    {tab!=="settings"&&<nav aria-label="財務功能" className="finance-bottom-nav">
       {navigation.map(group => {
         const previous = lastGroupView[group.title];
         const firstView = group.title==="資產" ? "assetOverview" : previous && group.views.some(view=>view===previous) && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
-          className={`min-h-11 min-w-0 border-b-2 px-1 text-sm ${activeGroup === group ? "border-[#79988b] font-semibold" : "border-transparent opacity-70 hover:opacity-100"}`}
+          className="min-h-12 min-w-0 rounded-xl px-1 text-sm"
           onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}>{group.title==="週期款項"?"週期收支":group.title}</button>;
       })}
     </nav>}
@@ -1073,7 +1072,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)} dismissOnBackdrop={selectedRecord.kind==="transaction"||selectedRecord.kind==="instrument"}
       onDismiss={()=>setDetailOpen(false)}>
       <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-2">{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="返回" onClick={()=>setDetailOpen(false)}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{selectedRecord.kind==="transaction"?"交易紀錄":text(selectedRecord)}</h2>{selectedRecord.kind==="transaction"&&!selectedRecord.payload.settlement&&!selectedRecord.payload.source.includes("|shared|")&&<><button type="button" className="grid size-10 place-items-center" aria-label="複製" onClick={()=>duplicateTransaction(selectedRecord)}><Copy size={18}/></button><button type="button" className="grid size-10 place-items-center" aria-label="編輯" onClick={()=>edit(selectedRecord)}><Pencil size={18}/></button></>}{selectedRecord.kind==="transaction"&&!selectedRecord.payload.source.includes("|shared|")&&<button type="button" className="grid size-10 place-items-center" aria-label="刪除" disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}><Trash2 size={18}/></button>}</div>
+        <div className="flex items-center gap-2">{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="返回" onClick={()=>setDetailOpen(false)}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{selectedRecord.kind==="transaction"?"交易紀錄":text(selectedRecord)}</h2>{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="複製" onClick={()=>duplicateTransaction(selectedRecord)}><Copy size={18}/></button>}{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="編輯" onClick={()=>edit(selectedRecord)}><Pencil size={18}/></button>}{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="刪除" disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}><Trash2 size={18}/></button>}</div>
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {selectedRecord.kind === "transaction" && (() => {

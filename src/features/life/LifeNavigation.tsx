@@ -1,11 +1,11 @@
 import { TitleSwitchButton } from "../../components/WorkspaceNavigation";
-import { CalendarDays, HeartPulse, LayoutDashboard, ListTree, PanelLeftClose, PanelLeftOpen, Wallet } from "lucide-react";
+import { CalendarDays, HeartPulse, LayoutDashboard, ListTree, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeModule } from "./dashboard/model";
 
-const entries = ["overview", "calendar", "finance", "health", "records"] as const;
-const icons = { overview: LayoutDashboard, calendar: CalendarDays, finance: Wallet, health: HeartPulse, records: ListTree };
+const entries = ["overview", "calendar", "health", "records"] as const;
+const icons = { overview: LayoutDashboard, calendar: CalendarDays, health: HeartPulse, records: ListTree };
 export default function LifeNavigation({ enabled, active, title, navigationLabel = title, mobileLabel = '生活主要導覽', label, open }: {
   enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string; navigationLabel?: string; mobileLabel?: string;
   label: (tab: LifeModule | "overview" | "records") => string; open: (tab: LifeModule | "overview" | "records") => void;

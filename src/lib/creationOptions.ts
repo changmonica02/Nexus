@@ -3,6 +3,7 @@ import type { FeatureFilter } from "./featurePreferences";
 export type CreateItemType = "score" | "note" | "note_flow" | "note_paged" | "document" | "study_set" | "folder" | "presentation" | "web" | "counter" | "draw" | "quick_note" | "todo" | "credentials";
 export const creationOptions: Record<FeatureFilter, { type: CreateItemType; label: string }[]> = {
   dictionary: [],
+  finance: [],
   screenshots: [],
   credentials: [{type:"credentials",label:"新增資料"}],
   tools: [{type:"counter",label:"新增計數項目"},{type:"draw",label:"新增抽選資料庫"}],

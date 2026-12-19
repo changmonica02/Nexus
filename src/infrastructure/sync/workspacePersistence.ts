@@ -296,10 +296,11 @@ export class WorkspacePersistence {
       }
       if (changes.some(change => change.type === "life_finance_records")) {
         const finance = (await tx.objectStore("life_finance_records").getAll() as FinanceRecord[])
-          .filter(row => row.workspace_owner_id === owner && row.deleted_at == null);
-        validateFinanceRelations(finance);
+          .filter(row => row.workspace_owner_id === owner);
+        const activeFinance = finance.filter(row => row.deleted_at == null);
+        validateFinanceRelations(activeFinance, finance);
         // Check the target inside the same transaction so concurrent changes roll back this adjustment.
-        if (balanceGuard && accountBalances(finance, balanceGuard.date).get(balanceGuard.account) !== balanceGuard.target) {
+        if (balanceGuard && accountBalances(activeFinance, balanceGuard.date).get(balanceGuard.account) !== balanceGuard.target) {
           throw Error("帳戶餘額已變更，請重新確認");
         }
       }

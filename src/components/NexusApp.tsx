@@ -204,6 +204,7 @@ function NexusAppInner({
     activePageRef.current = activePage;
   }, [activePage]);
 
+  const isFinanceMode=isTodoMode && lifeState.tab==="finance";
   const isFeatureInterface = isToolsMode || !!externalContent || isHomeMode || isQuickNoteMode || isTodoMode || isStudySetMode || !!utilityMode;
   const overviewFeature = isStudySetMode ? "study" : isQuickNoteMode ? "quicknotes" :
     isToolsMode || utilityMode==="counter" || utilityMode==="draw" ? "tools" : utilityMode;
@@ -642,7 +643,13 @@ function NexusAppInner({
   }, [storageRef]);
   const handleShowHome = useCallback(() => { setIsTrashMode(false); setIsHomeMode(true); setIsQuickNoteMode(false); setIsTodoMode(false); closeFeatureOverviews(); }, []);
   const handleShowQuickNotes = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(true); setIsTodoMode(false); closeFeatureOverviews(); }, []);
-  const handleShowTodoList = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(true); setActivePageId(null); closeFeatureOverviews(); }, []);
+  const handleShowTodoList = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(true); setActivePageId(null); closeFeatureOverviews();
+    setLifeState(current=>current.tab==="finance"?{...current,tab:"overview",scroll:0}:current);
+  }, []);
+  const handleShowFinance=useCallback(()=>{
+    handleShowTodoList();
+    setLifeState(current=>({...current,tab:"finance",scroll:current.scrollByTab?.finance??0}));
+  },[handleShowTodoList]);
   useEffect(() => {
     if (!isReady || !isAuthenticated) return;
     const mode=healthTabFromUrl()?"health":financeTabFromUrl()?"finance":undefined;
@@ -1138,6 +1145,7 @@ function NexusAppInner({
               <div className="fixed grid w-[min(320px,calc(100vw-24px))] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[var(--color-bg)] p-3" style={{left:Math.max(12,Math.min(launcherFromTitle?(launcherBounds?.left??12):(launcherBounds?.right??(typeof window==='undefined'?332:window.innerWidth))-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24),(typeof window==='undefined'?344:window.innerWidth)-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24)-12)),top:(launcherBounds?.bottom??48)+8,maxHeight:'calc(100dvh - '+((launcherBounds?.bottom??48)+20)+'px)'}}>
                 {[
                   {id:'calendar',action:handleShowTodoList},
+                  {id:'finance',action:handleShowFinance},
                   {id:'study',action:handleShowStudySets},
                   {id:'dictionary',action:()=>window.dispatchEvent(new Event('nexus-open-dictionary'))},
                   {id:'tools',action:handleShowTools},
@@ -1157,8 +1165,8 @@ function NexusAppInner({
 
       {showWorkspaceHeader && (
         <div className="fixed inset-x-0 top-0 z-40">
-          <PageHeader shell feature={isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
-            title={isTodoMode ? <div id="life-header-navigation"/> : undefined}
+          <PageHeader shell feature={isFinanceMode ? t("ui.feature.finance") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
+            title={isTodoMode&&!isFinanceMode ? <div id="life-header-navigation"/> : undefined}
             actions={isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
               aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
         </div>
@@ -1176,7 +1184,7 @@ function NexusAppInner({
 
       <FloatingSidebar open={isNavigationOpen} onOpen={()=>{setIsAppLauncherOpen(false);setIsNavigationOpen(true);}} onClose={()=>setIsNavigationOpen(false)}>
         <Sidebar
-          active={trashRoute ? "trash" : externalContent ? null : isHomeMode ? "home" : isTodoMode ? "calendar" :
+          active={trashRoute ? "trash" : externalContent ? null : isHomeMode ? "home" : isFinanceMode ? "finance" : isTodoMode ? "calendar" :
             isQuickNoteMode || activePage?.kind === "quick_note" ? "quicknotes" :
             isStudySetMode || activePage?.kind === "study_set" ? "study" :
             utilityMode === "credentials" || utilityMode === "screenshots" ? utilityMode : isToolsMode || utilityMode ? "tools" : null}
@@ -1184,7 +1192,7 @@ function NexusAppInner({
           onOpen={id => {
             if (id === "trash") return navigate(() => onOpenTrash?.(), false);
             const destinations = {
-              home: handleShowHome, calendar: handleShowTodoList, study: handleShowStudySets,
+              home: handleShowHome, calendar: handleShowTodoList, finance: handleShowFinance, study: handleShowStudySets,
               quicknotes: handleShowQuickNotes, tools: handleShowTools,
               credentials: () => handleShowUtility("credentials"),
               screenshots: () => handleShowUtility("screenshots"),

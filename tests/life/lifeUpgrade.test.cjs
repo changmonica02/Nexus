@@ -91,9 +91,20 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
   await assert.rejects(post(operation(entity('legacy','subscription',advance),3)),/revision conflict/i);
   await assert.rejects(post(operation(cash('legacy|2025-02-01','expense','99','2025-02-01'))),/Duplicate recurring charge/);
   await assert.rejects(post(operation({...actual,payload:{...actual.payload,amount:'36'}},1)),/immutable/i);
+  await db.exec('reset role');
+  for(const f of fs.readdirSync(dir).filter(f=>/life_finance_shared_collection|finance_recurring_posting_edits/.test(f)).sort()) await db.exec(fs.readFileSync(dir+f,'utf8'));
+  await db.exec('set role authenticated');
+  await post(operation({...actual,payload:{...actual.payload,amount:'36',cashOverride:true}},1));
+  const edited=(await db.query("select payload from public.life_finance_records where id=$1",[actual.id])).rows[0].payload;
+  assert.equal(edited.amount,'36');
+  assert.equal((await db.query("select payload#>>'{event,amount}' amount from public.life_finance_records where id='pay'")).rows[0].amount,'35');
+  const deletion={...operation(actual,2),kind:'soft_delete'};
+  delete deletion.value;
+  await post(deletion);
+
   await post(operation(shared('reverse',3,{kind:'reverse',target:'pay'})),
    operation(entity('legacy','subscription',{...advance,scenario:'subscription',sharedSequence:3}),4));
-  assert.equal((await db.query("select payload,deleted_at from public.life_finance_records where id=$1",[actual.id])).rows[0].deleted_at,null);
+  assert.notEqual((await db.query("select payload,deleted_at from public.life_finance_records where id=$1",[actual.id])).rows[0].deleted_at,null);
   assert.deepEqual((await db.query("select payload from public.life_finance_records where id=$1",[legacyPayment.id])).rows[0].payload,legacyPayment.payload);
   const remaining=cash('legacy|settlement|remaining','income','50','2025-02-01');
   remaining.payload.settlement={person:'甲',allocations:[{date:'2025-01-01',amount:'50'}]};
