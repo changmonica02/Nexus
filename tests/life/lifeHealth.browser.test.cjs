@@ -269,7 +269,10 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await task.getByLabel("連動模組").selectOption("finance");
     await task.getByLabel("執行方式").selectOption("quick");
     await task.getByLabel("帳戶（含幣別）").selectOption("task-account");
-    await task.getByLabel("預設金額").fill("99");
+    await task.getByLabel("預設金額").click();
+    const keypad=page.getByRole("dialog",{name:"輸入金額"});
+    for(const key of "99") await keypad.getByRole("button",{name:key,exact:true}).click();
+    await keypad.getByRole("button",{name:"確認",exact:true}).click();
     await shot("task-finance-settings");
     await task.getByRole("button",{name:"儲存任務",exact:true}).click();
     await editCalendarTask("測試交易任務");

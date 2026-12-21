@@ -49,6 +49,20 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
         await run({page,errors});
       }finally{await page.close();}
     }
+    const enterNumber=async(page,value,title=/^(輸入金額|輸入數值)$/)=>{
+      const keypad=page.getByRole("dialog",{name:title});
+      await keypad.getByRole("button",{name:"清除",exact:true}).click();
+      for(const key of value) await keypad.getByRole("button",{name:key==="-"?"−":key,exact:true}).click();
+      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await keypad.waitFor({state:"hidden"});
+    };
+    const fillField=async(page,dialog,label,value)=>{
+      const field=dialog.getByLabel(label,{exact:true});
+      if(await field.getAttribute("aria-haspopup")==="dialog"){
+        await field.click();
+        await enterNumber(page,value);
+      }else await field.fill(value);
+    };
     const enterFinance=page=>async(entry,fillForm)=>{
       if(entry==="新增預算")await page.getByRole("button",{name:"新增預算",exact:true}).click();
       else {
@@ -80,16 +94,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
@@ -114,11 +126,42 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const accountPanel=page.getByRole("dialog",{name:"日常帳戶"});
     for(const target of ["4900","25000"]){
       await accountPanel.getByRole("button",{name:"調整餘額"}).click();
-      await fill(accountPanel,"新餘額 (TWD)",target);
-      await accountPanel.getByRole("button",{name:"確認調整"}).click();
-      await accountPanel.getByText("目前餘額 NT$"+Number(target).toLocaleString("en-US")).waitFor();
+      await enterNumber(page,target==="4900"?"4+9×100+3996":target,"調整餘額");
+      await accountPanel.getByText("NT$"+Number(target).toLocaleString("en-US"),{exact:true}).waitFor();
     }
-    await accountPanel.getByRole("button",{name:"返回清單"}).click();
+    await accountPanel.getByRole("button",{name:"調整餘額"}).click();
+    const adjustment=page.getByRole("dialog",{name:"調整餘額"});
+    await adjustment.getByRole("button",{name:"清除",exact:true}).click();
+    for(const key of "4÷0=") await adjustment.getByRole("button",{name:key,exact:true}).click();
+    await adjustment.getByRole("alert").getByText("除數不能為零").waitFor();
+    await page.keyboard.press("Escape");
+    await adjustment.waitFor({state:"hidden"});
+    assert.equal(await accountPanel.getByRole("button",{name:"返回清單"}).count(),0);
+    await accountPanel.getByText("NT$25,000",{exact:true}).click();
+    assert.equal(await accountPanel.isVisible(),true);
+    await accountPanel.getByRole("button",{name:"編輯錢包"}).click();
+    const walletEditor=page.getByRole("dialog",{name:"編輯錢包"});
+    await walletEditor.getByRole("button",{name:"選擇圖示"}).click();
+    const icons=page.getByRole("dialog",{name:"選擇圖示"});
+    await icons.getByRole("button",{name:"存錢筒"}).click();
+    await icons.getByRole("button",{name:"完成"}).click();
+    await walletEditor.getByRole("switch",{name:"排除"}).check();
+    await walletEditor.getByRole("button",{name:"儲存"}).click();
+    await accountPanel.getByText("NT$25,000",{exact:true}).waitFor();
+    await page.mouse.click(3,3);
+    await accountPanel.waitFor({state:"hidden"});
+    await page.getByText("總資產",{exact:true}).locator("..").getByText("NT$0",{exact:true}).waitFor();
+    await page.getByRole("button",{name:/日常帳戶/}).first().click();
+    await accountPanel.getByRole("button",{name:"編輯錢包"}).click();
+    await walletEditor.getByRole("button",{name:"選擇圖示"}).click();
+    assert.equal(await icons.getByRole("button",{name:"存錢筒"}).getAttribute("aria-pressed"),"true");
+    await icons.getByRole("button",{name:"完成"}).click();
+    await walletEditor.getByRole("switch",{name:"排除"}).uncheck();
+    await walletEditor.getByRole("button",{name:"儲存"}).click();
+    await accountPanel.waitFor();
+    await page.mouse.click(3,3);
+    await accountPanel.waitFor({state:"hidden"});
+    await page.getByText("總資產",{exact:true}).locator("..").getByText("NT$25,000",{exact:true}).waitFor();
     await enter("新增帳戶",async dialog=>{
       await fill(dialog,"名稱","生活信用卡");
       await choose(dialog,"帳戶類型","card");
@@ -179,16 +222,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
@@ -239,16 +280,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
@@ -293,16 +332,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
@@ -391,16 +428,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
@@ -463,16 +498,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
@@ -536,16 +569,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{
@@ -606,16 +637,14 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
-    const fill=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).fill(value);
+    const fill=(dialog,label,value)=>fillField(page,dialog,label,value);
     const pick=async(dialog,label,choice)=>{
       await dialog.getByRole("button",{name:label,exact:true}).click();
       await page.getByRole("dialog").getByRole("button",{name:choice}).click();
     };
     const amount=async(dialog,value)=>{
       await dialog.getByRole("button",{name:"金額（TWD）",exact:true}).click();
-      const keypad=page.getByRole("dialog",{name:"金額"});
-      await keypad.getByLabel("金額",{exact:true}).fill(value);
-      await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      await enterNumber(page,value);
     };
     const openPlan=async name=>page.getByRole("region",{name:"週期款項",exact:true}).getByRole("button",{name:name+" 查看詳情",exact:true}).click();
     const seed=async (kind,id,payload)=>page.evaluate(async ({kind,id,payload})=>{

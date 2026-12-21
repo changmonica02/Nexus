@@ -1,7 +1,8 @@
 import { OutlinedField } from "../../components/OutlinedField";
 import type { Habit, ScheduleEvent } from "./syncRecords";
 import { useEffect, useState } from "react";
-import { currencies } from "./finance/money";
+import { currencies, currencyDigits } from "./finance/money";
+import { FinanceNumericField } from "./finance/FinanceKeypad";
 import type { LifeField } from "./lists";
 import { civilAdvance } from "./civilPeriods";
 import { control, surface } from "./dashboard/styles";
@@ -205,7 +206,7 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
         <OutlinedField className="grid gap-1" label={"預算"}><select className={control} value={draft.budgetId??""} onChange={event=>setDraft({...draft,budgetId:event.target.value})} required>
           <option value="">請選擇</option>{ruleBudgets.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
         </select></OutlinedField>
-        <OutlinedField className="grid gap-1" label={"用量門檻（%）"}><input className={control} type="number" min={1} max={1000} required value={draft.threshold??""} onChange={event=>setDraft({...draft,threshold:Number(event.target.value)})}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"用量門檻（%）"}><FinanceNumericField className={control} digits={0} min={1} max={1000} required value={draft.threshold?.toString()??""} onValueChange={value=>setDraft({...draft,threshold:Number(value)})}/></OutlinedField>
       </>:draft.trigger==="list-updated"||draft.trigger==="list-number"?<><OutlinedField className="grid gap-1" label={"指定清單"}><select className={control} value={draft.listId??""} onChange={event=>setDraft({...draft,listId:event.target.value,fieldId:undefined})} required>
         <option value="">請選擇</option>{ruleLists.map(list=><option key={list.id} value={list.id}>{list.title}</option>)}
       </select></OutlinedField>{draft.trigger==="list-number"&&<>
@@ -221,8 +222,8 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
         <OutlinedField className="grid gap-1" label={"幣別"}><select className={control} required value={draft.currency??""} onChange={event=>setDraft({...draft,currency:event.target.value})}>
           <option value="">請選擇</option>{currencies.map(currency=><option key={currency}>{currency}</option>)}
         </select></OutlinedField>
-        <OutlinedField className="grid gap-1" label={"預估金額"}><input className={control} inputMode="decimal" required maxLength={26}
-          value={draft.amount??""} onChange={event=>setDraft({...draft,amount:event.target.value})}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"預估金額"}><FinanceNumericField className={control} digits={currencyDigits(draft.currency || "TWD")} required
+          value={draft.amount??""} onValueChange={amount=>setDraft({...draft,amount})}/></OutlinedField>
       </>}
       {draft.action==="relation"&&<>
         <OutlinedField className="grid gap-1" label={"存入清單"}><select className={control} required value={draft.destinationList??""}

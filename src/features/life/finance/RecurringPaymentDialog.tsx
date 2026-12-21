@@ -1,3 +1,4 @@
+import { FinanceNumericField } from "./FinanceKeypad";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
 import {useRef,useState} from "react";
@@ -13,8 +14,8 @@ import {isSharedBilling} from "./sharedBalance";
 import {defaultPreferences,financeRows,type FinanceRecord} from "./model";
 import {currencyDigits,decimalText,minorUnits} from "./money";
 
-export default function RecurringPaymentDialog({row,records,repository,close}: {
-  row: FinanceRecord<"subscription">; records: FinanceRecord[]; repository: LifeRepository; close:()=>void;
+export default function RecurringPaymentDialog({row,records,repository,hidden,close}: {
+  row: FinanceRecord<"subscription">; records: FinanceRecord[]; repository: LifeRepository; hidden: boolean; close:()=>void;
 }) {
   const baseTerms=recurringTerms(row.payload,row.payload.next);
   const shared=isSharedBilling(row.payload)?row.payload.sharedBalance:undefined;
@@ -63,8 +64,8 @@ export default function RecurringPaymentDialog({row,records,repository,close}: {
       </header>
       <fieldset className="grid min-h-0 min-w-0 flex-1 gap-3 overflow-auto p-4" disabled={busy}>
         <p className="break-words">{terms.title} · {row.payload.next} 期</p>
-        <OutlinedField className="grid gap-1" label={<>金額（{terms.currency}）</>}><input className={control} required inputMode="decimal" readOnly={transfer}
-          value={draft.amount} onChange={event=>setDraft({...draft,amount:event.target.value})}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={<>金額（{terms.currency}）</>}><FinanceNumericField className={control} required digits={currencyDigits(terms.currency)} hidden={hidden} readOnly={transfer}
+          value={draft.amount} onValueChange={amount=>setDraft(current=>({...current,amount}))}/></OutlinedField>
         <OutlinedField className="grid gap-1" label={"實際日期"}><input className={control} required type="date" value={draft.date}
           onChange={event=>setDraft({...draft,date:event.target.value})}/></OutlinedField>
         <OutlinedField className="grid gap-1" label={"帳戶"}><select className={control} required value={draft.account} disabled={transfer}
