@@ -1,11 +1,11 @@
 import { TitleSwitchButton } from "../../components/WorkspaceNavigation";
-import { CalendarDays, HeartPulse, LayoutDashboard, ListTree, PanelLeftClose, PanelLeftOpen, Wallet } from "lucide-react";
+import { CalendarDays, HeartPulse, LayoutDashboard, ListTree, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeModule } from "./dashboard/model";
 
-const entries = ["overview", "calendar", "finance", "health", "records"] as const;
-const icons = { overview: LayoutDashboard, calendar: CalendarDays, finance: Wallet, health: HeartPulse, records: ListTree };
+const entries = ["overview", "calendar", "health", "records"] as const;
+const icons = { overview: LayoutDashboard, calendar: CalendarDays, health: HeartPulse, records: ListTree };
 export default function LifeNavigation({ enabled, active, title, navigationLabel = title, mobileLabel = '生活主要導覽', label, open }: {
   enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string; navigationLabel?: string; mobileLabel?: string;
   label: (tab: LifeModule | "overview" | "records") => string; open: (tab: LifeModule | "overview" | "records") => void;
@@ -27,11 +27,10 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     document.addEventListener("pointerdown",outside);
     return ()=>{document.removeEventListener("keydown",close);document.removeEventListener("pointerdown",outside);};
   },[expanded,header]);
-  const toggle=<h1 className="min-w-0" aria-label={`${title} ${label(active)}`}><TitleSwitchButton className="life-nav-toggle max-w-[min(58vw,24rem)] text-sm"
+  const toggle=<div className="min-w-0"><TitleSwitchButton className="life-nav-toggle max-w-full"
     label={`${title} ${label(active)}，切換生活分頁`} expanded={expanded} onToggle={()=>setExpanded(value=>!value)}>
-    <span className="shrink-0 border-l border-[var(--color-border)] pl-2 sm:pl-3">{title}</span>
-    <span className="min-w-0 truncate border-l border-[var(--color-border)] pl-2 sm:pl-3">{label(active)}</span>
-  </TitleSwitchButton></h1>;
+    <span className="min-w-0 truncate">{label(active)}</span>
+  </TitleSwitchButton></div>;
   const visibleEntries=entries.filter(item => item === "overview" || item === "records" || enabled.includes(item) || item === "calendar" && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
   const choices=<div role="tablist" aria-label={navigationLabel} className="life-nav-items" onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;

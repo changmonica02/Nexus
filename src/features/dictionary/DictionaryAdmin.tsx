@@ -37,10 +37,10 @@ import type {MorphemeSenseFields,MorphemeVariant} from './morphemeContract';
 import DictionaryExchangeExport from './DictionaryExchangeExport';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
 import {AIImport} from './DictionaryAI';
-import {DictionaryModal} from './DictionaryModal';
+import {DictionaryModal,VersionTabs} from './DictionaryModal';
 import { getSupabase } from '../../infrastructure/supabase/client';
 import { getDictionaryEntry, publishDictionaryEntry, type DictionaryDetail, type DictionaryEntry, type DictionarySense } from './dictionary';
-import {draftsFromBundle,saveDictionaryDraft,previewDictionaryDraft,validateDictionaryDraft} from './draftPipeline';
+import {draftsFromBundle,saveDictionaryDraft,validateDictionaryDraft} from './draftPipeline';
 import {type Bundle} from './adminImport';
 import {reviewSnapshot,type DictionaryReview} from './revisionLifecycle';
 import {readAI} from './aiDictionary';
@@ -60,14 +60,18 @@ function Field({label,value,onChange,multiline=false,placeholder,compact=false}:
   return <OutlinedField className={compact?"min-w-0 text-sm sm:mt-1":"min-w-0 text-sm"} label={label}>{multiline?<AutoTextarea placeholder={placeholder ?? " "} aria-label={label} className={control} value={String(value??'')} onChange={e=>onChange(e.target.value)}/>:<input aria-label={label} className={control} placeholder={placeholder} value={String(value??'')} onChange={e=>onChange(e.target.value)}/>}</OutlinedField>;
 }
 
+function hasExampleText(row:Row){
+  return Boolean(String(row.body??'').trim()||String(row.translation_zh_tw??'').trim());
+}
+
 function clean(row:object):Row { const result={...row} as Row;for(const key of ['updated_at','published_at','status','source_id'])delete result[key];return result; }
 export function DictionaryPreview({bundle,technical=true}:{bundle:Bundle;technical?:boolean}) {
   const tr=useDictionaryText();
   const order=['dictionary_entries','dictionary_senses','dictionary_pronunciations','dictionary_relations','dictionary_learning_notes','dictionary_etymologies','dictionary_public_notes','dictionary_examples'];
   const rank=(table:string)=>order.includes(table)?order.indexOf(table):order.length;
-  return <div className="space-y-2" aria-label={tr("字典預覽")}>{Object.entries(bundle).filter(([,rows])=>technical||rows.length>0).sort(([a],[b])=>rank(a)-rank(b)).map(([table,rows])=><section key={table}>
-    <h3 className="font-semibold">{{dictionary_entries:tr('詞條'),dictionary_pronunciations:tr('讀音'),dictionary_senses:tr('義項'),dictionary_relations:tr('構詞關聯'),dictionary_etymologies:tr('歷史詞源'),dictionary_learning_notes:tr('記憶法'),dictionary_public_notes:tr('公共補充筆記')}[table]??table}</h3>
-    {rows.map(row=><article key={String(row.id)} className="my-2 space-y-2 whitespace-pre-wrap break-words rounded border p-3 text-sm">
+  return <div className="space-y-3" aria-label={tr("字典預覽")}>{Object.entries(bundle).filter(([,rows])=>technical||rows.length>0).sort(([a],[b])=>rank(a)-rank(b)).map(([table,rows])=><fieldset key={table} className="min-w-0 rounded-lg border border-[var(--color-border)] px-3 pb-2">
+    <legend className="px-1 text-xs">{{dictionary_examples:tr('例句'),dictionary_sense_derivations:tr('衍生意思'),dictionary_entries:tr('詞條'),dictionary_pronunciations:tr('讀音'),dictionary_senses:tr('義項'),dictionary_relations:tr('構詞關聯'),dictionary_etymologies:tr('歷史詞源'),dictionary_learning_notes:tr('記憶法'),dictionary_public_notes:tr('公共補充筆記')}[table]??table}</legend>
+    {rows.map(row=><article key={String(row.id)} className="my-2 space-y-2 whitespace-pre-wrap break-words text-sm">
       {<>
         {(technical||table==='dictionary_entries')&&!!row.kind&&<p>{tr("類型：")}{String(row.kind)}</p>}<p>{String(row.headword??row.gloss_zh_tw??row.form??row.ipa??row.body??tr('義項關聯'))}</p>
         {!!row.part_of_speech&&<p>{tr("詞性：")}{String(row.part_of_speech)}</p>}
@@ -76,8 +80,9 @@ export function DictionaryPreview({bundle,technical=true}:{bundle:Bundle;technic
 
       </>}
       {technical&&<details><summary>{tr("穩定識別與資料欄位")}</summary><pre className="whitespace-pre-wrap break-words text-xs">{JSON.stringify(row,null,2)}</pre></details>}
+      {!!row.translation_zh_tw&&<p>{String(row.translation_zh_tw)}</p>}
     </article>)}
-  </section>)}</div>;
+  </fieldset>)}</div>;
 }
 function editorBundle(detail:DictionaryDetail):Bundle {
   return {dictionary_entries:[clean(detail.entry)],...(detail.derivations?{dictionary_sense_derivations:detail.derivations.map(clean)}:{}),...(detail.public_notes?{dictionary_public_notes:detail.public_notes.map(clean)}:{}),...Object.fromEntries(['senses','relations','etymologies','learning_notes','pronunciations','examples'].map(key=>['dictionary_'+key,((detail as unknown as Record<string,object[]>)[key]??[]).map(clean)]))};
@@ -108,7 +113,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     const cached=readWorkspaceDraft<Bundle>(recoveryKey);
     if(cached)setBundle(current=>JSON.stringify(current)===JSON.stringify(baseline)?cached:current);
   },[recoveryKey,baseline]);
-  const [preview,setPreview]=useState(false);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
   const locked=detail.entry.status==='published'&&!saveReview;
   const [matches,setMatches]=useState<DictionaryEntry[]>([]);
   const headword=String(bundle.dictionary_entries[0].headword);
@@ -134,18 +139,21 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
   };
   const fixedValue=(table:'dictionary_pronunciations'|'dictionary_learning_notes'|'dictionary_etymologies'|'dictionary_public_notes',key:'ipa'|'body')=>String(bundle[table]?.[0]?.[key]??'');
   const fixedSection=(table:'dictionary_pronunciations'|'dictionary_learning_notes'|'dictionary_etymologies'|'dictionary_public_notes',title:string,key:'ipa'|'body',multiline=false)=>(
-    <EditorSection title={tr(title)} collapsible={false}>
-      <div data-fixed-word-field={table}>
-        <Field label={tr(title)} value={fixedValue(table,key)} multiline={multiline} onChange={value=>setFixedField(table,key,value)}/>
+      <div data-fixed-word-field={table} className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label={tr(title)} value={fixedValue(table,key)} multiline={multiline} onChange={value=>setFixedField(table,key,value)}/>
+        </div>
+        {key==='body'&&<button type="button" className={addButton+' min-w-11 shrink-0'}
+          aria-label={tr('清空')+tr(title)} disabled={!fixedValue(table,key)||bundle[table]?.length!==1}
+          onClick={()=>setFixedField(table,key,'')}>
+          <FeatureIcon feature="delete" size={16}/>
+        </button>}
       </div>
-    </EditorSection>
   );
-  // Newly created Sense extensions are edited as one derivation + one bilingual example.
-  // Do not rewrite older entries with multiple/unlinked examples during an ordinary edit.
-  const addPairedExample=(derivation:Row)=>{
+  // Keep both inputs mounted even if the last save removed an empty example.
+  const examplesFor=(derivation:Row):Row[]=>{
     const linked=bundle.dictionary_examples.filter(x=>x.derivation_id===derivation.id);
-    if(linked.length)return;
-    add('dictionary_examples',{sense_id:derivation.sense_id,derivation_id:derivation.id,body:'',translation_zh_tw:'',sort_order:bundle.dictionary_examples.length});
+    return linked.length?linked:[{sense_id:derivation.sense_id,derivation_id:derivation.id,body:'',translation_zh_tw:''}];
   };
   const addSense=async()=>{
     const shared=['dictionary_pronunciations','dictionary_etymologies','dictionary_learning_notes','dictionary_examples'].some(table=>bundle[table]?.some(row=>row.sense_id===null));
@@ -256,7 +264,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     </EditorSection>
   );
   return <section className="min-w-0 space-y-3" aria-label={tr("詞條編輯器")}>
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b bg-[var(--color-bg)] py-2">
+    <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b bg-[var(--color-bg)] py-2">
       {neighbours&&<button type="button" className={button} disabled={!neighbours.previous||busy||publicationBusy} onClick={()=>void adjacent(neighbours?.previous??null)}>{t('draft.previous')}</button>}
       <h2 className="min-w-0 flex-1 truncate font-semibold">{headword||tr('新增詞條')} <span role="status" aria-live="polite" className="ml-2 text-xs font-normal opacity-60">{tr(labels[detail.entry.kind])} · {locked?t('draft.latest'):t('draft.'+(saving?'saving':dirty&&saveStatus==='failed'?'failed':dirty?'pending':'saved'))}</span></h2>
       {neighbours&&<button type="button" className={button} disabled={!neighbours.next||busy||publicationBusy} onClick={()=>void adjacent(neighbours?.next??null)}>{t('draft.next')}</button>}
@@ -268,7 +276,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     {message&&<p role="alert" className="whitespace-pre-wrap break-words text-sm">{message}</p>}
     {matching.length>0&&<div role="alert" className="space-y-2"><p>{tr("同類同拼寫已有詞條，請在既有詞條新增中文義項。")}</p>{matching.map(e=><button key={e.id} className={button} onClick={()=>void (async()=>{if(await confirmDialog(tr('開啟既有詞條？目前尚未儲存的表單將捨棄，請先保留需要的內容。')))await onSaved(e.id);})()}>{tr("開啟")}{e.headword} · {e.status==='published'?tr('已發布（需 Review Draft）'):tr('草稿')}</button>)}</div>}
     {locked&&<p>{tr("目前公開版本為唯讀；請建立 Review Draft 後編輯及核准。")}</p>}
-    {extensionsLoaded&&<p role="status" className="text-sm opacity-70">{tr('衍生意思、雙語例句與義項關聯會隨字典草稿一起儲存；已發布詞條仍須經 Review 人工核准。')}</p>}
+
     <fieldset disabled={busy||publicationBusy||locked} className="min-w-0 space-y-2"
       onCompositionStartCapture={()=>{queue.current!.composing=true;}}
       onCompositionEndCapture={()=>{queue.current!.composing=false;complete();}}
@@ -276,7 +284,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       onChangeCapture={event=>{if(event.target instanceof HTMLSelectElement||event.target instanceof HTMLInputElement&&['checkbox','radio'].includes(event.target.type))complete();}}
       onClickCapture={event=>{if(event.target instanceof Element&&event.target.closest('button'))complete();}}
       onKeyDownCapture={event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement&&!event.target.closest('[data-morpheme-links]')&&!event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229){event.preventDefault();complete();}}}>
-      <EditorSection title={detail.entry.kind==='word'?tr("構詞英中與其連結"):tr("基本資料")} collapsible={false}>
+      <EditorSection title={detail.entry.kind==='word'?'':tr("基本資料")} collapsible={false}>
         {detail.entry.kind==='word'?<WordSegmentsEditor entryId={detail.entry.id} segments={bundle.dictionary_entries[0].word_segments as WordSegment[]} relations={bundle.dictionary_relations} senses={bundle.dictionary_senses} onChange={(segments,relations)=>setBundle(b=>({...b,dictionary_entries:b.dictionary_entries.map(e=>({...e,word_segments:segments,headword:wordSpelling(segments)})),dictionary_relations:relations}))}/>:<>
           <Field label={tr('構詞名稱')} value={bundle.dictionary_entries[0].headword} onChange={v=>change('dictionary_entries',0,'headword',v)}/>
           <OutlinedField className="block text-sm" label={tr('構詞分類')}><select aria-label={tr('構詞分類')} className={control} value={String(bundle.dictionary_entries[0].kind)} onChange={e=>change('dictionary_entries',0,'kind',e.target.value)}>{(['prefix','root','suffix'] as const).map(k=><option key={k} value={k}>{tr(labels[k])}</option>)}</select></OutlinedField>
@@ -304,19 +312,27 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
               <div className="min-w-0 flex-1">
                 <Field label={tr('衍生意思')+' '+(n+1)} value={derivation.gloss_zh_tw} onChange={v=>setBundle(b=>({...b,dictionary_sense_derivations:(b.dictionary_sense_derivations??[]).map(x=>x.id===derivation.id?{...x,gloss_zh_tw:v}:x)}))}/>
               </div>
-              <button type="button" className={addButton} aria-label={tr('刪除衍生意思')+' '+(n+1)} onClick={()=>{try{const next=withoutDerivation(stateRef.current.bundle,String(derivation.id));setBundle(next);complete();}catch(error){setMessage(error instanceof Error?error.message:String(error));}}}><FeatureIcon feature="delete" size={16}/></button>
+              <button type="button" className={addButton} aria-label={tr('刪除衍生意思')+' '+(n+1)} onClick={async()=>{
+                if(bundle.dictionary_examples.some(x=>x.derivation_id===derivation.id&&hasExampleText(x))&&!await confirmDialog(tr('刪除後，例句也會被刪除')))return;
+                const current=stateRef.current.bundle;
+                try{const next=withoutDerivation({...current,dictionary_examples:current.dictionary_examples.filter(x=>x.derivation_id!==derivation.id)},String(derivation.id));setBundle(next);complete();}catch(error){setMessage(error instanceof Error?error.message:String(error));}}}><FeatureIcon feature="delete" size={16}/></button>
             </div>
-            {bundle.dictionary_examples.filter(example=>example.derivation_id===derivation.id).map(example=>{
+            {examplesFor(derivation).map((example,position)=>{
               const index=bundle.dictionary_examples.findIndex(x=>x.id===example.id);
-              return <div key={String(example.id)} className="grid min-w-0 gap-2" data-paired-example={String(example.id)}>
-                <Field label={tr('英文例句')} multiline value={example.body} onChange={v=>change('dictionary_examples',index,'body',v)}/>
-                <Field label={tr('中文翻譯')} multiline value={example.translation_zh_tw} onChange={v=>change('dictionary_examples',index,'translation_zh_tw',v)}/>
-                <button type="button" className={addButton+' justify-self-start'} onClick={()=>void removeContent('dictionary_examples',example,tr('英文例句'))}>{tr('刪除例句')}</button>
+              return <div key={position} className="grid min-w-0 gap-2" data-paired-example={String(example.id??derivation.id)}>
+                {(['body','translation_zh_tw'] as const).map(key=>{
+                  const label=tr(key==='body'?'英文例句':'中文翻譯');
+                  const update=(value:string)=>{
+                    if(index>=0)change('dictionary_examples',index,key,value);
+                    else if(value)add('dictionary_examples',{...example,[key]:value,sort_order:bundle.dictionary_examples.length});
+                  };
+                  return <div key={key} className="flex min-w-0 items-center gap-2">
+                    <div className="min-w-0 flex-1"><Field label={label} multiline value={example[key]} onChange={update}/></div>
+                    <button type="button" className={addButton} aria-label={tr('清空')+label} onClick={()=>update('')}><FeatureIcon feature="delete" size={16}/></button>
+                  </div>;
+                })}
               </div>;
             })}
-            {!bundle.dictionary_examples.some(example=>example.derivation_id===derivation.id)&&
-              <button type="button" className={addButton} onClick={()=>addPairedExample(derivation)}>{tr('＋新增英文例句與中文翻譯')}</button>}
-
           </div>)}
         </section>}</div>
       </div>)}
@@ -329,14 +345,12 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
         {fixedSection('dictionary_public_notes','筆記','body',true)}
       </>}
     </fieldset>
-    <button className={button} disabled={busy} onClick={()=>{if(preview){setPreview(false);return;}if(locked||saveReview){setPreview(true);return;}setBusy(true);setMessage('');void previewDictionaryDraft(getSupabase()!,draftsFromBundle(prepareEditorBundle(bundle)),true).then(()=>setPreview(true)).catch(e=>setMessage(e instanceof Error?e.message:String(e))).finally(()=>setBusy(false));}}>{tr("切換完整預覽")}</button>
-    {preview&&<DictionaryPreview bundle={bundle} technical={false}/>}
     {reviewDraft&&<p>{tr("這是舊版複製型審核草稿，沒有可靠的 base revision，不能直接核准。請從原 Published 建立新版 Review Draft 並重新比對；舊資料保留。")}</p>}
   </section>;
 }
 
 export function prepareEditorBundle(bundle:Bundle):Bundle {
-  return Object.fromEntries(Object.entries(bundle).filter(([table])=>table!=='dictionary_sources').map(([table,rows])=>[table,rows.map(row=>{const copy={...row};delete copy.source_id;return copy;})]));
+  return Object.fromEntries(Object.entries(bundle).filter(([table])=>table!=='dictionary_sources').map(([table,rows])=>[table,rows.filter(row=>table!=='dictionary_examples'||!row.derivation_id||hasExampleText(row)).map(row=>{const copy={...row};delete copy.source_id;return copy;})]));
 }
 export function visibleAdminEntries(entries:DictionaryEntry[],kinds:string[]|string,query:string,statuses:string[]=[]){const types=Array.isArray(kinds)?kinds:kinds==='all'?[]:[kinds];return entries.filter(e=>(!types.length||types.includes(e.kind))&&(!statuses.length||statuses.includes(e.status))&&e.headword.toLowerCase().includes(query.toLowerCase()));}
 export function DictionaryListFilters({kinds,statuses,onKinds,onStatuses,hideStatuses=false}:{kinds:string[];statuses:string[];onKinds:(values:string[])=>void;onStatuses:(values:string[])=>void;hideStatuses?:boolean}){
@@ -377,8 +391,8 @@ export function PublishedWorkspace({detail,entries,senses,refresh,onCommitted,ne
   const checkPublication=()=>navigateDictionary(()=>void run(async()=>{const status=await approval.check(getSupabase()!);if(status==='committed'){try{await refresh(detail.entry.id);onCommitted?.();}catch(error){throw reviewFailure(error,'refresh_dictionary','refresh');}}else setError(t('approval.'+status));}));
   const latestBundle:Bundle={dictionary_entries:[base.detail.entry as unknown as Row],dictionary_senses:base.detail.senses as unknown as Row[],...(base.detail.public_notes?{dictionary_public_notes:base.detail.public_notes as unknown as Row[]}:{}),...(base.detail.derivations?{dictionary_sense_derivations:base.detail.derivations as unknown as Row[]}:{}),dictionary_relations:base.detail.relations as unknown as Row[],dictionary_etymologies:base.detail.etymologies as unknown as Row[],dictionary_learning_notes:base.detail.learning_notes as unknown as Row[],dictionary_pronunciations:(base.detail.pronunciations??[]) as unknown as Row[],dictionary_examples:(base.detail.examples??[]) as unknown as Row[]};
   return <section className="min-w-0 space-y-3">
-    {!!activeReviews.length&&<div role="tablist" aria-label={tr("詞條版本")} className="flex gap-2">{(['latest','draft'] as const).map(tab=><button type="button" role="tab" tabIndex={view===tab?0:-1} onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?'latest':e.key==='End'?'draft':view==='latest'?'draft':'latest';setView(next);const tabs=e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');tabs?.[next==='latest'?0:1]?.focus();}} aria-selected={view===tab} key={tab} onClick={()=>setView(tab)} className="min-h-11 rounded px-4 text-sm" style={{background:view===tab?'var(--color-border)':undefined}}>{tab==='latest'?tr('最新版本'):tr('草稿')}</button>)}</div>}
-    {!!activeReviews.length&&view==='latest'&&<section aria-label={tr("最新版本")}><h2 className="text-xl">{detail.entry.headword} · {tr(labels[detail.entry.kind])} {tr("· 已發布")}</h2><DictionaryPreview bundle={latestBundle} technical={false}/></section>}
+    {!!activeReviews.length&&<VersionTabs><div role="tablist" aria-label={tr("詞條版本")} className="flex gap-2">{(['latest','draft'] as const).map(tab=><button type="button" role="tab" tabIndex={view===tab?0:-1} onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?'latest':e.key==='End'?'draft':view==='latest'?'draft':'latest';setView(next);const tabs=e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');tabs?.[next==='latest'?0:1]?.focus();}} aria-selected={view===tab} key={tab} onClick={()=>setView(tab)} className="min-h-11 rounded px-2 text-sm" style={{background:view===tab?'var(--color-border)':undefined}}>{tab==='latest'?tr('最新版本'):tr('草稿')}</button>)}</div></VersionTabs>}
+    {!!activeReviews.length&&view==='latest'&&<section aria-label={tr("最新版本")}><p className="mb-2 text-sm opacity-70">{detail.entry.headword} · {tr(labels[detail.entry.kind])} {tr("· 已發布")}</p><DictionaryPreview bundle={latestBundle} technical={false}/></section>}
     <div hidden={!!activeReviews.length&&view==='latest'}>
     {activeReviews.length>1&&<OutlinedField className="block text-sm" label={tr("選擇草稿")}><select aria-label={tr("選擇草稿")} className={control} value={chosen?.id??''} onChange={e=>{const reviewId=e.currentTarget.value;navigateDictionary(()=>{setChosen(activeReviews.find(r=>r.id===reviewId)??null);setEditorEpoch(n=>n+1);});}}><option value="">{tr("請選擇")}</option>{activeReviews.map((r,i)=><option key={r.id} value={r.id}>{tr("草稿")}{i+1} · {r.source}</option>)}</select></OutlinedField>}
     {activeReviews.length>1&&!chosen?<p role="alert">{tr("有多筆既有草稿，請選擇要續編的草稿；不會新增或覆蓋。")}</p>:<DictionaryEditor key={`${detail.entry.id}:${editorEpoch}`} detail={snapshot.detail} recoveryRevision={chosen?[chosen.id,chosen.revision]:undefined} entries={entries} senses={senses} onSaved={async()=>{}} deletionEntry={detail.entry} onDeleted={()=>window.location.assign(adminReturnPath(new URLSearchParams(window.location.search).get('from'),true))} saveReview={saveCurrent} neighbours={neighbours} onPublish={publish} canPublish={!!chosen&&!stale&&!approval.blocked} publicationBusy={busy}/>}
@@ -410,7 +424,12 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const [modal,setModal]=useState<'new'|'import'|'export'|'sync'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
   const [reviewDraft,setReviewDraft]=useState(false);
   const closeModal=async ()=>{if(!busy&&(!fileText||await confirmDialog('有尚未匯入的內容，確定關閉？'))){setModal(null);setFileText('');}};
-  async function loadDetail(id:string){const d=await getDictionaryEntry(getSupabase()!,id);const {data:meta,error}=await getSupabase()!.from('dictionary_ai_metadata').select('published_entry_id,component_order').eq('entry_id',id).maybeSingle();if(error)throw new Error(error.message);if(d&&meta?.component_order){const order:string[]=meta.component_order;d.relations.sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):999999)-(order.includes(b.id)?order.indexOf(b.id):999999));}return {d,review:!!meta?.published_entry_id};}
+  async function loadDetail(id:string){const client=getSupabase()!;
+    const [d,{data:meta,error}]=await Promise.all([
+      getDictionaryEntry(client,id),
+      client.from('dictionary_ai_metadata').select('published_entry_id,component_order').eq('entry_id',id).maybeSingle(),
+    ]);
+    if(error)throw new Error(error.message);if(d&&meta?.component_order){const order:string[]=meta.component_order;d.relations.sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):999999)-(order.includes(b.id)?order.indexOf(b.id):999999));}return {d,review:!!meta?.published_entry_id};}
   useUnsavedDraft(!detail&&!!fileText,busy);
   async function refresh(id?:string){clearCatalogPages();setReload(n=>n+1);if(id){const {d,review}=await loadDetail(id);setReviewDraft(review);setDetail(d);if(!embedded)window.history.replaceState(window.history.state,"",`/dictionary/admin?entry=${encodeURIComponent(id)}${source?'&from='+encodeURIComponent(adminListHref(source)):''}`);}}
   const listing=usePagedList(JSON.stringify([kinds,statuses,query,work,reload,entryId,newKind,scope,domain,subdomain]),page,adminPageSize,async p=>{
@@ -456,7 +475,6 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   if(detail)return <>{message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}<PersistentReviewPanel entryId={detail.entry.id} compact/><DictionaryEditor key={detail.entry.id} detail={detail} reviewDraft={reviewDraft} neighbours={embedded?undefined:neighbours} entries={entries} senses={senses} onPublish={reviewDraft?undefined:publishDraft} canPublish={detail.entry.revision>0&&!reviewDraft} publicationBusy={busy} onSaved={async(id,checkpoint)=>{if(!checkpoint){await refresh(id);return;}clearCatalogPages();setDetail(checkpoint);setReload(n=>n+1);if(!embedded)window.history.replaceState(window.history.state,'',source?adminEntryHref(id,source):'/dictionary/admin?entry='+encodeURIComponent(id));}} onDeleted={()=>window.location.assign(adminReturnPath(new URLSearchParams(window.location.search).get('from'),true))}/></>;
   if(entryId)return <div><p role="status">{message||'正在讀取詞條…'}</p></div>;
   return <div className="space-y-5">
-    {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('deleted')==='1'&&<p role="status">{t('dictionary.entryDeleted')}</p>}
     {reviewTarget&&<DictionaryModal title={t('persistent.queue')} onClose={()=>setReviewTarget(null)}><PersistentReviewPanel entryId={reviewTarget==='*'?undefined:reviewTarget} onChanged={()=>setReload(n=>n+1)}/></DictionaryModal>}
     <DictionaryBulkPublish disabled={busy||loading}>{bulk=>{
       const actions=<DictionaryListActions busy={busy||loading} onNew={()=>setModal('new')}>
@@ -466,10 +484,11 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
         {listing.data?.workAvailable&&<Link className={actionRow} href={adminReviewHref(undefined,listKey)}>{t('persistent.openQueue')}</Link>}
         <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('sync')}>{t("dictionary.syncReviews")}</button>
         <button className={actionRow} disabled={bulk.disabled} onClick={bulk.inspect}>{t('exchange.publishAll')}</button>
-        {bulk.resume&&<button className={actionRow} disabled={bulk.disabled} onClick={bulk.resume}>{t('exchange.resumePublish')}</button>}
+
       </DictionaryListActions>;
-      return <PageHeader title="字典管理" backHref="/dictionary" actions={actions}/>;
+      return <PageHeader feature="字典" title="字典管理" backHref="/dictionary" actions={actions}/>;
     }}</DictionaryBulkPublish>
+    {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('deleted')==='1'&&<p role="status">{t('dictionary.entryDeleted')}</p>}
     {modal==='sync'&&<DictionaryReviewSync button={button} onClose={()=>setModal(null)} onRefresh={()=>{setPage(0);setReload(n=>n+1);}}/>}
     {listing.error&&<p role="alert">{listing.error}<button className="ml-2 underline" onClick={listing.retry}>重試</button></p>}
 
@@ -482,7 +501,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     </div>
     <Pagination label={t("ui.dictionaryPagination")} page={listing.data?.page??0} total={listing.data?.total} pageSize={adminPageSize} loading={loading} disabled={busy||!listing.data} onPageChange={p=>{setPage(p);}}/>
     {listing.data?.workAvailable&&<p role="status" className="text-sm">{t('ui.redCount',{n:listing.data.stats!.red})}</p>}
-    {loading&&<p role="status" className="py-6 text-center">{t('common.loading')}</p>}
+    {loading&&!listing.data&&<p role="status" className="py-6 text-center">{t('common.loading')}</p>}
     <div className="@container"><ul ref={listRef} data-dictionary-list className="grid min-w-0 grid-cols-1 gap-3 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3">{visible.map(e=><li key={e.id} data-entry={e.id} className="flex min-w-0 items-center gap-2 rounded border border-[var(--color-border)]"><Link className="block min-w-0 flex-1 break-words p-3 text-left [overflow-wrap:anywhere] hover:bg-[var(--color-panel-bg)]" prefetch={false} href={adminWorkHref(e,{kinds,statuses,query,work,page:listing.data?.page??page,catalog:true,scope,domain,subdomain})}>{listing.data?.summaries[e.id]??e.headword} · {t("ui."+e.kind)} · <span role="img" aria-label={e.work_status?t('persistent.'+e.work_status):e.status==='draft'?'草稿':'已發布'} title={e.work_status?t('persistent.'+e.work_status):e.status==='draft'?'草稿':'已發布'}>{e.work_status==='red'?'🔴':e.work_status==='yellow'||!e.work_status&&e.status==='draft'?'🟡':'🟢'}</span></Link></li>)}</ul></div>
     <Pagination label={t("ui.dictionaryPagination")} page={listing.data?.page??0} total={listing.data?.total} pageSize={adminPageSize} loading={loading} disabled={busy||!listing.data} onPageChange={p=>{setPage(p);}}/>
     <>{modal==='import'&&<DictionaryModal title={t("exchange.import")} onClose={closeModal} busy={busy}><section className="space-y-3">
@@ -501,5 +520,5 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
 }
 export default function DictionaryAdmin({entryId,newKind}:{entryId?:string;newKind?:DictionaryEntry['kind']}={}){
   const {access,error}=useDictionaryAdminAccess();
-  return <main className="h-full min-w-0 flex-1 overflow-y-auto" style={{color:'var(--color-text)',background:'var(--color-bg)'}}><div className="dictionary-frame mx-auto max-w-5xl space-y-5 [&_*]:border-[var(--color-border)]">{(entryId||newKind||!access?.allowed||error)&&<PageHeader title="字典管理" backHref={entryId||newKind?(adminReturnPath(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('from'):null)):'/dictionary'}/>}{!getSupabase()?<p>尚未設定 Supabase。</p>:error?<p role="alert">{error}</p>:access?.allowed?<DictionaryWorkspace key={`${access.owner}:${entryId??newKind??"list"}`} entryId={entryId} newKind={newKind} owner={access.owner}/>:access?<p>此帳號沒有字典管理權限。</p>:<p>確認管理權限中…</p>}</div></main>;
+  return <main className="dictionary-workspace h-full min-w-0 flex-1 overflow-y-auto" style={{color:'var(--color-text)',background:'var(--color-bg)'}}><div className="dictionary-frame mx-auto max-w-5xl space-y-5 [&_*]:border-[var(--color-border)]">{(entryId||newKind||!access?.allowed||error)&&<PageHeader feature="字典" title="字典管理" backHref={entryId||newKind?(adminReturnPath(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('from'):null)):'/dictionary'}/>}{!getSupabase()?<p>尚未設定 Supabase。</p>:error?<p role="alert">{error}</p>:access?.allowed?<DictionaryWorkspace key={`${access.owner}:${entryId??newKind??"list"}`} entryId={entryId} newKind={newKind} owner={access.owner}/>:access?<p>此帳號沒有字典管理權限。</p>:<p>確認管理權限中…</p>}</div></main>;
 }

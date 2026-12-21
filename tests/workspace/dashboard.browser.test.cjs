@@ -100,7 +100,7 @@ test(
         );
         assert.equal(await page.locator("[data-dashboard-group]").count(), 0);
         assert.equal(
-          await page.getByRole("button", { name: /^筆記A/ }).count(),
+          await page.getByRole("button", { name: /^隨手記A/ }).count(),
           1,
         );
         const a = await grouping.boundingBox(),
@@ -127,7 +127,7 @@ test(
         }
         await selection.click();
         await page
-          .getByRole("checkbox", { name: "選取 筆記A", exact: true })
+          .getByRole("checkbox", { name: "選取 隨手記A", exact: true })
           .check();
         await grouping.selectOption("folder");
         assert.equal(
@@ -145,7 +145,7 @@ test(
         await alpha.locator("summary").click();
         assert.equal(
           await alpha
-            .getByRole("checkbox", { name: "選取 筆記A", exact: true })
+            .getByRole("checkbox", { name: "選取 隨手記A", exact: true })
             .isChecked(),
           true,
         );
@@ -164,14 +164,14 @@ test(
         assert.equal(await tools.getByRole("checkbox").count(), 2);
         await tools.locator("summary").click();
         await grouping.selectOption("none");
-        await page.getByRole("textbox", { name: "搜尋項目" }).fill("筆記");
+        await page.getByRole("textbox", { name: "搜尋項目" }).fill("隨手記");
         assert.equal(await page.getByRole("checkbox").count(), 1);
         await page.getByRole("textbox", { name: "搜尋項目" }).fill("");
         assert.equal(await page.getByRole("checkbox").count(), 4);
-        for (const title of ["筆記A", "學習集B", "計數E", "抽選F"]) {
+        for (const title of ["隨手記A", "學習集B", "計數E", "抽選F"]) {
           assert.equal(await page.getByRole("checkbox", { name: "選取 " + title, exact: true }).count(), 1, title);
         }
-        for (const title of ["世界觀C", "小說D"]) {
+        for (const title of ["世界觀C", "小說D", "退役筆記"]) {
           assert.equal(await page.getByRole("checkbox", { name: "選取 " + title, exact: true }).count(), 0, title);
           await page.getByRole("textbox", { name: "搜尋項目" }).fill(title);
           assert.equal(await page.getByRole("checkbox").count(), 0, "retired search: " + title);
@@ -179,7 +179,7 @@ test(
         await page.getByRole("textbox", { name: "搜尋項目" }).fill("");
         assert.equal(
           await page
-            .getByRole("checkbox", { name: "選取 筆記A", exact: true })
+            .getByRole("checkbox", { name: "選取 隨手記A", exact: true })
             .isChecked(),
           true,
         );
@@ -217,7 +217,7 @@ test(
           .selectOption("none");
         await page.getByRole("button", { name: "列表", exact: true }).click();
         await page
-          .getByRole("button", { name: "更多操作 筆記A", exact: true })
+          .getByRole("button", { name: "更多操作 隨手記A", exact: true })
           .click();
         await page.getByRole("menuitem", { name: "複製", exact: true }).click();
         await page.waitForFunction(() =>
@@ -238,10 +238,10 @@ test(
           await page.getByRole("checkbox", { name: /Select / }).count(),
           4,
         );
-        for (const title of ["筆記A", "學習集B", "計數E", "抽選F"]) {
+        for (const title of ["隨手記A", "學習集B", "計數E", "抽選F"]) {
           assert.equal(await page.getByRole("checkbox", { name: "Select " + title, exact: true }).count(), 1, title);
         }
-        for (const title of ["世界觀C", "小說D"]) {
+        for (const title of ["世界觀C", "小說D", "退役筆記"]) {
           assert.equal(await page.getByRole("checkbox", { name: "Select " + title, exact: true }).count(), 0, title);
         }
         assert.doesNotMatch(

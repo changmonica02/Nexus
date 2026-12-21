@@ -5,6 +5,7 @@ export type FeatureFilter =
   | "presentations"
   | "study"
   | "calendar"
+  | "finance"
   | "quicknotes"
   | "web"
   | "counter"
@@ -17,19 +18,14 @@ export type FeatureFilter =
 
 export type FeatureOrderMode = "recent" | "default" | "custom";
 
-export const DEFAULT_FEATURE_ITEMS: { id: FeatureFilter; label: string }[] = [
-  { id: "notes", label: "筆記" },
-  { id: "documents", label: "文檔" },
-  { id: "presentations", label: "簡報" },
+export const DEFAULT_FEATURE_ITEMS = [
+  { id: "finance", label: "財務" },
   { id: "study", label: "字卡" },
   { id: "quicknotes", label: "隨手記" },
-  { id: "web", label: "網頁" },
-  { id: "score", label: "製譜" },
   { id: "tools", label: "工具" },
-  { id: "dictionary", label: "字典" },
   { id: "screenshots", label: "截圖" },
   { id: "credentials", label: "資料簿" },
-];
+] as const;
 
 export function getStoredFeatureOrderMode(): FeatureOrderMode {
   if (typeof window === "undefined") return "recent";

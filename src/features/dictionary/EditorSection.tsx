@@ -16,6 +16,7 @@ export default function EditorSection({
 }) {
   const heading=<><div className="min-w-0">{collapsible&&<span aria-hidden className="mr-2 text-xs">▾</span>}<h3 className="inline">{title}</h3>{!!count&&<span className="ml-2 text-xs font-normal opacity-50">{count}</span>}</div>{actions&&<span className="shrink-0" onClick={e=>{if(collapsible){e.preventDefault();e.stopPropagation();}}}>{actions}</span>}</>;
   const content=<div className="min-w-0 space-y-2 pb-2">{children}</div>;
+  if(!title)return content;
   return (
     <section
       data-editor-section={title}

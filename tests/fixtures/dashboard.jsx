@@ -6,7 +6,8 @@ import ConfirmDialogHost from "../../src/components/ConfirmDialog";
 const stamp = Date.now();
 window.actions = [];
 const pages = [
-  ["note", "筆記A", "Alpha"],
+  ["quick_note", "隨手記A", "Alpha"],
+  ["note", "退役筆記", null],
   ["study_set", "學習集B", "Beta"],
   ["creative", "世界觀C", "Alpha"],
   ["creative", "小說D", null],
@@ -23,7 +24,7 @@ const pages = [
   content_json: {},
   default_mode: "note",
   creative_type:
-    kind === "creative" ? (i === 2 ? "world" : "novel") : undefined,
+    kind === "creative" ? (title === "世界觀C" ? "world" : "novel") : undefined,
 }));
 createRoot(document.getElementById("root")).render(
   <LanguageProvider

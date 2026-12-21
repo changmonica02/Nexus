@@ -424,13 +424,34 @@ export class LifeRepository {
     return {updated:pending.length,skipped,failed};
   }
 
+  async adjustAccountBalance(account: FinanceRecord<"account">, current: bigint, target: bigint) {
+    const owner = this.owner();
+    const date = localDateInput(new Date());
+    if (account.workspace_owner_id !== owner || account.deleted_at || account.payload.archived ||
+        (account.payload.opened && account.payload.opened > date)) throw Error("無法調整此帳戶");
+    if (target === current) return;
+    const entry = financeRow(owner, "transaction", {
+      type: "adjustment", title: "餘額調整", category: "調整", date, account: account.id,
+      amount: (target - current).toString(), target: "", targetAmount: "0", attachment: "", source: "", notes: "",
+    });
+    await new WorkspacePersistence(this.db).mutate(owner,
+      [{type:"life_finance_records", kind:"save", value:entry, createOnce:true}],
+      [{type:"life_finance_records", id:account.id, revision:account.revision}],
+      undefined, {account:account.id, date, target});
+  }
+
   async saveFinance(row: FinanceRecord, remove = false) {
     const owner = this.owner();
     if (row.workspace_owner_id !== owner) throw Error("帳號已切換");
-    if(row.kind==="shared_event"||row.kind==="transaction"&&row.payload.source.includes("|shared|"))throw Error("請從共同分攤方案操作此筆紀錄");
+    if(row.kind==="shared_event")throw Error("請從共同分攤方案操作此筆紀錄");
     const stored = await this.db.get("life_finance_records", row.id) as FinanceRecord | undefined;
     if (this.owner() !== owner) throw Error("帳號已切換");
     if (stored && stored.kind !== row.kind) throw Error("財務資料類型不可變更");
+    if (row.kind==="transaction" && stored?.kind==="transaction" && stored.payload.source.includes("|shared|")) {
+      const source=stored.payload.source;
+      if (row.id!=="subscription:"+source || row.payload.source!==source) throw Error("共同分攤交易來源不可變更");
+      if (!remove) row={...row,payload:{...row.payload,cashOverride:true}};
+    }
     if (stored?.kind === "account" && row.kind === "account" && stored.payload.currency !== row.payload.currency) {
       throw Error("既有帳戶幣別不可變更，請建立新帳戶");
     }

@@ -53,8 +53,8 @@ export default function TrashPage({
   };
   return (
     <main className="min-w-0 flex-1 overflow-y-auto bg-[var(--color-editor-bg)] text-[var(--color-text)]">
+      <PageHeader title={t('sidebar.nav.trash')} onBack={onBack} backLabel={t('trash.back')}/>
       <section className="mx-auto max-w-5xl space-y-4 p-4 sm:p-8">
-        <PageHeader title={t('sidebar.nav.trash')} onBack={onBack} backLabel={t('trash.back')}/>
         {loading && <p role="status">{t("common.loading")}</p>}
         {(error || failure) && (
           <p role="alert">

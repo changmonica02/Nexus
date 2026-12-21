@@ -25,7 +25,7 @@ test('dictionary header and window control clearance', async t => {
   const browser = await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
   t.after(()=>browser.close());
   for(const [platform,touches,standalone,inset] of [
-    ['MacIntel',5,true,72],['MacIntel',5,false,12],['MacIntel',0,true,12],['iPhone',5,true,12]
+    ['MacIntel',5,true,72],['MacIntel',5,false,0],['MacIntel',0,true,0],['iPhone',5,true,0]
   ]) {
     const page=await browser.newPage();
     await page.setContent('<main></main>');
@@ -40,8 +40,8 @@ test('dictionary header and window control clearance', async t => {
       const box=await header.boundingBox({timeout:3000});
       assert.equal(box.height,56);
       assert.equal(box.y,0);
-      assert.equal((await page.locator('[data-window-leading]').boundingBox()).x,Math.max(inset,box.x+12));
-      assert.ok((await page.locator('h1').boundingBox()).width>0);
+      assert.equal((await page.locator('[data-window-leading]').boundingBox()).x,box.x+Math.max(inset,width<=480?6:12));
+      assert.ok((await page.locator('.workspace-brand').boundingBox()).width>0);
       assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth));
     }
     await page.close();

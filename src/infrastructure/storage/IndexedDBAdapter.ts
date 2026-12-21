@@ -6,7 +6,7 @@ import {mergeCardVisibility,validateCardVisibility} from '../../features/study/c
 import {LifeRepository} from '../../features/life/LifeRepository';
 import {LIFE_STORES,validateLife,type LifeRecord,type LifeData} from '../../features/life/lists';
 import {validateStudyStyle} from '../../features/study/studyStyles';
-import {createScore} from "../../features/score/score";
+
 import { sameStudyRecord } from "../../features/study/studyFSRS";
 import { StudyRepository, STUDY_STORES } from "../../features/study/StudyRepository";
 import {originalEvent,effectiveEvent,reliableEvent} from '../../features/study/studyReliability';
@@ -222,12 +222,13 @@ export class IndexedDBAdapter implements StorageAdapter {
 
   async createPage(input?: CreatePageInput): Promise<Page> {
     if (!this.db) throw new Error("DB not initialized");
+    if(!input?.kind || !isSupportedPage(input)) throw new Error("Unsupported workspace page type");
     if(input?.kind==="credentials")throw new Error("Credential vault requires authorized server access");
     const now = Date.now();
     const page: Page = {
       id: newPageId(),
-      title: input?.title ?? (input?.kind === "score" ? "新樂譜" : "Untitled"),
-      content_json: input?.kind === "score" ? createScore(input.title ?? "新樂譜", "numbered", now) : { type: "doc", content: [{ type: "paragraph", attrs: { id: newBlockId() } }] },
+      title: input?.title ?? "Untitled",
+      content_json: { type: "doc", content: [{ type: "paragraph", attrs: { id: newBlockId() } }] },
       content_text: "",
       tags: input?.tags ?? [],
       folder: input?.folder ?? null,
@@ -239,14 +240,13 @@ export class IndexedDBAdapter implements StorageAdapter {
       deleted_at: null,
       revision: 1,
       device_id: this.deviceId,
-      kind: input?.kind ?? "note",
+      kind: input.kind,
       ...(input?.kind === "todo" ? {
         due_date: input.due_date ?? null, completed: input.completed ?? false, priority: input.priority,
         task_start_at: input.task_start_at, task_steps: input.task_steps,
         task_plan: input.task_plan, task_repeat: input.task_repeat, task_repeat_day: input.task_repeat_day,
       } : {}),
-      presentation_data: input?.kind === "presentation" ? { theme: "minimal", slides: [] } : undefined,
-      format: input?.format ?? (input?.kind === "presentation" ? "16:9" : "flow"),
+      format: input?.format ?? "flow",
       sort_order: input?.sort_order,
       parent_id: input?.parent_id ?? null,
       workspace_owner_id: this.workspaceOwnerId,

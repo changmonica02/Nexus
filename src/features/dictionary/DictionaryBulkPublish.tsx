@@ -1,39 +1,93 @@
 "use client";
-import {invalidateDictionary} from './dictionaryInvalidation';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
+import ModalDialog from '../../components/ModalDialog';
 import {getSupabase} from '../../infrastructure/supabase/client';
-import {confirmDialog} from '../../lib/confirmDialog';
-import {usePaginationLanguage} from '../../lib/LanguageContext';
-import {DictionaryModal} from './DictionaryModal';
-import {loadDictionaryJob,saveDictionaryJob} from './importSessionStore';
-import {downloadDictionaryJSON} from './exchangeExport';
-export interface BulkResult {total:number;ready:number;blocked:number;invalid:number;published:number;published_total:number;remaining:number;continuation:boolean;no_progress:boolean;attempted:number;batch_size:number;signature:string;issues:{id:string;headword:string;status:string;reason:string}[]}
-interface PublicationJob {owner_id:string;result:BulkResult;kinds:string[];query:string;confirmed:boolean}
-/** Existing token and authority remain the only publication pipeline. */
+import {invalidateDictionary} from './dictionaryInvalidation';
+import {clearCatalogPages} from './catalogMemory';
+
+export interface BulkResult {
+  signature:string; published:number; attempted:number; continuation:boolean;
+  skipped?:number; remaining?:number; no_progress?:boolean; prepared?:boolean;
+}
 export async function continueDictionaryBulk(next:()=>Promise<BulkResult>,onProgress:(result:BulkResult)=>void|Promise<void>,signal?:AbortSignal){
  let latest:BulkResult|undefined;
  for(;;){if(signal?.aborted)return latest;const result=await next();latest=result;await onProgress(result);
   if(!result.continuation||result.remaining===0||result.no_progress)return result;
-  if(result.attempted===0)throw Error('批次沒有進展，已停止；請重新預覽。');
+  if(result.attempted===0&&!result.prepared)throw Error('批次沒有進展，已停止；請重新預覽。');
  }
 }
-export function DictionaryBulkPublish({disabled,children}:{disabled:boolean;children:(actions:{inspect:()=>void;resume?:()=>void;disabled:boolean})=>ReactNode}){
- const {t}=usePaginationLanguage();const [preview,setPreview]=useState<PublicationJob|null>(null),[saved,setSaved]=useState<PublicationJob|null>(null),[owner,setOwner]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');const controller=useRef<AbortController|null>(null);
- useEffect(()=>{let active=true;void getSupabase()!.auth.getUser().then(async({data,error})=>{if(error||!data.user)throw Error('Sign in again');const job=await loadDictionaryJob<PublicationJob>(data.user.id,'publish');if(active){setOwner(data.user.id);setSaved(job&&job.kinds.length===0&&!job.query?job:null);}}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;controller.current?.abort();};},[]);
- const run=async(work:()=>Promise<void>)=>{setBusy(true);setError('');try{await work();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
- async function inspect(){const {data,error}=await getSupabase()!.rpc('preview_dictionary_bulk_publish',{kind_filters:[],query_text:''});if(error)throw Error(error.message);const job={owner_id:owner,result:data,kinds:[],query:'',confirmed:false};await saveDictionaryJob(owner,'publish',job);setSaved(job);setPreview(job);}
- async function publish(){if(!preview)return;let job={...preview};
- if(!job.confirmed){if(!await confirmDialog({title:t('exchange.confirmPublish'),message:t('exchange.verifyPublish',{n:job.result.ready}),confirmLabel:t('exchange.confirmPublish')}))return;job.confirmed=true;await saveDictionaryJob(owner,'publish',job);setPreview(job);setSaved(job);}
- controller.current=new AbortController();try{await continueDictionaryBulk(async()=>{const {data,error}=await getSupabase()!.rpc('publish_dictionary_bulk',{kind_filters:[],query_text:'',expected_signature:job.result.signature,content_verified:true});if(error)throw Error(error.message);return data;},async result=>{job={...job,result};await saveDictionaryJob(owner,'publish',job);setSaved(job);setPreview(job);},controller.current.signal);}finally{invalidateDictionary();}}
- async function report(){if(!preview)return;const rows:unknown[]=[];for(let page=0;;page++){const {data,error}=await getSupabase()!.rpc('dictionary_bulk_publish_report',{preview_id:preview.result.signature,page_number:page});if(error)throw Error(error.message);rows.push(...data.items);if(rows.length>=data.total)break;if(!data.items.length)throw Error('Invalid publication report page');}downloadDictionaryJSON({preview_id:preview.result.signature,scope:{kinds:preview.kinds,query:preview.query},items:rows},'dictionary-publish-results.json');}
- const button='rounded border px-3 py-2 text-sm disabled:opacity-40';
- return <>{children({
-   disabled:disabled||busy||!owner,
-   inspect:()=>void run(inspect),
-   resume:saved?()=>{setPreview(saved);setError('');}:undefined,
- })}{!preview&&error&&<p role="alert">{error}</p>}{preview&&<DictionaryModal title={t('exchange.publishPreview')} busy={busy} onClose={()=>{if(!busy){setPreview(null);setError('');}}}>
- <p>{t('exchange.draftScope')} · {preview.kinds.join(' / ')||t('exchange.all')} · {preview.query||t('exchange.all')}</p><p>{t('exchange.publishProgress',{total:preview.result.total,done:preview.result.published_total,remaining:preview.result.remaining,blocked:preview.result.blocked,invalid:preview.result.invalid})}</p><p className="text-sm">{t('exchange.publishHint',{n:preview.result.batch_size})}</p>
- {preview.result.issues.map(i=><p key={i.id}>{i.headword}: {i.status} · {i.reason}</p>)}{error&&<p role="alert">{error}</p>}
- <div className="flex flex-wrap gap-2"><button disabled={busy||!preview.result.ready} className={button} onClick={()=>void run(publish)}>{t(preview.confirmed?'exchange.resumePublish':'exchange.confirmPublish')}</button>{busy&&<button type="button" className={button} onClick={()=>controller.current?.abort()}>{t('exchange.pause')}</button>}<button disabled={busy} className={button} onClick={()=>void run(inspect)}>{t('exchange.repreview')}</button><button disabled={busy} className={button} onClick={()=>void run(report)}>{t('exchange.report')}</button></div>
- </DictionaryModal>}</>;
+
+export function DictionaryBulkPublish({disabled,children}:{disabled:boolean;children:(actions:{inspect:()=>void;disabled:boolean})=>ReactNode}){
+  const [open,setOpen]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const [progress,setProgress]=useState<{total:number; processed:number; published:number}|null>(null);
+  const controller=useRef<AbortController|null>(null);
+  useEffect(()=>()=>controller.current?.abort(),[]);
+
+  async function publish(){
+    if(controller.current)return;
+    const run=new AbortController();
+    controller.current=run;
+    setBusy(true);
+    setOpen(false);
+    setMessage('正在確認可發布的安全草稿…');
+    setProgress(null);
+    let token:string|null=null, published=0, skipped=0, total:number|undefined;
+    try{
+      await continueDictionaryBulk(async()=>{
+        const request=getSupabase()!.rpc('publish_safe_dictionary_drafts',{
+          previous_token:token,content_verified:true,progress_mode:true,
+        });
+        const batch = new AbortController();
+        const stop = () => batch.abort();
+        run.signal.addEventListener('abort', stop, {once:true});
+        const timeout = window.setTimeout(stop, 45000);
+        try {
+          const {data,error}=await (typeof request.abortSignal==='function' ? request.abortSignal(batch.signal) : request);
+          if(error)throw Error(batch.signal.aborted ? '等待伺服器回應逾時' : error.message);
+          return data;
+        } finally {
+          window.clearTimeout(timeout);
+          run.signal.removeEventListener('abort', stop);
+        }
+      },result=>{
+        token=result.signature;
+        published+=result.published;
+        skipped+=result.skipped??0;
+        if(result.prepared)total=result.remaining;
+        if(total!==undefined&&result.remaining!==undefined){
+          const processed=total-result.remaining;
+          setProgress({total,processed,published});
+          setMessage(`發布中… ${processed} / ${total} 筆已處理，${published} 筆已發布`);
+        }
+      },run.signal);
+      if(run.signal.aborted)return;
+      setMessage(skipped?`已發布 ${published} 筆草稿，${skipped} 筆未發布。`:published?'已發布 '+published+' 筆草稿':'沒有可發布的安全草稿');
+    }catch(error){
+      if(run.signal.aborted)return;
+      const detail=error instanceof Error?error.message:String(error);
+      setMessage(`發布中斷，已確認發布 ${published} 筆。再次點選「發布全部草稿」可繼續。${detail ? `（${detail}）` : ''}`);
+    }finally{
+      clearCatalogPages();
+      invalidateDictionary();
+      controller.current=null;
+      if(!run.signal.aborted)setBusy(false);
+    }
+  }
+
+  return <>
+    {children({disabled:disabled||busy,inspect:()=>{setMessage('');setOpen(true);}})}
+    {busy&&<progress className="block h-2 w-full accent-blue-600" aria-label="草稿發布進度"
+      max={progress?.total||1} value={progress?.total ? progress.processed : undefined}/>}
+    {message&&<p role="status" className="text-sm">{message}</p>}
+    {open&&<ModalDialog aria-label="發布全部草稿" dismissOnBackdrop onDismiss={()=>setOpen(false)}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-[var(--color-bg)] p-5 text-[var(--color-text)] shadow-xl backdrop:bg-black/50">
+      <p>此操作會發佈所有的安全草稿，不包含待審核詞條 你確定嗎？</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className="min-h-11 rounded px-4" onClick={()=>setOpen(false)}>取消</button>
+        <button type="button" className="min-h-11 rounded border px-4" onClick={()=>void publish()}>確定</button>
+      </div>
+    </ModalDialog>}
+  </>;
 }

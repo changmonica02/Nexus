@@ -4,7 +4,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const {IndexedDBAdapter}=require("../../src/infrastructure/storage/IndexedDBAdapter.ts");
 const {budgetAt,budgetMode,budgetHistory,budgetSpent,financeRow,financeRows,preferencesId}=require("../../src/features/life/finance/model.ts");
 const {minorUnits,exchange}=require("../../src/features/life/finance/money.ts");
-const {financeTotals,holdings,subscriptionNext}=require("../../src/features/life/finance/ledger.ts");
+const {accountBalances,financeTotals,holdings,subscriptionNext}=require("../../src/features/life/finance/ledger.ts");
 const {scheduleOccurrences}=require("../../src/features/life/scheduleRecurrence.ts");
 const owner="finance-unit-owner";
 const common={title:"測試",notes:""};
@@ -467,6 +467,18 @@ test("shared period expense, payment direction, reversals and both conversions k
   totals=financeTotals(await rows(),"2025-04-01","2025-05-02");
   assert.deepEqual([totals.expense,totals.income,totals.cashOut,totals.cashIn],[30n,0n,30n,0n]);
   assert.ok(financeRows(await rows(),"transaction").some(t=>t.payload.source.endsWith(payment.id)));
+  const posted=financeRows(await rows(),"transaction").find(t=>t.payload.source.includes("|shared|")&&t.payload.account===cash.id);
+  const planBefore=await plan(), eventsBefore=await events();
+  await repo.saveFinance({...posted,payload:{...posted.payload,title:"修正扣款",amount:"350"}});
+  const edited=financeRows(await rows(),"transaction").find(t=>t.id===posted.id);
+  assert.equal(edited.payload.amount,"350");
+  assert.equal(accountBalances(await rows()).get(cash.id),9650n);
+  await repo.saveFinance(edited,true);
+  assert.equal(accountBalances(await rows()).get(cash.id),10000n);
+  assert.deepEqual(await plan(),planBefore);
+  assert.deepEqual(await events(),eventsBefore);
+  assert.equal(financeRows(await rows(),"transaction").some(t=>t.id===posted.id),false);
+
   assert.deepEqual(financeRows(await rows(),"subscription").map(row=>row.id),[id]);
   assert.equal(financeRows(await rows(),"transaction").filter(t=>t.payload.source===id+"|2025-01-31").length,1);
  }finally{await db.close();}
@@ -492,5 +504,25 @@ test("automatic billing catches up individual and shared months without duplicat
   assert.deepEqual(financeRows(rows,"transaction").map(t=>t.payload.date).sort(),["2025-01-31","2025-03-31","2025-04-30"]);
   assert.deepEqual(financeRows(rows,"shared_event").map(t=>t.payload.event.occurrence).sort(),["2025-01-31","2025-03-31","2025-04-30"]);
   for(const row of financeRows(rows,"subscription"))assert.equal(row.payload.next,"2025-05-31");
+ }finally{await db.close();}
+});
+
+test("target balance creates a signed adjustment and rejects stale concurrent edits",async()=>{
+ const db=new IndexedDBAdapter();await db.init();db.setWorkspaceOwner("balance-test");
+ try{
+  const repo=db.getLifeRepository();
+  await repo.saveFinance({...account("adjust-bank","bank","TWD","354800"),workspace_owner_id:"balance-test"});
+  const row=financeRows(await repo.readFinance(),"account")[0];
+  const adjust=(from,to)=>repo.adjustAccountBalance(row,BigInt(from),BigInt(to));
+  await adjust(354800,490000);
+  await assert.rejects(adjust(354800,300000),/餘額已變更/);
+  await adjust(490000,0);
+  await adjust(0,0);
+  const records=await repo.readFinance();
+  const totals=financeTotals(records,"2000-01-01","2099-12-31");
+  assert.equal(totals.balances.get(row.id),0n);
+  assert.equal(totals.income,0n);assert.equal(totals.expense,0n);
+  assert.deepEqual(financeRows(records,"transaction").map(r=>r.payload.amount).sort(),["-490000","135200"]);
+  assert.ok(totals.prefs.categories.includes("調整"));
  }finally{await db.close();}
 });

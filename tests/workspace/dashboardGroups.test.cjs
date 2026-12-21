@@ -6,7 +6,7 @@ const {
   dashboardFeature,
   dashboardGroups,
 } = require("../../src/lib/dashboardGroups.ts");
-const page = (id, kind = "note", extra = {}) => ({
+const page = (id, kind = "quick_note", extra = {}) => ({
   id,
   kind,
   title: id,
@@ -22,13 +22,14 @@ test("first-use and invalid preference always ungrouped; grouping accepts only s
 });
 test("all groupings retain each eligible top-level item once, no mutation of IDs/folders/type or hidden data", () => {
   const pages = [
-      page("1", "note", { folder: "A" }),
+      page("1", "quick_note", { folder: "A" }),
       page("2", "study_set"),
       page("3", "creative", { creative_type: "world" }),
       page("4", "counter", { folder: "A" }),
       page("5", "draw"),
-      page("6", "note", { parent_id: "1" }),
-      page("7", "note", { deleted_at: 1 }),
+      page("6", "quick_note", { parent_id: "1" }),
+      page("7", "quick_note", { deleted_at: 1 }),
+      page("8", "note"),
     ],
     before = structuredClone(pages);
   for (const mode of ["none", "folder", "feature"]) {
@@ -55,23 +56,21 @@ test("all groupings retain each eligible top-level item once, no mutation of IDs
   assert.deepEqual(tools.items.map((p) => p.kind).sort(), ["counter", "draw"]);
 });
 test("feature grouping rejects retired pages and retains supported kinds", () => {
-  for (const kind of ["creative", "novel_chapter"]) assert.throws(() => dashboardFeature(page(kind, kind)), /Retired page kind/);
+  for (const kind of ["creative", "novel_chapter", "note", "document", "presentation", "web", "score", "credentials"]) assert.throws(() => dashboardFeature(page(kind, kind)), /Retired page kind/);
   for (const [kind, key] of [
-    ["document", "documents"],
-    ["presentation", "presentations"],
     ["study_set", "study"],
     ["todo", "calendar"],
-    ["score", "score"],
-    ["web", "web"],
+    ["counter", "tools"],
+    ["draw", "tools"],
     ["quick_note", "quicknotes"],
   ])
     assert.equal(dashboardFeature(page(kind, kind)), key);
 });
 test("search and both sort directions apply within every grouping; pinned first, no missing items", () => {
   const pages = [
-    page("1", "note", { title: "Alpha", folder: "A", sort_order: 3 }),
-    page("2", "note", { title: "alpha two", folder: "A", sort_order: 2 }),
-    page("3", "note", { title: "Beta", sort_order: -1 }),
+    page("1", "quick_note", { title: "Alpha", folder: "A", sort_order: 3 }),
+    page("2", "quick_note", { title: "alpha two", folder: "A", sort_order: 2 }),
+    page("3", "quick_note", { title: "Beta", sort_order: -1 }),
   ];
   for (const mode of ["none", "folder", "feature"]) {
     assert.deepEqual(

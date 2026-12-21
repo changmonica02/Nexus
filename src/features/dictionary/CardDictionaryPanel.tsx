@@ -25,7 +25,7 @@ function readingHref(href:string){
   url.searchParams.delete('from');
   return url.pathname+url.search+url.hash;
 }
-export default function CardDictionaryPanel({fixedEntryId,onOpenChange,rate=0.9,compact=false}:{fixedEntryId?:string;onOpenChange:(open:boolean)=>void;rate?:number;compact?:boolean}){
+export default function CardDictionaryPanel({preloaded,fixedEntryId,onOpenChange,rate=0.9,compact=false}:{preloaded?:PublishedDetail|null;fixedEntryId?:string;onOpenChange:(open:boolean)=>void;rate?:number;compact?:boolean}){
   const {t}=useLanguage();
   const [open,setOpen]=useState(false);
   const trigger=useRef<HTMLButtonElement>(null),opened=useRef(false),marker=useRef<string|null>(null);
@@ -53,10 +53,10 @@ export default function CardDictionaryPanel({fixedEntryId,onOpenChange,rate=0.9,
       try{history.pushState({...history.state,nexusStudyDictionary:marker.current},'',location.href);}catch{marker.current=null;}
       opened.current=true;onOpenChange(true);setOpen(true);
     }}>{t('studyDictionary.open')}</button>
-    {open&&<ReadingSheet initialHref={fixedEntryId?`/dictionary/${fixedEntryId}`:'/dictionary'} rate={rate} onClose={close} returnFocusRef={trigger} editorBackRef={editorBackRef}/>}
+    {open&&<ReadingSheet preloaded={preloaded} initialHref={fixedEntryId?`/dictionary/${fixedEntryId}`:'/dictionary'} rate={rate} onClose={close} returnFocusRef={trigger} editorBackRef={editorBackRef}/>}
   </div>;
 }
-function ReadingSheet({initialHref,rate,onClose,returnFocusRef,editorBackRef}:{initialHref:string;rate:number;onClose:()=>void;returnFocusRef:React.RefObject<HTMLButtonElement|null>;editorBackRef:React.RefObject<null|(()=>void)>}){
+function ReadingSheet({preloaded,initialHref,rate,onClose,returnFocusRef,editorBackRef}:{preloaded?:PublishedDetail|null;initialHref:string;rate:number;onClose:()=>void;returnFocusRef:React.RefObject<HTMLButtonElement|null>;editorBackRef:React.RefObject<null|(()=>void)>}){
   const {t}=useLanguage(),titleId=useId();
   const [navigation,setNavigation]=useState<{current:Visit;previous:Visit[]}>({current:{href:initialHref,scroll:0},previous:[]});
   const href=navigation.current.href,restoreScroll=navigation.current.scroll;
@@ -70,7 +70,9 @@ function ReadingSheet({initialHref,rate,onClose,returnFocusRef,editorBackRef}:{i
   const scroll=useRef<HTMLDivElement>(null),cache=useRef(new Map<string,Reading>());
   const key=JSON.stringify([href,version]);
   const url=new URL(href,'https://nexus.invalid'),entryId=url.pathname.split('/')[2];
-  const current=result?.key===key?result:null;
+  const current=result?.key===key?result:
+    version===0&&href===initialHref&&preloaded?.entry.id===entryId&&preloaded?.entry.status==='published'
+      ?{key,reading:{detail:preloaded}}:null;
   const detail=current?.reading&&'detail' in current.reading?current.reading.detail:null;
   const list=current?.reading&&'list' in current.reading?current.reading.list:null;
   const go=useCallback((next:string)=>{
@@ -100,8 +102,10 @@ function ReadingSheet({initialHref,rate,onClose,returnFocusRef,editorBackRef}:{i
     void read().then(reading=>{if(active)setResult({key,reading});}).catch(error=>{if(active)setResult({key,error:offline()?t('studyDictionary.offline'):error instanceof Error?error.message:String(error)});});
     return()=>{active=false;};
   },[href,entryId,key,t,version]);
+  // Background revalidation must not move focus or reset a reader's scroll position.
+  const readingReady=!!current?.reading;
   useEffect(()=>{
-    if(!current?.reading||!scroll.current)return;
+    if(!readingReady||!scroll.current)return;
     // A delayed public read must not interrupt typing or an IME composition.
     const editingSearch=document.activeElement instanceof HTMLElement&&document.activeElement.id===titleId+'-query';
     if(!editingSearch)heading.current?.focus({preventScroll:true});
@@ -110,7 +114,7 @@ function ReadingSheet({initialHref,rate,onClose,returnFocusRef,editorBackRef}:{i
     if(restoreScroll)scroll.current.scrollTop=restoreScroll;
     else if(target)scroll.current.scrollTop=target.offsetTop-scroll.current.offsetTop;
     else scroll.current.scrollTop=0;
-  },[current?.reading,href,restoreScroll,titleId]);
+  },[readingReady,href,restoreScroll,titleId]);
   const searchParams=new URLSearchParams(url.search),kind=searchParams.get('kind')??'all';
   const search=(query:string,category=kind)=>{const params=new URLSearchParams({kind:category,q:query.trim()});go('/dictionary?'+params);};
   const cancelDrag=()=>{pointer.current=null;setDrag(0);};
@@ -136,6 +140,7 @@ function ReadingSheet({initialHref,rate,onClose,returnFocusRef,editorBackRef}:{i
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <h2 ref={heading} tabIndex={-1} id={titleId} lang={detail?'en':undefined} className="min-w-0 break-words text-xl font-semibold [overflow-wrap:anywhere]">{detail?.entry.headword??t(entryId?'studyDictionary.reading':'studyDictionary.search')}</h2>
+            {!!detail?.pronunciations?.length&&<span className="min-w-0 text-sm opacity-70 [overflow-wrap:anywhere]">{detail.pronunciations.map(p=>p.ipa).join(" · ")}</span>}
             {detail&&<span className="shrink-0"><StudyPronunciation key={detail.entry.id} question={detail.entry.id} text={detail.entry.headword} direction="en-zh" frontVisible={false} automatic={false} rate={rate}/></span>}
           </div>
           {detail&&access?.allowed&&<button type="button" aria-label={t('studyDictionary.edit')} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border" onClick={()=>setEditing({id:detail.entry.id,owner:access.owner})}><Pencil size={18}/></button>}
@@ -148,7 +153,7 @@ function ReadingSheet({initialHref,rate,onClose,returnFocusRef,editorBackRef}:{i
         {list&&<><p className="text-sm opacity-65">{t('studyDictionary.results',{query:searchParams.get('q')??''})}</p>{!list.items.length?<p role="status">{t('studyDictionary.empty')}</p>:<ul className="space-y-2">{list.items.map(item=><li key={item.sense_id??item.id}><button type="button" className="min-h-11 w-full break-words rounded-lg border p-3 text-left [overflow-wrap:anywhere]" onClick={()=>go(`/dictionary/${item.id}${item.sense_id?'#sense-'+item.sense_id:''}`)}>{item.headword}<span className="ml-2 text-xs opacity-65">{t('studyDictionary.'+item.kind)}</span><p className="mt-1 line-clamp-2 text-sm opacity-80">{item.kind==='word'&&item.part_of_speech?`(${item.part_of_speech}) `:''}{item.summary??item.gloss_zh_tw??'尚無中文意思'}</p></button></li>)}</ul>}
         <nav aria-label={t('studyDictionary.pages')} className="flex flex-wrap justify-between gap-2">{[[-1,'studyDictionary.previousPage'],[1,'studyDictionary.nextPage']].map(([offset,label])=><button key={label} type="button" disabled={offset===-1?list.page===0:!list.has_more} className="min-h-11 rounded-lg border px-3 disabled:opacity-40" onClick={()=>{const params=new URLSearchParams(url.search);params.set('page',String(list.page+Number(offset)));go('/dictionary?'+params);}}>{t(String(label))}</button>)}</nav></>}
       </div>
-      {editingAllowed&&editing&&<DictionaryModal title={t('studyDictionary.edit')} onClose={closeEditor} dismissOnBackdrop>
+      {editingAllowed&&editing&&<DictionaryModal editor title={t('studyDictionary.edit')} onClose={closeEditor} dismissOnBackdrop>
         <Suspense fallback={<p role="status">{t('common.loading')}</p>}><DictionaryWorkspace key={editing.owner+':'+editing.id} entryId={editing.id} embedded onCommitted={finishEditor}/></Suspense>
       </DictionaryModal>}
     </div>

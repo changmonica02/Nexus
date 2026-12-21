@@ -65,7 +65,7 @@ export type FinancePayloads = {
   account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; color: string; archived: boolean; opened?: string;
     limit: string; statementDay: number; paymentDay: number; due: string };
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
-    targetAmount: string; interest?: string; category: string; attachment: string; source: string; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
+    targetAmount: string; interest?: string; category: string; attachment: string; source: string; cashOverride?: boolean; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
   preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinanceFolder[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
   budget: Common & BudgetTerms & { history?: Record<string, BudgetTerms> };
@@ -138,6 +138,7 @@ export const defaultCategoryFolders: FinanceFolder[] = [
   }
 ];
 export const defaultCategorySettings: FinanceCategory[] = [
+  { id: "調整", name: "調整", type: "expense", color: "#748399", archived: false },
   {
     "id": "正餐",
     "name": "正餐",

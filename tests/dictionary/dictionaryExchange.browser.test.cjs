@@ -304,53 +304,19 @@ test(
             exact: true,
           })
           .click();
-        await page
-          .getByRole("button", { name: "確認批次發布", exact: true })
-          .click();
-        await page
-          .getByRole("dialog", { name: "確認批次發布", exact: true })
-          .getByRole("button", { name: "確認批次發布", exact: true })
-          .click();
-        await page.waitForFunction(() =>
-          window.calls.some((c) => c.name === "publish_dictionary_bulk"),
-        );
-        await page
-          .getByRole("button", { name: "停止未開始的批次", exact: true })
-          .click();
-        await page.getByText(/已發布 200 · 待處理 205/).waitFor();
-        await reload();
-        await page.getByRole("button", { name: "更多操作", exact: true }).click();
-        await page
-          .getByRole("button", { name: "恢復已保存的批次發布", exact: true })
-          .click();
-        await page
-          .getByRole("dialog", { name: "批次發布預覽" })
-          .getByRole("button", { name: "恢復已保存的批次發布", exact: true })
-          .click();
-        await page.getByText(/已發布 405 · 待處理 0/).waitFor();
-        const pubPromise = page.waitForEvent("download");
-        await page
-          .getByRole("button", { name: "下載作業結果清單", exact: true })
-          .click();
-        const pub = JSON.parse(
-          fs.readFileSync(await (await pubPromise).path(), "utf8"),
-        );
-        assert.equal(pub.items.length, 405);
-        assert.equal(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-          true,
-        );
+        const warning = page.getByRole("dialog",{name:"發布全部草稿"});
+        assert.equal(await warning.getByRole("button").count(),2);
+        assert.equal(await warning.getByRole("heading").count(),0);
+        await warning.getByRole("button",{name:"確定"}).click();
+        await page.getByText("已發布 405 筆草稿").waitFor();
         const publishCalls = await page.evaluate(() =>
-          window.calls.filter((c) => c.name === "publish_dictionary_bulk"),
+          window.calls.filter((c) => c.name === "publish_safe_dictionary_drafts"),
         );
-        assert.ok(publishCalls.length);
-        for (const call of publishCalls) {
-          assert.deepEqual(call.kind_filters, []);
-          assert.equal(call.query_text, "");
-          assert.equal(call.content_verified, true);
-        }
+        assert.equal(publishCalls.length,4);
+        assert.equal(publishCalls[0].previous_token,null);
+        assert.ok(publishCalls[1].previous_token);
+        assert.ok(publishCalls.every(call=>call.content_verified&&call.progress_mode));
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.goto(url + "/?language=en");
         await page.getByRole("button", { name: "More actions", exact: true }).click();
         await page

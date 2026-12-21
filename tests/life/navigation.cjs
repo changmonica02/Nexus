@@ -5,6 +5,22 @@ async function navigateLife(page, name) {
     return;
   }
 
+  if (name === '財務') {
+    await page.locator("[data-life-workspace], [data-workspace-header], [data-page-header]").first().waitFor();
+    if (await page.evaluate(() => typeof window.openLegacyLife === 'function')) {
+      await page.evaluate(() => window.openLegacyLife('finance'));
+    } else {
+      await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
+      await page.getByRole('dialog',{name:'開啟導覽',exact:true}).getByRole('button',{name:'財務',exact:true}).click();
+    }
+    await page.getByRole('region',{name:'財務',exact:true}).waitFor();
+    return;
+  }
+  if (await page.locator('[data-finance-workspace]').count() &&
+      await page.evaluate(() => typeof window.openLegacyLife === 'function')) {
+    await page.evaluate(() => window.openLegacyLife('overview'));
+  }
+
   const calendarManagers = ['行程', '重要日期', '任務', '習慣', 'Tasks'];
   const recordModules = { '我的清單': '自訂清單' };
   const target = calendarManagers.includes(name) || ['日曆', '月曆', 'Calendar'].includes(name)

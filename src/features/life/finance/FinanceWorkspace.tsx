@@ -24,29 +24,19 @@ import FinanceEditor, { type FinanceEdit } from "./FinanceEditor";
 import { populateDraft } from "./financeFields";
 import { budgetAt, budgetMode, budgetSpent, defaultPreferences, financeDate, financeRow, financeRows, settlementPlan, preferencesId, optionalFinanceSections, overviewSections, type OverviewSection, accountKinds, isDebt, isTransfer, transactionKinds, type FinancePayloads, type FinanceRecord } from "./model";
 import { convertFinance, financeConverter, financeTotals, goalProgress, hasHistoricalNet, latestAssetValues, recurringTerms, reversedSharedSources } from "./ledger";
-import { currencies, displayDecimal, money, roundRatio, decimalText, currencyDigits } from "./money";
+import { minorUnits, currencies, displayDecimal, money, roundRatio, decimalText, currencyDigits } from "./money";
 
 import { financeSurface, financeSoft, financeNet, moneyValue, incomeColor, expenseColor, financeLink, FinanceEmpty, FinanceMetric, financeTabClass } from "./FinancePresentation";
 import {financeSyncNotice,type FinanceSyncStatus} from "./financeSyncStatus";
 
-const tabs = {
-  overview: "總覽", transaction: "收支", subscription: "週期款項",
-  assetOverview: "全部", account: "資金帳戶", instrument: "投資", debt: "負債",
-  budget: "預算", goal: "財務目標", analysis: "分析", settings: "設定",
-} as const;
-export type FinanceTab = keyof typeof tabs;
+import {tabs, type FinanceTab, financeTabFromUrl} from "../navigation";
+export {type FinanceTab, financeTabFromUrl} from "../navigation";
 const navigation = [
   { title: "總覽", views: ["overview"] },
   { title: "收支", views: ["transaction"] },
   { title: "週期款項", views: ["subscription"] },
   { title: "資產", views: ["assetOverview", "account", "instrument", "debt", "analysis"] },
 ] as const;
-
-export function financeTabFromUrl() {
-  const value = new URLSearchParams(window.location.search).get("finance");
-  if (value === "asset") return "assetOverview";
-  return value && Object.hasOwn(tabs, value) ? value as FinanceTab : undefined;
-}
 
 const recurringCycle = { week: "每週", month: "每月", quarter: "每季", year: "每年", custom: "自訂週期" } as const;
 function cycleText({cycle,interval}:FinancePayloads["subscription"]) {
@@ -173,6 +163,40 @@ function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies,
   </form>;
 }
 
+function BalanceAdjustment({account,balance,repository,hidden}:{
+  account:FinanceRecord<"account">; balance:bigint; repository:LifeRepository; hidden:boolean;
+}) {
+  const [value,setValue]=useState<string|null>(null);
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState("");
+  const currency=account.payload.currency;
+  if(value===null)return <button type="button" className={control+" w-full"} onClick={()=>{
+    setError("");
+    setValue(hidden?"":decimalText(balance,currencyDigits(currency)));
+  }}>調整餘額</button>;
+  return <form className="grid gap-3" onSubmit={async event=>{
+    event.preventDefault();
+    if(pending)return;
+    setPending(true);
+    try {
+      await repository.adjustAccountBalance(account,balance,minorUnits(value,currency));
+      setValue(null);
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setPending(false);}
+  }}>
+    <OutlinedField label={"新餘額 ("+currency+")"}>
+      <input autoFocus required className={control} disabled={pending} value={value}
+        onFocus={e=>e.target.select()} onChange={e=>setValue(e.target.value)}/>
+    </OutlinedField>
+    <p className="text-xs opacity-70">差額會記為餘額調整，不計入收入或支出。</p>
+    {error&&<p role="alert">{error}</p>}
+    <div className="flex justify-end gap-2">
+      <button type="button" className={control} disabled={pending} onClick={()=>setValue(null)}>取消</button>
+      <button type="submit" className={control} disabled={pending}>確認調整</button>
+    </div>
+  </form>;
+}
+
 export default function FinanceWorkspace({ records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
   localReady?:boolean; localError?:string; cloudStatus?:FinanceSyncStatus; onRetry?:()=>void;
   selectedMonth?: string; onMonthChange?: (month:string)=>void; hideAmounts?:boolean; onHideChange?:(hide:boolean)=>void;
@@ -244,7 +268,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const [batchCategory, setBatchCategory] = useState("");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
-    return row&&row.kind!=="subscription"&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="transaction"&&(row.payload.settlement||row.payload.source.includes("|shared|")))&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
+    return row&&row.kind!=="subscription"&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
   });
   const openedFocus=useRef<string>(undefined);
   useEffect(()=>{
@@ -371,8 +395,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       const series=row.payload.settlement
         ? financeRows(records, "subscription").find(item=>row.payload.source.startsWith(item.id+"|settlement|"))
         : undefined;
-      if(row.payload.source.includes("|shared|")) { const [plan,,event]=row.payload.source.split("|"); const shared=subscriptions.find(item=>item.id===plan); if(!shared||!event)throw Error("找不到共同分攤紀錄"); await repository.reverseSharedBalance(shared,event,today); }
-      else if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
+      if (series && row.payload.settlement) await repository.reverseRecurringSettlement(series,row);
       else await repository.saveFinance(row,true);
     } catch(error) {setProblem(error instanceof Error?error.message:"無法刪除交易");}
     finally {setBusy(false);}
@@ -391,7 +414,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const syncNotice=financeSyncNotice(localReady,localError,cloudStatus,records.length>0);
   const write = (value: bigint, currency = prefs.currency) => hide ? "••••" : unavailable ? "—" : money(value, currency);
   const text = (row: FinanceRecord) => "title" in row.payload ? row.payload.title : "";
-  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event" && !(row.kind === "transaction" && (row.payload.settlement||row.payload.source.includes("|shared|")))) setEditor({ kind: row.kind, row }); };
+  const edit = (row: FinanceRecord) => { if (row.kind !== "preferences" && row.kind !== "shared_event") setEditor({ kind: row.kind, row }); };
   const accountName = (id: string) => accountsById.get(id)?.payload.title ?? "未指定";
   const empty = (label: string) => <FinanceEmpty title={unavailable?"財務資料尚未就緒":"尚無"+label+"。"} description={unavailable&&syncNotice?"尚未取得完整財務資料。":undefined} loading={unavailable&&!syncNotice}/>;
   const button = (title: string, action: () => void) => <button type="button" className={control} onClick={action}>{title}</button>;
@@ -640,12 +663,12 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" aria-label="財務設定" aria-pressed={tab==="settings"} onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
       </div>
     </header>
-    {tab!=="settings"&&<nav aria-label="財務功能" className="grid grid-cols-4 gap-x-1 gap-y-1 border-b border-[var(--color-border)]">
+    {tab!=="settings"&&<nav aria-label="財務功能" className="finance-bottom-nav">
       {navigation.map(group => {
         const previous = lastGroupView[group.title];
         const firstView = group.title==="資產" ? "assetOverview" : previous && group.views.some(view=>view===previous) && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
-          className={`min-h-11 min-w-0 border-b-2 px-1 text-sm ${activeGroup === group ? "border-[#79988b] font-semibold" : "border-transparent opacity-70 hover:opacity-100"}`}
+          className="min-h-12 min-w-0 rounded-xl px-1 text-sm"
           onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}>{group.title==="週期款項"?"週期收支":group.title}</button>;
       })}
     </nav>}
@@ -1049,7 +1072,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)} dismissOnBackdrop={selectedRecord.kind==="transaction"||selectedRecord.kind==="instrument"}
       onDismiss={()=>setDetailOpen(false)}>
       <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-2">{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="返回" onClick={()=>setDetailOpen(false)}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{selectedRecord.kind==="transaction"?"交易紀錄":text(selectedRecord)}</h2>{selectedRecord.kind==="transaction"&&!selectedRecord.payload.settlement&&!selectedRecord.payload.source.includes("|shared|")&&<><button type="button" className="grid size-10 place-items-center" aria-label="複製" onClick={()=>duplicateTransaction(selectedRecord)}><Copy size={18}/></button><button type="button" className="grid size-10 place-items-center" aria-label="編輯" onClick={()=>edit(selectedRecord)}><Pencil size={18}/></button></>}{selectedRecord.kind==="transaction"&&!selectedRecord.payload.source.includes("|shared|")&&<button type="button" className="grid size-10 place-items-center" aria-label="刪除" disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}><Trash2 size={18}/></button>}</div>
+        <div className="flex items-center gap-2">{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="返回" onClick={()=>setDetailOpen(false)}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{selectedRecord.kind==="transaction"?"交易紀錄":text(selectedRecord)}</h2>{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="複製" onClick={()=>duplicateTransaction(selectedRecord)}><Copy size={18}/></button>}{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="編輯" onClick={()=>edit(selectedRecord)}><Pencil size={18}/></button>}{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="刪除" disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}><Trash2 size={18}/></button>}</div>
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {selectedRecord.kind === "transaction" && (() => {
@@ -1068,6 +1091,8 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         {selectedRecord.kind === "account" && <>
           <p>{accountKinds[selectedRecord.payload.type]} · {selectedRecord.payload.currency}</p>
           <p>目前餘額 {write(current.balances.get(selectedRecord.id) ?? BigInt(0), selectedRecord.payload.currency)}</p>
+          {!selectedRecord.payload.archived && current.balances.has(selectedRecord.id) &&
+            <BalanceAdjustment key={selectedRecord.id} account={selectedRecord} balance={current.balances.get(selectedRecord.id)!} repository={repository} hidden={hide}/>}
           {selectedRecord.payload.archived && <p>已封存</p>}
         </>}
         {selectedRecord.kind === "asset" && <p>估值 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)} · {selectedRecord.payload.date}</p>}

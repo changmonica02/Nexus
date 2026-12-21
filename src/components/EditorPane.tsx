@@ -4,7 +4,7 @@ import TaskAttachments from "../features/life/TaskAttachments";
 import TaskDetails from "../features/life/TaskDetails";
 import {localDateTimeInput} from "../lib/todoCalendar";
 import SaveStatus, { type PageSaveState } from "./SaveStatus";
-import { EditableWorkspaceTitle, SidebarToggle} from "./WorkspaceNavigation";
+import { EditableWorkspaceTitle, PageHeader} from "./WorkspaceNavigation";
 import { type CSSProperties, useRef, useState, useEffect, useLayoutEffect, useCallback } from "react";
 import type { Page, Attachment, PageFormat, PageMargins } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
@@ -33,7 +33,6 @@ export default function EditorPane({
   onNewDocument,
   onImportPdf,
   onImportMd,
-  onConvertToPresentation,
   isSplitView = false,
   onCloseSplit,
   onSwapSplit,
@@ -64,7 +63,6 @@ export default function EditorPane({
   onNewDocument?: () => void;
   onImportPdf?: () => void;
   onImportMd?: () => void;
-  onConvertToPresentation?: () => void;
   isSplitView?: boolean;
   onCloseSplit?: () => void;
   onSwapSplit?: () => void;
@@ -271,6 +269,8 @@ export default function EditorPane({
 
   return (
     <main data-workspace-pane={page.id} ref={lessonRootRef} data-lesson-preset={isLessonNote ? lessonLayout.preset : undefined} className={`relative flex flex-col flex-1 overflow-hidden ${isLessonNote ? "lesson-document" : ""}`} style={{ backgroundColor: "var(--color-editor-bg)", "--lesson-font-size": `${lessonLayout.fontSize}px`, "--lesson-line-height": lessonLayout.lineHeight, "--lesson-heading-scale": lessonLayout.headingScale } as CSSProperties}>
+      <PageHeader feature={page.kind==="todo"?t("ui.feature.calendar"):t("ui.feature.quicknotes")} onBack={onBackToInterface}
+        title={<EditableWorkspaceTitle key={page.id} title={page.title} placeholder={t("editor.title.placeholder")} renameLabel="重新命名" onChange={handleTitleWithAutoSave}/>}/>
       {page.kind==='todo'&&onTaskChange&&<div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-2 text-sm">
         <OutlinedField className="flex min-w-0 max-w-full flex-wrap items-center gap-2" label={t('life.taskDate')}><input aria-label={t('life.taskDate')} type="datetime-local" value={localDateTimeInput(page.due_date)} onChange={event=>{const value=event.target.value?new Date(event.target.value).getTime():null;if(value==null||Number.isFinite(value))onTaskChange({due_date:value});}} className="min-h-11 min-w-0 max-w-full rounded border bg-transparent px-2"/></OutlinedField>
         <TaskDetails page={page} apply={onTaskChange}/>
@@ -280,18 +280,6 @@ export default function EditorPane({
       {/* Title strip（2026-08-11：Google Docs 風格精簡——小字、無邊框、標籤靠右） */}
       <div className="shrink-0 pt-4 pb-2 px-4" style={{ backgroundColor: "var(--color-editor-bg)" }}>
         <div className={`${isLessonNote ? "" : "mx-auto"} w-full flex items-center gap-3`} style={{ maxWidth: isLessonNote ? undefined : "820px" }}>
-          <SidebarToggle/>{onBackToInterface && (
-            <button
-              type="button"
-              onClick={onBackToInterface}
-              className="shrink-0 flex h-8 w-8 items-center justify-center rounded-full text-lg transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              title="回到功能介面"
-              aria-label="回到功能介面"
-            >
-              ←
-            </button>
-          )}
-          <EditableWorkspaceTitle key={page.id} title={page.title} placeholder={t("editor.title.placeholder")} renameLabel="重新命名" className="flex-1 text-xl font-medium" onChange={handleTitleWithAutoSave}/>
           <div className="shrink-0 flex flex-wrap items-center gap-1 justify-end">
             {currentTags.map((tag) => (
               <span key={tag} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700 text-[11px]">#{tag}<button onClick={() => onTagsChange(currentTags.filter((tt) => tt !== tag))} className="hover:text-red-500 font-bold ml-0.5 text-[10px]">×</button></span>
@@ -305,19 +293,9 @@ export default function EditorPane({
       <div className="shrink-0 border-b nexus-print-hide" style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-editor-bg)" }}>
         <div ref={menuRowRef} className="lesson-menu-row flex overflow-x-auto items-center px-2 py-0.5 gap-0.5">
           <FileMenu
-            currentFormat={currentFormat}
-            isDocument={isDocument}
-            isPresentation={isPresentation}
-            onFormatChange={onFormatChange}
-            onExportMarkdown={onExportMarkdown}
             onExportPdf={isLessonNote && !isPaged ? openExportPreview : onExportPdf}
             onExportNexus={onExportNexus}
             onPrint={isLessonNote && !isPaged ? openExportPreview : () => window.print()}
-            onNewNote={onNewNote}
-            onNewDocument={onNewDocument}
-            onImportPdf={onImportPdf}
-            onImportMd={onImportMd}
-            onConvertToPresentation={onConvertToPresentation}
             onDeleteBlankPages={isLessonNote ? undefined : handleDeleteBlankPages}
           />
           {isToolbarCompact ? (
@@ -333,7 +311,6 @@ export default function EditorPane({
                 <button type="button" onClick={() => setShowRuler((visible) => !visible)} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">{showRuler ? "隱藏尺規" : "顯示尺規"}</button>
                 <button type="button" onClick={() => setIsWordCountOpen(true)} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">字數統計</button>
                 <button type="button" onClick={() => onToggleNightAdapt?.()} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">{nightAdapt ? "原文字顏色" : "適配夜晚"}</button>
-                <button type="button" onClick={() => onConvertToPresentation?.()} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">轉為簡報</button>
               </div>
             </ToolbarDropdown>
           ) : <>
@@ -381,12 +358,6 @@ export default function EditorPane({
                 icon: nightAdapt ? "🌙" : "☀️",
                 label: nightAdapt ? "原文字顏色" : "適配夜晚",
                 onClick: () => onToggleNightAdapt?.(),
-              },
-              {
-                id: "convert-presentation",
-                icon: "📊",
-                label: "轉為簡報",
-                onClick: () => onConvertToPresentation?.(),
               },
             ]}
           />

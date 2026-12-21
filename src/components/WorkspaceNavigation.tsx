@@ -6,26 +6,27 @@ import { OutlinedField } from "./OutlinedField";
 import { ArrowLeft, Menu, Pencil } from "lucide-react";
 import { usePaginationLanguage } from "../lib/LanguageContext";
 const Navigation = createContext<null | (() => void)>(null);
-const HeaderContext=createContext<{changed?:(present:boolean)=>void;actions?:ReactNode;openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean}>({});
+const HeaderContext=createContext<{goHome?:()=>void;changed?:(present:boolean)=>void;actions?:ReactNode;openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean}>({});
 export function WorkspaceNavigationProvider({
   open,
   children,
-  onHeaderPresenceChange, actions, openSwitcher, titleSwitcherOpen,
+  onHeaderPresenceChange, actions, openSwitcher, titleSwitcherOpen, goHome,
 }: {
   open: () => void;
+  goHome?: () => void;
   children: ReactNode;
   onHeaderPresenceChange?:(present:boolean)=>void;actions?:ReactNode;
   openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean;
 }) {
   useLayoutEffect(observeWindowControls, []);
-  return <Navigation.Provider value={open}><HeaderContext.Provider value={{changed:onHeaderPresenceChange,actions,openSwitcher,titleSwitcherOpen}}>{children}</HeaderContext.Provider></Navigation.Provider>;
+  return <Navigation.Provider value={open}><HeaderContext.Provider value={{goHome,changed:onHeaderPresenceChange,actions,openSwitcher,titleSwitcherOpen}}>{children}</HeaderContext.Provider></Navigation.Provider>;
 }
 /** Inserted in existing title strips, never a second editor header. */
-export function SidebarToggle() {
+export function SidebarToggle({ register = true }: { register?: boolean } = {}) {
   const open = useContext(Navigation),
     { t } = usePaginationLanguage();
   const {changed}=useContext(HeaderContext);
-  useLayoutEffect(()=>{changed?.(true);return()=>changed?.(false);},[changed]);
+  useLayoutEffect(()=>{if(!register)return;changed?.(true);return()=>changed?.(false);},[register,changed]);
   return open ? (
     <button
       type="button"
@@ -39,25 +40,50 @@ export function SidebarToggle() {
   ) : null;
 }
 
-/** One title strip per page; the shell yields its generic header while this is mounted. */
-export function PageHeader({title,onBack,backHref,backLabel,actions,backDisabled=false,globalActions=true,autoFocusBack=false,divider=true}:{title:ReactNode;onBack?:()=>void;backHref?:string;backLabel?:string;actions?:ReactNode;backDisabled?:boolean;globalActions?:boolean;autoFocusBack?:boolean;divider?:boolean}){
- const context=useContext(HeaderContext),{t}=usePaginationLanguage();
- const control="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
- const back=backLabel??t('ui.back');
- return <header data-page-header className={"flex min-w-0 shrink-0 items-center gap-1 py-1 text-[var(--color-text)] "+(divider?"border-b border-[var(--color-border)]":"")}><SidebarToggle/>{backHref?<Link href={backHref} aria-label={back} className={control}><ArrowLeft size={20}/></Link>:onBack?<button type="button" onClick={onBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={control}><ArrowLeft size={20}/></button>:null}<h1 className="min-w-0 flex-1 truncate text-base font-semibold" title={typeof title==='string'?title:undefined} aria-label={typeof title==='string'?title:undefined}>
-   {globalActions && typeof title === "string" ? <WorkspaceTitleSwitch title={title}/> : title}
- </h1><div className="flex shrink-0 items-center gap-1">{actions}{globalActions&&context.actions}</div></header>;
-}
+const headerControl = "inline-flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
 
-export function WorkspaceTitleSwitch({ title, className = "" }: { title: string; className?: string }) {
-  const { openSwitcher, titleSwitcherOpen } = useContext(HeaderContext);
+export function PageHeader({
+  title, feature, onBack, backHref, backLabel, actions, backDisabled = false,
+  globalActions = true, autoFocusBack = false, divider = true, shell = false,
+}: {
+  title?: ReactNode;
+  feature?: string;
+  onBack?: () => void;
+  backHref?: string;
+  backLabel?: string;
+  actions?: ReactNode;
+  backDisabled?: boolean;
+  globalActions?: boolean;
+  autoFocusBack?: boolean;
+  divider?: boolean;
+  shell?: boolean;
+}) {
+  const { goHome, actions: workspaceActions, openSwitcher, titleSwitcherOpen } = useContext(HeaderContext);
   const { t } = usePaginationLanguage();
-  return openSwitcher
-    ? <TitleSwitchButton className={"max-w-full align-middle " + className} label={title + " · " + t("ui.overview")}
-        expanded={titleSwitcherOpen ?? false} onToggle={event => openSwitcher(event.currentTarget)}>
-        <span className="min-w-0 truncate">{title}</span>
-      </TitleSwitchButton>
-    : <span className={"truncate " + className}>{title}</span>;
+  const featureName = feature ?? (typeof title === "string" ? title : undefined);
+  const item = feature ? title : undefined;
+  const back = backLabel ?? t("ui.back");
+  const goBack = onBack ?? (featureName ? goHome : undefined);
+
+  return <header data-page-header={shell ? undefined : ""} data-workspace-header={shell ? "" : undefined}
+    className={"workspace-topbar" + (divider ? " workspace-topbar-divider" : "")}>
+    <SidebarToggle register={!shell}/>
+    {backHref ? <Link href={backHref} aria-label={back} className={headerControl}><ArrowLeft size={20}/></Link> :
+      goBack && <button type="button" onClick={goBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={headerControl}><ArrowLeft size={20}/></button>}
+    <div className="workspace-title">
+      <span className="workspace-brand">Nexus</span>
+      {featureName && <div className="workspace-title-segment" data-workspace-feature>
+        {openSwitcher ? <TitleSwitchButton label={featureName + " · " + t("ui.overview")}
+          expanded={titleSwitcherOpen ?? false} onToggle={event => openSwitcher(event.currentTarget)}>
+          <span className="truncate">{featureName}</span>
+        </TitleSwitchButton> : <span className="truncate">{featureName}</span>}
+      </div>}
+      {item && <div className="workspace-title-segment workspace-title-item" data-workspace-item>
+        {typeof item === "string" ? <span className="truncate" title={item}>{item}</span> : item}
+      </div>}
+    </div>
+    <div className="workspace-topbar-actions">{actions}{globalActions && workspaceActions}</div>
+  </header>;
 }
 
 export function EditableWorkspaceTitle({ title, placeholder, renameLabel, onChange, className = "" }: {
@@ -77,9 +103,9 @@ export function EditableWorkspaceTitle({ title, placeholder, renameLabel, onChan
           }
         }}/>
     </OutlinedField> : <>
-      <WorkspaceTitleSwitch title={title || placeholder}/>
+      <span className="min-w-0 truncate" title={title || placeholder}>{title || placeholder}</span>
       <button ref={rename} type="button" aria-label={renameLabel} title={renameLabel} onClick={() => setEditing(true)}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10">
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10">
         <Pencil size={16} aria-hidden="true"/>
       </button>
     </>}
@@ -93,7 +119,6 @@ export function TitleSwitchButton({ children, label, expanded, onToggle, classNa
     <button type="button" data-title-switch className={"inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 hover:bg-zinc-500/10 focus-visible:outline-2 " + className}
       aria-label={label} aria-expanded={expanded} onClick={onToggle}>
       {children}
-      <span aria-hidden="true" className="shrink-0">▾</span>
     </button>
   );
 }

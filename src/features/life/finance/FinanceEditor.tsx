@@ -31,6 +31,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>;
 }) {
   const { kind, row, preset, occurrence, quick, priceOnly } = editor;
+  const settlement = row?.kind==="transaction" ? row.payload.settlement : undefined;
   const draftKey = saveLinked ? undefined : workspaceKey(owner, "finance.editor", kind, row?.id, row?.revision, occurrence, preset, quick);
   const [temporary] = useState(() => readWorkspaceDraft<{ fields: Record<string, string>; scenario: string; scope: EditScope }>(draftKey));
   const [scope, setScope] = useState<EditScope>(temporary?.scope ?? (occurrence ? "single" : "all"));
@@ -202,6 +203,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         if(row?.kind==="transaction"&&row.payload.taskOccurrence)Object.assign(payload,{
           task:row.payload.task,taskOccurrence:row.payload.taskOccurrence,taskRunOnce:row.payload.taskRunOnce,
         });
+        if(settlement)Object.assign(payload,{settlement});
         const next = row ? { ...row, payload } as FinanceRecord
           : financeRow(owner, kind, payload as never,
             newId);
@@ -403,6 +405,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
                 }}>加入</button>
               </div>}
           </div>;
+          if (settlement && (item.key==="type" || item.key==="amount")) {
+            const value=item.key==="type" ? item.options?.find(([id])=>id===draft.type)?.[1] : draft.amount;
+            return <OutlinedFieldGroup key={item.key} label={label}><p className="min-h-10 px-2 py-2">{value}</p></OutlinedFieldGroup>;
+          }
           if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="grid grid-cols-3 gap-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
           if(kind==="budget"&&item.key==="mode")return <OutlinedFieldGroup key={item.key} label="預算週期"><div className="grid grid-cols-3 gap-1">{item.options?.map(([id,name])=><button key={id} type="button" aria-pressed={draft.mode===id} className={control+" "+(draft.mode===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{name}</button>)}</div><p className="mt-2 text-xs opacity-70">{draft.mode==="repeat"?"每月延續相同設定":draft.mode==="once"?"月底自動關閉":"停止總覽顯示"}</p></OutlinedFieldGroup>;
           if(kind==="budget"&&item.key==="category")return <OutlinedField key={item.key} label="預算範圍"><select aria-label="預算範圍" className={control} value={draft.folder?"folder:"+draft.folder:draft.category} onChange={event=>{const v=event.target.value;setDraft(old=>({...old,folder:v.startsWith("folder:")?v.slice(7):"",category:v.startsWith("folder:")?"":v}))}}><option value="">整體支出</option>{(categoryFolders??[]).filter(f=>f.type==="expense").map(f=><option key={f.id} value={"folder:"+f.id}>資料夾 · {f.name}</option>)}{options?.map(c=><option key={c.id} value={c.id}>分類 · {c.name}</option>)}</select></OutlinedField>;
