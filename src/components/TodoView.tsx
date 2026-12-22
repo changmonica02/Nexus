@@ -521,7 +521,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       {!todos.some(task=>task.task_plan?.segments.at(-1)?.settings.tracking&&(showArchivedAchievements||!task.task_plan.retired))&&<p className="text-sm opacity-70">尚無成就。請在週期性任務的設定中啟用成就追蹤。</p>}
      </section>}
      {state.tab==='milestones'&&repository&&<section aria-label={sectionLabel('milestones')}>
-       <MilestonesPanel events={milestones} anchor={selected} open={event=>{setOccurrence(undefined);setEventEditor(event);}} create={createMilestone}/>
+       <MilestonesPanel events={milestones} anchor={today} open={event=>{setOccurrence(undefined);setEventEditor(event);}} create={createMilestone}/>
      </section>}
      {state.tab==='tasks'&&<section className="space-y-3" aria-label={sectionLabel('tasks')}>
        <div className="flex flex-wrap items-center justify-between gap-2">
