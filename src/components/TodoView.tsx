@@ -236,7 +236,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const gridDays=state.tab==='planning'?Array.from({length:31},(_,index)=>addDays(selected,index)):view==='year'?calendarMonths.flatMap(first=>calendarDaysForMonth(first).filter(date=>date.getMonth()===first.getMonth()))
   :view==="list"?Array.from({length:31},(_,index)=>addDays(new Date(state.calendarListStart??dateValue),index))
   :view==="month"?calendarDaysForMonth(month):view==="week"?calendarWeek(gridAnchor):[gridAnchor];
- const calendarTodos=useMemo(()=>tasksHidden||(!sources.tasks&&state.tab!=='planning')?[]:todos,[tasksHidden,sources.tasks,todos,state.tab]);
+ const calendarTodos=useMemo(()=>tasksHidden||(!sources.tasks&&state.tab!=='planning')?[]:state.tab==='planning'?todos:todos.filter(task=>task.life_calendar_visible!==false),[tasksHidden,sources.tasks,todos,state.tab]);
  const executionByTask=new Map<string,TaskExecution[]>();
  for(const row of executions) {
   const entries=executionByTask.get(row.task_id)??[];
@@ -475,7 +475,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
      {!taskLink&&activeTask?.task_plan&&repository&&<TaskOccurrenceEditor key={activeTask.id+":"+(activeSlot?.key??"")}
       page={activeTask} slot={activeSlot} executions={executionByTask.get(activeTask.id)??[]} repository={repository}
       update={onUpdate} sources={linkSources} runLink={slot=>setTaskLink({slot,task:activeTask})} project={slot=>projectHealth(activeTask.id,slot)} recordHealth={!healthHidden?recordTaskHealth:undefined} close={()=>setInstanceEditor(undefined)}/>}
-     {taskEditor&&todos.find(task=>task.id===taskEditor)&&<CalendarTaskEditor key={taskEditor} page={todos.find(task=>task.id===taskEditor)!} update={onUpdate} remove={onDelete} close={()=>setTaskEditor(undefined)} open={()=>open(taskEditor)}/>}
+     {taskEditor&&todos.find(task=>task.id===taskEditor)&&<CalendarTaskEditor key={taskEditor} page={todos.find(task=>task.id===taskEditor)!} update={onUpdate} remove={onDelete} convert={repository?event=>repository.convertPlanningItem(taskEditor,"schedule",event):undefined} close={()=>setTaskEditor(undefined)} open={()=>open(taskEditor)}/>}
      {repository&&eventEditor&&(eventEditor.milestone
       ?<MilestoneForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>
       :<ScheduleForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>)}
