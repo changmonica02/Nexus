@@ -162,6 +162,8 @@ export interface Page {
   task_repeat?: "daily" | "weekly" | "monthly" | "after_completion" | null;
   task_repeat_day?: number | null;
   task_steps?: { id: string; title: string; done: boolean }[] | null;
+  /** Planning-only relation; independent of the workspace folder parent_id. */
+  planning_parent?: string | null;
   priority?: "low" | "medium" | "high" | null;
   completed?: boolean;
   color?: string | null; // for quick note
