@@ -1,7 +1,7 @@
 import { OutlinedField } from "../../components/OutlinedField";
 import TaskLinkFields from "./TaskLinkFields";
 import type { ActionSources } from "./taskLink";
-import { fromWall, zonalTime, type ScheduleRule } from "./scheduleRecurrence";
+import { type ScheduleRule } from "./scheduleRecurrence";
 import { control } from "./dashboard/styles";
 import type { TaskRule, TaskSettings } from "./taskPlan";
 
@@ -19,20 +19,11 @@ export default function TaskPlanFields({ value, change, single = false, sources,
   const repeat = (fields: Partial<ScheduleRule>) => {
     if (fixed) patch({ recurrence: { mode: "fixed", rule: {...fixed,...fields} } });
   };
-  const time = (field: "startsAt" | "endsAt" | "dueAt", title: string) => {
-    const current = value[field];
-    const display = current == null ? "" : new Date(zonalTime(current,value.zone)).toISOString().slice(0,16);
-    return <OutlinedField className="grid min-w-0 gap-1" label={title}><input type="datetime-local" className={control} value={display}
-      onChange={event => patch({ [field]:event.target.value ? fromWall(Date.parse(event.target.value+"Z"),value.zone) : null })}/></OutlinedField>;
-  };
   return <div className="grid gap-3">
     {!compact&&<OutlinedField className="grid gap-1" label={"備註"}><textarea className={control} rows={2} maxLength={4000} value={value.notes} onChange={event=>patch({notes:event.target.value})}/></OutlinedField>}
     {!child&&!compact&&<div className="grid gap-2 sm:grid-cols-2">
-      <OutlinedField className="grid gap-1" label={"開始日期"}><input type="date" required className={control} value={value.anchor} onChange={event=>patch({anchor:event.target.value})}/></OutlinedField>
-      {time("dueAt","截止日期")}
-      {recurrence.mode!=="flexible"&&<>{time("startsAt","預定開始")}{time("endsAt","預定結束")}</>}
+      <OutlinedField className="grid gap-1" label={"日期"}><input type="date" required className={control} value={value.anchor} onChange={event=>patch({anchor:event.target.value})}/></OutlinedField>
     </div>}
-    {!child&&!compact&&<p className="text-xs opacity-75">時間以 {value.zone} 為準</p>}
     {!single&&!child&&<>
       <OutlinedField className="grid gap-1" label={"重複週期"}><select aria-label="重複週期" className={control} value={recurrence.mode} onChange={event=>{
         const mode=event.target.value as TaskRule["mode"];
