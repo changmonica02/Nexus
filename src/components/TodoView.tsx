@@ -195,7 +195,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  },[]);
  const selected=new Date(state.date);selected.setHours(0,0,0,0);
  const month=new Date(state.month),today=new Date();today.setHours(0,0,0,0);
- const todos=useMemo(()=>pages.filter(p=>p.kind==='todo'&&!p.deleted_at).sort((a,b)=>(a.due_date??Infinity)-(b.due_date??Infinity)||a.id.localeCompare(b.id)),[pages]);
+ const todos=useMemo(()=>pages.filter(p=>p.kind==='todo'&&p.life_mode!=='schedule'&&!p.deleted_at).sort((a,b)=>(a.due_date??Infinity)-(b.due_date??Infinity)||a.id.localeCompare(b.id)),[pages]);
  const adoptedHabits=new Set(todos.flatMap(task=>task.task_plan?.legacyHabitId?[task.task_plan.legacyHabitId]:[]));
  const legacyHabits=habits.filter(habit=>!adoptedHabits.has(habit.id));
  const trackedPages=todos.filter(task=>!task.task_plan?.retired&&task.task_plan?.segments.some(segment=>segment.settings.tracking));
