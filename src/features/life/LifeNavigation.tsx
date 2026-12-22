@@ -29,7 +29,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
   },[expanded,header]);
   const toggle=<div className="min-w-0"><TitleSwitchButton className="life-nav-toggle max-w-full"
     label={`${title} ${label(active)}，切換行事曆分頁`} expanded={expanded} onToggle={()=>setExpanded(value=>!value)}>
-    <span className="min-w-0 truncate">{label(active)}</span>
+    <span className="min-w-0 truncate">{label(active)==="生活紀錄"?"紀錄":label(active)}</span>
   </TitleSwitchButton></div>;
   const visibleEntries=entries.filter(item => item === "records" || item === "achievements" || (item !== "planning" && enabled.includes(item)) || (item === "calendar" || item === "planning") && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
   const choices=<div role="tablist" aria-label={navigationLabel} className="life-nav-items" onKeyDown={event => {
@@ -52,7 +52,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
   const mobileChoices=<nav className="life-mobile-nav" aria-label={mobileLabel}>
     {visibleEntries.map(item=><button key={item} type="button" aria-current={primaryActive===item?"page":undefined}
       aria-label={label(item)}
-      onClick={()=>open(item)}><span className="flex flex-col items-center gap-1" aria-hidden="true">{(() => {const Icon=icons[item];return <Icon size={18}/>;})()}<span className="text-xs">{label(item)==="生活紀錄"?"紀錄":label(item)}</span></span></button>)}
+      onClick={()=>open(item)}><span className="flex flex-col items-center gap-1" aria-hidden="true"><span className="life-mobile-nav-icon">{(() => {const Icon=icons[item];return <Icon size={19}/>;})()}</span><span className="text-xs">{label(item)==="生活紀錄"?"紀錄":label(item)}</span></span></button>)}
   </nav>;
   return <>
     {mobileChoices}

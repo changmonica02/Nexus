@@ -183,7 +183,7 @@ function BalanceAdjustment({account,balance,repository,hidden}:{
   </>;
 }
 
-export type FinanceHeaderSlots = { title: HTMLElement | null; actions: HTMLElement | null };
+export type FinanceHeaderSlots = { title: HTMLElement | null; actions: HTMLElement | null; overview?: {current:(()=>void)|null} };
 
 export default function FinanceWorkspace({ header, records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
   header?: FinanceHeaderSlots; localReady?:boolean; localError?:string; cloudStatus?:FinanceSyncStatus; onRetry?:()=>void;
@@ -218,6 +218,12 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     url.searchParams.set("finance", next);
     window.history.pushState(null, "", url);
     switchTab(next);
+  });
+  useEffect(()=>{
+    const target=header?.overview;
+    if(!target)return;
+    target.current=()=>navigate("overview");
+    return ()=>{target.current=null;};
   });
   const [localMonth] = useState(()=>localDateInput(new Date()).slice(0, 7));
   const month=(selectedTab==="overview"||selectedTab==="budget")?localDateInput(new Date()).slice(0,7):(selectedMonth??localMonth);
@@ -652,7 +658,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
   </>;
   return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","goal"].includes(tab)?"pb-16":"")}>
     {["overview","transaction","subscription","assetOverview","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!assetMenu&&!budgetManage&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
-    {header?.title && createPortal(<h2 className="truncate" title={pageTitle}>{pageTitle}</h2>, header.title)}
+    {header?.title && createPortal(<h2 className="truncate" title={pageTitle}>{tab==="overview"?"總覽":tab==="transaction"?"收支":tab==="subscription"?"週期":pageTitle}</h2>, header.title)}
     {header?.actions && createPortal(headerActions, header.actions)}
     {(!header?.title || !header.actions || tab==="settings" || tab==="analysis") && <header className="flex min-h-12 w-full min-w-0 items-center gap-2">
       {tab==="settings" && <button type="button" aria-label="返回" className="grid size-10 shrink-0 place-items-center" onClick={backSettings}><ArrowLeft size={20}/></button>}

@@ -76,6 +76,8 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
     return { day, allDay: orderAllDay?orderAllDay(allDay):allDay,
       timed: layoutTimeline(items.filter(item => !item.allDay && item.startsAt != null), day) };
   });
+  const hasAllDay=renderedDays.some(row=>row.allDay.length>0);
+  const showAllDay=hasAllDay&&(!renderAllDay||allDayOpen);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
@@ -122,17 +124,17 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
   },[rangeKey,selectedKey]);
   return <div className="life-timeline" style={{ "--calendar-days": days.length, "--calendar-hour": hourHeight + "px" } as React.CSSProperties}>
     <div ref={scroll} className="life-timeline-scroll" onScroll={event=>{if(scrollReady.current===rangeKey)scrollMemory?.set(rangeKey,event.currentTarget.scrollTop);}}>
-      <div className="life-timeline-grid life-timeline-header">
-        <div className="life-timeline-gutter">{renderAllDay?<button type="button" aria-expanded={allDayOpen} aria-label={allDayOpen?"收合當日事項":"展開當日事項"} onClick={()=>setAllDayOpen(open=>!open)}>全天 {allDayOpen?"▾":"▸"}</button>:"全天"}</div>
+      {(days.length>1||hasAllDay||!renderAllDay)&&<div className="life-timeline-grid life-timeline-header" data-has-all-day={hasAllDay}>
+        <div className="life-timeline-gutter">{hasAllDay&&(renderAllDay?<button type="button" aria-expanded={allDayOpen} aria-label={allDayOpen?"收合當日事項":"展開當日事項"} onClick={()=>setAllDayOpen(open=>!open)}>全天 {allDayOpen?"▾":"▸"}</button>:"全天")}</div>
         {renderedDays.map(({ day, allDay }) => <div key={localDateKey(day)} className="life-timeline-heading">
           {(!renderAllDay||days.length>1)&&<button type="button" aria-pressed={localDateKey(selected) === localDateKey(day)}
             aria-current={localDateKey(now) === localDateKey(day) ? "date" : undefined} onClick={() => select(day)}>
             {day.toLocaleDateString(locale, { weekday: "short", day: "numeric" })}
           </button>}
-          {(!renderAllDay||allDayOpen)&&<div className="life-all-day">{allDay.map(item =>
+          {showAllDay&&<div className="life-all-day">{allDay.map(item =>
             <div key={calendarEventKey(item)} data-planning-row={calendarEventKey(item)} className="flex min-w-0 items-center gap-1">{renderAllDay?.(item)}<div className="min-w-0 flex-1"><CalendarItem item={item} locale={locale} activate={() => activate ? activate(item) : select(day)}/></div></div>)}</div>}
         </div>)}
-      </div>
+      </div>}
       <div className="life-timeline-grid">
         <div className="life-timeline-gutter" aria-hidden="true">{Array.from({ length: 24 }, (_, hour) =>
           <div key={hour} style={{ height: hourHeight }}>{String(hour).padStart(2, "0")}:00</div>)}</div>

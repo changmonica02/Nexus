@@ -159,6 +159,7 @@ function NexusAppInner({
   const [studyCreateOpen, setStudyCreateOpen] = useState(false);
   const [pageHeaderCount,setPageHeaderCount]=useState(0);
   const [homeDateHeader,setHomeDateHeader]=useState<HTMLDivElement|null>(null);
+  const financeOverview=useRef<(()=>void)|null>(null);
   const [financeHeaderTitle,setFinanceHeaderTitle]=useState<HTMLDivElement|null>(null);
   const [lifeHeaderActions,setLifeHeaderActions]=useState<HTMLDivElement|null>(null);
   const pageHeaderChanged=useCallback((present:boolean)=>setPageHeaderCount(n=>Math.max(0,n+(present?1:-1))),[]);
@@ -1165,7 +1166,7 @@ function NexusAppInner({
           </div>);
   return (
 
-    <WorkspaceNavigationProvider goHome={()=>navigate(handleShowHome)} onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
+    <WorkspaceNavigationProvider goHome={()=>navigate(handleShowHome)} goStudy={()=>navigate(handleShowStudySets)} onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
     <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
@@ -1173,7 +1174,12 @@ function NexusAppInner({
 
       {showWorkspaceHeader && (
         <div className="absolute inset-x-0 top-0 z-40">
-          <PageHeader shell standaloneTitle={isHomeMode ? <div className="home-date-header w-full min-w-0" ref={setHomeDateHeader}/> : undefined} feature={isFinanceMode ? t("ui.feature.finance") : isHealthMode ? t("ui.feature.health") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
+          <PageHeader shell primary={isFinanceMode||isTodoMode&&!isHealthMode||isStudySetMode}
+            onFeatureClick={isFinanceMode?()=>financeOverview.current?.():isTodoMode&&!isHealthMode?()=>navigate(()=>{
+              const next={...lifeState,tab:"calendar" as const,scroll:lifeState.scrollByTab?.calendar??0};
+              writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);
+            }):undefined}
+            standaloneTitle={isHomeMode ? <div className="home-date-header w-full min-w-0" ref={setHomeDateHeader}/> : undefined} feature={isFinanceMode ? t("ui.feature.finance") : isHealthMode ? t("ui.feature.health") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
             title={isFinanceMode ? <div className="w-full" ref={setFinanceHeaderTitle}/> : isHealthMode ? undefined : isTodoMode ? <div id="life-header-navigation"/> : undefined}
             actions={isFinanceMode || isTodoMode && lifeState.tab==="calendar" ? <div className="flex items-center gap-1" ref={setLifeHeaderActions}/> : isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
               aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
@@ -1272,7 +1278,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isTodoMode ? (
-        <TodoView headerIntegrated calendarHeader={lifeHeaderActions} financeHeader={{title:financeHeaderTitle,actions:lifeHeaderActions}} storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <TodoView headerIntegrated calendarHeader={lifeHeaderActions} financeHeader={{title:financeHeaderTitle,actions:lifeHeaderActions,overview:financeOverview}} storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
           onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
           onCreate={async(title,due,fields)=>{

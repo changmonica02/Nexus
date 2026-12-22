@@ -71,16 +71,18 @@ export function dateNavigationMonthDays(date: Date) {
   return Array.from({length}, (_, i) => addDays(first, i - offset));
 }
 
-export function DateNavigationHeader({date, level, locale, onTitle, onToday, onMove, compact = false, pickerOnly = false}: {
+export function DateNavigationHeader({date, level, locale, onTitle, onToday, onMove, compact = false, pickerOnly = false, titleFirst = false}: {
   date: Date; level: "week" | "month" | "year"; locale: string; onTitle?: () => void;
-  onToday: () => void; onMove: (direction: -1 | 1) => void; compact?: boolean; pickerOnly?: boolean;
+  onToday: () => void; onMove: (direction: -1 | 1) => void; compact?: boolean; pickerOnly?: boolean; titleFirst?:boolean;
 }) {
   const unit = level === "week" ? "週" : level === "month" ? "月" : "年";
+  const previous=<button type="button" className={dateControl} aria-label={`上一${unit}`} onClick={() => onMove(-1)}><ChevronLeft size={19}/></button>;
   return <div className="life-calendar-date-controls flex min-w-0 items-center justify-center gap-1">
-    <button type="button" className={dateControl} aria-label={`上一${unit}`} onClick={() => onMove(-1)}><ChevronLeft size={19}/></button>
+    {!titleFirst&&previous}
     <h2 className={compact ? "min-w-0 text-base" : "min-w-0 text-lg"}>{onTitle?<button type="button" className="flex min-h-10 items-center justify-center gap-1 rounded-lg px-1 font-semibold hover:bg-zinc-500/10" aria-expanded={pickerOnly ? level === "year" : level !== "week"} aria-label={`${date.toLocaleDateString(locale,{year:"numeric",month:"long"})}，${level === "year" || (!pickerOnly&&level==="month") ? "收合月曆" : level === "week" ? "展開月曆" : "選擇年份與月份"}`} onClick={onTitle}>
       {date.toLocaleDateString(locale, level === "year" ? {year:"numeric"} : {year:"numeric",month:"long"})}<ChevronDown size={16} className={`shrink-0 transition-transform ${level === "year" || (!pickerOnly&&level==="month") ? "rotate-180" : ""}`}/>
     </button>:<span className="font-semibold">{date.toLocaleDateString(locale,{year:"numeric",month:"long"})}</span>}</h2>
+    {titleFirst&&previous}
     <button type="button" className={dateControl+" text-sm"} aria-label="回到今天" onClick={onToday}>今天</button>
     <button type="button" className={dateControl} aria-label={`下一${unit}`} onClick={() => onMove(1)}><ChevronRight size={19}/></button>
   </div>;
@@ -131,7 +133,7 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
       <span aria-hidden="true" className={`size-1 rounded-full ${count?"bg-[#7292c4]":"bg-transparent"}`}/>
     </button>;
   };
-  const header=<DateNavigationHeader date={level==="week"?selected:cursor} level={level} locale={locale} compact={compact} onTitle={title} onToday={()=>select(today)} onMove={move}/>;
+  const header=<DateNavigationHeader date={level==="week"?selected:cursor} level={level} locale={locale} compact={compact} titleFirst={!compact} onTitle={title} onToday={()=>select(today)} onMove={move}/>;
   return <div>
     {headerTarget?createPortal(header,headerTarget):header}
     <NavigationPanel open={level==="week"}>
