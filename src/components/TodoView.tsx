@@ -1,3 +1,4 @@
+import { planningParent, movablePlanningTask as findMovablePlanningTask, planningParentKey, planningTree, relationPatches, reorderPatches, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
 import TaskAchievements from "../features/life/TaskAchievements";
 "use client";
 import { OutlinedField } from "./OutlinedField";
@@ -450,33 +451,15 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   for(const slot of history){if(slot.day>todayInput||slot.status==='skipped'||slot.through>=todayInput&&slot.status!=='complete'&&slot.status!=='missed')continue;streak=slot.status==='complete'?streak+1:0;}
   return <button type="button" className="shrink-0 text-sm font-medium text-amber-600" aria-label={task.title+' 成就紀錄'} onClick={()=>setAchievementTask(id)}>♨ {streak} 次</button>;
  };
- const movablePlanningTask=(id:string)=>todos.find(task=>task.id===id&&!task.task_plan&&!task.task_repeat&&task.task_start_at==null);
- const planningParent=(task:Page|undefined):string|undefined=>{
-  const value=(task?.content_json as {planningParent?:unknown}|undefined)?.planningParent;
-  return typeof value==='string'?value:undefined;
- };
- const changePlanningParent=async(id:string,parent:string|undefined,day:Date)=>{
-  const task=movablePlanningTask(id);if(!task||planningBusy)return;
-  const children=todos.filter(row=>planningParent(row)==='task:'+id);
-  if(parent?.startsWith('task:')){
-   const target=movablePlanningTask(parent.slice(5));
-   if(!target||target.id===id||children.length||task.task_steps?.length||planningParent(target)?.startsWith('task:'))return;
-  }
+ const movablePlanningTask=(id:string)=>findMovablePlanningTask(todos,id);
+ const applyPlanningPatches=async(patches:PlanningPatch[])=>{
+  if(planningBusy||!patches.length)return;
   setPlanningBusy(true);
-  try{await onUpdate(id,{due_date:day.getTime(),content_json:{...task.content_json,planningParent:parent??null}});
-   for(const child of children)await onUpdate(child.id,{due_date:day.getTime()});
-  }catch(error){setEventError(String(error));}finally{setPlanningBusy(false);setPlanningDrag(undefined);}
+  try{for(const {id,patch} of patches)await onUpdate(id,patch);}
+  catch(error){setEventError(String(error));}finally{setPlanningBusy(false);setPlanningDrag(undefined);}
  };
- const movePlanningTask=async(id:string,day:Date,target?:string)=>{
-  const task=movablePlanningTask(id);if(!task||id===target||planningBusy)return;
-  const peers=todos.filter(row=>row.id!==id&&movablePlanningTask(row.id)&&!planningParent(row)&&row.due_date!=null&&localDateKey(new Date(row.due_date))===localDateKey(day)).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0)||a.id.localeCompare(b.id));
-  const index=target?peers.findIndex(row=>row.id===target):-1;
-  peers.splice(index<0?peers.length:index,0,task);
-  setPlanningBusy(true);
-  try{for(let i=0;i<peers.length;i++){const row=peers[i];const patch:Partial<Page>={sort_order:(i+1)*1024};if(row.id===id){patch.due_date=day.getTime();patch.content_json={...row.content_json,planningParent:null};}await onUpdate(row.id,patch);}
-   for(const child of todos.filter(row=>planningParent(row)==='task:'+id))await onUpdate(child.id,{due_date:day.getTime()});
-  }catch(error){setEventError(String(error));}finally{setPlanningBusy(false);setPlanningDrag(undefined);}
- };
+ const changePlanningParent=(id:string,parent:PlanningParent|undefined,day:Date)=>applyPlanningPatches(relationPatches(todos,id,parent,day,dates.get(localDateKey(day))??[]));
+ const movePlanningTask=(id:string,day:Date,target?:string)=>applyPlanningPatches(reorderPatches(todos,id,day,target));
  const achievementPage=todos.find(row=>row.id===achievementTask);
  const button='min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-zinc-500/10';
  return <main data-life-workspace data-finance-workspace={state.tab==="finance"? "":undefined} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
@@ -571,9 +554,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        const movable=items.filter(item=>item.source==='tasks'&&movablePlanningTask(item.sourceId)).sort((a,b)=>(movablePlanningTask(a.sourceId)?.sort_order??0)-(movablePlanningTask(b.sourceId)?.sort_order??0));
        let cursor=0;
        const ordered=items.map(item=>item.source==='tasks'&&movablePlanningTask(item.sourceId)?movable[cursor++]:item);
-       const parentKey=(item:LifeCalendarEvent)=>item.source==='schedule'?'schedule:'+calendarEventKey(item):'task:'+item.sourceId;
-       const childrenOf=(item:LifeCalendarEvent)=>ordered.filter(child=>child.source==='tasks'&&planningParent(todos.find(row=>row.id===child.sourceId))===parentKey(item)&&child.sourceId!==item.sourceId);
-       const roots=ordered.filter(item=>item.source!=='tasks'||!ordered.some(parent=>parent!==item&&(parent.source==='schedule'||parent.source==='tasks')&&parentKey(parent)===planningParent(todos.find(row=>row.id===item.sourceId))));
+       const {roots,childrenOf}=planningTree(ordered,todos);
        const renderItem=(item:LifeCalendarEvent,depth=0):import('react').ReactNode=>{
          const isTask=item.source==='tasks'||item.source==='taskStart';
          const task=isTask?todos.find(row=>row.id===item.sourceId):undefined;
@@ -584,7 +565,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
          const timeBlock=item.source==='schedule'&&item.startsAt!=null&&item.endsAt!=null&&item.endsAt>item.startsAt;
          const canParent=item.source==='schedule'||canMove&&depth<2&&!planningParent(task)?.startsWith('task:');
          const hasChildren=steps.length+children.length>0;
-         return <div key={calendarEventKey(item)} className={timeBlock?'my-1 rounded-lg border-l-4 border-blue-500/60 bg-blue-500/10 px-3 py-1':undefined} onDragOver={event=>{if(planningDrag&&(canMove||canParent))event.preventDefault();}} onDrop={event=>{if(!planningDrag||(!canMove&&!canParent))return;event.preventDefault();event.stopPropagation();if(canParent&&(item.source==='schedule'||event.clientX>event.currentTarget.getBoundingClientRect().left+64))void changePlanningParent(planningDrag,parentKey(item),day);else if(canMove)void movePlanningTask(planningDrag,day,item.sourceId);}}>
+         return <div key={calendarEventKey(item)} className={timeBlock?'my-1 rounded-lg border-l-4 border-blue-500/60 bg-blue-500/10 px-3 py-1':undefined} onDragOver={event=>{if(planningDrag&&(canMove||canParent))event.preventDefault();}} onDrop={event=>{if(!planningDrag||(!canMove&&!canParent))return;event.preventDefault();event.stopPropagation();if(canParent&&(item.source==='schedule'||event.clientX>event.currentTarget.getBoundingClientRect().left+64))void changePlanningParent(planningDrag,planningParentKey(item),day);else if(canMove)void movePlanningTask(planningDrag,day,item.sourceId);}}>
           <div className="flex min-h-11 items-center gap-2">
           {canMove&&<span draggable={!planningBusy} onDragStart={event=>{event.dataTransfer.setData('text/plain',item.sourceId);setPlanningDrag(item.sourceId);}} onDragEnd={()=>setPlanningDrag(undefined)} className="cursor-grab select-none px-1" aria-label="拖曳排序">⠿</span>}
           {hasChildren&&<button type="button" aria-expanded={!planningCollapsed[item.sourceId]} onClick={()=>setPlanningCollapsed(old=>({...old,[item.sourceId]:!old[item.sourceId]}))}>{planningCollapsed[item.sourceId]?'▸':'▾'}</button>}
