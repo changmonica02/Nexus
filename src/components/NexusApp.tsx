@@ -1214,7 +1214,7 @@ function NexusAppInner({
       <div style={{display:managementActive?'none':'contents'}}>
       <Suspense fallback={<p role="status" className="m-auto">{t("common.loading")}</p>}>
       {trashRoute ? <TrashPage pages={trashPages.filter(isWorkspacePage)} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
-        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()}
+        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()} lifeRepository={storageRef.current!.getLifeRepository()} onUpdateTask={patchPage}
           suspended={!!managementActive} onCreateStudySet={()=>void createManagedStudySet()} onStudy={(id, mode) => {if(mode==='manage')void openDeckManagement(id);else void handleSelectPage(id, mode, 'home');}} onOpenPage={id => void handleSelectPage(id)} onOpenTodos={date=>navigate(()=>{handleShowTodoList();const day=date??new Date();setLifeState({...initialLifeView(),date:day.getTime(),month:new Date(day.getFullYear(),day.getMonth(),1).getTime()});})}
         />
       ) : isQuickNoteMode ? (
