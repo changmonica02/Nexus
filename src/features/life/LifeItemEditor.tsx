@@ -1,4 +1,4 @@
-import {useState,useRef} from "react";
+import {useState,useRef,useEffect} from "react";
 import type {Page} from "../../lib/types";
 import type {ScheduleEvent} from "./syncRecords";
 import type {LifeRepository} from "./LifeRepository";
@@ -36,10 +36,12 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const snapshot=JSON.stringify({kind,title,start,end,date,notes,settings,repeat,allDay,visible,draft});
  const initial=useRef(snapshot);
- const dismiss=()=>{if(busy)return;if(snapshot===initial.current){close();return;}void confirmDialog({title:"關閉編輯器",message:"要捨棄尚未儲存的修改嗎？"}).then(ok=>{if(ok)close();});};
+ const saving=useRef(false);
+ const basePlan=useRef(page?.task_plan??{segments:[],excluded:[],overrides:{}});
+ const currentEvent=useRef(event);
  const id=page?.id??event!.id;
- const run=async(action:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError("");try{await action();close();}catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{setBusy(false);}};
- const save=()=>run(async()=>{
+ const deferred=kind!==original||!!slot||!!occurrence||!!event?.repeat_rule||!!repeat||settings.recurrence.mode!=="once";
+ const persist=async()=>{
   if(!title.trim())throw Error("請輸入名稱");
   if(kind==="schedule"){
    const parse=(value:string)=>Date.parse(allDay?value.slice(0,10)+"T00:00:00Z":value);
@@ -47,16 +49,21 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
    if(!Number.isFinite(starts_at)||!Number.isFinite(ends_at)||ends_at<starts_at)throw Error("請確認起訖時間");
    const value:ScheduleEvent={...(event??newScheduleEvent(page?.workspace_owner_id??null,new Date(starts_at),true)),id,title:title.trim(),starts_at,ends_at,notes,repeat_rule:repeat,all_day:allDay};
    if(original==="task"){await repository.convertPlanningItem(id,"schedule",value);}
-   else {const item=occurrence&&event?scheduleOccurrence(event,occurrence):undefined;if(item&&event?.repeat_rule)await saveScopedSchedule(repository,event,item,scope==="all"?"series":scope==="one"?"single":"future",value,false);else await repository.saveSchedule(value); }
+   else {const latest=currentEvent.current??event!;const item=occurrence?scheduleOccurrence(latest,occurrence):undefined;if(item&&latest.repeat_rule)await saveScopedSchedule(repository,latest,item,scope==="all"?"series":scope==="one"?"single":"future",{...value,revision:latest.revision},false);else {await repository.saveSchedule({...value,revision:latest.revision});currentEvent.current=(await repository.readSchedule()).find(row=>row.id===id)??latest;} }
   }else{
    if(original==="schedule")await repository.convertPlanningItem(id,"task");
-   const base=page?.task_plan??{segments:[],excluded:[],overrides:{}};
+   const base=basePlan.current;
    const task_plan=editTaskPlan(base,slot,scope,{...settings,notes,anchor:date||settings.anchor});
    await update(id,scope!=="all"?{task_plan}:{title:title.trim(),task_plan,due_date:date?Date.parse(date+"T00:00:00"):null,task_start_at:start?Date.parse(start):null,life_calendar_visible:visible,...(draft?{task_steps:draft.task_steps,priority:draft.priority,task_repeat:draft.task_repeat,task_repeat_day:draft.task_repeat_day}:{})});
+   basePlan.current=task_plan;
   }
- });
+ };
+ const save=async(exit=false)=>{if(saving.current)return;if(snapshot===initial.current){if(exit)close();return;}saving.current=true;setBusy(true);setError("");try{await persist();initial.current=snapshot;if(exit)close();}catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{saving.current=false;setBusy(false);}};
+ const dismiss=()=>{if(!saving.current)void save(true);};
+ useEffect(()=>{if(deferred||busy||error||snapshot===initial.current||!title.trim())return;const timer=setTimeout(()=>void save(),500);return ()=>clearTimeout(timer);},[snapshot,deferred,busy,error]);
+ const run=async(action:()=>Promise<unknown>)=>{if(saving.current)return;saving.current=true;setBusy(true);setError("");try{await action();close();}catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{saving.current=false;setBusy(false);}};
  return <ModalDialog dismissOnBackdrop aria-label="事項編輯器" busy={busy} onDismiss={dismiss} className="m-auto max-h-[90dvh] w-[min(94vw,38rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)]">
- <h2 className="mb-4 text-lg font-semibold">編輯事項</h2>
+ <div className="mb-4 flex items-center gap-3"><h2 className="mr-auto text-lg font-semibold">編輯事項</h2><span role="status" className="text-xs opacity-70">{busy?"儲存中":error?"儲存失敗":snapshot===initial.current?"已儲存":deferred?"關閉時自動儲存":"等待儲存"}</span><button type="button" aria-label="關閉編輯器" disabled={busy} onClick={dismiss} className="px-2 text-xl">×</button></div>
  <fieldset disabled={busy} className="grid gap-3">
  {(slot||occurrence)&&<label>套用範圍<select className={control} value={scope} onChange={e=>{setScope(e.target.value as TaskScope);setKind(original);}}><option value="all">整個系列</option><option value="one">僅本次</option><option value="future">本次及後續</option></select></label>}
  {scope==="all"&&!page?.planning_parent&&<LifeItemKindSelect value={kind} change={setKind}/>}
@@ -71,6 +78,6 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  {more&&kind==="task"&&draft&&<TaskDetails page={draft} apply={patch=>setDraft({...draft,...patch})}/>}
  {kind==="task"&&<label><input type="checkbox" checked={visible} onChange={e=>setVisible(e.target.checked)}/> 顯示於行事曆</label>}
  {error&&<p role="alert">{error}</p>}
- <div className="flex flex-wrap gap-2"><button className={control} type="button" onClick={()=>void save()}>儲存</button><button className={control} type="button" onClick={dismiss}>取消</button>{advanced&&<button className={control} type="button" onClick={advanced}>更多設定</button>}<button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"刪除事項",message:"確定刪除此事項？",danger:true}))void run(()=>event?repository.saveSchedule(event,true):Promise.resolve(remove(id)));}}>刪除</button></div>
+ <div className="flex flex-wrap gap-2">{error&&<><button className={control} type="button" onClick={()=>void save()}>重試</button><button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"關閉編輯器",message:"要捨棄尚未儲存的修改嗎？"}))close();}}>捨棄變更</button></>}{advanced&&<button className={control} type="button" onClick={()=>{if(snapshot===initial.current)advanced();else void save(true);}}>更多設定</button>}<button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"刪除事項",message:"確定刪除此事項？",danger:true}))void run(()=>event?repository.saveSchedule(currentEvent.current??event,true):Promise.resolve(remove(id)));}}>刪除</button></div>
  </fieldset></ModalDialog>;
 }
