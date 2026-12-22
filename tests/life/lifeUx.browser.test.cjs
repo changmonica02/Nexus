@@ -47,10 +47,10 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     });
     await page.getByRole('checkbox',{name:'完成任務 當日報告',exact:true}).first().check();
     await page.getByRole('button',{name:'打卡 每日閱讀',exact:true}).click();
-    await page.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).waitFor();
+    await page.getByRole('button',{name:'打卡 每日閱讀',exact:true}).waitFor({state:'hidden'});
     const before=await page.evaluate(async()=>window.lifeStorage.getLifeRepository().readDashboard());
     await navigateLife(page,'日曆');
-    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','健康紀錄','生活紀錄']);
+    assert.deepEqual(await page.getByRole('tab').allTextContents(),['今日','行事曆','健康紀錄','任務','重要日期','行程','生活紀錄']);
     const details=page.getByRole('complementary',{name:'日期詳情'});
     const summary=(text)=>details.locator('summary').filter({hasText:text});
     const event=page.locator('.life-month-cell[data-selected=true] .life-calendar-item button').first();
@@ -129,17 +129,22 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await details.waitFor();
     assert.equal(await page.getByRole('button',{name:'收合詳情',exact:true}).count(),0);
     await page.getByRole('button',{name:'月檢視',exact:true}).click();
-    for(const legacy of ['schedule','milestones','tasks','habits']){
-      await page.evaluate(tab=>window.openLegacyLife(tab),legacy);
-      await page.getByRole('region',{name:'跨日期事項'}).waitFor();
-      assert.equal(await page.getByRole('tab',{name:'行事曆',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');
+    for(const [route,label] of [['schedule','行程'],['milestones','重要日期'],['tasks','任務'],['habits','任務']]){
+      await page.evaluate(tab=>window.openLegacyLife(tab),route);
+      await page.getByRole('region',{name:label,exact:true}).waitFor();
+      assert.equal(await page.getByRole('tab',{name:label,exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');
     }
-    await page.getByRole('region',{name:'跨日期事項'}).getByRole('button',{name:'閱讀目標',exact:true}).waitFor();
-    await navigateLife(page,'任務');
+    const tasks=page.getByRole('region',{name:'任務',exact:true});
+    await tasks.getByRole('button',{name:'閱讀目標',exact:true}).waitFor();
+    await tasks.getByRole('button',{name:'每日閱讀',exact:true}).click();
+    const legacyTracking=page.getByRole('dialog',{name:'任務追蹤紀錄'});
+    await legacyTracking.getByText(/累計 0 \/ 1/).waitFor();
+    await legacyTracking.getByRole('button',{name:'關閉',exact:true}).click();
     await page.getByRole('button',{name:'無期限',exact:true}).click();
     await page.getByText('未排定閱讀',{exact:true}).waitFor();
     await page.getByRole('button',{name:'已逾期',exact:true}).click();
-    await page.getByRole('region',{name:'跨日期事項'}).getByText('逾期作業',{exact:true}).waitFor();
+    await tasks.getByText('逾期作業',{exact:true}).waitFor();
+    await navigateLife(page,'日曆');
     await page.getByRole('button',{name:'月檢視',exact:true}).click();
     await details.getByRole('button',{name:'新增',exact:true}).click();
     await page.getByRole('button',{name:'新增行程',exact:true}).click();
@@ -200,10 +205,10 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     assert.ok((await datedSchedule.getByLabel('開始',{exact:true}).inputValue()).startsWith('2027-02-18'));
     await datedSchedule.getByRole('button',{name:'取消',exact:true}).click();
     await details.getByRole('button',{name:'新增',exact:true}).click();await page.getByRole('button',{name:'新增任務',exact:true}).click();
-    await page.getByRole('dialog',{name:'新增任務'}).getByLabel('啟用習慣追蹤').click();
+    await page.getByRole('dialog',{name:'新增任務'}).getByLabel('啟用進度追蹤').click();
     const datedHabit=page.getByRole('dialog',{name:'新增任務'});
     assert.equal(await datedHabit.getByLabel('開始日期',{exact:true}).inputValue(),'2027-02-18');
-    await datedHabit.getByLabel('啟用習慣追蹤').uncheck();
+    await datedHabit.getByLabel('啟用進度追蹤').uncheck();
     await datedHabit.getByRole('button',{name:'取消',exact:true}).click();
     await details.getByRole('button',{name:'新增',exact:true}).click();
     await page.getByRole('button',{name:'新增任務',exact:true}).click();

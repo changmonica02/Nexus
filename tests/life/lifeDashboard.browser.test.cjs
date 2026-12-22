@@ -112,7 +112,7 @@ test("life overview edits, persists and restores real-data cards across viewport
     await dialog.getByLabel("分類").fill("學業");
     await dialog.getByLabel("備註").fill("攜帶報告");
     await dialog.getByRole("button", { name: "儲存行程" }).click();
-    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /課程討論/ }).click();
+    await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論/ }).click();
     dialog = page.getByRole("dialog", { name: "編輯行程" });
     assert.equal(await dialog.getByLabel("備註").inputValue(), "攜帶報告");
     await dialog.getByLabel("名稱").fill("課程討論會");
@@ -124,15 +124,15 @@ test("life overview edits, persists and restores real-data cards across viewport
     await dialog.getByLabel("名稱").fill("報告日");
     await dialog.getByLabel("每年重複").check();
     await dialog.getByRole("button", { name: "儲存重要日期" }).click();
-    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /報告日.*就是今天/ }).waitFor();
+    await page.getByRole("region",{name:"重要日期",exact:true}).getByRole("button", { name: /報告日.*就是今天/ }).waitFor();
 
-    await selectTab("習慣");
-    await page.getByRole("button", { name: "新增", exact: true }).click();
+    await selectTab("任務");
     await page.getByRole("button", { name: "新增任務", exact: true }).click();
-    await page.getByRole("dialog",{name:"新增任務"}).getByLabel("啟用習慣追蹤").click();
+    await page.getByRole("dialog",{name:"新增任務"}).getByLabel("啟用進度追蹤").click();
     const tracked = page.getByRole("dialog",{name:"新增任務"});
     await tracked.getByLabel("名稱", { exact: true }).fill("每日閱讀");
     await tracked.getByRole("button", { name: "儲存任務" }).click();
+    await selectTab("日曆");
     await page.getByRole("button",{name:"月檢視",exact:true}).click();
     const dayDetails=page.locator(".life-day-details");
     const reading=dayDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"每日閱讀"})});
@@ -163,7 +163,7 @@ test("life overview edits, persists and restores real-data cards across viewport
       fs.mkdirSync(output, { recursive: true });
       await selectTab("總覽");
       await edit();
-      for (const [type, title] of [["schedule", "近期行程"], ["milestones", "重要日期"], ["habits", "習慣養成"]]) {
+      for (const [type, title] of [["schedule", "近期行程"], ["milestones", "重要日期"], ["tasks", "追蹤任務"]]) {
         await page.getByLabel("卡片類型").selectOption(type);
         await page.getByRole("button", { name: "新增卡片", exact: true }).click();
         await cards.last().getByLabel("卡片標題").fill(title);
@@ -186,10 +186,10 @@ test("life overview edits, persists and restores real-data cards across viewport
         await page.screenshot({ path: path.join(output, "Nexus-Life-calendar.png"), animations: "disabled" });
     }
     await selectTab("行程");
-    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /課程討論會/ }).click();
+    await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論會/ }).click();
     await page.getByRole("dialog", { name: "編輯行程" }).getByRole("button", { name: "刪除行程" }).click();
     await page.getByRole("dialog", { name: "刪除行程" }).getByRole("button", { name: "確認", exact: true }).click();
-    await page.getByRole("region",{name:"跨日期事項"}).getByRole("button", { name: /課程討論會/ }).waitFor({ state: "hidden" });
+    await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論會/ }).waitFor({ state: "hidden" });
     await selectTab("總覽");
     await page.evaluate(() => window.switchLifeOwner());
     await page.getByRole("heading", { name: "當日時間軸" }).waitFor();

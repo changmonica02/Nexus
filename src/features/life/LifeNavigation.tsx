@@ -1,11 +1,11 @@
 import { TitleSwitchButton } from "../../components/WorkspaceNavigation";
-import { CalendarDays, HeartPulse, LayoutDashboard, ListTree, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { CalendarDays, CalendarHeart, CalendarClock, HeartPulse, LayoutDashboard, ListChecks, ListTree, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeModule } from "./dashboard/model";
 
-const entries = ["overview", "calendar", "health", "records"] as const;
-const icons = { overview: LayoutDashboard, calendar: CalendarDays, health: HeartPulse, records: ListTree };
+const entries = ["overview", "calendar", "health", "tasks", "milestones", "schedule", "records"] as const;
+const icons = { overview: LayoutDashboard, calendar: CalendarDays, health: HeartPulse, tasks: ListChecks, milestones: CalendarHeart, schedule: CalendarClock, records: ListTree };
 export default function LifeNavigation({ enabled, active, title, navigationLabel = title, mobileLabel = '生活主要導覽', label, open }: {
   enabled: LifeModule[]; active: LifeModule | "overview" | "records"; title: string; navigationLabel?: string; mobileLabel?: string;
   label: (tab: LifeModule | "overview" | "records") => string; open: (tab: LifeModule | "overview" | "records") => void;
@@ -31,7 +31,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     label={`${title} ${label(active)}，切換生活分頁`} expanded={expanded} onToggle={()=>setExpanded(value=>!value)}>
     <span className="min-w-0 truncate">{label(active)}</span>
   </TitleSwitchButton></div>;
-  const visibleEntries=entries.filter(item => item === "overview" || item === "records" || enabled.includes(item) || item === "calendar" && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
+  const visibleEntries=entries.filter(item => item === "overview" || item === "records" || enabled.includes(item));
   const choices=<div role="tablist" aria-label={navigationLabel} className="life-nav-items" onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];

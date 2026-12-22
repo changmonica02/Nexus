@@ -70,8 +70,16 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
 
   const board = config.boards.find(board => board.id === selectedId) ?? config.boards.find(board => board.id === config.defaultId) ?? config.boards[0];
   const financeSections = financeRows(finances,"preferences")[0]?.payload.hiddenSections ?? [];
-  const shown = board.cards.filter(card => card.type !== "timer" && (card.type !== "health" || healthShared) && !isFinanceCard(card.type) && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
-    && (!["lists", "schedule", "milestones", "habits"].includes(card.type) || repository) && (card.type !== "calendar" || !config.hiddenModules.includes("tasks") || events.length > 0 || milestones.length > 0));
+  const hasTaskCard = board.cards.some(card => card.type === "tasks" && !card.hidden);
+  const shown = board.cards.filter(card => {
+    const defaultTrackingCard = card.type === "habits" && !card.title.trim() && !card.listId
+      && card.size === "medium" && card.period === "day" && card.status === "all" && card.content === "items";
+    return card.type !== "timer" && (card.type !== "health" || healthShared) && !isFinanceCard(card.type)
+      && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
+      && (card.type !== "habits" || !config.hiddenModules.includes("habits") && !(hasTaskCard && defaultTrackingCard))
+      && (!["lists", "schedule", "milestones", "habits"].includes(card.type) || repository)
+      && (card.type !== "calendar" || !config.hiddenModules.includes("tasks") || events.length > 0 || milestones.length > 0);
+  });
   const needsLists = !!repository && (editing || shown.some(card => card.type === "lists"));
 
   useEffect(() => {
@@ -214,7 +222,12 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
           const total=numeric.reduce((sum,value)=>sum+value,0);
           const checked=selectedValues.filter(value=>value===true).length;
           const checkCount=selectedValues.filter(value=>typeof value==="boolean").length;
-          const habitRows = card.type === "habits" ? habits.filter(habit => !card.listId || card.listId === habit.id).map(habit => ({
+          const habitRows = (card.type === "habits" || card.type === "tasks") && card.status !== "overdue" ? habits.filter(habit => {
+            if (card.type === "habits" && card.listId && card.listId !== habit.id) return false;
+            if (habit.started_on > localDateInput(anchor)) return false;
+            const completed = habitQuantity(habit, anchor) >= habit.goal;
+            return card.status === "all" || (card.status === "completed") === completed;
+          }).map(habit => ({
             habit, total: Object.entries(habit.quantities).reduce((sum, [date, quantity]) =>
               dateMatches(new Date(date + "T00:00:00").getTime(), card.period, anchor) ? sum + quantity : sum, 0),
           })) : [];
@@ -234,7 +247,7 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
             ...plannedTimeline,
             ...scheduleCalendarEvents([...schedule,...importantDates],timelineDays),
           ].sort((a,b)=>a.date-b.date||(a.startsAt??a.date)-(b.startsAt??b.date)||a.title.localeCompare(b.title)):undefined;
-          const count = timeline?timeline.length:plannedRows.length+(card.type === "habits" ? habitRows.length : card.type === "lists" ? records.length : tasks.length + schedule.length + importantDates.length);
+          const count = timeline?timeline.length:plannedRows.length+habitRows.length+(card.type === "lists" ? records.length : tasks.length + schedule.length + importantDates.length);
           const limit = itemLimits[card.size];
           return <article key={card.id} className={surface + " " + cardWidths[card.size]} data-size={card.size}>
             <div className="flex items-start gap-2">
@@ -275,7 +288,7 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
                     {event.title}<small className="ml-2 opacity-75">{scheduleLabel(event, language)}</small>
                   </button></li>)}
                 {habitRows.slice(0, limit).map(({ habit, total }) => <li key={habit.id} className="py-2">
-                  <button type="button" className="min-h-11 w-full break-words text-left" onClick={() => openModule("habits")}>
+                  <button type="button" className="min-h-11 w-full break-words text-left" onClick={() => openModule("tasks")}>
                     <strong>{habit.title}</strong>
                     <span className="block text-sm opacity-75">期間紀錄 {total} ・當{habitPeriodLabel[habit.cadence]} {habitQuantity(habit, anchor)}/{habit.goal}
                       ・連續 {habitStats(habit, today).streak} {habitPeriodLabel[habit.cadence]}</span>

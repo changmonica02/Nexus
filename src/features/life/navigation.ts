@@ -1,7 +1,7 @@
 import type {CalendarView} from "./CalendarPeriod";
 import type {LifeModule} from "./dashboard/model";
 
-export type LifeViewState={tab:'overview'|'records'|LifeModule;date:number;month:number;filter:'all'|'today'|'upcoming'|'completed'|'undated'|'overdue';query:string;scroll:number;scrollByTab?:Partial<Record<LifeViewState['tab'],number>>;boardId?:string;calendarView?:CalendarView;calendarListStart?:number;financeMonth?:string;calendarManager?:'schedule'|'milestones'|'tasks'|'habits'};
+export type LifeViewState={tab:'overview'|'records'|LifeModule;date:number;month:number;filter:'all'|'today'|'upcoming'|'completed'|'undated'|'overdue';query:string;scroll:number;scrollByTab?:Partial<Record<LifeViewState['tab'],number>>;boardId?:string;calendarView?:CalendarView;calendarListStart?:number;financeMonth?:string};
 export function initialLifeView():LifeViewState{const today=new Date();today.setHours(0,0,0,0);return{tab:'overview',date:today.getTime(),month:new Date(today.getFullYear(),today.getMonth(),1).getTime(),filter:'all',query:'',scroll:0};}
 
 export const tabs = {

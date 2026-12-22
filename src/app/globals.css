@@ -489,7 +489,6 @@ html, body { overscroll-behavior-y: none; }
 .life-layout { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; }
 .life-calendar-layout { display: grid; gap: 8px; grid-template-columns: minmax(0,1fr); min-width: 0; align-items: start; }
 .life-day-details { min-width: 0; border: 1px solid var(--color-border); border-radius: 8px; padding: 10px; background: var(--color-panel-bg); }
-.life-manager { border: 1px solid var(--color-border); border-radius: 14px; padding: 16px; background: var(--color-panel-bg); }
 [data-life-workspace] { --life-accent: #4b8062; }
 [data-life-workspace] :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid #458ac9; outline-offset: 2px; }
 [data-life-workspace] :is(button, input, select, textarea) { max-width: 100%; }

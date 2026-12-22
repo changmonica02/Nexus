@@ -178,7 +178,7 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
     {existingSchedules.length>0&&<details><summary>已建立的自動化行程</summary><ul>{existingSchedules.map(row=><li key={row.id}>{row.day} · {row.title}</li>)}</ul></details>}
     <p className="mb-2 text-sm">開啟生活總覽時檢查，登入時，設定及處理狀態隨生活儀表板同步。</p>
     {prefs.rules.map(rule=><div className="my-2 flex flex-wrap items-center gap-2" key={rule.id}>
-      <span>{rule.title} · {actionTitles[rule.action??"reminder"]} · {rule.trigger==="exercise-completed"?"記錄實際運動時":rule.trigger==="habit-completed"?"習慣達標時":rule.trigger==="task-completed"?"任務完成時":rule.trigger==="overdue-count"?"逾期任務達 "+rule.threshold+" 筆":rule.start+" 起每 "+rule.interval+" 天"}</span>
+      <span>{rule.title} · {actionTitles[rule.action??"reminder"]} · {rule.trigger==="exercise-completed"?"記錄實際運動時":rule.trigger==="habit-completed"?"追蹤任務達標時":rule.trigger==="task-completed"?"任務完成時":rule.trigger==="overdue-count"?"逾期任務達 "+rule.threshold+" 筆":rule.start+" 起每 "+rule.interval+" 天"}</span>
       <button className={control} type="button" onClick={()=>save({...prefs,rules:prefs.rules.map(row=>row.id===rule.id?{...row,enabled:!row.enabled}:row)})}>{rule.enabled?"停用":"啟用"}</button>
       <button className={control} type="button" onClick={()=>setDraft(rule)}>編輯規則</button>
       <button className={control} type="button" onClick={()=>save({...prefs,rules:prefs.rules.filter(row=>row.id!==rule.id)})}>刪除規則</button>
@@ -191,14 +191,14 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
       <OutlinedField className="grid gap-1" label={"提醒名稱"}><input className={control} value={draft.title} maxLength={100} required onChange={event=>setDraft({...draft,title:event.target.value})}/></OutlinedField>
       <OutlinedField className="grid gap-1" label={"開始日期"}><input className={control} type="date" value={draft.start} required onChange={event=>setDraft({...draft,start:event.target.value})}/></OutlinedField>
       <OutlinedField className="grid gap-1" label={"觸發條件"}><select className={control} value={draft.trigger??"date"} onChange={event=>setDraft({...draft,trigger:event.target.value as ReminderRule["trigger"]})}>
-        <option value="date">日期週期</option><option value="task-completed">任務完成</option><option value="habit-completed">習慣達標</option><option value="exercise-completed">記錄實際運動</option><option value="overdue-count">逾期任務筆數達門檻</option><option value="target-days">距重要日期天數</option><option value="list-number">清單數值達門檻</option><option value="list-updated">清單項目新增或修改</option><option value="budget-percent">預算用量達門檻</option>
+        <option value="date">日期週期</option><option value="task-completed">任務完成</option><option value="habit-completed">追蹤任務達標</option><option value="exercise-completed">記錄實際運動</option><option value="overdue-count">逾期任務筆數達門檻</option><option value="target-days">距重要日期天數</option><option value="list-number">清單數值達門檻</option><option value="list-updated">清單項目新增或修改</option><option value="budget-percent">預算用量達門檻</option>
       </select></OutlinedField>
       {draft.trigger==="target-days"?<>
         <OutlinedField className="grid gap-1" label={"重要日期"}><select className={control} required value={draft.targetId??""} onChange={event=>setDraft({...draft,targetId:event.target.value})}>
           <option value="">請選擇</option>{ruleTargets.map(target=><option key={target.id} value={target.id}>{target.title}</option>)}
         </select></OutlinedField>
         <OutlinedField className="grid gap-1" label={"提前天數"}><input className={control} type="number" min={0} max={30} required value={draft.daysBefore??""} onChange={event=>setDraft({...draft,daysBefore:event.target.value===""?undefined:event.target.valueAsNumber})}/></OutlinedField>
-      </>:draft.trigger==="exercise-completed"?<p>需在健康隱私設定中允許顯示運動摘要。</p>:draft.trigger==="habit-completed"?<OutlinedField className="grid gap-1" label={"指定習慣"}><select className={control} value={draft.habitId??""} onChange={event=>setDraft({...draft,habitId:event.target.value})} required>
+      </>:draft.trigger==="exercise-completed"?<p>需在健康隱私設定中允許顯示運動摘要。</p>:draft.trigger==="habit-completed"?<OutlinedField className="grid gap-1" label={"指定追蹤任務"}><select className={control} value={draft.habitId??""} onChange={event=>setDraft({...draft,habitId:event.target.value})} required>
         <option value="">請選擇</option>{ruleHabits.map(habit=><option key={habit.id} value={habit.id}>{habit.title}</option>)}
       </select></OutlinedField>:draft.trigger==="task-completed"?<OutlinedField className="grid gap-1" label={"指定任務"}><select className={control} value={draft.task??""} onChange={event=>setDraft({...draft,task:event.target.value})} required>
         <option value="">請選擇</option>{tasks.map(task=><option key={task.id} value={task.id}>{task.title}</option>)}
@@ -257,7 +257,7 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
           </select></OutlinedField>}
         {draft.updateField==="completed"&&<p className="text-sm">週期待辦的完成狀態由待辦介面操作。</p>}
       </>}
-      <p>下次預覽 · {draft.trigger==="target-days"?"每次重要日期前依設定天數執行一次":draft.trigger==="list-number"?"欄位達門檻時，每個符合的項目版本執行一次":draft.trigger==="exercise-completed"?"每筆實際運動紀錄執行一次":draft.trigger==="habit-completed"?"指定習慣達標後，每個習慣週期執行一次":draft.trigger==="task-completed"?"指定任務完成後執行":draft.trigger==="overdue-count"?"達門檻時，每日執行一次":draft.trigger==="list-updated"?"每個項目版本執行一次":draft.trigger==="budget-percent"?"達門檻後每月執行一次":next??"請輸入日期與間隔"}</p>
+      <p>下次預覽 · {draft.trigger==="target-days"?"每次重要日期前依設定天數執行一次":draft.trigger==="list-number"?"欄位達門檻時，每個符合的項目版本執行一次":draft.trigger==="exercise-completed"?"每筆實際運動紀錄執行一次":draft.trigger==="habit-completed"?"指定追蹤任務達標後，每個任務週期執行一次":draft.trigger==="task-completed"?"指定任務完成後執行":draft.trigger==="overdue-count"?"達門檻時，每日執行一次":draft.trigger==="list-updated"?"每個項目版本執行一次":draft.trigger==="budget-percent"?"達門檻後每月執行一次":next??"請輸入日期與間隔"}</p>
       <button className={control}>儲存規則</button><button className={control} type="button" onClick={()=>setDraft(undefined)}>取消</button>
     </form>:<button className={control} type="button" onClick={()=>setDraft({id:crypto.randomUUID(),title:"",start:day,interval:7,enabled:true})}>新增日期提醒規則</button>}
     </fieldset>
