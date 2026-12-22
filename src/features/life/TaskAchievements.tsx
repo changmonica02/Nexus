@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import ModalDialog from "../../components/ModalDialog";
 import { localDateInput } from "../../lib/todoCalendar";
-import { taskStatistics, statusLabels, type TaskSlot } from "./taskPlan";
+import { taskStatistics, type TaskSlot } from "./taskPlan";
 import { control } from "./dashboard/styles";
 
 export default function TaskAchievements({title,history,close}:{title:string;history:TaskSlot[];close:()=>void}) {
@@ -34,6 +34,5 @@ export default function TaskAchievements({title,history,close}:{title:string;his
  {Array.from(totals.keys()).map(unit=>{const values=days.slice(-range).map(day=>(byDay.get(day)??[]).filter(row=>{const goal=row.record?.goal??row.settings.goal;return goal.kind!=="check"&&(goal.unit||"次")===unit&&row.status!=="skipped";}).reduce((sum,row)=>sum+row.amount,0));const max=Math.max(1,...values);return <div key={unit}><p className="text-sm">{unit} · 最高 {max}</p><div className="flex h-24 items-end gap-px border-b border-[var(--color-border)]">{values.map((amount,i)=><div key={i} className="flex-1 rounded-t bg-green-600/70" style={{height:amount/max*100+"%"}} title={days.slice(-range)[i]+" · "+amount+" "+unit}/>)}</div></div>;})}
  {!totals.size&&<p className="text-sm opacity-70">尚無數量型任務紀錄。</p>}</section>
  <section className="space-y-3"><h3 className="font-semibold">里程碑</h3>{milestones.map((item,i)=>{const next=item.targets.find(target=>target>item.value);return <div key={i} className="space-y-1"><p>{item.name} · {item.unit}</p><div className="flex flex-wrap gap-2">{item.targets.map(target=><span key={target} className={"rounded border border-[var(--color-border)] px-2 py-1 text-sm "+(item.value>=target?"font-semibold text-green-600":"opacity-50")}>{item.value>=target?"✓ ":""}{target}</span>)}</div>{next&&<><progress className="w-full" max={next} value={Math.min(item.value,next)}/><p className="text-xs opacity-70">距離下一個里程碑還有 {next-item.value} {item.unit}</p></>}</div>;})}</section>
- <section><h3 className="font-semibold">歷史紀錄</h3><ul className="max-h-48 overflow-auto text-sm">{rows.slice().reverse().map(row=><li key={row.key} className="border-b border-[var(--color-border)] py-2">{row.day} · {statusLabels[row.status]} · {row.amount}/{(row.record?.goal??row.settings.goal).target}</li>)}</ul></section>
  </ModalDialog>;
 }
