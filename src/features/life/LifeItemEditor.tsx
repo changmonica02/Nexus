@@ -9,6 +9,9 @@ import ModalDialog from "../../components/ModalDialog";
 import {confirmDialog} from "../../lib/confirmDialog";
 import {newScheduleEvent} from "./SchedulePanel";
 import TaskDetails from "./TaskDetails";
+import TaskPlanFields from "./TaskPlanFields";
+import {defaultTaskSettings,editTaskPlan,legacyTaskSettings} from "./taskPlan";
+import type {ScheduleRule} from "./scheduleRecurrence";
 
 export default function LifeItemEditor({page,event,repository,update,remove,close,advanced}:{
  page?:Page;event?:ScheduleEvent;repository:LifeRepository;
@@ -21,7 +24,10 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  const [start,setStart]=useState(localDateTimeInput(event?.starts_at??page?.task_start_at));
  const [end,setEnd]=useState(event&&event.ends_at!==event.starts_at?localDateTimeInput(event.ends_at):"");
  const [date,setDate]=useState(localDateTimeInput(page?.due_date??event?.starts_at).slice(0,10));
- const [notes,setNotes]=useState(event?.notes??page?.life_schedule?.notes??"");
+ const [notes,setNotes]=useState(event?.notes??page?.task_plan?.segments.at(-1)?.settings.notes??page?.life_schedule?.notes??"");
+ const [settings,setSettings]=useState(()=>page?.task_plan?.segments.at(-1)?.settings??(page?legacyTaskSettings(page):defaultTaskSettings(new Date(event?.starts_at??Date.now()))));
+ const [repeat,setRepeat]=useState<ScheduleRule|null>(event?.repeat_rule??null);
+ const [more,setMore]=useState(false);
  const [visible,setVisible]=useState(page?.life_calendar_visible!==false);
  const [draft,setDraft]=useState(page);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -32,12 +38,14 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
   if(kind==="schedule"){
    const starts_at=Date.parse(start),ends_at=end?Date.parse(end):starts_at;
    if(!Number.isFinite(starts_at)||!Number.isFinite(ends_at)||ends_at<starts_at)throw Error("請確認起訖時間");
-   const value:ScheduleEvent={...(event??newScheduleEvent(page?.workspace_owner_id??null,new Date(starts_at),true)),id,title:title.trim(),starts_at,ends_at,notes,all_day:false};
+   const value:ScheduleEvent={...(event??newScheduleEvent(page?.workspace_owner_id??null,new Date(starts_at),true)),id,title:title.trim(),starts_at,ends_at,notes,repeat_rule:repeat,all_day:false};
    if(original==="task"){await repository.convertPlanningItem(id,"schedule",value);}
    else await repository.saveSchedule(value);
   }else{
    if(original==="schedule")await repository.convertPlanningItem(id,"task");
-   await update(id,{title:title.trim(),due_date:date?Date.parse(date+"T00:00:00"):null,task_start_at:start?Date.parse(start):null,life_calendar_visible:visible,...(draft?{task_steps:draft.task_steps,priority:draft.priority,task_repeat:draft.task_repeat,task_repeat_day:draft.task_repeat_day}:{})});
+   const base=page?.task_plan??{segments:[],excluded:[],overrides:{}};
+   const task_plan=editTaskPlan(base,undefined,"all",{...settings,notes,anchor:date||settings.anchor});
+   await update(id,{title:title.trim(),task_plan,due_date:date?Date.parse(date+"T00:00:00"):null,task_start_at:start?Date.parse(start):null,life_calendar_visible:visible,...(draft?{task_steps:draft.task_steps,priority:draft.priority,task_repeat:draft.task_repeat,task_repeat_day:draft.task_repeat_day}:{})});
   }
  });
  return <ModalDialog dismissOnBackdrop aria-label="事項編輯器" busy={busy} onDismiss={()=>{if(!busy)void confirmDialog({title:"關閉編輯器",message:"要捨棄尚未儲存的修改嗎？"}).then(ok=>{if(ok)close();});}} className="m-auto max-h-[90dvh] w-[min(94vw,38rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)]">
@@ -47,8 +55,12 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  <LifeItemTitle value={title} change={setTitle}/>
  {kind==="task"&&!page?.planning_parent&&<label>日期<input type="date" className={control} value={date} onChange={e=>setDate(e.target.value)}/></label>}
  {!page?.planning_parent&&<label>開始時間<input type="datetime-local" className={control} value={start} onChange={e=>setStart(e.target.value)}/></label>}
- {kind==="schedule"&&<><label>結束時間（選填）<input type="datetime-local" className={control} value={end} onChange={e=>setEnd(e.target.value)}/></label><label>備註<textarea className={control} value={notes} onChange={e=>setNotes(e.target.value)}/></label></>}
- {kind==="task"&&draft&&<TaskDetails page={draft} apply={patch=>setDraft({...draft,...patch})}/>}
+ {kind==="schedule"&&<><label>結束時間（選填）<input type="datetime-local" className={control} value={end} onChange={e=>setEnd(e.target.value)}/></label></>}
+ <label>備註<textarea className={control} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+ {kind==="schedule"&&<label>重複週期<select className={control} value={repeat?.frequency??"none"} onChange={e=>setRepeat(e.target.value==="none"?null:{interval:1,weekdays:[],until:"",count:null,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,exceptions:[],overrides:{},...repeat,frequency:e.target.value as ScheduleRule["frequency"]})}><option value="none">不重複</option><option value="day">每日</option><option value="week">每週</option><option value="month">每月</option><option value="year">每年</option></select></label>}
+ {kind==="task"&&<TaskPlanFields value={{...settings,notes}} change={value=>{setSettings(value);setNotes(value.notes);}} child={!!page?.planning_parent} compact/>}
+ <button type="button" className={control} onClick={()=>setMore(!more)}>進階設定</button>
+ {more&&kind==="task"&&draft&&<TaskDetails page={draft} apply={patch=>setDraft({...draft,...patch})}/>}
  {kind==="task"&&<label><input type="checkbox" checked={visible} onChange={e=>setVisible(e.target.checked)}/> 顯示於行事曆</label>}
  {error&&<p role="alert">{error}</p>}
  <div className="flex flex-wrap gap-2"><button className={control} type="button" onClick={()=>void save()}>儲存</button><button className={control} type="button" onClick={close}>取消</button>{advanced&&<button className={control} type="button" onClick={advanced}>更多設定</button>}<button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"刪除事項",message:"確定刪除此事項？",danger:true}))void run(()=>event?repository.saveSchedule(event,true):Promise.resolve(remove(id)));}}>刪除</button></div>
