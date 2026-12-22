@@ -164,6 +164,9 @@ export interface Page {
   task_steps?: { id: string; title: string; done: boolean }[] | null;
   /** Planning-only relation; independent of the workspace folder parent_id. */
   planning_parent?: string | null;
+  life_mode?: 'task' | 'schedule' | null;
+  life_schedule?: import('../features/life/LifeItemModel').LifeScheduleFields | null;
+  life_calendar_visible?: boolean | null;
   priority?: "low" | "medium" | "high" | null;
   completed?: boolean;
   color?: string | null; // for quick note
@@ -192,7 +195,7 @@ export interface PageQuery {
   limit?: number;
 }
 
-export type TaskSchedulingFields = Partial<Pick<Page, "priority" | "task_start_at" | "task_steps" | "task_repeat" | "task_repeat_day" | "task_plan">>;
+export type TaskSchedulingFields = Partial<Pick<Page, "priority" | "task_start_at" | "task_steps" | "task_repeat" | "task_repeat_day" | "task_plan" | "life_mode" | "life_schedule" | "life_calendar_visible">>;
 
 export interface CreatePageInput extends TaskSchedulingFields {
   due_date?: number | null;
