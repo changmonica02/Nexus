@@ -840,3 +840,8 @@ dialog.life-finance-editor.finance-keypad {
     min-height: max(2.75rem, 13dvh);
   }
 }
+
+/* Embedded home uses its own fixed learning footer, not the life navigation footer. */
+[data-home-life] #life-content { padding: 0; }
+[data-home-life] #life-content > div { max-width: none; }
+[data-home-life] #life-content > div > section { scroll-margin-top: 0; }
