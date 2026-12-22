@@ -4,6 +4,7 @@ export type CreateItemType = "score" | "note" | "note_flow" | "note_paged" | "do
 export const creationOptions: Record<FeatureFilter, { type: CreateItemType; label: string }[]> = {
   dictionary: [],
   finance: [],
+  health: [],
   screenshots: [],
   credentials: [{type:"credentials",label:"新增資料"}],
   tools: [{type:"counter",label:"新增計數項目"},{type:"draw",label:"新增抽選資料庫"}],
