@@ -14,7 +14,8 @@ import LifeItemEditor from "./LifeItemEditor";
 import { defaultTaskSettings, editTaskPlan, executionHistory, statusLabels,
   type TaskExecution, type TaskScope, type TaskSettings, type TaskSlot, type TaskStatus } from "./taskPlan";
 
-export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink, remove }: {
+export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink, remove, recordOnly=false }: {
+  recordOnly?:boolean;
   page: Page;
   slot?: TaskSlot;
   executions: TaskExecution[];
@@ -28,7 +29,7 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
   recordHealth?: (id:string,kind:TaskHealthKind,day:string)=>void;
 }) {
   const plan = page.task_plan!;
-  const [tab,setTab] = useState<"record"|"settings">(slot?"record":"settings");
+  const [tab,setTab] = useState<"record"|"settings">(recordOnly&&slot?"record":"settings");
   const [scope,setScope] = useState<TaskScope>(slot?"one":"all");
   const [title,setTitle] = useState(page.title);
   const [initialSettings] = useState<TaskSettings>(()=>slot?settingsForSlot(slot):plan.segments.at(-1)?.settings??defaultTaskSettings(new Date()));
@@ -80,12 +81,12 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
   };
   if(tab==="settings"&&!plan.retired&&remove)return <LifeItemEditor page={page} slot={slot} repository={repository} update={update} remove={remove} close={close} advanced={current?()=>setTab("record"):undefined}/>;
   return <ModalDialog dismissOnBackdrop aria-label="週期任務" busy={busy} onDismiss={() => void dismiss()}
-    className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] space-y-3 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
+    className="m-auto max-h-[90dvh] w-[min(94vw,30rem)] space-y-3 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="break-words text-lg font-semibold">{page.title}</h2>
-    <nav className="flex flex-wrap gap-2" aria-label="任務操作">
+    {!recordOnly&&<nav className="flex flex-wrap gap-2" aria-label="任務操作">
       {current&&<button type="button" className={control} aria-pressed={tab==="record"} onClick={()=>setTab("record")}>本次執行</button>}
       {!plan.retired&&<button type="button" className={control} aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}>任務設定</button>}
-    </nav>
+    </nav>}
     {tab==="record"&&current&&<section className="grid gap-2">
       <p>{current.day}{current.day!==current.through?" 至 "+current.through:""} · {statusLabels[current.status]}</p>
       {current.startsAt!=null&&<p className="text-sm">預定時段 {localDateTimeInput(current.startsAt).replace("T"," ")} 至 {localDateTimeInput(current.endsAt).replace("T"," ")}</p>}
@@ -93,14 +94,14 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
       {current.record?.completed_at!=null&&<p className="text-sm">完成時間 {localDateTimeInput(current.record.completed_at).replace("T"," ")}</p>}
       <p>{current.amount} / {(current.record?.goal??current.settings.goal).target} {(current.record?.goal??current.settings.goal).unit}</p>
       {!current.record&&current.amount>0&&<p className="text-sm">{current.settings.action?"進度來自已連動的正式紀錄。":"進度來自已關聯的健康紀錄。"}</p>}
-      {!current.settings.action&&recordHealth&&current.day<=today&&<details><summary>記錄健康資料</summary><div className="flex flex-wrap gap-2 py-2">
+      {!current.settings.action&&recordHealth&&current.day<=today&&current.amount>0&&<details><summary>記錄健康資料</summary><div className="flex flex-wrap gap-2 py-2">
         {([["water","飲水"],["exercise","運動"],["body","體重"]] as const).map(([kind,label])=>
           <button key={kind} type="button" className={control} onClick={()=>recordHealth(page.id,kind,current.day)}>記錄{label}</button>)}
       </div></details>}
       {current.settings.action?<button type="button" className={control} disabled={busy||current.day>today||current.status==="complete"&&current.settings.goal.kind==="check"}
        onClick={()=>runLink?.(current)}>{actionNames[current.settings.action.kind]}</button>:<>
-      <OutlinedField className="grid gap-1" label={"實際完成時間"}><input type="datetime-local" className={control}
-        value={completedTime} onChange={event=>setCompletedTime(event.target.value)}/></OutlinedField>
+      <details><summary className="text-sm opacity-70">補登完成時間</summary><OutlinedField className="grid gap-1" label={"實際完成時間"}><input type="datetime-local" className={control}
+        value={completedTime} onChange={event=>setCompletedTime(event.target.value)}/></OutlinedField></details>
       {(current.record?.goal??current.settings.goal).kind!=="check"&&<OutlinedField className="grid gap-1" label={"實際完成量"}><input type="number" min={0} max={1000000} step="any" className={control} value={amount} onChange={event=>setAmount(Number(event.target.value))}/>
       </OutlinedField>}
       <div className="flex flex-wrap gap-2">
@@ -108,11 +109,11 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
         {(current.record?.goal??current.settings.goal).kind!=="check"&&<button type="button" className={control} disabled={busy}
           onClick={()=>void record(amount >= (current.record?.goal??current.settings.goal).target?"complete":amount>0?"partial":"pending")}>儲存進度</button>}
       </div></>}
-      <div className="flex flex-wrap gap-2">
+      <details><summary className="text-sm opacity-70">其他紀錄操作</summary><div className="flex flex-wrap gap-2">
         <button type="button" className={control} disabled={busy} onClick={()=>void record("skipped")}>跳過本次</button>
         <button type="button" className={control} disabled={busy} onClick={()=>void record("missed")}>記為未達成</button>
         <button type="button" className={control} disabled={busy} onClick={()=>void record("pending")}>恢復為未完成</button>
-      </div>
+      </div></details>
     </section>}
     {tab==="settings"&&plan.retired&&<p>此任務已停止排程，執行紀錄仍保留於成就紀錄。</p>}
     {tab==="settings"&&!plan.retired&&<form className="grid gap-3" onSubmit={event=>{event.preventDefault();void savePlan();}}>
