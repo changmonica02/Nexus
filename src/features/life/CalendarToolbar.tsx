@@ -135,7 +135,7 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
   return <div>
     {headerTarget?createPortal(header,headerTarget):header}
     <NavigationPanel open={level==="week"}>
-      <div className="grid grid-cols-7 gap-1 pt-2" onTouchStart={event=>{touch.current=event.touches[0].clientX;}} onTouchCancel={()=>{touch.current=null;}} onTouchEnd={event=>{if(touch.current===null)return;const dx=event.changedTouches[0].clientX-touch.current;touch.current=null;if(Math.abs(dx)>65)move(dx<0?1:-1);}}>
+      <div data-no-drawer className="grid grid-cols-7 gap-1 pt-2" onTouchStart={event=>{touch.current=event.touches[0].clientX;}} onTouchCancel={()=>{touch.current=null;}} onTouchEnd={event=>{if(touch.current===null)return;const dx=event.changedTouches[0].clientX-touch.current;touch.current=null;if(Math.abs(dx)>65)move(dx<0?1:-1);}}>
         {dateNavigationWeek(selected).map(day=>dayButton(day,false))}
       </div>
     </NavigationPanel>

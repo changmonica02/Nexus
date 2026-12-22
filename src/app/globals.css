@@ -336,7 +336,7 @@ body {
 }
 
 /* The app owns refresh gestures; editor overscroll must never reload it. */
-html, body { overscroll-behavior-y: none; }
+html, body { overscroll-behavior: none; }
 [data-pull-refresh] { overscroll-behavior-y: contain; }
 
 /* Shared note typography, scoped so novels and character sheets keep their styles. */
@@ -766,6 +766,7 @@ dialog.life-finance-editor[data-keyboard-viewport] {
   .workspace-title-segment { padding-inline-start: .25rem; margin-inline-start: 0; }
 }
 
+dialog[data-workspace-drawer] { touch-action:pan-y pinch-zoom; }
 dialog[data-workspace-drawer]::backdrop {
   background: rgb(0 0 0 / var(--shade, .3));
 }
