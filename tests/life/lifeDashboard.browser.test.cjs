@@ -112,6 +112,8 @@ test("life overview edits, persists and restores real-data cards across viewport
     await dialog.getByLabel("分類").fill("學業");
     await dialog.getByLabel("備註").fill("攜帶報告");
     await dialog.getByRole("button", { name: "儲存行程" }).click();
+    await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論/ }).waitFor();
+    await page.evaluate(()=>window.reloadLifePages());
     await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論/ }).click();
     dialog = page.getByRole("dialog", { name: "事項編輯器" });
     assert.equal(await dialog.getByLabel("備註").inputValue(), "攜帶報告");

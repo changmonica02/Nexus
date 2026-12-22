@@ -220,7 +220,7 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await page.locator(".life-month").getByRole("button",{name:/運動計畫 · 傍晚散步/}).waitFor();
     await page.getByRole("button",{name:"新增",exact:true}).click();
     await page.getByRole("button",{name:"新增任務",exact:true}).click();
-    const task = page.getByRole("dialog",{name:"新增任務",exact:true});
+    const task = page.getByRole("dialog",{name:"新增事項",exact:true});
     await task.getByLabel("名稱",{exact:true}).fill("運動測試任務");
     await task.getByLabel("重複週期",{exact:true}).selectOption("fixed");
     await task.getByLabel("目標種類",{exact:true}).selectOption("duration");
@@ -229,12 +229,13 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await task.getByLabel("執行動作").selectOption("exercise");
     await task.getByLabel("預設運動分鐘").fill("30");
     await shot("task-health-settings");
-    await task.getByRole("button",{name:"儲存任務",exact:true}).click();
+    await task.getByRole("button",{name:"關閉",exact:true}).click();
     const calendarDetails=page.getByRole("complementary",{name:"日期詳情"});
     const editCalendarTask=async title=>{
       const row=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:title})});
       await row.locator("summary").click();
       await row.getByRole("button",{name:"編輯",exact:true}).click();
+      await page.getByRole("dialog",{name:"事項編輯器"}).getByRole("button",{name:"本次執行",exact:true}).click();
     };
     await editCalendarTask("運動測試任務");
     const occurrence = page.getByRole("dialog",{name:"週期任務",exact:true});
@@ -271,7 +272,7 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     for(const key of "99") await keypad.getByRole("button",{name:key,exact:true}).click();
     await keypad.getByRole("button",{name:"確認",exact:true}).click();
     await shot("task-finance-settings");
-    await task.getByRole("button",{name:"儲存任務",exact:true}).click();
+    await task.getByRole("button",{name:"關閉",exact:true}).click();
     await editCalendarTask("測試交易任務");
     await occurrence.getByRole("button",{name:"記錄支出",exact:true}).click();
     const financeAction=page.getByRole("dialog",{name:"記錄支出",exact:true});

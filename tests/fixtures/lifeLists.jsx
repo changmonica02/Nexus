@@ -25,8 +25,9 @@ function App() {
       if (active) setTasks(pages);
     };
     window.reloadLifePages = load;
+    window.addEventListener('nexus-workspace-changed', load);
     void load();
-    return () => { active = false; };
+    return () => { active = false; window.removeEventListener('nexus-workspace-changed', load); };
   }, [owner]);
   window.switchLifeOwner = () => {
     const next = owner === "life-browser-a" ? "life-browser-b" : "life-browser-a";

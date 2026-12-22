@@ -14,8 +14,9 @@ import LifeItemEditor from "./LifeItemEditor";
 import { defaultTaskSettings, editTaskPlan, executionHistory, statusLabels,
   type TaskExecution, type TaskScope, type TaskSettings, type TaskSlot, type TaskStatus } from "./taskPlan";
 
-export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink, remove, recordOnly=false }: {
+export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink, remove, recordOnly=false, initialRecord=false }: {
   recordOnly?:boolean;
+  initialRecord?:boolean;
   page: Page;
   slot?: TaskSlot;
   executions: TaskExecution[];
@@ -29,7 +30,7 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
   recordHealth?: (id:string,kind:TaskHealthKind,day:string)=>void;
 }) {
   const plan = page.task_plan!;
-  const [tab,setTab] = useState<"record"|"settings">(recordOnly&&slot?"record":"settings");
+  const [tab,setTab] = useState<"record"|"settings">((recordOnly||initialRecord)&&slot?"record":"settings");
   const [scope,setScope] = useState<TaskScope>(slot?"one":"all");
   const [title,setTitle] = useState(page.title);
   const [initialSettings] = useState<TaskSettings>(()=>slot?settingsForSlot(slot):plan.segments.at(-1)?.settings??defaultTaskSettings(new Date()));

@@ -84,7 +84,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [occurrence,setOccurrence]=useLifeViewPreference<string|undefined>(owner,"calendar.occurrence",undefined);
  const [events,setEvents]=useState<ScheduleEvent[]>([]);
  const [executions,setExecutions]=useState<TaskExecution[]>([]);
- const [instanceEditor,setInstanceEditor]=useLifeViewPreference<{id:string; slot?:TaskSlot;recordOnly?:boolean}|undefined>(owner,"calendar.instanceEditor",undefined);
+ const [instanceEditor,setInstanceEditor]=useLifeViewPreference<{id:string; slot?:TaskSlot;recordOnly?:boolean;resumeRecord?:boolean}|undefined>(owner,"calendar.instanceEditor",undefined);
  const [habits,setHabits]=useState<Habit[]>([]);
  const [eventEditor,setEventEditor]=useLifeViewPreference<ScheduleEvent|undefined>(owner,"calendar.eventEditor",undefined);
  const [eventError,setEventError]=useState('');
@@ -506,8 +506,8 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
      {taskLink&&repository&&<TaskLinkRunner {...taskLink} owner={owner} sources={linkSources}
       hideAmounts={financeHide} repository={repository} close={()=>setTaskLink(undefined)}/>}
      {!taskLink&&activeTask?.task_plan&&repository&&<TaskOccurrenceEditor key={activeTask.id+":"+(activeSlot?.key??"")}
-      page={activeTask} recordOnly={instanceEditor?.recordOnly} slot={activeSlot} executions={executionByTask.get(activeTask.id)??[]} repository={repository}
-      update={onUpdate} remove={onDelete} sources={linkSources} runLink={slot=>setTaskLink({slot,task:activeTask})} project={slot=>projectHealth(activeTask.id,slot)} recordHealth={!healthHidden?recordTaskHealth:undefined} close={()=>setInstanceEditor(undefined)}/>}
+      page={activeTask} recordOnly={instanceEditor?.recordOnly} initialRecord={instanceEditor?.resumeRecord} slot={activeSlot} executions={executionByTask.get(activeTask.id)??[]} repository={repository}
+      update={onUpdate} remove={onDelete} sources={linkSources} runLink={slot=>{setInstanceEditor({...instanceEditor!,resumeRecord:true});setTaskLink({slot,task:activeTask});}} project={slot=>projectHealth(activeTask.id,slot)} recordHealth={!healthHidden?recordTaskHealth:undefined} close={()=>setInstanceEditor(undefined)}/>}
      {repository&&taskEditor&&todos.find(task=>task.id===taskEditor)&&<LifeItemEditor key={taskEditor} page={todos.find(task=>task.id===taskEditor)!} repository={repository} update={onUpdate} remove={onDelete} close={()=>setTaskEditor(undefined)} advanced={()=>{setTaskEditor(undefined);open(taskEditor);}}/>}
      {repository&&eventEditor&&(eventEditor.milestone
       ?<MilestoneForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>
