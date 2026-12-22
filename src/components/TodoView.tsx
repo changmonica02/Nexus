@@ -1,7 +1,7 @@
+"use client";
 import PlanningView from '../features/life/PlanningView';
 import { relationPatches, reorderPatches, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
 import TaskAchievements from "../features/life/TaskAchievements";
-"use client";
 import { createPortal } from "react-dom";
 import { CalendarDateControls, CalendarViewControls } from "../features/life/CalendarToolbar";
 import { OutlinedField } from "./OutlinedField";
