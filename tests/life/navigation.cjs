@@ -16,6 +16,7 @@ async function navigateLife(page, name) {
     await page.getByRole('region',{name:'財務',exact:true}).waitFor();
     return;
   }
+  await page.locator('[data-life-workspace], [data-finance-workspace], [data-workspace-header]').first().waitFor();
   const fixture = await page.evaluate(() => typeof window.openLegacyLife === 'function');
   // The overview and old module routes are retained for focused component regressions,
   // but are no longer primary calendar navigation destinations.

@@ -150,7 +150,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [habitEditor,setHabitEditor]=useState<Habit>();
  const original=controlled??local;
  const stored=original.tab==='habits'?{...original,tab:'tasks' as const}:original.tab==='timer'?{...original,tab:'overview' as const}:original;
- const state=(!homeEmbedded&&stored.tab==='overview')?{...stored,tab:'calendar' as const}:stored.tab==='overview'||stored.tab==='records'||stored.tab==='planning'||stored.tab==='achievements'||enabled.includes(stored.tab)?stored:{...stored,tab:homeEmbedded?'overview' as const:'calendar' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(!controlled)setLocal(next);if(onStateChange)onStateChange(next);};
+ const state=(!homeEmbedded&&!controlled&&stored.tab==='overview')?{...stored,tab:'calendar' as const}:stored.tab==='overview'||stored.tab==='records'||stored.tab==='planning'||stored.tab==='achievements'||enabled.includes(stored.tab)?stored:{...stored,tab:homeEmbedded?'overview' as const:'calendar' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(!controlled)setLocal(next);if(onStateChange)onStateChange(next);};
  const scroller=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(scroller.current)scroller.current.scrollTop=state.scroll;},[state.tab,state.scroll]);
  const [,refreshCivilDay]=useState(0);
@@ -492,7 +492,8 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  };
  const achievementPage=todos.find(row=>row.id===achievementTask);
  const button='min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-zinc-500/10';
- return <main data-home-life={homeEmbedded?"":undefined} data-life-workspace data-finance-workspace={state.tab==="finance"? "":undefined} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
+ const Root=homeEmbedded?"div":"main";
+ return <Root data-home-life={homeEmbedded?"":undefined} data-life-workspace data-finance-workspace={state.tab==="finance"? "":undefined} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
   {!headerIntegrated&&<header className="shrink-0 border-b border-[var(--color-border)] px-4 py-2"><h1 className="text-2xl font-semibold">{t(state.tab==="finance"?"ui.feature.finance":state.tab==="health"?"ui.feature.health":"life.title")}</h1></header>}
   <div className={homeEmbedded||state.tab==="health"?"flex min-h-0 flex-1 overflow-hidden":"life-layout"}>
    {!homeEmbedded&&state.tab!=="finance"&&state.tab!=="health"&&<LifeNavigation enabled={enabled} active={state.tab} title={t('life.title')} navigationLabel={t('life.sections')} mobileLabel={language==='en'?'Calendar navigation':'行事曆主要導覽'} label={sectionLabel} open={tab=>
@@ -701,5 +702,5 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
     </div>
    </div>
   </div>
- </main>;
+ </Root>;
 }

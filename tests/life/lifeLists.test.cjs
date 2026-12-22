@@ -44,6 +44,8 @@ create policy pages_read on pages for select using(owner_id=auth.uid());create p
   await pg.exec(fs.readFileSync("supabase/migrations/20261128060000_life_list_stock_preferences.sql", "utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128070000_life_list_replenishment.sql","utf8"));
   await pg.exec(fs.readFileSync("supabase/migrations/20261128080000_life_list_transfers.sql","utf8"));
+  await pg.exec(fs.readFileSync("supabase/migrations/20261222024248_life_planning_parent.sql","utf8"));
+  await pg.exec(fs.readFileSync("supabase/migrations/20261222090000_life_unified_schedule_sync.sql","utf8"));
   await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
   return pg;
 }

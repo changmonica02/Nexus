@@ -14,7 +14,7 @@ import TaskPlanFields from "./TaskPlanFields";
 import {defaultTaskSettings,editTaskPlan,legacyTaskSettings,type TaskSlot,type TaskScope} from "./taskPlan";
 import type {ScheduleRule} from "./scheduleRecurrence";
 
-export default function LifeItemEditor({page,event,repository,update,remove,close,slot,occurrence}:{
+export default function LifeItemEditor({page,event,repository,update,remove,close,advanced,slot,occurrence}:{
  page?:Page;event?:ScheduleEvent;repository:LifeRepository;
  update:(id:string,patch:Partial<Page>)=>void|Promise<unknown>;
  remove:(id:string)=>void|Promise<unknown>;close:()=>void;advanced?:()=>void;slot?:TaskSlot;occurrence?:string;
@@ -77,6 +77,6 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  {kind==="task"&&<label><input type="checkbox" checked={visible} onChange={e=>setVisible(e.target.checked)}/> 顯示於行事曆</label>}
  <label className="grid gap-1">備註<textarea rows={2} className={control+" w-full"} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
  {error&&<p role="alert">{error}</p>}
- <div className="flex flex-wrap justify-end gap-2">{error&&<><button className={control} type="button" onClick={()=>void save()}>重試</button><button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"關閉編輯器",message:"要捨棄尚未儲存的修改嗎？"}))close();}}>捨棄變更</button></>}<button className="text-sm text-red-600 px-2 py-2" type="button" onClick={async()=>{if(await confirmDialog({title:"刪除事項",message:"確定刪除此事項？",danger:true}))void run(()=>event?repository.saveSchedule(currentEvent.current??event,true):Promise.resolve(remove(id)));}}>刪除事項</button></div>
+ <div className="flex flex-wrap justify-end gap-2">{advanced&&<button className={control} type="button" onClick={async()=>{if(saving.current)return;await save();if(snapshot===initial.current)advanced();}}>開啟完整任務</button>}{error&&<><button className={control} type="button" onClick={()=>void save()}>重試</button><button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"關閉編輯器",message:"要捨棄尚未儲存的修改嗎？"}))close();}}>捨棄變更</button></>}<button className="text-sm text-red-600 px-2 py-2" type="button" onClick={async()=>{if(await confirmDialog({title:"刪除事項",message:"確定刪除此事項？",danger:true}))void run(()=>event?repository.saveSchedule(currentEvent.current??event,true):Promise.resolve(remove(id)));}}>刪除事項</button></div>
  </fieldset></ModalDialog>;
 }

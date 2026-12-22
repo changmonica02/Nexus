@@ -36,7 +36,7 @@ function App() {
   return (
     <LanguageProvider initialLanguage="zh-TW">
       <div className="flex h-dvh min-w-0 flex-col">
-        <PageHeader shell feature={mode === "tools" ? "工具" : lifeState.tab === "finance" ? "財務" : "日曆"} title={mode === "life" && lifeState.tab !== "finance" ? <div id="life-header-navigation"/> : undefined}
+        <PageHeader shell primary={mode==="life"&&lifeState.tab!=="health"} feature={mode === "tools" ? "工具" : lifeState.tab === "finance" ? "財務" : lifeState.tab === "health" ? "健康" : "行事曆"} title={mode === "life" && lifeState.tab !== "finance" && lifeState.tab !== "health" ? <div id="life-header-navigation"/> : undefined}
           actions={mode === "life" && lifeState.tab === "calendar" ? <div ref={setCalendarHeader}/> : undefined}/>
         {mode==="tools"?<ToolsOverview storage={storage} pages={tasks} kind={toolKind} onKind={setToolKind} onCreate={()=>{}} onOpen={()=>{}}/>:<TodoView headerIntegrated calendarHeader={calendarHeader}
           key={owner}

@@ -82,7 +82,7 @@ export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPa
   </div>;
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
       {preferenceError && <p role="status" className="w-full text-right text-xs">{t('home.preferenceError')}</p>}
-    <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-2 sm:px-8">
+    <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <h1 className="sr-only">{t('home.learning')}</h1>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-1.5">{todayContent}</div>
       <section data-learning-home aria-label={t('home.learning')} className="mx-auto mt-auto w-full max-w-xl shrink-0 text-center">

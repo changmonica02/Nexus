@@ -107,6 +107,7 @@ export class LifeRepository {
 
   private async unifiedScheduleChange(event:ScheduleEvent,owner:string|null,remove=false) {
     if(event.workspace_owner_id!==owner||event.milestone)throw Error("事項類型或帳號不符");
+    if(!remove&&(!event.title.trim()||event.title.length>100||!Number.isSafeInteger(event.starts_at)||!Number.isSafeInteger(event.ends_at)||event.ends_at<event.starts_at))throw Error("請確認行程名稱與起訖時間");
     const existing=await this.db.get("pages",event.id) as Page|undefined;
     if(this.owner()!==owner)throw Error("帳號已切換");
     if(existing&&(existing.workspace_owner_id!==owner||existing.kind!=="todo"||existing.life_mode!=="schedule"))throw Error("事項識別碼衝突");
@@ -125,16 +126,26 @@ export class LifeRepository {
 
   async readSchedule(): Promise<ScheduleEvent[]> {
     const owner = this.owner();
-    const rows = await this.db.getAll("life_schedule_events") as ScheduleEvent[];
+    const [rows,pages] = await Promise.all([this.db.getAll("life_schedule_events") as Promise<ScheduleEvent[]>,this.db.getAll("pages") as Promise<Page[]>]);
     if (this.owner() !== owner) throw Error("帳號已切換");
-    return [...rows.map(row => withoutCustomIcons("life_schedule_events", row)).filter(row => row.workspace_owner_id === owner && row.deleted_at == null && !!row.milestone), ...await this.readUnifiedSchedules()].filter((row,index,all)=>!all.slice(index+1).some(other=>other.id===row.id))
+    // Legacy schedules remain readable and editable without a destructive data migration.
+    // A corresponding Page (including a tombstone or a converted task) takes precedence.
+    const ownedPages=pages.filter(page=>page.workspace_owner_id===owner);
+    const pageIds=new Set(ownedPages.map(page=>page.id));
+    const unified=ownedPages.filter(page=>page.kind==="todo"&&page.deleted_at==null).flatMap(page=>{const event=pageSchedule(page);return event?[event]:[];});
+    return [...rows.map(row => withoutCustomIcons("life_schedule_events", row)).filter(row => row.workspace_owner_id === owner && row.deleted_at == null && (row.milestone||!pageIds.has(row.id))), ...unified]
       .sort((a, b) => a.starts_at - b.starts_at || a.title.localeCompare(b.title));
   }
 
   async saveSchedule(event: ScheduleEvent, remove = false) {
     const owner = this.owner();
     if (owner !== event.workspace_owner_id) throw Error("帳號已切換");
-    if(!event.milestone)return this.saveUnifiedSchedule(event,remove);
+    if(!event.milestone){
+      const [legacy,page]=await Promise.all([this.db.get("life_schedule_events",event.id) as Promise<ScheduleEvent|undefined>,this.db.get("pages",event.id) as Promise<Page|undefined>]);
+      if(this.owner()!==owner)throw Error("帳號已切換");
+      if(page||!legacy)return this.saveUnifiedSchedule(event,remove);
+      if(legacy.workspace_owner_id!==owner||legacy.deleted_at!=null||legacy.revision!==event.revision)throw Error("行程已更新，請重新載入");
+    }
     await new WorkspacePersistence(this.db).mutate(owner, [{
       type: "life_schedule_events", kind: remove ? "soft_delete" : "save", value: event,
     }]);
@@ -290,10 +301,16 @@ export class LifeRepository {
     const id=await automationScheduleId(occurrence.id);
     if(this.owner()!==owner)throw Error("帳號已切換");
     const date=Date.parse(occurrence.day+"T00:00:00Z");
+    if(!occurrence.title.trim()||occurrence.title.length>100||!Number.isFinite(date))throw Error("請確認行程名稱與日期");
     const value:ScheduleEvent={id,workspace_owner_id:owner,revision:0,created_at:date,updated_at:date,
       deleted_at:null,title:occurrence.title,starts_at:date,ends_at:date,all_day:true,category:"自動化",notes:""};
-    const existing=await this.db.get("pages",id) as Page|undefined;
+    const [existing,legacy]=await Promise.all([this.db.get("pages",id) as Promise<Page|undefined>,this.db.get("life_schedule_events",id) as Promise<ScheduleEvent|undefined>]);
     if(this.owner()!==owner)throw Error("帳號已切換");
+    if(legacy&&!existing){
+      if(legacy.workspace_owner_id!==owner)throw Error("事項識別碼衝突");
+      if(receipt)await new WorkspacePersistence(this.db).mutate(owner,[receipt]);
+      return;
+    }
     if(existing){
       if(existing.workspace_owner_id!==owner)throw Error("事項識別碼衝突");
       if(receipt)await new WorkspacePersistence(this.db).mutate(owner,[receipt]);
@@ -364,7 +381,9 @@ export class LifeRepository {
   async saveScheduleSplit(previous: ScheduleEvent, next?: ScheduleEvent) {
     const owner = this.owner();
     if (previous.workspace_owner_id !== owner || next && next.workspace_owner_id !== owner) throw Error("帳號已切換");
-    if(!previous.milestone&&(!next||!next.milestone)){
+    const [legacy,page]=await Promise.all([this.db.get("life_schedule_events",previous.id) as Promise<ScheduleEvent|undefined>,this.db.get("pages",previous.id) as Promise<Page|undefined>]);
+    if(this.owner()!==owner)throw Error("帳號已切換");
+    if(!previous.milestone&&(!next||!next.milestone)&&(page||!legacy)){
       {
         const rows=await Promise.all([previous,...(next?[next]:[])].map(event=>this.unifiedScheduleChange(event,owner)));
         await new WorkspacePersistence(this.db).mutate(owner,rows.map(row=>row.change),rows.map(row=>row.guard));

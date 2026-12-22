@@ -185,7 +185,7 @@ test(
           await drawer.waitFor({state:'hidden'});
           await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
           const rows=drawer.locator('nav button');
-          assert.deepEqual((await rows.allTextContents()).sort(),['首頁','垃圾桶','生活','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
+          assert.deepEqual((await rows.allTextContents()).sort(),['首頁','垃圾桶','行事曆','健康','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
           assert.equal(await rows.evaluateAll(nodes=>new Set(nodes.map(n=>n.getBoundingClientRect().left)).size),1);
           assert.equal(await drawer.locator('input[type=search]').count(),0);
           await drawer.getByRole('button',{name:'字卡',exact:true}).click();
@@ -196,7 +196,7 @@ test(
           assert.match(await topbar.locator('[data-workspace-feature]').innerText(),/字卡/);
           assert.equal(await topbar.locator('[data-workspace-item]').count(),0);
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
-          assert.ok(await topbar.getByRole('button',{name:'返回',exact:true}).isVisible());
+          assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           assert.ok(!(await topbar.innerText()).includes('▾'));
           assert.equal(await page.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
           await topbar.getByRole('button',{name:'建立學習集',exact:true}).click();
@@ -207,26 +207,35 @@ test(
           for(const kind of ['note','document','presentation','score','web']) {
             assert.equal(await page.evaluate(async kind=>{try{await window.fixtureStorage.createPage({kind});return false;}catch{return true;}},kind),true);
           }
-          await topbar.locator('[data-workspace-feature] button').click();
+          await topbar.getByRole('button',{name:'功能總覽',exact:true}).click();
           const menu=page.getByRole('dialog',{name:'功能總覽'});
           await menu.getByRole('button',{name:'字典',exact:true}).waitFor({timeout:5000});
           assert.equal(await menu.getByText(/^(製譜|網頁)$/).count(),0);
-          await menu.getByRole('button',{name:'生活',exact:true}).click();
-          await page.locator('[data-life-workspace]').waitFor();
+          await menu.getByRole('button',{name:'行事曆',exact:true}).click();
+          await page.locator('[data-life-workspace]:not([data-home-life])').waitFor();
+          assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
           await topbar.locator('[data-workspace-item] button').click();
           const lifeOptions=topbar.locator('.life-header-options');
           assert.equal(await lifeOptions.getByRole('tab',{name:'財務',exact:true}).count(),0);
-          await page.keyboard.press('Escape');
+          assert.equal(await lifeOptions.getByRole('tab',{name:'健康',exact:true}).count(),0);
+          await lifeOptions.getByRole('tab',{name:'規劃',exact:true}).click();
+          await page.getByRole('region',{name:'規劃',exact:true}).waitFor();
           await topbar.locator('[data-workspace-feature] button').click();
+          await page.locator('.life-month-grid').waitFor();
+          await page.keyboard.press('Escape');
+          await topbar.getByRole('button',{name:'功能總覽',exact:true}).click();
           await menu.getByRole('button',{name:'財務',exact:true}).click();
           await topbar.locator('[data-workspace-feature]').getByText('財務',{exact:true}).waitFor();
           const financeNav=page.getByRole('navigation',{name:'財務功能'});
           await financeNav.waitFor();
           assert.deepEqual(await financeNav.evaluate(el=>[getComputedStyle(el).position,getComputedStyle(el).bottom]),['fixed','0px']);
+          assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           await financeNav.getByRole('button',{name:'收支',exact:true}).click();
           await page.getByRole('heading',{name:'收支紀錄',exact:true}).waitFor();
           await topbar.locator('[data-workspace-feature] button').click();
+          await page.getByRole('heading',{name:'近期交易',exact:true}).waitFor();
+          await topbar.getByRole('button',{name:'功能總覽',exact:true}).click();
           await menu.getByRole('button',{name:'資料簿',exact:true}).click();
           await page.getByRole('button',{name:'測試資料'+'VeryLongTitle'.repeat(12),exact:true}).click();
           const title=topbar.locator('[data-workspace-item] > span');
@@ -469,7 +478,7 @@ test(
         const initialWidth=await learningHome.evaluate(el=>el.getBoundingClientRect().width);
         await opener.click();await drawer.waitFor();
         assert.equal(await learningHome.evaluate(el=>el.getBoundingClientRect().width),initialWidth,'drawer overlays rather than resizing content');
-        assert.deepEqual((await drawer.locator('nav button').allTextContents()).sort(),['首頁','垃圾桶','生活','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
+        assert.deepEqual((await drawer.locator('nav button').allTextContents()).sort(),['首頁','垃圾桶','行事曆','健康','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
         assert.equal(await drawer.getByRole('button',{name:'關閉導覽',exact:true}).count(),1);
         await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
         assert.ok(await opener.evaluate(el=>el===document.activeElement),'closing drawer returns focus');

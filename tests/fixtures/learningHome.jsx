@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { IndexedDBAdapter } from '../../src/infrastructure/storage/IndexedDBAdapter';
 import HomeScreen from '../../src/components/HomeScreen';
 import StudySetView from '../../src/features/study/components/StudySetView';
-import TodoView from '../../src/components/TodoView';
+import TodoView,{initialLifeView} from '../../src/components/TodoView';
 import { LanguageProvider } from '../../src/lib/LanguageContext';
 import { WorkspaceNavigationProvider, SidebarToggle } from '../../src/components/WorkspaceNavigation';
 const storage = new IndexedDBAdapter(); await storage.init();
@@ -41,7 +41,7 @@ function App() {
   const page = own.find(p => p.id === view?.id);
   return <LanguageProvider initialLanguage={new URLSearchParams(location.search).has('en') ? 'en' : 'zh-TW'}>
     <WorkspaceNavigationProvider open={() => setDrawer(!drawer)}><div className="flex h-dvh min-w-0 flex-col"><nav className="flex shrink-0 gap-2 p-2"><SidebarToggle/><button onClick={() => setView(null)}>Nexus Home</button>{drawer && <span>Existing navigation</span>}</nav>
-      {view?.todos ? <TodoView pages={own} onCreate={() => {}} onUpdate={() => {}} onDelete={() => {}} onSelectPage={open}/>
+      {view?.todos ? <TodoView state={{...initialLifeView(),tab:'calendar',date:window.openedHomeLifeDate,month:new Date(new Date(window.openedHomeLifeDate).getFullYear(),new Date(window.openedHomeLifeDate).getMonth(),1).getTime()}} pages={own} onCreate={() => {}} onUpdate={() => {}} onDelete={() => {}} onSelectPage={open}/>
       : page?.kind === 'study_set' ? <StudySetView managementOnly={view.mode==='manage'} page={page} repository={repo} initialMode={view.mode} onBackToInterface={() => setView(null)}/>
       : page ? <p>{page.title}</p>
       : <HomeScreen key={owner} owner={owner} pages={pages} repository={repo} onStudy={(id, mode) => setView({ id, mode })} onOpenPage={open} onCreateStudySet={() => { window.studySetsOpened = true; }} onOpenTodos={date => {window.openedHomeLifeDate=date.getTime();setView({ todos: true });}}/>}
