@@ -52,8 +52,8 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
   }else{
    if(original==="schedule")await repository.convertPlanningItem(id,"task");
    const base=basePlan.current;
-   const task_plan=editTaskPlan(base,slot,scope,{...settings,notes,anchor:date||settings.anchor});
-   await update(id,scope!=="all"?{task_plan}:{title:title.trim(),task_plan,due_date:date?Date.parse(date+"T00:00:00"):null,task_start_at:start?Date.parse(start):null,life_calendar_visible:visible,});
+   const task_plan=editTaskPlan(base,slot,scope,{...settings,notes,anchor:date||settings.anchor,startsAt:null,endsAt:null,dueAt:null});
+   await update(id,scope!=="all"?{task_plan}:{title:title.trim(),task_plan,due_date:date?Date.parse(date+"T00:00:00"):null,task_start_at:null,priority:null,life_calendar_visible:visible,});
    basePlan.current=task_plan;
   }
  };
