@@ -12,7 +12,7 @@ import { useUnsavedDraft } from "../dictionary/useUnsavedDraft";
 import TaskDetails from "./TaskDetails";
 import type { ActionSources } from "./taskLink";
 import TaskPlanFields from "./TaskPlanFields";
-import { defaultTaskSettings, editTaskPlan, legacyTaskSettings, sameTaskData } from "./taskPlan";
+import { defaultTaskSettings, editTaskPlan, legacyTaskSettings } from "./taskPlan";
 import { control } from "./dashboard/styles";
 
 export default function CalendarTaskEditor({ page, update, remove, open, close, convert }: {
@@ -85,40 +85,33 @@ export function NewCalendarTask({ date, owner, create, close, startTracking = fa
   const [notes,setNotes]=useState("");
   const [initial] = useState(() => ({...defaultTaskSettings(date), tracking:startTracking}));
   const [settings,setSettings] = useState(temporary?.settings ?? initial);
-  const [details,setDetails]=useState<TaskSchedulingFields>(temporary?.details ?? {});
+  const details:TaskSchedulingFields = {};
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const dirty = !!title.trim() || !sameTaskData(settings,initial)||Object.keys(details).length>0;
+  const dirty = !!title.trim();
   useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,{title, settings, details}) : undefined);
   const finish = () => { discardWorkspaceDraft(draftKey); close(); };
   const dismiss = async () => {
-    if (!busy && (!dirty || await confirmDialog({ title: "捨棄修改", message: "要捨棄目前的任務嗎？" }))) finish();
-  };
-  return <ModalDialog dismissOnBackdrop aria-label="新增任務" busy={busy} onDismiss={() => void dismiss()}
-    className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
-    <h2 className="mb-3 text-lg font-semibold">新增事項</h2>
-    <form className="grid gap-3" onSubmit={async event => {
-      event.preventDefault();
+      if(!title.trim()){if(!busy)finish();return;}
+
       if (busy || !title.trim()) return;
       setBusy(true);
       setError("");
       try {
         if(kind==="schedule"&&createSchedule){const starts_at=Date.parse(start),ends_at=end?Date.parse(end):starts_at;if(!Number.isFinite(starts_at)||!Number.isFinite(ends_at)||ends_at<starts_at)throw Error("請確認起訖時間");await createSchedule({...schedule,title:title.trim(),starts_at,ends_at,notes});finish();return;}
-        const task_plan=editTaskPlan({segments:[],excluded:[],overrides:{}},undefined,"all",settings);
-        await create(title.trim(),settings.dueAt,{...details,task_plan}); finish();
+        const task_plan=editTaskPlan({segments:[],excluded:[],overrides:{}},undefined,"all",{...settings,startsAt:null,endsAt:null,dueAt:null});
+        await create(title.trim(),Date.parse(settings.anchor+"T00:00:00"),{task_plan}); finish();
       }
       catch (error) { setError(error instanceof Error?error.message:"儲存失敗"); }
       finally { setBusy(false); }
-    }}>
+  };
+  return <ModalDialog dismissOnBackdrop aria-label="新增事項" busy={busy} onDismiss={()=>void dismiss()} className="m-auto max-h-[90dvh] w-[min(94vw,30rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40"><header className="mb-3 flex items-center gap-2"><h2 className="mr-auto text-lg font-semibold">新增事項</h2><span className="text-xs opacity-70">{busy?"儲存中":title.trim()?"關閉時自動建立":""}</span><button type="button" aria-label="關閉" disabled={busy} onClick={()=>void dismiss()}>×</button></header><div className="grid gap-3">
       {createSchedule&&<LifeItemKindSelect value={kind} change={setKind}/>}
       <LifeItemTitle value={title} change={setTitle} maxLength={kind==="task"?500:160}/>
       {kind==="schedule"?<><OutlinedField label="開始時間"><input required type="datetime-local" className={control} value={start} onChange={e=>setStart(e.target.value)}/></OutlinedField><OutlinedField label="結束時間（選填）"><input type="datetime-local" className={control} value={end} onChange={e=>setEnd(e.target.value)}/></OutlinedField><OutlinedField label="備註"><textarea className={control} value={notes} onChange={e=>setNotes(e.target.value)}/></OutlinedField></>:<>
       <TaskPlanFields value={settings} change={setSettings} sources={sources}/>
-      <TaskDetails page={{...details} as Page} legacyScheduling={false} apply={patch=>setDetails(current=>({...current,...patch}))}/>
       </>}
       {error && <p role="alert">{error}</p>}
-      <div className="flex gap-2"><button className={control} disabled={busy}>儲存事項</button>
-        <button type="button" className={control} onClick={() => void dismiss()}>取消</button></div>
-    </form>
+    </div>
   </ModalDialog>;
 }
