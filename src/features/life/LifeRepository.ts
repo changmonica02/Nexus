@@ -211,11 +211,12 @@ export class LifeRepository {
     const list=await this.db.get("life_lists",rule.destinationList!) as LifeList|undefined;
     const field=list?.fields.find(field=>field.id===rule.relationField&&!field.archived&&field.relation);
     if(!list||list.workspace_owner_id!==owner||list.deleted_at!=null||!field)throw Error("找不到清單或關聯欄位");
-    const from=field.relation==="task"?"pages":"life_schedule_events";
+    const unified=field.relation==="schedule"?await this.db.get("pages",rule.relationId!) as Page|undefined:undefined;
+    const from=field.relation==="task"||unified?.life_mode==="schedule"?"pages":"life_schedule_events";
     const source=await this.db.get(from,rule.relationId!) as Page|ScheduleEvent|undefined;
     if(this.owner()!==owner)throw Error("帳號已切換");
     if(!source||source.workspace_owner_id!==owner||source.deleted_at!=null
-      ||(from==="pages"? (source as Page).kind!=="todo":!!(source as ScheduleEvent).milestone!==(field.relation==="milestone"))){
+      ||(from==="pages"? (source as Page).kind!=="todo"||((source as Page).life_mode==="schedule")!==(field.relation==="schedule"):!!(source as ScheduleEvent).milestone!==(field.relation==="milestone"))){
       throw Error("關聯來源不存在或已刪除");
     }
     const values=Object.fromEntries(list.fields.filter(item=>!item.archived&&!item.relation&&item.defaultValue!==undefined)
