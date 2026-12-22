@@ -1216,7 +1216,34 @@ function NexusAppInner({
       <div style={{display:managementActive?'none':'contents'}}>
       <Suspense fallback={<p role="status" className="m-auto">{t("common.loading")}</p>}>
       {trashRoute ? <TrashPage pages={trashPages.filter(isWorkspacePage)} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
-        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()}
+        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()} todayContent={<TodoView headerIntegrated homeEmbedded storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} onStateChange={next=>{if(next.tab!=="overview"){handleShowTodoList();setLifeState(next);}}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+          pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
+          onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
+          onCreate={async(title,due,fields)=>{
+            const storage=storageRef.current!;
+            const owner=storage.getWorkspaceOwner?.();
+            const task=await storage.createPage({ ...fields, title, kind:'todo', due_date:due===undefined?Date.now():due, completed:false });
+            if(storageRef.current===storage&&storage.getWorkspaceOwner?.()===owner){
+              setPages(previous=>[task,...previous]);
+              syncEngineRef.current?.pushPage(task);
+            }
+          }}
+          onUpdate={async(id,patch)=>{
+            if (!("task_plan" in patch)) { patchPage(id,patch); return; }
+            const storage=storageRef.current!;
+            const owner=storage.getWorkspaceOwner?.();
+            const current=pendingSavesRef.current.get(id)??await storage.getPage(id);
+            if (!current || current.deleted_at!=null || (current.workspace_owner_id??null)!==(owner??null)) throw Error("找不到此任務");
+            const next={...current,...patch};
+            pendingSavesRef.current.set(id,next);
+            await flushSave(next);
+            const saved=await storage.getPage(id);
+            if(saved&&storageRef.current===storage&&storage.getWorkspaceOwner?.()===owner)
+              setPages(previous=>previous.map(row=>row.id===id?saved:row));
+          }}
+          onDelete={(id) => { void handleDeletePage(id); }}
+          onSelectPage={handleSelectPage}
+        />}
           suspended={!!managementActive} onCreateStudySet={()=>void createManagedStudySet()} onStudy={(id, mode) => {if(mode==='manage')void openDeckManagement(id);else void handleSelectPage(id, mode, 'home');}} onOpenPage={id => void handleSelectPage(id)} onOpenTodos={date=>navigate(()=>{handleShowTodoList();const day=date??new Date();setLifeState({...initialLifeView(),date:day.getTime(),month:new Date(day.getFullYear(),day.getMonth(),1).getTime()});})}
         />
       ) : isQuickNoteMode ? (
