@@ -4,7 +4,7 @@ import type { Page } from '../../lib/types';
 import { addDays, localDateKey, localDateInput } from '../../lib/todoCalendar';
 import { calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from './calendarSources';
 import { planningParent, planningTree, movablePlanningTask as findMovablePlanningTask, type PlanningParent } from './planningRelations';
-import { PlanningItem, PlanningParentSelect } from './PlanningItem';
+import { PlanningItem } from './PlanningItem';
 import AddMenu from './AddMenu';
 import { civilDay, milestoneTarget } from './milestoneDates';
 import type { ScheduleEvent } from './syncRecords';
@@ -71,7 +71,7 @@ export default function PlanningView({compact=false,milestones=[],todos,dates,gr
           {item.taskSlot&&item.taskSlot.settings.goal.kind!=="check"&&<div className="flex shrink-0 items-center gap-1 text-sm">{!item.taskSlot.settings.action&&<button type="button" className="min-h-9 min-w-8" aria-label="減少完成量" onClick={()=>adjustAmount(item,-1)}>−</button>}<span className="tabular-nums">{item.taskSlot.amount}/{item.taskSlot.settings.goal.target}</span>{!item.taskSlot.settings.action&&<button type="button" className="min-h-9 min-w-8" aria-label="增加完成量" onClick={()=>adjustAmount(item,1)}>＋</button>}</div>}
           {habit&&renderHabit(item.sourceId,day)}
           {hasChildren&&<span className="text-xs opacity-70">{steps.filter(step=>step.done).length+children.filter(child=>child.completed).length}/{steps.length+children.length}</span>}
-          {canMove&&<PlanningParentSelect id={item.sourceId} value={planningParent(task)} tasks={todos} events={ordered} onChange={parent=>void changePlanningParent(item.sourceId,parent,day)}/>}
+
           </div>
           {!planningCollapsed[item.sourceId]&&<div className="ml-5">{children.map(child=>renderItem(child,depth+1))}{task&&steps.map(step=><label key={step.id} className="ml-5 flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={step.done} onChange={event=>void onUpdate(task.id,{task_steps:steps.map(row=>row.id===step.id?{...row,done:event.target.checked}:row)})}/>{step.title}</label>)}</div>}
          </PlanningItem>;
