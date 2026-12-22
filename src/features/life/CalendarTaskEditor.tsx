@@ -15,9 +15,10 @@ import TaskPlanFields from "./TaskPlanFields";
 import { defaultTaskSettings, editTaskPlan, legacyTaskSettings, sameTaskData } from "./taskPlan";
 import { control } from "./dashboard/styles";
 
-export default function CalendarTaskEditor({ page, update, remove, open, close }: {
+export default function CalendarTaskEditor({ page, update, remove, open, close, convert }: {
   page: Page; update: (id:string, patch:Partial<Page>)=>void | Promise<unknown>;
   remove:(id:string)=>void | Promise<unknown>; open:()=>void; close:()=>void;
+  convert?:(event:ScheduleEvent)=>Promise<unknown>;
 }) {
   const draftKey = workspaceKey(page.workspace_owner_id, "life.task", page.id, page.updated_at);
   const finish = () => { discardWorkspaceDraft(draftKey); close(); };
@@ -28,7 +29,7 @@ export default function CalendarTaskEditor({ page, update, remove, open, close }
   const save=async()=>{
     if(busy||!draft.title.trim())return;
     setBusy(true);setError("");
-    const fields=['title','due_date','task_start_at','priority','task_steps','task_repeat','task_repeat_day'] as const;
+    const fields=['title','due_date','task_start_at','priority','task_steps','task_repeat','task_repeat_day','life_calendar_visible'] as const;
     const patch=Object.fromEntries(fields.filter(key=>draft[key]!==page[key]).map(key=>[key,key==='title'?draft.title.trim():draft[key]]));
     try {await update(page.id,patch);finish();}
     catch(error){setError(error instanceof Error?error.message:"儲存失敗，請重試");}
@@ -39,11 +40,13 @@ export default function CalendarTaskEditor({ page, update, remove, open, close }
     <fieldset disabled={busy} className="grid min-w-0 gap-3">
       <OutlinedField className="grid gap-1" label={"名稱"}><input required maxLength={500} className={control} value={draft.title} onChange={event=>setDraft({...draft,title:event.target.value})}/></OutlinedField>
       <OutlinedField className="grid gap-1" label={"截止日期"}><input type="datetime-local" className={control} value={localDateTimeInput(draft.due_date)} onChange={event=>setDraft({...draft,due_date:event.target.value?new Date(event.target.value).getTime():null})}/></OutlinedField>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={draft.life_calendar_visible!==false} onChange={event=>setDraft({...draft,life_calendar_visible:event.target.checked})}/>顯示於行事曆</label>
       <TaskDetails page={draft} apply={patch=>setDraft({...draft,...patch})}/>
       {error&&<p role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={control} disabled={!draft.title.trim()} onClick={()=>void save()}>儲存</button>
         <button type="button" className={control} onClick={()=>void dismiss()}>取消</button>
+        {convert&&!page.planning_parent&&<button type="button" className={control} disabled={!draft.title.trim()||draft.task_start_at==null} onClick={async()=>{setBusy(true);setError("");try{const event=newScheduleEvent(page.workspace_owner_id??null,new Date(draft.task_start_at!),true);await convert({...event,id:page.id,title:draft.title.trim(),ends_at:event.starts_at});finish();}catch(error){setError(String(error));}finally{setBusy(false);}}}>轉為行程（須設定開始時間）</button>}
         {!page.completed&&<button type="button" className={control} onClick={async()=>{
           setBusy(true);setError("");
           try {
