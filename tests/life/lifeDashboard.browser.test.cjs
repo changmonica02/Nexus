@@ -97,7 +97,7 @@ test("life overview edits, persists and restores real-data cards across viewport
     await edit();
     await page.getByRole("checkbox", { name: "任務", exact: true }).uncheck();
     await save();
-    await page.getByRole("tab", { name: "任務", exact: true }).waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("tab",{name:"任務",exact:true}).count(),0);
     await page.getByRole("heading", { name: "接下來的行程" }).waitFor({ state: "hidden" });
     await edit();
     await page.getByRole("checkbox", { name: "任務", exact: true }).check();
@@ -113,10 +113,10 @@ test("life overview edits, persists and restores real-data cards across viewport
     await dialog.getByLabel("備註").fill("攜帶報告");
     await dialog.getByRole("button", { name: "儲存行程" }).click();
     await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論/ }).click();
-    dialog = page.getByRole("dialog", { name: "編輯行程" });
+    dialog = page.getByRole("dialog", { name: "事項編輯器" });
     assert.equal(await dialog.getByLabel("備註").inputValue(), "攜帶報告");
     await dialog.getByLabel("名稱").fill("課程討論會");
-    await dialog.getByRole("button", { name: "儲存行程" }).click();
+    await dialog.getByRole("button", { name: "關閉編輯器" }).click();
 
     await selectTab("重要日期");
     await page.getByRole("button", { name: "新增重要日期" }).click();
@@ -128,22 +128,27 @@ test("life overview edits, persists and restores real-data cards across viewport
 
     await selectTab("任務");
     await page.getByRole("button", { name: "新增任務", exact: true }).click();
-    await page.getByRole("dialog",{name:"新增任務"}).getByLabel("啟用進度追蹤").click();
-    const tracked = page.getByRole("dialog",{name:"新增任務"});
+    const tracked = page.getByRole("dialog",{name:"新增事項"});
+    await tracked.getByLabel("重複週期",{exact:true}).selectOption("fixed");
+    await tracked.getByLabel("成就追蹤",{exact:true}).check();
     await tracked.getByLabel("名稱", { exact: true }).fill("每日閱讀");
-    await tracked.getByRole("button", { name: "儲存任務" }).click();
+    await tracked.getByRole("button", { name: "關閉",exact:true }).click();
     await selectTab("日曆");
-    await page.getByRole("button",{name:"月檢視",exact:true}).click();
+    await page.locator(".life-month-grid").waitFor();
     const dayDetails=page.locator(".life-day-details");
     const reading=dayDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"每日閱讀"})});
     await reading.locator("summary").click();
     await reading.getByRole("button",{name:"編輯",exact:true}).click();
+    await page.getByRole("dialog",{name:"事項編輯器"}).getByRole("button",{name:"本次執行",exact:true}).click();
     const execution=page.getByRole("dialog",{name:"週期任務"});
     await execution.getByRole("button", { name: "標記完成", exact: true }).click();
     await execution.getByText(/已完成/).waitFor();
-    await execution.getByRole("button",{name:"歷史與趨勢"}).click();
-    await execution.getByText(/目前連續 1/).waitFor();
     await execution.getByRole("button",{name:"關閉",exact:true}).click();
+    await selectTab("成就");
+    await page.getByRole("button",{name:/每日閱讀.*目前連續.*1 次/}).click();
+    const achievements=page.getByRole("dialog",{name:"成就紀錄"});
+    await achievements.getByText("目前連續",{exact:true}).locator("..").getByText("1 次",{exact:true}).waitFor();
+    await achievements.getByRole("button",{name:"關閉",exact:true}).click();
     const calendarTab = page.getByRole("tab", { name: "日曆", exact: true }).count().then(n => n > 0 ? "日曆" : "月曆");
     await selectTab(await calendarTab);
     const calendarPanel = page.locator("#life-content");
@@ -187,8 +192,8 @@ test("life overview edits, persists and restores real-data cards across viewport
     }
     await selectTab("行程");
     await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論會/ }).click();
-    await page.getByRole("dialog", { name: "編輯行程" }).getByRole("button", { name: "刪除行程" }).click();
-    await page.getByRole("dialog", { name: "刪除行程" }).getByRole("button", { name: "確認", exact: true }).click();
+    await page.getByRole("dialog", { name: "事項編輯器" }).getByRole("button", { name: "刪除事項" }).click();
+    await page.getByRole("dialog", { name: "刪除事項" }).getByRole("button", { name: "確認", exact: true }).click();
     await page.getByRole("region",{name:"行程",exact:true}).getByRole("button", { name: /課程討論會/ }).waitFor({ state: "hidden" });
     await selectTab("總覽");
     await page.evaluate(() => window.switchLifeOwner());

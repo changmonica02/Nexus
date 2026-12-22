@@ -250,6 +250,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await details.locator('details').filter({has:page.locator('summary').filter({hasText:'週期閱讀'})}).getByRole('button',{name:'編輯',exact:true}).click();
     await page.getByRole('dialog',{name:'事項編輯器'}).getByRole('button',{name:'本次執行',exact:true}).click();
     await instance.getByText(/尚未完成/).waitFor();
+    await instance.getByText('其他紀錄操作',{exact:true}).click();
     await instance.getByRole('button',{name:'跳過本次'}).click();
     await instance.getByText(/已跳過/).waitFor();
     await instance.getByRole('button',{name:'任務設定'}).click();
