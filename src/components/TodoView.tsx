@@ -52,7 +52,7 @@ import {NewCalendarTask} from "../features/life/CalendarTaskEditor";
 import TaskLinkRunner from "../features/life/TaskLinkRunner";
 import { projectTaskLink } from "../features/life/taskLink";
 import TaskOccurrenceEditor from "../features/life/TaskOccurrenceEditor";
-import { executionHistory, statusLabels, taskSlots, type TaskExecution, type TaskSlot } from "../features/life/taskPlan";
+import { executionHistory, taskStatistics, statusLabels, taskSlots, type TaskExecution, type TaskSlot } from "../features/life/taskPlan";
 import AddMenu from "../features/life/AddMenu";
 import HabitCheckIn from "../features/life/HabitCheckIn";
 import {HabitForm,HabitTrackingDialog} from '../features/life/HabitsPanel';
@@ -164,11 +164,12 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [planningDrag,setPlanningDrag]=useState<string>();
  const [planningBusy,setPlanningBusy]=useState(false);
  const [achievementTask,setAchievementTask]=useState<string>();
+ const [showArchivedAchievements,setShowArchivedAchievements]=useState(false);
  const [trackedTask,setTrackedTask]=useState<{id:string;date:Date}>();
  const [habitEditor,setHabitEditor]=useState<Habit>();
  const original=controlled??local;
  const stored=original.tab==='habits'?{...original,tab:'tasks' as const}:original.tab==='timer'?{...original,tab:'overview' as const}:original;
- const state=(!homeEmbedded&&stored.tab==='overview')?{...stored,tab:'calendar' as const}:stored.tab==='overview'||stored.tab==='records'||stored.tab==='planning'||enabled.includes(stored.tab)?stored:{...stored,tab:homeEmbedded?'overview' as const:'calendar' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(!controlled)setLocal(next);if(onStateChange)onStateChange(next);};
+ const state=(!homeEmbedded&&stored.tab==='overview')?{...stored,tab:'calendar' as const}:stored.tab==='overview'||stored.tab==='records'||stored.tab==='planning'||stored.tab==='achievements'||enabled.includes(stored.tab)?stored:{...stored,tab:homeEmbedded?'overview' as const:'calendar' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(!controlled)setLocal(next);if(onStateChange)onStateChange(next);};
  const scroller=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(scroller.current)scroller.current.scrollTop=state.scroll;},[state.tab,state.scroll]);
  const [,refreshCivilDay]=useState(0);
@@ -273,7 +274,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  ].filter(item=>homeEmbedded||state.tab==='planning'?['tasks','taskStart','schedule','milestones','habits'].includes(item.source):passedFilter(item)):[],gridDays);
  const todayKey=localDateKey(today),dayKey=localDateKey(selected);
  const dailyItems=sortCalendarEvents(dates.get(dayKey)??[]);
- const sectionLabel=(tab:LifeModule|'overview'|'records'|'planning')=>tab==='planning'?(language==='en'?'Planning':'規劃'):tab==='overview'?(language==='en'?'Today':'今日'):tab==='records'?(language==='en'?'Life records':'生活紀錄'):tab==='calendar'?(language==='en'?'Calendar':'行事曆'):tab==='finance'&&language==='en'?'Finance':tab==='health'&&language==='en'?'Health':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
+ const sectionLabel=(tab:LifeModule|'overview'|'records'|'planning'|'achievements')=>tab==='achievements'?(language==='en'?'Achievements':'成就'):tab==='planning'?(language==='en'?'Planning':'規劃'):tab==='overview'?(language==='en'?'Today':'今日'):tab==='records'?(language==='en'?'Life records':'生活紀錄'):tab==='calendar'?(language==='en'?'Calendar':'行事曆'):tab==='finance'&&language==='en'?'Finance':tab==='health'&&language==='en'?'Health':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
  const taskQuery=state.query.toLocaleLowerCase().trim();
  const matchingLegacyHabits=legacyHabits.filter(habit=>habit.title.toLocaleLowerCase().includes(taskQuery));
  const legacyTrackedHabit=trackedTask&&legacyHabits.find(habit=>habit.id===trackedTask.id);
@@ -470,7 +471,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   {!headerIntegrated&&<header className="shrink-0 border-b border-[var(--color-border)] px-4 py-2"><h1 className="text-2xl font-semibold">{t(state.tab==="finance"?"ui.feature.finance":"life.title")}</h1></header>}
   <div className={homeEmbedded?"flex min-h-0 flex-1 overflow-hidden":"life-layout"}>
    {!homeEmbedded&&state.tab!=="finance"&&<LifeNavigation enabled={enabled} active={state.tab} title={t('life.title')} navigationLabel={t('life.sections')} mobileLabel={language==='en'?'Life navigation':'生活主要導覽'} label={sectionLabel} open={tab=>
-    tab==='overview'||tab==='records'||tab==='planning'?navigateDictionary(()=>change({tab,scroll:0})):openModule(tab)}/>}
+    tab==='overview'||tab==='records'||tab==='planning'||tab==='achievements'?navigateDictionary(()=>change({tab,scroll:0})):openModule(tab)}/>}
    <div ref={scroller} id="life-content" role="tabpanel" aria-label={sectionLabel(state.tab)} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
     <div className={state.tab==='calendar'?'min-w-0 space-y-2':'mx-auto max-w-7xl space-y-4'}>
      {achievementPage?.task_plan&&<TaskAchievements title={achievementPage.title} history={executionHistory(achievementPage.task_plan,executionByTask.get(achievementPage.id)??[],todayInput,slot=>projectHealth(achievementPage.id,slot))} close={()=>setAchievementTask(undefined)}/>}
@@ -512,6 +513,17 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       {habitEditor&&repository&&<HabitForm modal key={habitEditor.id} habit={habitEditor} repository={repository} close={()=>setHabitEditor(undefined)}/>}
      {state.tab==='schedule'&&repository&&<section aria-label={sectionLabel('schedule')}>
        <SchedulePanel events={appointments} locale={language} create={()=>createSchedule()} edit={event=>{setOccurrence(undefined);setEventEditor(event);}}/>
+     </section>}
+     {state.tab==='achievements'&&<section className="space-y-4" aria-label={sectionLabel('achievements')}>
+      <header className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{sectionLabel('achievements')}</h2><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showArchivedAchievements} onChange={e=>setShowArchivedAchievements(e.target.checked)}/>顯示封存</label></header>
+      {todos.filter(task=>task.task_plan?.segments.at(-1)?.settings.tracking&&(showArchivedAchievements||!task.task_plan.retired)).map(task=>{
+       const history=executionHistory(task.task_plan!,executionByTask.get(task.id)??[],todayInput,slot=>projectHealth(task.id,slot)).filter(slot=>slot.day<=todayInput);
+       const stats=taskStatistics(history,todayInput,"daily"),completed=history.filter(slot=>slot.status==="complete").length;
+       const days=Array.from({length:182},(_,i)=>localDateInput(addDays(today,i-181)));
+       const byDay=new Map<string,number>();for(const slot of history)byDay.set(slot.day,Math.max(byDay.get(slot.day)??0,slot.status==="complete"?3:slot.amount>0?2:1));
+       return <button key={task.id} type="button" onClick={()=>setAchievementTask(task.id)} className="block w-full rounded-xl border border-[var(--color-border)] p-4 text-left hover:bg-zinc-500/5"><div className="flex items-center justify-between"><span className="font-semibold">{task.title}{task.task_plan?.retired&&<small className="ml-2 opacity-60">已封存</small>}</span><span aria-hidden="true">›</span></div><div className="my-3 grid grid-cols-3 gap-2">{[["目前連續",stats.current],["最長連續",stats.longest],["累計達標",completed]].map(([label,value])=><div key={label}><div className="text-xs opacity-70">{label}</div><div className="text-lg font-semibold">{value} 次</div></div>)}</div><div className="overflow-x-auto"><div className="grid w-max grid-flow-col grid-rows-7 gap-1">{days.map(day=><span key={day} title={day} className="h-2.5 w-2.5 rounded-sm" style={{backgroundColor:(byDay.get(day)??0)>=2?"#38845d":"currentColor",opacity:[.08,.2,.45,1][byDay.get(day)??0]}}/>)}</div></div></button>;
+      })}
+      {!todos.some(task=>task.task_plan?.segments.at(-1)?.settings.tracking&&(showArchivedAchievements||!task.task_plan.retired))&&<p className="text-sm opacity-70">尚無成就。請在週期性任務的設定中啟用成就追蹤。</p>}
      </section>}
      {state.tab==='milestones'&&repository&&<section aria-label={sectionLabel('milestones')}>
        <MilestonesPanel events={milestones} anchor={selected} open={event=>{setOccurrence(undefined);setEventEditor(event);}} create={createMilestone}/>
