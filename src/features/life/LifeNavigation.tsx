@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeModule } from "./dashboard/model";
 
-const entries = ["overview", "calendar", "planning", "milestones", "health", "records"] as const;
+const entries = ["calendar", "planning", "milestones", "health", "records"] as const;
 const icons = { overview: LayoutDashboard, calendar: CalendarDays, planning: ListTree, milestones: CalendarHeart, health: HeartPulse, records: ListTree };
 export default function LifeNavigation({ enabled, active, title, navigationLabel = title, mobileLabel = '生活主要導覽', label, open }: {
   enabled: LifeModule[]; active: LifeModule | "overview" | "records" | "planning"; title: string; navigationLabel?: string; mobileLabel?: string;
@@ -31,7 +31,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     label={`${title} ${label(active)}，切換生活分頁`} expanded={expanded} onToggle={()=>setExpanded(value=>!value)}>
     <span className="min-w-0 truncate">{label(active)}</span>
   </TitleSwitchButton></div>;
-  const visibleEntries=entries.filter(item => item === "overview" || item === "records" || (item !== "planning" && enabled.includes(item)) || (item === "calendar" || item === "planning") && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
+  const visibleEntries=entries.filter(item => item === "records" || (item !== "planning" && enabled.includes(item)) || (item === "calendar" || item === "planning") && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
   const choices=<div role="tablist" aria-label={navigationLabel} className="life-nav-items" onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
