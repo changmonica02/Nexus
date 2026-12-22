@@ -31,7 +31,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     label={`${title} ${label(active)}，切換行事曆分頁`} expanded={expanded} onToggle={()=>setExpanded(value=>!value)}>
     <span className="min-w-0 truncate">{label(active)}</span>
   </TitleSwitchButton></div>;
-  const visibleEntries=entries.filter(item => item === "records" || item === "achievements" || (item !== "planning" && item !== "achievements" && enabled.includes(item)) || (item === "calendar" || item === "planning") && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
+  const visibleEntries=entries.filter(item => item === "records" || item === "achievements" || (item !== "planning" && enabled.includes(item)) || (item === "calendar" || item === "planning") && enabled.some(id => ["schedule", "tasks", "habits", "milestones"].includes(id)));
   const choices=<div role="tablist" aria-label={navigationLabel} className="life-nav-items" onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -61,7 +61,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     </div>,header) : null}
     <nav aria-label={navigationLabel} className={"life-navigation "+(collapsed?"is-collapsed ":"")+(!header?"life-navigation-inline":"")}>
       {!header&&toggle}
-      <button type="button" className="life-sidebar-toggle min-h-11 w-full rounded-lg p-3" aria-label={collapsed ? "展開行事曆側邊欄" : "收合生活側邊欄"}
+      <button type="button" className="life-sidebar-toggle min-h-11 w-full rounded-lg p-3" aria-label={collapsed ? "展開行事曆側邊欄" : "收合行事曆側邊欄"}
         aria-expanded={!collapsed} onClick={() => { const next = !collapsed; setCollapsed(next); try { localStorage.setItem("nexus-life-sidebar-collapsed", String(next)); } catch {} }}>
         {collapsed ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
       </button>
