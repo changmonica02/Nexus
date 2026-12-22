@@ -633,24 +633,18 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
          ...(!milestonesHidden&&repository?[{label:'新增重要日期',action:createMilestone}]:[]),
          ...(!tasksHidden?[{label:'新增任務',action:()=>setNewTask('regular')}]:[]),
         ]}/>
-        {([
-         ['行程',['schedule'],!scheduleHidden&&sources.schedule],
-         ['重要日期',['milestones'],!milestonesHidden&&sources.milestones],
-         ['任務',['tasks','taskStart','habits'],!tasksHidden&&sources.tasks],
-         ['健康管理',['health'],dailyItems.some(item=>item.source==='health')],
-         ['財務',['finance'],dailyItems.some(item=>item.source==='finance')],
-        ] as const).map(([label,kinds,visible])=>{
-         if(!visible)return null;
-         const items=dailyItems.filter(item=>(kinds as readonly string[]).includes(item.source));
-         const flexible=label==='任務'&&!tasksHidden&&repository&&selected<=today&&calendarFilter!=='once'
+        {(['全天','時間安排'] as const).map(label=>{
+         const allDay=label==='全天';
+         const items=dailyItems.filter(item=>(!!item.allDay||item.startsAt==null)===allDay);
+         const flexible=allDay&&!tasksHidden&&sources.tasks&&repository&&selected<=today&&calendarFilter!=='once'
           ?legacyHabits.filter(habit=>habit.cadence!=='daily'&&habit.started_on<=localDateInput(selected)
-           &&!items.some(item=>item.source==='habits'&&item.sourceId===habit.id)):[];
+           &&!dailyItems.some(item=>item.source==='habits'&&item.sourceId===habit.id)):[];
          const tracked=(habit:Habit)=><div key={habit.id} className="grid gap-1">
           <button type="button" className="text-left text-sm" onClick={()=>setTrackedTask({id:habit.id,date:selected})}>↻ {habit.title}</button>
           {repository&&<HabitCheckIn habit={habit} date={selected} repository={repository}/>}
          </div>;
          return <section key={label} className="grid gap-1"><h4 className="text-sm font-semibold">{label}</h4>
-          {!items.length&&!flexible.length&&(label!=='任務'||!flexibleTasks.length)&&<p className="text-xs opacity-65">沒有事項</p>}
+          {!items.length&&!flexible.length&&(!allDay||!sources.tasks||!flexibleTasks.length)&&<p className="text-xs opacity-65">沒有事項</p>}
           {items.map(item=>{
            const habit=item.source==='habits'?habits.find(row=>row.id===item.sourceId):undefined;
            if(habit)return tracked(habit);
@@ -658,9 +652,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
            const schedule=item.source==='schedule'||item.source==='milestones'?events.find(row=>row.id===item.sourceId):undefined;
            const notes=schedule&&(item.occurrence?scheduleOccurrence(schedule,item.occurrence)?.event.notes:schedule.notes);
            const isTask=item.source==='tasks'||item.source==='taskStart';
-           return <details key={calendarEventKey(item)} className="rounded border border-[var(--color-border)] p-2 text-sm">
+           return <details key={calendarEventKey(item)} className="rounded-md border-l-[3px] px-3 py-2 text-sm" style={{borderLeftColor:({schedule:"#a48bbd",milestones:"#c1a67f",tasks:"#7292c4",taskStart:"#7292c4",habits:"#7292c4",health:"#82a995",finance:"#b0a18b"} as const)[item.source]}}>
             <summary className="cursor-pointer break-words">
-             {!item.allDay&&item.startsAt!=null&&<time>{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)} · </time>}
+             {!item.allDay&&item.startsAt!=null&&<time className="mr-2 tabular-nums opacity-70">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}{item.endsAt!=null&&item.endsAt>item.startsAt&&` – ${new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.endsAt)}`}</time>}
              {item.title}{item.taskSlot&&<span> · {statusLabels[item.taskSlot.status]}</span>}
             </summary>
             {notes&&<p className="my-2 whitespace-pre-wrap break-words">{notes}</p>}
@@ -674,7 +668,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
            </details>;
 
           })}
-          {label==='任務'&&flexibleTasks.map(({task,slot})=><button type="button" key={slot.key} className={button+' text-left'}
+          {allDay&&!tasksHidden&&sources.tasks&&flexibleTasks.map(({task,slot})=><button type="button" key={slot.key} className={button+' text-left'}
            onClick={()=>setInstanceEditor({id:task.id,slot})}>↻ {task.title} · {statusLabels[slot.status]} · {slot.amount}/{slot.settings.goal.target}</button>)}
           {flexible.map(tracked)}
          </section>;
