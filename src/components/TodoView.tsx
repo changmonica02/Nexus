@@ -540,7 +540,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        plannedExecutions={executionByTask} projectTaskSlot={projectHealth} openPlanned={(page,slot)=>setInstanceEditor({id:page.id,slot})}
        completePlanned={completeCalendarItem} health={visibleHealth} healthShared={Object.entries(healthSettings??{}).some(([key,on])=>key.startsWith('share_')&&on===true&&healthSettings?.['off_'+key.slice(6)]!==true)} finances={financeHidden?[]:finances} financeHide={financeHide} events={scheduleHidden?[]:appointments} milestones={milestonesHidden?[]:milestones} habits={tasksHidden?[]:legacyHabits} openSchedule={(event,occurrence)=>{setOccurrence(occurrence);setEventEditor(event);}}
        openModule={openModule} openRecurring={()=>{setFinanceDate(undefined);setFinanceFocus(undefined);setFinanceTab('subscription');change({tab:'finance',scroll:0});}} openTask={setTaskEditor} toggleTask={(id,completed)=>onUpdate(id,{completed})}/>}
-     {state.tab==="overview"&&<LifeReminders key={JSON.stringify(owner)} owner={owner} day={localDateInput(today)} items={reminderItems}
+     {state.tab==="overview"&&!homeEmbedded&&<LifeReminders key={JSON.stringify(owner)} owner={owner} day={localDateInput(today)} items={reminderItems}
       tasks={tasksHidden?[]:todos.map(task=>({id:task.id,title:task.title,completed:task.completed,due:task.due_date==null?undefined:localDateInput(new Date(task.due_date)),day:localDateInput(new Date(task.updated_at??task.created_at))}))}
       readRuns={readAutomationRuns} ruleBudgets={budgets} ruleTargets={milestonesHidden?[]:milestones}
       ruleExercises={exerciseAutomationSources(visibleHealth)} ruleHabits={tasksHidden||dashboard.config.hiddenModules.includes('habits')?[]:[...legacyHabits,...nativeRuleHabits]}
@@ -560,7 +560,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        else if(id.startsWith("task:"))setTaskEditor(id.slice(5));
        else {const event=reminderEvents.find(row=>reminderId(row)===id);if(event)openEvent(event);}
      }}/>}
-     {state.tab==='overview'&&<section aria-label="快速新增" className="space-y-2">
+     {state.tab==='overview'&&!homeEmbedded&&<section aria-label="快速新增" className="space-y-2">
        <h2 className="text-lg font-semibold">快速新增</h2>
        <div className="flex flex-wrap gap-2">
          {!tasksHidden&&<button type="button" className={button} onClick={()=>openModule("tasks",true)}>新增待辦</button>}
