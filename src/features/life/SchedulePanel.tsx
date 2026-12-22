@@ -34,7 +34,7 @@ export function ScheduleForm({ initial, repository, close, occurrence }: {
   const [scope, setScope] = useState(occurrence ? "single" : "series");
   const item = occurrence ? scheduleOccurrence(initial, occurrence) : undefined;
   if (!item || !occurrence || !initial.repeat_rule) return <ScheduleFields initial={initial} close={close}
-    persist={(event,remove)=>repository.saveSchedule(event,remove)}/>;
+    persist={(event,remove)=>repository.saveSchedule(event,remove)} convert={initial.revision&&!initial.milestone?()=>repository.convertPlanningItem(initial.id,"task"):undefined}/>;
   const rule=initial.repeat_rule;
   const source=scopedSchedule(initial, item, scope);
   return <ScheduleFields key={scope} initial={source} close={close} scopeOptions={<OccurrenceScope value={scope} change={setScope}/>}
@@ -82,9 +82,9 @@ export async function saveScopedSchedule(repository:LifeRepository, initial:Sche
   await repository.saveScheduleSplit(before,remove?undefined:{...event,id:crypto.randomUUID(),revision:0,created_at:Date.now()});
 }
 
-function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
+function ScheduleFields({ initial, close, persist, scopeOptions, single, convert }: {
   initial: ScheduleEvent; close: () => void; persist: (event: ScheduleEvent, remove: boolean)=>Promise<void>;
-  scopeOptions?: React.ReactNode; single?: boolean;
+  scopeOptions?: React.ReactNode; single?: boolean; convert?:()=>Promise<void>;
 }) {
   const draftKey = workspaceKey(initial.workspace_owner_id, "life.schedule", initial.revision ? initial.id : "new", initial.revision, initial.starts_at, initial.repeat_rule);
   const [temporary] = useState(() => readWorkspaceDraft<{ event: ScheduleEvent; start: string; end: string; exceptions: string }>(draftKey));
@@ -123,6 +123,7 @@ function ScheduleFields({ initial, close, persist, scopeOptions, single }: {
   };
   return <ModalDialog dismissOnBackdrop aria-label={initial.revision ? "編輯行程" : "新增行程"} onDismiss={() => void dismiss()} busy={busy} className="m-auto max-h-[90dvh] w-[min(94vw,36rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="mb-4 text-xl font-semibold">{initial.revision ? "編輯行程" : "新增行程"}</h2>
+    {convert&&<button type="button" className={control} disabled={busy} onClick={async()=>{if(dirty){setError("請先儲存修改再轉換");return;}setBusy(true);try{await convert();discardWorkspaceDraft(draftKey);close();}catch(error){setError(String(error));}finally{setBusy(false);}}}>轉為任務</button>}
     <form className="space-y-4" onSubmit={event => { event.preventDefault(); void run(); }}>
       {scopeOptions}
       <OutlinedField className="grid gap-1" label={"名稱"}><input className={control} autoFocus required maxLength={160} value={draft.title}
