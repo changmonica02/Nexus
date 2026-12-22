@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addDays, localDateKey, localDateInput } from "../../lib/todoCalendar";
 import { calendarEventClass, calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from "./calendarSources";
 import { statusLabels } from "./taskPlan";
@@ -67,6 +67,7 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
   const [allDayOpen,setAllDayOpen]=useState(true);
   const [now, setNow] = useState(() => new Date());
   const scroll = useRef<HTMLDivElement>(null);
+  const scrollReady=useRef<string|undefined>(undefined);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const renderedDays = days.map(day => {
@@ -80,17 +81,47 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
     return () => window.clearInterval(timer);
   }, []);
   const rangeKey=days.map(localDateKey).join(",");
-  useEffect(() => {
+  const selectedKey=localDateKey(selected);
+  useLayoutEffect(() => {
     const el=scroll.current;if(!el)return;
-    const selectedDay=renderedDays.find(row=>localDateKey(row.day)===localDateKey(selected));
+    scrollReady.current=undefined;
+    const selectedDay=renderedDays.find(row=>localDateKey(row.day)===selectedKey);
     const first=selectedDay?.timed[0]?.start;
-    const minute=localDateKey(selected)===localDateKey(now)?Math.max(0,minutesOnDay(now.getTime())-60):first??480;
-    el.scrollTop=scrollMemory?.get(rangeKey)??(scrollMemory?minute/60*hourHeight:8*hourHeight);
-  // Restore only when the visible date range changes.
+    const currentTime=new Date();
+    const minute=selectedKey===localDateKey(currentTime)?Math.max(0,minutesOnDay(currentTime.getTime())-60):first??480;
+    const requested=scrollMemory?.get(rangeKey)??(scrollMemory?minute/60*hourHeight:8*hourHeight);
+    let frame=0;
+    // Wait for the bounded scroll container to acquire a real viewport.
+    const apply=()=>{
+      if(el.clientHeight<=0||el.scrollHeight<=el.clientHeight)return;
+      el.scrollTop=requested;
+      scrollReady.current=rangeKey;
+      observer.disconnect();
+    };
+    const observer=new ResizeObserver(()=>{if(scrollReady.current!==rangeKey){cancelAnimationFrame(frame);frame=requestAnimationFrame(apply);}});
+    observer.observe(el);
+    frame=requestAnimationFrame(apply);
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();};
+  // Keep the user's position while events refresh or a different day in the same week is selected.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rangeKey,scrollMemory]);
+  useLayoutEffect(()=>{
+    const el=scroll.current;if(!el||days.length===1)return;
+    const column=days.findIndex(day=>localDateKey(day)===selectedKey);
+    const frame=requestAnimationFrame(()=>{
+      const cell=el.querySelector<HTMLElement>(`[data-calendar-column="${column}"]`);
+      const gutter=el.querySelector<HTMLElement>(".life-timeline-gutter");
+      if(!cell||!gutter)return;
+      const rect=el.getBoundingClientRect(),bounds=cell.getBoundingClientRect();
+      const left=rect.left+gutter.offsetWidth,right=rect.left+el.clientWidth;
+      if(bounds.left<left)el.scrollLeft+=bounds.left-left;
+      else if(bounds.right>right)el.scrollLeft+=bounds.right-right;
+    });
+    return ()=>cancelAnimationFrame(frame);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[rangeKey,selectedKey]);
   return <div className="life-timeline" style={{ "--calendar-days": days.length, "--calendar-hour": hourHeight + "px" } as React.CSSProperties}>
-    <div ref={scroll} className="life-timeline-scroll" onScroll={event=>scrollMemory?.set(rangeKey,event.currentTarget.scrollTop)}>
+    <div ref={scroll} className="life-timeline-scroll" onScroll={event=>{if(scrollReady.current===rangeKey)scrollMemory?.set(rangeKey,event.currentTarget.scrollTop);}}>
       <div className="life-timeline-grid life-timeline-header">
         <div className="life-timeline-gutter">{renderAllDay?<button type="button" aria-expanded={allDayOpen} aria-label={allDayOpen?"收合當日事項":"展開當日事項"} onClick={()=>setAllDayOpen(open=>!open)}>全天 {allDayOpen?"▾":"▸"}</button>:"全天"}</div>
         {renderedDays.map(({ day, allDay }) => <div key={localDateKey(day)} className="life-timeline-heading">
@@ -105,7 +136,7 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
       <div className="life-timeline-grid">
         <div className="life-timeline-gutter" aria-hidden="true">{Array.from({ length: 24 }, (_, hour) =>
           <div key={hour} style={{ height: hourHeight }}>{String(hour).padStart(2, "0")}:00</div>)}</div>
-        {renderedDays.map(({ day, timed }, column) => <div key={localDateKey(day)} className="life-timeline-day" data-calendar-column={column} data-planning-time={taskDrop?localDateInput(day):undefined}>
+        {renderedDays.map(({ day, timed }, column) => <div key={localDateKey(day)} className="life-timeline-day" data-selected={localDateKey(day)===selectedKey} data-calendar-column={column} data-planning-time={taskDrop?localDateInput(day):undefined}>
           {Array.from({ length: 24 }, (_, hour) => create &&
             <button type="button" key={hour} aria-label={`新增行程 ${localDateKey(day)} ${hour}:00`}
               className="life-timeline-slot" onClick={event => {

@@ -55,7 +55,7 @@ import AddMenu from "../features/life/AddMenu";
 import HabitCheckIn from "../features/life/HabitCheckIn";
 import {HabitForm,HabitTrackingDialog} from '../features/life/HabitsPanel';
 import type {Habit,ScheduleEvent} from '../features/life/syncRecords';
-import {addDays,calendarDaysForMonth,localDateKey,localDateInput} from '../lib/todoCalendar';
+import {addDays,localDateKey,localDateInput} from '../lib/todoCalendar';
 
 import {initialLifeView,type LifeViewState} from "../features/life/navigation";
 export {initialLifeView,type LifeViewState} from "../features/life/navigation";
@@ -210,7 +210,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const financeHidden=dashboard.config.hiddenModules.includes('finance');
  const homeWeek=dateNavigationWeek(selected);
  useEffect(()=>{if(state.tab!=='planning'&&!homeEmbedded)setPlanningBrowseMonth(undefined);},[state.tab,homeEmbedded]);
- const gridDays=homeEmbedded||state.tab==='planning'?homeWeek:calendarDaysForMonth(month);
+ const gridDays=homeEmbedded||state.tab==='planning'?homeWeek:dateNavigationMonthDays(month);
  const formalPlanning=!homeEmbedded&&state.tab==="planning";
  const planningTodos=useMemo(()=>formalPlanning?todos.map(task=>!task.task_plan&&!task.task_repeat&&task.due_date==null&&task.task_start_at==null?{...task,due_date:new Date(localDateInput(new Date(task.created_at))+"T00:00:00").getTime()}:task):todos,[formalPlanning,todos]);
  const calendarTodos=useMemo(()=>tasksHidden?[]:homeEmbedded||state.tab==='planning'?planningTodos:!sources.tasks?[]:todos.filter(task=>task.life_calendar_visible!==false),[tasksHidden,sources.tasks,todos,planningTodos,state.tab,homeEmbedded]);
@@ -644,24 +644,27 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       <div className="life-calendar-layout" data-details-open="true">
        <div className="min-w-0"><CalendarMonth days={gridDays} events={dates} selected={selected} today={today} month={month} locale={language} select={selectCalendarDate}/></div>
        <aside id="life-calendar-details" className="life-day-details space-y-3" aria-label="日期詳情">
-        <h3 className="font-semibold" aria-live="polite">{selected.toLocaleDateString(language)} · {t('life.dayItems')}</h3>
-        <AddMenu items={[
-         ...(!scheduleHidden&&repository?[{label:'新增行程',action:()=>createSchedule()}]:[]),
-         ...(!milestonesHidden&&repository?[{label:'新增重要日期',action:createMilestone}]:[]),
-         ...(!tasksHidden?[{label:'新增任務',action:()=>setNewTask('regular')}]:[]),
-        ]}/>
+        <div className="flex items-center justify-between gap-2">
+         <div className="min-w-0" aria-live="polite"><h3 className="font-semibold">{selected.toLocaleDateString(language,{month:"long",day:"numeric"})}</h3><p className="text-xs opacity-65">{selected.toLocaleDateString(language,{weekday:"long"})} · {t('life.dayItems')}</p></div>
+         <AddMenu iconOnly items={[
+          ...(!scheduleHidden&&repository?[{label:'新增行程',action:()=>createSchedule()}]:[]),
+          ...(!milestonesHidden&&repository?[{label:'新增重要日期',action:createMilestone}]:[]),
+          ...(!tasksHidden?[{label:'新增任務',action:()=>setNewTask('regular')}]:[]),
+         ]}/>
+        </div>
         {(['全天','時間安排'] as const).map(label=>{
          const allDay=label==='全天';
          const items=dailyItems.filter(item=>(!!item.allDay||item.startsAt==null)===allDay);
          const flexible=allDay&&!tasksHidden&&sources.tasks&&repository&&selected<=today&&calendarFilter!=='once'
           ?legacyHabits.filter(habit=>habit.cadence!=='daily'&&habit.started_on<=localDateInput(selected)
            &&!dailyItems.some(item=>item.source==='habits'&&item.sourceId===habit.id)):[];
+         const hasFlexible=allDay&&!tasksHidden&&sources.tasks&&flexibleTasks.length>0;
+         if(!items.length&&!flexible.length&&!hasFlexible)return allDay&&!dailyItems.length?<p key={label} className="life-calendar-empty">當日沒有安排事項</p>:null;
          const tracked=(habit:Habit)=><div key={habit.id} className="grid gap-1">
           <button type="button" className="text-left text-sm" onClick={()=>setTrackedTask({id:habit.id,date:selected})}>↻ {habit.title}</button>
           {repository&&<HabitCheckIn habit={habit} date={selected} repository={repository}/>}
          </div>;
          return <section key={label} className="grid gap-1"><h4 className="text-sm font-semibold">{label}</h4>
-          {!items.length&&!flexible.length&&(!allDay||!sources.tasks||!flexibleTasks.length)&&<p className="text-xs opacity-65">沒有事項</p>}
           {items.map(item=>{
            const habit=item.source==='habits'?habits.find(row=>row.id===item.sourceId):undefined;
            if(habit)return tracked(habit);

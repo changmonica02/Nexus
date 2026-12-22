@@ -11,7 +11,7 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
   return <div className="life-month">
     <div className="life-month-weekdays">{days.slice(0, 7).map(day =>
       <span key={localDateKey(day)}>{weekday.format(day)}</span>)}</div>
-    <div className="life-month-grid" style={{ gridTemplateRows: `repeat(${days.length / 7}, minmax(96px, 1fr))` }}>
+    <div className="life-month-grid">
       {days.map(date => {
         const key = localDateKey(date);
         const items = sortCalendarEvents(events.get(key) ?? []);
