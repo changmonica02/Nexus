@@ -117,7 +117,7 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
         <option value="one">僅本次</option><option value="future">本次及後續</option><option value="all">整個系列</option>
       </select></OutlinedField>}
       {scope==="all"&&<OutlinedField className="grid gap-1" label={"名稱"}><input className={control} value={title} required maxLength={500} onChange={event=>setTitle(event.target.value)}/></OutlinedField>}
-      <TaskPlanFields value={settings} change={setSettings} single={scope==="one"} sources={sources}/>
+      <TaskPlanFields value={settings} change={setSettings} single={scope==="one"} sources={sources} child={!!page.planning_parent}/>
       {scope==="all"&&<TaskDetails page={{...page,...details}} legacyScheduling={false} apply={patch=>setDetails(current=>({...current,...patch}))}/>}
       <div className="flex flex-wrap gap-2">
         <button className={control} disabled={busy}>儲存任務</button>
