@@ -109,13 +109,17 @@ export class LifeRepository {
     const owner = this.owner();
     const rows = await this.db.getAll("life_schedule_events") as ScheduleEvent[];
     if (this.owner() !== owner) throw Error("帳號已切換");
-    return rows.map(row => withoutCustomIcons("life_schedule_events", row)).filter(row => row.workspace_owner_id === owner && row.deleted_at == null)
+    return [...rows.map(row => withoutCustomIcons("life_schedule_events", row)).filter(row => row.workspace_owner_id === owner && row.deleted_at == null), ...await this.readUnifiedSchedules()].filter((row,index,all)=>!all.slice(index+1).some(other=>other.id===row.id))
       .sort((a, b) => a.starts_at - b.starts_at || a.title.localeCompare(b.title));
   }
 
   async saveSchedule(event: ScheduleEvent, remove = false) {
     const owner = this.owner();
     if (owner !== event.workspace_owner_id) throw Error("帳號已切換");
+    if(!event.milestone){
+      const legacy=await this.db.get("life_schedule_events",event.id) as ScheduleEvent|undefined;
+      if(!legacy||legacy.deleted_at!=null)return this.saveUnifiedSchedule(event,remove);
+    }
     await new WorkspacePersistence(this.db).mutate(owner, [{
       type: "life_schedule_events", kind: remove ? "soft_delete" : "save", value: event,
     }]);
