@@ -52,7 +52,7 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
   const mobileChoices=<nav className="life-mobile-nav" aria-label={mobileLabel}>
     {visibleEntries.map(item=><button key={item} type="button" aria-current={primaryActive===item?"page":undefined}
       aria-label={label(item)}
-      onClick={()=>open(item)}><span aria-hidden="true">{label(item)==="生活紀錄"?"紀錄":label(item)}</span></button>)}
+      onClick={()=>open(item)}><span className="flex flex-col items-center gap-1" aria-hidden="true">{(() => {const Icon=icons[item];return <Icon size={18}/>;})()}<span className="text-xs">{label(item)==="生活紀錄"?"紀錄":label(item)==="健康紀錄"?"健康":label(item)}</span></span></button>)}
   </nav>;
   return <>
     {mobileChoices}
