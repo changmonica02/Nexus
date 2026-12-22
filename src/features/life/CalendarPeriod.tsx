@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { addDays, localDateKey } from "../../lib/todoCalendar";
+import { addDays, localDateKey, localDateInput } from "../../lib/todoCalendar";
 import { calendarEventClass, calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from "./calendarSources";
 import { statusLabels } from "./taskPlan";
 import { layoutTimeline, minutesOnDay } from "./calendarTimeline";
@@ -53,10 +53,13 @@ type Adjust = (item: LifeCalendarEvent, start: number, end: number) => void;
 type Gesture = { x: number; y: number; item: LifeCalendarEvent; day: Date; resize: boolean };
 const hourHeight = 48;
 
-export function CalendarPeriod({ days, events, locale, select, selected, create, adjust }: PeriodProps & {
+export function CalendarPeriod({ days, events, locale, select, selected, create, adjust, activate, canAdjust, taskDrop }: PeriodProps & {
   selected: Date;
   create?: (date: Date) => void;
   adjust?: Adjust;
+  activate?: (item:LifeCalendarEvent)=>void;
+  canAdjust?: (item:LifeCalendarEvent)=>boolean;
+  taskDrop?:boolean;
 }) {
   const [now, setNow] = useState(() => new Date());
   const scroll = useRef<HTMLDivElement>(null);
@@ -84,13 +87,13 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
             {day.toLocaleDateString(locale, { weekday: "short", day: "numeric" })}
           </button>
           <div className="life-all-day">{allDay.map(item =>
-            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} activate={() => select(day)}/>)}</div>
+            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} activate={() => activate ? activate(item) : select(day)}/>)}</div>
         </div>)}
       </div>
       <div className="life-timeline-grid">
         <div className="life-timeline-gutter" aria-hidden="true">{Array.from({ length: 24 }, (_, hour) =>
           <div key={hour} style={{ height: hourHeight }}>{String(hour).padStart(2, "0")}:00</div>)}</div>
-        {renderedDays.map(({ day, timed }, column) => <div key={localDateKey(day)} className="life-timeline-day" data-calendar-column={column}>
+        {renderedDays.map(({ day, timed }, column) => <div key={localDateKey(day)} className="life-timeline-day" data-calendar-column={column} data-planning-time={taskDrop?localDateInput(day):undefined}>
           {Array.from({ length: 24 }, (_, hour) => create &&
             <button type="button" key={hour} aria-label={`新增行程 ${localDateKey(day)} ${hour}:00`}
               className="life-timeline-slot" onClick={event => {
@@ -101,7 +104,7 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
                 create(date);
               }}/>)}
           {timed.map(({ item, start, end, lane, lanes }) => {
-            const movable = !!adjust && item.source === "schedule" && item.endsAt != null;
+            const movable = !!adjust && (canAdjust?canAdjust(item):item.source === "schedule") && item.endsAt != null;
             return <div key={calendarEventKey(item)} className="life-timeline-event"
               style={{ top: start / 60 * hourHeight, height: Math.max(18, (end - start) / 60 * hourHeight),
                 left: (lane / lanes * 100) + "%", width: (100 / lanes) + "%" }}
@@ -122,6 +125,7 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
                 suppressClick.current = true;
                 const delta = Math.round((event.clientY - drag.y) / hourHeight * 4) * 15 * 60_000;
                 const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-calendar-column]");
+                if(!target&&!drag.resize)return;
                 const targetDay = target ? days[Number(target.dataset.calendarColumn)] : drag.day;
                 const daysApart = calendarDayDifference(drag.day, targetDay);
                 const startAt = item.startsAt!;
@@ -136,7 +140,7 @@ export function CalendarPeriod({ days, events, locale, select, selected, create,
                   if (next.getTime() !== startAt) adjust?.(item, next.getTime(), next.getTime() + endAt - startAt);
                 }
               }}>
-              <CalendarItem item={item} locale={locale} activate={event => { if (!suppressClick.current || !event.detail) select(day); suppressClick.current = false; }} showTime/>
+              <CalendarItem item={item} locale={locale} activate={event => { if (!suppressClick.current || !event.detail) {if(activate)activate(item);else select(day);} suppressClick.current = false; }} showTime/>
               {movable && <><span data-move aria-hidden="true" className="life-timeline-move">⠿</span>
                 <span data-resize aria-hidden="true" className="life-timeline-resize"/></>}
             </div>;
