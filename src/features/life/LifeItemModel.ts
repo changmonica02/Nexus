@@ -21,8 +21,9 @@ export interface LifePlanningItem {
 }
 export function taskPlanningItem(page:Page):LifePlanningItem {
  const settings=page.task_plan?.segments.at(-1)?.settings;
+ const schedule=page.life_mode==="schedule"?page.life_schedule:undefined;
  return {id:page.id,mode:page.life_mode??"task",title:page.title,owner:page.workspace_owner_id??null,date:page.due_date??settings?.dueAt??null,
- startsAt:settings?.startsAt??page.task_start_at??null,endsAt:settings?.endsAt??null,notes:settings?.notes??"",
+ startsAt:schedule?.starts_at??settings?.startsAt??page.task_start_at??null,endsAt:schedule?(schedule.ends_at===schedule.starts_at?null:schedule.ends_at):settings?.endsAt??null,notes:schedule?.notes??settings?.notes??"",
  parent:page.planning_parent??null,order:page.sort_order??0,calendarVisible:page.life_calendar_visible!==false,completed:!!page.completed,taskPlan:page.task_plan};
 }
 export function schedulePlanningItem(event:ScheduleEvent):LifePlanningItem {
