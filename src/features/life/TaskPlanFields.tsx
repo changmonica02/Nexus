@@ -40,8 +40,10 @@ export default function TaskPlanFields({ value, change, single = false, sources,
           :mode==="after"?{mode,days:1}:mode==="flexible"?{mode,period:"weekly"}:{mode:"once"};
         patch({recurrence:rule,...(mode==="once"?{action:undefined}:{}),...(mode==="flexible"?{startsAt:null,endsAt:null}:{})});
       }}>
-        <option value="once">不重複</option><option value="fixed">固定日期</option><option value="flexible">週期內彈性達標</option><option value="after">完成後再安排</option>
+        <option value="once">不重複</option><option value="fixed">定期重複</option><option value="flexible">彈性達標</option>{recurrence.mode==="after"&&<option value="after" disabled>舊有完成後重複</option>}
       </select></OutlinedField>
+      {recurrence.mode==="fixed"&&<p className="text-xs opacity-70">按照指定日期重複，例如每週一運動。</p>}
+      {recurrence.mode==="flexible"&&<p className="text-xs opacity-70">在每週或每月內累計完成目標，不限定執行日期。</p>}
       {fixed&&<>
         <div className="grid gap-2 sm:grid-cols-2">
           <OutlinedField className="grid gap-1" label={"頻率"}><select aria-label="頻率" className={control} value={fixed.frequency} onChange={event=>repeat({frequency:event.target.value as ScheduleRule["frequency"]})}>
