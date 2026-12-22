@@ -63,13 +63,24 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     assert.equal(await page.getByRole('tab',{name:'行事曆',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');
     assert.deepEqual(await page.evaluate(()=>window.lifeStorage.getLifeRepository().readSchedule()),beforeSchedule);
     const spill=page.locator('.life-month-cell[data-outside=true]').first().locator('[data-calendar-day]');
-    const monthHeading=page.locator('.life-calendar-toolbar h2');
-    const visibleMonth=await monthHeading.textContent();
+    const dateHeading=page.locator('.life-calendar-toolbar h2');
+    const displayedDate=await dateHeading.textContent();
+    const viewControls=page.locator('[data-workspace-header]').getByRole('group',{name:'行事曆檢視'});
+    await viewControls.getByRole('button',{name:'月檢視',exact:true}).waitFor();
+    const editDate=async value=>{
+      await dateHeading.getByRole('button').click();
+      const input=page.getByLabel('日曆日期',{exact:true});
+      await input.fill(value);
+      await input.press('Enter');
+      await dateHeading.waitFor();
+    };
     await spill.press('Enter');
     assert.equal(await spill.getAttribute('aria-pressed'),'true');
-    assert.equal(await monthHeading.textContent(),visibleMonth);
+    assert.notEqual(await dateHeading.textContent(),displayedDate);
+    assert.equal(await spill.count(),1);
     await page.getByRole('button',{name:'今天',exact:true}).click();
     await page.getByRole('button',{name:'年檢視',exact:true}).click();
+    assert.equal(await dateHeading.textContent(),displayedDate);
     const yearDay=page.locator('.life-calendar-layout button[aria-current=date]').first();
     await yearDay.press('Space');
     assert.equal(await yearDay.getAttribute('aria-pressed'),'true');
@@ -199,7 +210,13 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await editor.waitFor({state:'hidden'});
     await page.getByRole('navigation',{name:'財務功能'}).getByRole('button',{name:'總覽',exact:true}).click();
     assert.equal(await page.getByLabel('統計月份',{exact:true}).count(),0);
-    await navigateLife(page,'日曆');await page.getByLabel('日曆日期',{exact:true}).fill('2027-02-18');
+    await navigateLife(page,'日曆');await editDate('2027-02-18');
+    assert.match(await dateHeading.textContent(),/2027年2月18日/);
+    await dateHeading.getByRole('button').click();
+    const dateInput=page.getByLabel('日曆日期',{exact:true});
+    await dateInput.fill('2027-02-21');
+    await dateInput.press('Escape');
+    assert.match(await dateHeading.textContent(),/2027年2月18日/);
     await details.getByRole('button',{name:'新增',exact:true}).click();await page.getByRole('button',{name:'新增行程',exact:true}).click();
     const datedSchedule=page.getByRole('dialog',{name:'新增行程'});
     assert.ok((await datedSchedule.getByLabel('開始',{exact:true}).inputValue()).startsWith('2027-02-18'));
@@ -226,7 +243,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await instance.getByRole('button',{name:'儲存進度'}).click();
     await instance.getByText(/部分完成/).waitFor();
     await instance.getByRole('button',{name:'關閉',exact:true}).click();
-    await page.getByLabel('日曆日期',{exact:true}).fill('2027-02-19');
+    await editDate('2027-02-19');
     await summary('週期閱讀').click();
     await details.locator('details').filter({has:page.locator('summary').filter({hasText:'週期閱讀'})}).getByRole('button',{name:'編輯',exact:true}).click();
     await instance.getByText(/尚未完成/).waitFor();
@@ -237,7 +254,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await instance.getByLabel('任務說明').fill('換一本書');
     await instance.getByRole('button',{name:'儲存任務'}).click();
     await instance.waitFor({state:'hidden'});
-    await page.getByLabel('日曆日期',{exact:true}).fill('2027-02-18');
+    await editDate('2027-02-18');
     await summary(/週期閱讀.*部分完成/).waitFor();
     await navigateLife(page,'財務');
     assert.equal(await page.getByLabel('統計月份',{exact:true}).count(),0);
@@ -269,6 +286,8 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
           await task.waitFor({state:'hidden'});
           continue;
         }
+        assert.deepEqual(await viewControls.locator('button span:visible').allTextContents(),
+          width<=768 ? ['年','月','週','日','清單'] : ['年檢視','月檢視','週檢視','日檢視','清單檢視']);
         await details.getByRole('button',{name:'新增',exact:true}).click();
         const bounds=await page.locator('[data-life-add-options]').boundingBox();
         assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width,`${destination} add menu at ${width}`);

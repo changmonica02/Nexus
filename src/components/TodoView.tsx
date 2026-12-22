@@ -1,4 +1,6 @@
 "use client";
+import { createPortal } from "react-dom";
+import { CalendarDateControls, CalendarViewControls } from "../features/life/CalendarToolbar";
 import { OutlinedField } from "./OutlinedField";
 import { useLifeViewPreference } from "../features/life/useLifeViewPreference";
 import { confirmDialog } from "../lib/confirmDialog";
@@ -56,9 +58,9 @@ import {addDays,calendarDaysForMonth,localDateKey,localDateInput} from '../lib/t
 import {initialLifeView,type LifeViewState} from "../features/life/navigation";
 export {initialLifeView,type LifeViewState} from "../features/life/navigation";
 /** Calendar/tasks share todo Pages; custom lists use their own workspace records. */
-export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,onRenamePage,onDuplicatePage,onAdoptTask,state:controlled,onStateChange,storage,headerIntegrated=false,financeHeader}:PageActions&{
+export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,onRenamePage,onDuplicatePage,onAdoptTask,state:controlled,onStateChange,storage,headerIntegrated=false,financeHeader,calendarHeader}:PageActions&{
  pages:Page[];onCreate:(title:string,dueDate?:number|null,fields?:TaskSchedulingFields)=>void|Promise<unknown>;onUpdate:(id:string,patch:Partial<Page>)=>void|Promise<unknown>;onDelete:(id:string)=>void;onSelectPage:(id:string)=>void;
- onAdoptTask?:(page:Page)=>void;headerIntegrated?:boolean;financeHeader?:FinanceHeaderSlots;storage?:StorageAdapter;state?:LifeViewState;onStateChange?:(state:LifeViewState)=>void;
+ onAdoptTask?:(page:Page)=>void;headerIntegrated?:boolean;financeHeader?:FinanceHeaderSlots;calendarHeader?:HTMLElement|null;storage?:StorageAdapter;state?:LifeViewState;onStateChange?:(state:LifeViewState)=>void;
 }){
  const {t,language}=useLanguage();const [local,setLocal]=useState(initialLifeView);
  const owner=storage?.getWorkspaceOwner?.()??null;
@@ -399,6 +401,10 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   }
   else setDate(addDays(view==='list'?new Date(state.calendarListStart??dateValue):selected,direction*(view==='week'?7:view==='list'?31:1)));
  };
+ const calendarViews=<CalendarViewControls view={view} onView={next=>{
+  rememberCalendar({...calendarPreferences,view:next});
+  change({calendarView:next,calendarListStart:undefined,month:new Date(selected.getFullYear(),selected.getMonth(),1).getTime(),scroll:0});
+ }}/>;
  const completeCalendarItem=(item:LifeCalendarEvent)=>{
   if(item.taskSlot&&repository){
    const task=todos.find(row=>row.id===item.sourceId);
@@ -543,17 +549,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       {calendarSettlement&&settlementSeries?.kind==='subscription'&&repository&&<SettlementDialog
        row={settlementPlan(settlementSeries)} records={finances} repository={repository} hide={financeHide}
        initialPerson={calendarSettlement.person} initialPeriod={calendarSettlement.day} close={()=>setCalendarSettlement(undefined)}/>}
+      {calendarHeader ? createPortal(calendarViews, calendarHeader) : <div className="flex justify-end">{calendarViews}</div>}
       <div className="life-calendar-toolbar">
-       <button type="button" className={button} onClick={()=>setDate(today)}>今天</button>
-       <div className="flex gap-1"><button type="button" aria-label="上一期間" className={button} onClick={()=>movePeriod(-1)}>←</button><button type="button" aria-label="下一期間" className={button} onClick={()=>movePeriod(1)}>→</button></div>
-       <h2 className="text-base font-semibold">{view==='year'?month.toLocaleDateString(language,{year:'numeric'}):view==='month'?month.toLocaleDateString(language,{year:'numeric',month:'long'}):
-        view==='week'||view==='list'?gridDays[0].toLocaleDateString(language)+' – '+gridDays.at(-1)!.toLocaleDateString(language):selected.toLocaleDateString(language)}</h2>
-       <OutlinedField label="日曆日期"><input aria-label="日曆日期" type="date" className={button+' w-32 bg-transparent'} value={localDateInput(selected)} onChange={event=>{if(event.target.value)setDate(new Date(event.target.value+'T00:00:00'));}}/></OutlinedField>
-       <div className="life-calendar-segments" role="group" aria-label="行事曆檢視">
-        {(['year','month','week','day','list'] as const).map(item=><button key={item} type="button" aria-pressed={view===item}
-         onClick={()=>{rememberCalendar({...calendarPreferences,view:item});change({calendarView:item,calendarListStart:undefined,month:new Date(selected.getFullYear(),selected.getMonth(),1).getTime(),scroll:0});}}>
-         {{year:'年檢視',month:'月檢視',week:'週檢視',day:'日檢視',list:'清單檢視'}[item]}</button>)}
-       </div>
+       <CalendarDateControls date={selected} locale={language} onDate={setDate} onToday={()=>setDate(today)} onMove={movePeriod}/>
        <details ref={filterPopover} className="life-calendar-filter"><summary>篩選</summary><div className="life-calendar-filter-panel" aria-label="事件來源">
         <OutlinedField className="flex items-center gap-2" label={"重複類型"}><select value={calendarFilter} onChange={event=>setCalendarFilter(event.target.value)}>
          <option value="all">全部</option><option value="once">單次</option><option value="recurring">週期性</option><option value="tracked">追蹤任務</option>

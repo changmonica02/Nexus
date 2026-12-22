@@ -12,6 +12,7 @@ storage.setWorkspaceOwner("life-browser-a");
 window.lifeStorage = storage;
 function App() {
   const [lifeState,setLifeState]=useState(initialLifeView);
+  const [calendarHeader,setCalendarHeader]=useState(null);
   window.openLegacyLife=tab=>setLifeState(previous=>({...previous,tab}));
   const [mode,setMode]=useState("life"), [toolKind,setToolKind]=useState("counter");
   window.showLifeTools=()=>{setToolKind("timer");setMode("tools");};
@@ -35,8 +36,9 @@ function App() {
   return (
     <LanguageProvider initialLanguage="zh-TW">
       <div className="flex h-dvh min-w-0 flex-col">
-        <PageHeader shell feature={mode === "tools" ? "工具" : lifeState.tab === "finance" ? "財務" : "日曆"} title={mode === "life" && lifeState.tab !== "finance" ? <div id="life-header-navigation"/> : undefined}/>
-        {mode==="tools"?<ToolsOverview storage={storage} pages={tasks} kind={toolKind} onKind={setToolKind} onCreate={()=>{}} onOpen={()=>{}}/>:<TodoView headerIntegrated
+        <PageHeader shell feature={mode === "tools" ? "工具" : lifeState.tab === "finance" ? "財務" : "日曆"} title={mode === "life" && lifeState.tab !== "finance" ? <div id="life-header-navigation"/> : undefined}
+          actions={mode === "life" && lifeState.tab === "calendar" ? <div ref={setCalendarHeader}/> : undefined}/>
+        {mode==="tools"?<ToolsOverview storage={storage} pages={tasks} kind={toolKind} onKind={setToolKind} onCreate={()=>{}} onOpen={()=>{}}/>:<TodoView headerIntegrated calendarHeader={calendarHeader}
           key={owner}
           state={lifeState} onStateChange={setLifeState}
           storage={storage}

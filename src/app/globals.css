@@ -511,10 +511,22 @@ html, body { overscroll-behavior-y: none; }
   [data-life-workspace] :is(button:not([data-calendar-day]), input:not([type=checkbox]), select) { min-height: 38px; }
 }
 
-.life-calendar-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-.life-calendar-toolbar > h2 { flex:1 0 max-content; }
-.life-calendar-toolbar > :is(button,input), .life-calendar-toolbar > div > button { padding:4px 8px; min-height:36px; }
-.life-calendar-segments { display:flex; border:1px solid var(--color-border); border-radius:8px; overflow:hidden; }
+.life-calendar-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px; }
+.life-calendar-date-controls { grid-column:2; }
+.life-calendar-toolbar > .life-calendar-filter { justify-self:end; }
+.life-calendar-segments { display:flex; border:1px solid var(--color-border); border-radius:8px; overflow:hidden; white-space:nowrap; }
+.life-calendar-segments > button { min-height:2.5rem; padding-inline:.65rem; font-size:.875rem; }
+.life-calendar-view-short { display:none; }
+@media (max-width: 48rem) {
+  .life-calendar-view-label { display:none; }
+  .life-calendar-view-short { display:inline; }
+  .life-calendar-segments > button { min-width:1.65rem; padding-inline:.2rem; font-size:.75rem; }
+}
+@media (max-width: 25rem) {
+  .life-calendar-toolbar { grid-template-columns:minmax(0,1fr) auto; }
+  .life-calendar-date-controls { grid-column:1; }
+  .life-calendar-date-controls > button { width:2.25rem; }
+}
 .life-calendar-segments > button + button { border-inline-start:1px solid var(--color-border); }
 .life-calendar-segments > button[aria-pressed="true"] { background:color-mix(in srgb,var(--life-accent) 25%,var(--color-panel-bg)); }
 .life-calendar-filter { position:relative; font-size:.875rem; }
@@ -564,11 +576,8 @@ html, body { overscroll-behavior-y: none; }
 .life-calendar-list > section { display:grid; grid-template-columns: minmax(70px,9rem) minmax(0,1fr); padding:6px; gap:6px; border-bottom:1px solid var(--color-border); }
 .life-calendar-list h3 { font-size:.8rem; align-self:start; }
 @media (max-width: 639px) {
-  .life-calendar-toolbar > h2 { flex-basis:auto; }
-  .life-calendar-toolbar > :is(button,input) { font-size:.75rem; }
   .life-month-cell .life-calendar-item input { display:none; }
   .life-month-cell { padding-inline:1px; }
-  .life-calendar-filter-panel { inset-inline-end:auto; }
 }
 
 dialog[data-keyboard-viewport] {
