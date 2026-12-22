@@ -158,6 +158,8 @@ function NexusAppInner({
   const [deckManagement,setDeckManagement]=useState<{id:string;owner:string|null;from:"home"|"sets"}|null>(null);
   const [studyCreateOpen, setStudyCreateOpen] = useState(false);
   const [pageHeaderCount,setPageHeaderCount]=useState(0);
+  const [financeHeaderTitle,setFinanceHeaderTitle]=useState<HTMLDivElement|null>(null);
+  const [financeHeaderActions,setFinanceHeaderActions]=useState<HTMLDivElement|null>(null);
   const pageHeaderChanged=useCallback((present:boolean)=>setPageHeaderCount(n=>Math.max(0,n+(present?1:-1))),[]);
   // Task 3: Split view (Obsidian style) - left/right closable
   const [secondaryActivePageId, setSecondaryActivePageId] = useState<string | null>(null);
@@ -1166,8 +1168,8 @@ function NexusAppInner({
       {showWorkspaceHeader && (
         <div className="fixed inset-x-0 top-0 z-40">
           <PageHeader shell feature={isFinanceMode ? t("ui.feature.finance") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
-            title={isTodoMode&&!isFinanceMode ? <div id="life-header-navigation"/> : undefined}
-            actions={isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
+            title={isFinanceMode ? <div className="w-full" ref={setFinanceHeaderTitle}/> : isTodoMode ? <div id="life-header-navigation"/> : undefined}
+            actions={isFinanceMode ? <div className="flex items-center gap-1" ref={setFinanceHeaderActions}/> : isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
               aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
         </div>
       )}
@@ -1237,7 +1239,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isTodoMode ? (
-        <TodoView headerIntegrated storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <TodoView headerIntegrated financeHeader={{title:financeHeaderTitle,actions:financeHeaderActions}} storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
           onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
           onCreate={async(title,due,fields)=>{

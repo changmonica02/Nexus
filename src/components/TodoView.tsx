@@ -16,7 +16,7 @@ import { planPeople, settlementPeriods } from "../features/life/finance/settleme
 import { money } from "../features/life/finance/money";
 import { recurringTerms } from "../features/life/finance/ledger";
 import { FINANCE_SYNC_EVENT, financeSyncStatus, type FinanceSyncStatus } from "../features/life/finance/financeSyncStatus";
-import FinanceWorkspace,{type FinanceTab} from '../features/life/finance/FinanceWorkspace';
+import FinanceWorkspace,{type FinanceHeaderSlots,type FinanceTab} from '../features/life/finance/FinanceWorkspace';
 import {isDebt} from '../features/life/finance/model';
 import { automaticBilling } from '../features/life/finance/recurringWorkspace';
 import { isSharedBilling } from '../features/life/finance/sharedBalance';
@@ -56,9 +56,9 @@ import {addDays,calendarDaysForMonth,localDateKey,localDateInput} from '../lib/t
 import {initialLifeView,type LifeViewState} from "../features/life/navigation";
 export {initialLifeView,type LifeViewState} from "../features/life/navigation";
 /** Calendar/tasks share todo Pages; custom lists use their own workspace records. */
-export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,onRenamePage,onDuplicatePage,onAdoptTask,state:controlled,onStateChange,storage,headerIntegrated=false}:PageActions&{
+export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,onRenamePage,onDuplicatePage,onAdoptTask,state:controlled,onStateChange,storage,headerIntegrated=false,financeHeader}:PageActions&{
  pages:Page[];onCreate:(title:string,dueDate?:number|null,fields?:TaskSchedulingFields)=>void|Promise<unknown>;onUpdate:(id:string,patch:Partial<Page>)=>void|Promise<unknown>;onDelete:(id:string)=>void;onSelectPage:(id:string)=>void;
- onAdoptTask?:(page:Page)=>void;headerIntegrated?:boolean;storage?:StorageAdapter;state?:LifeViewState;onStateChange?:(state:LifeViewState)=>void;
+ onAdoptTask?:(page:Page)=>void;headerIntegrated?:boolean;financeHeader?:FinanceHeaderSlots;storage?:StorageAdapter;state?:LifeViewState;onStateChange?:(state:LifeViewState)=>void;
 }){
  const {t,language}=useLanguage();const [local,setLocal]=useState(initialLifeView);
  const owner=storage?.getWorkspaceOwner?.()??null;
@@ -458,7 +458,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
      {state.tab==='health'&&repository?<HealthWorkspace key={JSON.stringify([owner,healthFocus,healthOccurrence,healthTask])} rows={health} owner={owner} day={healthOccurrence?.day??(healthFocus||healthTask?localDateInput(selected):todayInput)} plannedTime={healthOccurrence?.time} taskFocus={healthTask} planExercise={tasksHidden?undefined:day=>{
       const date=new Date(day+'T00:00:00');setNewTask('tracked');
       change({tab:'calendar',calendarManager:undefined,date:date.getTime(),month:new Date(date.getFullYear(),date.getMonth(),1).getTime(),scroll:0});
-     }} tasks={tasksHidden?[]:todos} habits={habitsHidden?[]:trackedReferences} repository={repository} taskOpen={open} focused={healthFocus}/>:state.tab==='finance'&&repository?<FinanceWorkspace key={(financeFocus??'finance')+':'+(financeDate??'')} requested={financeTab} focusId={financeFocus} focusDate={financeDate}
+     }} tasks={tasksHidden?[]:todos} habits={habitsHidden?[]:trackedReferences} repository={repository} taskOpen={open} focused={healthFocus}/>:state.tab==='finance'&&repository?<FinanceWorkspace header={financeHeader} key={(financeFocus??'finance')+':'+(financeDate??'')} requested={financeTab} focusId={financeFocus} focusDate={financeDate}
       records={finances.filter(row=>row.workspace_owner_id===owner)} localReady={financeRead?.owner===owner&&financeRead?.ready===true} localError={financeRead?.owner===owner?financeRead?.error??"":""} cloudStatus={financeCloud?.owner===owner?financeCloud?.status:financeSyncStatus(owner)} onRetry={()=>window.dispatchEvent(new Event("nexus-workspace-refresh-request"))} repository={repository} owner={owner} selectedMonth={state.financeMonth} onMonthChange={financeMonth=>change({financeMonth})} hideAmounts={financeHide} onHideChange={rememberFinanceHide} anchor={today} upload={uploadFinanceFile} download={downloadFinanceFile}/>:state.tab==='lists'&&storage?<LifeLists key={listFocus??""} storage={storage} initialListId={listFocus} startCreating={quickList}
        relations={[
         ...(!tasksHidden?todos.map(task=>({kind:"task" as const,id:task.id,title:task.title})):[]),

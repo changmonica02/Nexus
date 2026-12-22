@@ -15,6 +15,7 @@ import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories, categoryBreakdown, categoryPath } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
 import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw } from "lucide-react";
@@ -182,8 +183,10 @@ function BalanceAdjustment({account,balance,repository,hidden}:{
   </>;
 }
 
-export default function FinanceWorkspace({ records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
-  localReady?:boolean; localError?:string; cloudStatus?:FinanceSyncStatus; onRetry?:()=>void;
+export type FinanceHeaderSlots = { title: HTMLElement | null; actions: HTMLElement | null };
+
+export default function FinanceWorkspace({ header, records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
+  header?: FinanceHeaderSlots; localReady?:boolean; localError?:string; cloudStatus?:FinanceSyncStatus; onRetry?:()=>void;
   selectedMonth?: string; onMonthChange?: (month:string)=>void; hideAmounts?:boolean; onHideChange?:(hide:boolean)=>void;
   records: FinanceRecord[]; repository: LifeRepository; owner: string | null; anchor: Date;
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>; requested?: FinanceTab; focusId?: string; focusDate?: string;
@@ -637,18 +640,30 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"?expenseColor:p.type==="income"?incomeColor:"")}>{transactionAmount(row)}</span>
     </button>;
   };
+  const pageTitle = tab==="overview" ? "財務總覽" : tab==="transaction" ? "收支紀錄" : tab==="subscription" ? "週期收支"
+    : tab==="assetOverview" ? "資產管理" : tab==="settings" ? settingsTitles[settingsPage] : tabs[tab];
+  const visibilityLabel = hide ? "顯示金額" : "隱藏金額";
+  const headerButton = "inline-flex h-10 min-w-10 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
+  const headerActions = <>
+    <button type="button" className={headerButton+" gap-2 md:px-2"} aria-pressed={hide} aria-label={visibilityLabel} title={visibilityLabel}
+      onClick={()=>setHide(!hide)}>{hide ? <Eye size={18}/> : <EyeOff size={18}/>}<span className="hidden text-sm md:inline">{visibilityLabel}</span></button>
+    <button type="button" className={headerButton} aria-label="財務設定" title="財務設定" aria-pressed={tab==="settings"}
+      onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
+  </>;
   return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","goal"].includes(tab)?"pb-16":"")}>
     {["overview","transaction","subscription","assetOverview","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!assetMenu&&!budgetManage&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
-    <header className="flex min-h-12 w-full min-w-0 items-center gap-2">
-      {tab==="settings"&&<button type="button" aria-label="返回" className="grid size-10 shrink-0 place-items-center" onClick={backSettings}><ArrowLeft size={20}/></button>}{tab==="analysis"&&<button type="button" aria-label="返回資產" className="grid size-10 shrink-0 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}
-      <h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tab==="settings"?settingsTitles[settingsPage]:tabs[tab])}</h2>
-      <div className="flex shrink-0 items-center gap-1">
-        {tab!=="settings"&&<button type="button" className={control+" flex items-center gap-2"} aria-pressed={hide} aria-label={hide?"顯示金額":"隱藏金額"} onClick={()=>setHide(!hide)}>{hide?<Eye size={17}/>:<EyeOff size={17}/>}<span className="hidden sm:inline">{hide?"顯示金額":"隱藏金額"}</span></button>}
+    {header?.title && createPortal(<h2 className="truncate" title={pageTitle}>{pageTitle}</h2>, header.title)}
+    {header?.actions && createPortal(headerActions, header.actions)}
+    {(!header?.title || !header.actions || tab==="settings" || tab==="analysis") && <header className="flex min-h-12 w-full min-w-0 items-center gap-2">
+      {tab==="settings" && <button type="button" aria-label="返回" className="grid size-10 shrink-0 place-items-center" onClick={backSettings}><ArrowLeft size={20}/></button>}
+      {tab==="analysis" && <button type="button" aria-label="返回資產" className="grid size-10 shrink-0 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}
+      {!header?.title && <h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{pageTitle}</h2>}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         {tab==="settings"&&settingsPage==="products"&&<><button type="button" aria-label="全部更新" title="全部更新" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" disabled={quotesBusy||!quoteKey} onClick={()=>void refreshQuotes()}><RefreshCw size={19} className={quotesBusy?"animate-spin":""}/></button><button type="button" aria-label="新增商品" title="新增商品" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" onClick={()=>setEditor({kind:"instrument"})}><Plus size={22}/></button></>}
         {tab==="settings"&&settingsPage==="accounts"&&<button type="button" aria-label="新增帳戶" title="新增帳戶" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" onClick={()=>setEditor({kind:"account"})}><Plus size={22}/></button>}
-        <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" aria-label="財務設定" aria-pressed={tab==="settings"} onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
+        {!header?.actions && headerActions}
       </div>
-    </header>
+    </header>}
     {tab!=="settings"&&<nav aria-label="財務功能" className="finance-bottom-nav">
       {navigation.map(group => {
         const previous = lastGroupView[group.title];
