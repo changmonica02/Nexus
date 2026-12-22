@@ -213,7 +213,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const gridDays=homeEmbedded||state.tab==='planning'?homeWeek:dateNavigationMonthDays(month);
  const formalPlanning=!homeEmbedded&&state.tab==="planning";
  const planningTodos=useMemo(()=>formalPlanning?todos.map(task=>!task.task_plan&&!task.task_repeat&&task.due_date==null&&task.task_start_at==null?{...task,due_date:new Date(localDateInput(new Date(task.created_at))+"T00:00:00").getTime()}:task):todos,[formalPlanning,todos]);
- const calendarTodos=useMemo(()=>tasksHidden?[]:homeEmbedded||state.tab==='planning'?planningTodos:!sources.tasks?[]:todos.filter(task=>task.life_calendar_visible!==false),[tasksHidden,sources.tasks,todos,planningTodos,state.tab,homeEmbedded]);
+ const calendarTodos=tasksHidden?[]:homeEmbedded||state.tab==='planning'?planningTodos:!sources.tasks?[]:todos.filter(task=>task.life_calendar_visible!==false);
  const executionByTask=new Map<string,TaskExecution[]>();
  for(const row of executions) {
   const entries=executionByTask.get(row.task_id)??[];

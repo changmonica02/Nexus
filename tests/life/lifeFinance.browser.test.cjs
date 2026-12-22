@@ -591,10 +591,11 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
 
     await seedAccount();await seedSubscription();await refresh();
     await navigateLife(page, "日曆");
-    await page.getByRole("button",{name:"日檢視",exact:true}).click();
-    await page.locator(".life-all-day").getByRole("button",{name:/(預計扣款|待確認) · 閱讀服務/}).waitFor();
-    await page.getByRole("button",{name:"週檢視",exact:true}).click();
-    await page.locator(".life-all-day").getByRole("button",{name:/(預計扣款|待確認) · 閱讀服務/}).click();
+    const todayCell=page.locator(".life-month-cell").filter({has:page.locator("[data-calendar-day][aria-current=date]")});
+    const recurringButton=todayCell.getByRole("button",{name:/(預計扣款|待確認) · 閱讀服務/});
+    await recurringButton.waitFor();
+    await recurringButton.click();
+    assert.equal(await todayCell.locator("[data-calendar-day]").getAttribute("aria-pressed"),"true");
     assert.equal(await page.getByRole("dialog").count(),0);
     const calendarDetails=page.getByRole("complementary",{name:"日期詳情"});
     const recurringItem=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"閱讀服務"})});
@@ -668,9 +669,11 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await fill(dialog,"重複次數","3");
     await dialog.getByRole("button",{name:"儲存行程"}).click();
     await dialog.waitFor({state:"hidden"});
-    await page.getByRole("button",{name:"週檢視",exact:true}).click();
-    await page.getByRole("button",{name:"下一期間",exact:true}).click();
-    await page.locator(".life-calendar-layout > div").getByRole("button",{name:/每週回顧/}).first().click();
+    const occurrence=await page.evaluate(()=>{const date=new Date();const month=date.getMonth();date.setDate(date.getDate()+7);return {label:date.toLocaleDateString("zh-TW"),nextMonth:date.getMonth()!==month};});
+    if(occurrence.nextMonth)await page.getByRole("button",{name:"下一月",exact:true}).click();
+    const occurrenceCell=page.locator(".life-month-cell").filter({has:page.getByRole("button",{name:new RegExp("^"+occurrence.label+" · ")})});
+    await occurrenceCell.getByRole("button",{name:/每週回顧/}).click();
+    assert.equal(await occurrenceCell.locator("[data-calendar-day]").getAttribute("aria-pressed"),"true");
     const calendarDetails=page.getByRole("complementary",{name:"日期詳情"});
     const scheduleItem=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"每週回顧"})});
     await scheduleItem.locator("summary").click();
@@ -679,7 +682,9 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await choose(dialog,"套用範圍","single");
     await fill(dialog,"名稱","單次回顧");
     await dialog.getByRole("button",{name:"儲存行程"}).click();
-    await page.locator(".life-all-day").getByRole("button",{name:/單次回顧/}).waitFor();
+    await occurrenceCell.getByRole("button",{name:/單次回顧/}).waitFor();
+    await page.getByRole("button",{name:"回到今天",exact:true}).click();
+    await page.locator(".life-month-cell").filter({has:page.locator("[data-calendar-day][aria-current=date]")}).getByRole("button",{name:/每週回顧/}).waitFor();
 
     await navigateLife(page, "計時工具");
     await page.getByRole("button",{name:"碼錶",exact:true}).click();
