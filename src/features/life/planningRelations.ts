@@ -6,8 +6,13 @@ export type PlanningParent = `task:${string}` | `schedule:${string}`;
 export type PlanningPatch = { id: string; patch: Partial<Page> };
 
 export function planningParent(task?: Page): PlanningParent | undefined {
- const value=(task?.content_json as {planningParent?:unknown}|undefined)?.planningParent;
+ const value=task?.planning_parent!==undefined?task.planning_parent:(task?.content_json as {planningParent?:unknown}|undefined)?.planningParent;
  return typeof value==='string'&&(value.startsWith('task:')||value.startsWith('schedule:'))?value as PlanningParent:undefined;
+}
+// Until the server migration is applied, older rows continue to use the legacy field.
+export function planningParentPatch(task:Page,parent:PlanningParent|undefined):Partial<Page>{
+ if(task.planning_parent!==undefined)return {planning_parent:parent??null};
+ return {content_json:{...task.content_json,planningParent:parent??null}};
 }
 export function movablePlanningTask(tasks: Page[],id:string) {
  return tasks.find(task=>task.id===id&&!task.task_plan&&!task.task_repeat&&task.task_start_at==null);
@@ -29,7 +34,7 @@ export function canChangePlanningParent(tasks:Page[],id:string,parent:PlanningPa
 export function relationPatches(tasks:Page[],id:string,parent:PlanningParent|undefined,day:Date,events:LifeCalendarEvent[]):PlanningPatch[] {
  const task=movablePlanningTask(tasks,id);
  if(!task||!canChangePlanningParent(tasks,id,parent,events))return [];
- return [{id,patch:{due_date:day.getTime(),content_json:{...task.content_json,planningParent:parent??null}}},...planningChildren(tasks,id).map(child=>({id:child.id,patch:{due_date:day.getTime()}}))];
+ return [{id,patch:{due_date:day.getTime(),...planningParentPatch(task,parent)}},...planningChildren(tasks,id).map(child=>({id:child.id,patch:{due_date:day.getTime()}}))];
 }
 export function reorderPatches(tasks:Page[],id:string,day:Date,target?:string):PlanningPatch[] {
  const task=movablePlanningTask(tasks,id);
@@ -37,7 +42,7 @@ export function reorderPatches(tasks:Page[],id:string,day:Date,target?:string):P
  const peers=tasks.filter(row=>row.id!==id&&movablePlanningTask(tasks,row.id)&&!planningParent(row)&&row.due_date!=null&&localDateKey(new Date(row.due_date))===localDateKey(day)).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0)||a.id.localeCompare(b.id));
  const index=target?peers.findIndex(row=>row.id===target):-1;
  peers.splice(index<0?peers.length:index,0,task);
- return [...peers.map((row,i)=>({id:row.id,patch:row.id===id?{sort_order:(i+1)*1024,due_date:day.getTime(),content_json:{...row.content_json,planningParent:null}}:{sort_order:(i+1)*1024}})),...planningChildren(tasks,id).map(child=>({id:child.id,patch:{due_date:day.getTime()}}))];
+ return [...peers.map((row,i)=>({id:row.id,patch:row.id===id?{sort_order:(i+1)*1024,due_date:day.getTime(),...planningParentPatch(row,undefined)}:{sort_order:(i+1)*1024}})),...planningChildren(tasks,id).map(child=>({id:child.id,patch:{due_date:day.getTime()}}))];
 }
 export function planningTree(items:LifeCalendarEvent[],tasks:Page[]) {
  const byId=new Map(tasks.map(task=>[task.id,task]));
