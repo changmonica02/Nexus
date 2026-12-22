@@ -240,6 +240,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await summary('週期閱讀').click();
     await details.locator('details').filter({has:page.locator('summary').filter({hasText:'週期閱讀'})}).getByRole('button',{name:'編輯',exact:true}).click();
     const instance=page.getByRole('dialog',{name:'週期任務'});
+    await page.getByRole('dialog',{name:'事項編輯器'}).getByRole('button',{name:'本次執行',exact:true}).click();
     await instance.getByLabel('實際完成量').fill('10');
     await instance.getByRole('button',{name:'儲存進度'}).click();
     await instance.getByText(/部分完成/).waitFor();
@@ -247,14 +248,16 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await editDate('2027-02-19');
     await summary('週期閱讀').click();
     await details.locator('details').filter({has:page.locator('summary').filter({hasText:'週期閱讀'})}).getByRole('button',{name:'編輯',exact:true}).click();
+    await page.getByRole('dialog',{name:'事項編輯器'}).getByRole('button',{name:'本次執行',exact:true}).click();
     await instance.getByText(/尚未完成/).waitFor();
     await instance.getByRole('button',{name:'跳過本次'}).click();
     await instance.getByText(/已跳過/).waitFor();
     await instance.getByRole('button',{name:'任務設定'}).click();
-    await instance.getByLabel('套用範圍').selectOption('future');
-    await instance.getByLabel('備註',{exact:true}).fill('換一本書');
-    await instance.getByRole('button',{name:'儲存任務'}).click();
-    await instance.waitFor({state:'hidden'});
+    const settings=page.getByRole('dialog',{name:'事項編輯器'});
+    await settings.getByLabel('套用範圍').selectOption('future');
+    await settings.getByLabel('備註',{exact:true}).fill('換一本書');
+    await settings.getByRole('button',{name:'關閉編輯器',exact:true}).click();
+    await settings.waitFor({state:'hidden'});
     await editDate('2027-02-18');
     await summary(/週期閱讀.*部分完成/).waitFor();
     await navigateLife(page,'財務');
