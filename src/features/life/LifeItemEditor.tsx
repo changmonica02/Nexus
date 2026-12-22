@@ -30,7 +30,6 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  const [notes,setNotes]=useState(event?.notes??page?.task_plan?.segments.at(-1)?.settings.notes??page?.life_schedule?.notes??"");
  const [settings,setSettings]=useState(()=>slot?.settings??page?.task_plan?.segments.at(-1)?.settings??(page?legacyTaskSettings(page):defaultTaskSettings(new Date(event?.starts_at??Date.now()))));
  const [repeat,setRepeat]=useState<ScheduleRule|null>(event?.repeat_rule??null);
- const [more,setMore]=useState(false);
  const [visible,setVisible]=useState(page?.life_calendar_visible!==false);
  const recurring=!!event?.repeat_rule||settings.recurrence.mode!=="once";
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -71,12 +70,13 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  {kind==="task"&&!page?.planning_parent&&<label className="flex items-center justify-between gap-3">日期<input type="date" className={control} value={date} onChange={e=>setDate(e.target.value)}/></label>}
  {kind==="schedule"&&!page?.planning_parent&&<label className="flex items-center justify-between gap-3">開始時間<input type={kind==="schedule"&&allDay?"date":"datetime-local"} className={control} value={kind==="schedule"&&allDay?start.slice(0,10):start} onChange={e=>setStart(e.target.value)}/></label>}
  {kind==="schedule"&&<><label><input type="checkbox" checked={allDay} onChange={e=>setAllDay(e.target.checked)}/> 全天行程</label><label className="flex items-center justify-between gap-3">結束時間（選填）<input type={allDay?"date":"datetime-local"} className={control} value={allDay?end.slice(0,10):end} onChange={e=>setEnd(e.target.value)}/></label></>}
- <label className="grid gap-1">備註<textarea rows={2} className={control+" w-full"} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+ 
  {kind==="schedule"&&<label className="flex items-center justify-between gap-3">重複週期<select className={control} value={repeat?.frequency??"none"} onChange={e=>setRepeat(e.target.value==="none"?null:{interval:1,weekdays:[],until:"",count:null,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,exceptions:[],overrides:{},...repeat,frequency:e.target.value as ScheduleRule["frequency"]})}><option value="none">不重複</option><option value="day">每日</option><option value="week">每週</option><option value="month">每月</option><option value="year">每年</option></select></label>}
  {kind==="task"&&<TaskPlanFields value={{...settings,notes}} change={value=>{setSettings(value);setNotes(value.notes);}} child={!!page?.planning_parent} single={scope==="one"} compact/>}
 
  {kind==="task"&&<label><input type="checkbox" checked={visible} onChange={e=>setVisible(e.target.checked)}/> 顯示於行事曆</label>}
+ <label className="grid gap-1">備註<textarea rows={2} className={control+" w-full"} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
  {error&&<p role="alert">{error}</p>}
- <div className="flex flex-wrap gap-2">{error&&<><button className={control} type="button" onClick={()=>void save()}>重試</button><button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"關閉編輯器",message:"要捨棄尚未儲存的修改嗎？"}))close();}}>捨棄變更</button></>}<button className="text-sm text-red-600" type="button" onClick={()=>setMore(!more)}>其他操作</button>{more&&<button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"刪除事項",message:"確定刪除此事項？",danger:true}))void run(()=>event?repository.saveSchedule(currentEvent.current??event,true):Promise.resolve(remove(id)));}}>刪除事項</button>}</div>
+ <div className="flex flex-wrap justify-end gap-2">{error&&<><button className={control} type="button" onClick={()=>void save()}>重試</button><button className={control} type="button" onClick={async()=>{if(await confirmDialog({title:"關閉編輯器",message:"要捨棄尚未儲存的修改嗎？"}))close();}}>捨棄變更</button></>}<button className="text-sm text-red-600 px-2 py-2" type="button" onClick={async()=>{if(await confirmDialog({title:"刪除事項",message:"確定刪除此事項？",danger:true}))void run(()=>event?repository.saveSchedule(currentEvent.current??event,true):Promise.resolve(remove(id)));}}>刪除事項</button></div>
  </fieldset></ModalDialog>;
 }
