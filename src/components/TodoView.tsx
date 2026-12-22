@@ -1,3 +1,4 @@
+import TaskAchievements from "../features/life/TaskAchievements";
 "use client";
 import { OutlinedField } from "./OutlinedField";
 import { useLifeViewPreference } from "../features/life/useLifeViewPreference";
@@ -155,6 +156,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const enabled=lifeModuleIds.filter(module=>!dashboard.config.hiddenModules.includes(module)&&(!['lists','schedule','milestones','habits','finance','health'].includes(module)||storage));
  const [newTask,setNewTask]=useLifeViewPreference<'regular'|'tracked'|undefined>(owner,"calendar.newTask",undefined);
  const [taskEditor,setTaskEditor]=useLifeViewPreference<string|undefined>(owner,"calendar.taskEditor",undefined);
+ const [achievementTask,setAchievementTask]=useState<string>();
  const [trackedTask,setTrackedTask]=useState<{id:string;date:Date}>();
  const [habitEditor,setHabitEditor]=useState<Habit>();
  const original=controlled??local;
@@ -436,6 +438,15 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   if(!file||!blob)throw Error('附件尚未同步到此裝置');
   downloadBlobFile(safeFileName(file.name),blob);
  }:undefined;
+ const achievementButton=(id:string)=>{
+  const task=todos.find(row=>row.id===id);
+  if(!task?.task_plan?.segments.at(-1)?.settings.tracking)return null;
+  const history=executionHistory(task.task_plan,executionByTask.get(id)??[],todayInput,slot=>projectHealth(id,slot));
+  let streak=0;
+  for(const slot of history){if(slot.day>todayInput||slot.status==='skipped'||slot.through>=todayInput&&slot.status!=='complete'&&slot.status!=='missed')continue;streak=slot.status==='complete'?streak+1:0;}
+  return <button type="button" className="shrink-0 text-sm font-medium text-amber-600" aria-label={task.title+' 成就紀錄'} onClick={()=>setAchievementTask(id)}>♨ {streak} 次</button>;
+ };
+ const achievementPage=todos.find(row=>row.id===achievementTask);
  const button='min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-zinc-500/10';
  return <main data-life-workspace data-finance-workspace={state.tab==="finance"? "":undefined} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
   {!headerIntegrated&&<header className="shrink-0 border-b border-[var(--color-border)] px-4 py-2"><h1 className="text-2xl font-semibold">{t(state.tab==="finance"?"ui.feature.finance":"life.title")}</h1></header>}
@@ -444,6 +455,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
     tab==='overview'||tab==='records'||tab==='planning'?navigateDictionary(()=>change({tab,calendarManager:undefined,scroll:0})):openModule(tab)}/>}
    <div ref={scroller} id="life-content" role="tabpanel" aria-label={sectionLabel(state.tab)} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
     <div className={state.tab==='calendar'?'min-w-0 space-y-2':'mx-auto max-w-7xl space-y-4'}>
+     {achievementPage?.task_plan&&<TaskAchievements title={achievementPage.title} history={executionHistory(achievementPage.task_plan,executionByTask.get(achievementPage.id)??[],todayInput,slot=>projectHealth(achievementPage.id,slot))} close={()=>setAchievementTask(undefined)}/>}
      {eventError&&<p role="alert">{eventError}</p>}
      {recurringPayment&&repository&&recurringPayment.workspace_owner_id===owner&&<RecurringPaymentDialog key={recurringPayment.id+recurringPayment.payload.next} row={recurringPayment} records={finances.filter(row=>row.workspace_owner_id===owner)} repository={repository} close={()=>setRecurringPayment(undefined)}/>}
      {taskLink&&repository&&<TaskLinkRunner {...taskLink} owner={owner} sources={linkSources}
@@ -537,6 +549,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
           {isTask?<input type="checkbox" aria-label={'完成 '+item.title} checked={item.completed} onChange={()=>completeCalendarItem(item)}/>:<span aria-hidden="true">{item.source==='milestones'?'◇':habit?'↻':'◷'}</span>}
           {item.startsAt!=null&&<time className="text-sm opacity-65">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}</time>}
           <button type="button" className="min-w-0 flex-1 break-words text-left" onClick={()=>openEvent(item)}>{item.title}</button>
+          {isTask&&achievementButton(item.sourceId)}
           {item.recurring&&<span aria-label="重複" className="opacity-60">↻</span>}
           {item.taskSlot&&<span className="text-sm opacity-70">{item.taskSlot.amount}/{item.taskSlot.settings.goal.target}</span>}
           {habit&&repository&&<HabitCheckIn habit={habit} date={day} repository={repository}/>}
