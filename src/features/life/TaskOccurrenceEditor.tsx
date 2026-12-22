@@ -10,16 +10,18 @@ import type { TaskHealthKind } from "./health/taskProgress";
 import { actionNames,type ActionSources } from "./taskLink";
 import TaskDetails from "./TaskDetails";
 import TaskPlanFields from "./TaskPlanFields";
+import LifeItemEditor from "./LifeItemEditor";
 import { defaultTaskSettings, editTaskPlan, executionHistory, statusLabels,
   type TaskExecution, type TaskScope, type TaskSettings, type TaskSlot, type TaskStatus } from "./taskPlan";
 
-export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink }: {
+export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink, remove }: {
   page: Page;
   slot?: TaskSlot;
   executions: TaskExecution[];
   repository: LifeRepository;
   update: (id:string, patch:Partial<Page>)=>void | Promise<unknown>;
   close: () => void;
+  remove?: (id:string)=>void|Promise<unknown>;
   sources?:ActionSources;
   runLink?:(slot:TaskSlot)=>void;
   project?: (slot:TaskSlot)=>TaskSlot;
@@ -76,6 +78,7 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
       title: "捨棄修改", message: "要捨棄任務的修改嗎？",
     }))) close();
   };
+  if(tab==="settings"&&!plan.retired&&remove)return <LifeItemEditor page={page} slot={slot} repository={repository} update={update} remove={remove} close={close} advanced={current?()=>setTab("record"):undefined}/>;
   return <ModalDialog dismissOnBackdrop aria-label="週期任務" busy={busy} onDismiss={() => void dismiss()}
     className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] space-y-3 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="break-words text-lg font-semibold">{page.title}</h2>
