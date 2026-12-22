@@ -850,3 +850,15 @@ dialog.life-finance-editor.finance-keypad {
 [data-home-life] #life-content { padding: 0; }
 [data-home-life] #life-content > div { max-width: none; }
 [data-home-life] #life-content > div > section { scroll-margin-top: 0; }
+
+/* Shared calendar and planning date-navigation states. */
+.life-date-panel { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .24s ease,opacity .2s ease; }
+.life-date-panel[data-open="true"] { grid-template-rows:1fr; opacity:1; }
+.life-nav-choice:hover { background:color-mix(in srgb,#7292c4 12%,transparent); }
+.life-nav-choice[data-outside="true"] { opacity:.55; }
+.life-nav-choice[aria-pressed="true"] { background:#e7edfa; color:#315ba0; opacity:1; }
+.dark .life-nav-choice[aria-pressed="true"] { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); color:#b8cef4; }
+.life-nav-day { display:grid; place-items:center; min-width:1.65rem; min-height:1.65rem; }
+.life-nav-choice[aria-current="date"] .life-nav-day { border-radius:50%; background:#315ba0; color:#fff; }
+.life-nav-choice[aria-current="date"]:not(:has(.life-nav-day)) { box-shadow:inset 0 0 0 1px #7292c4; }
+@media (prefers-reduced-motion:reduce) { .life-date-panel { transition:none; } }
