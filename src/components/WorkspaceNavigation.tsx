@@ -6,20 +6,21 @@ import { OutlinedField } from "./OutlinedField";
 import { ArrowLeft, Menu, Pencil } from "lucide-react";
 import { usePaginationLanguage } from "../lib/LanguageContext";
 const Navigation = createContext<null | (() => void)>(null);
-const HeaderContext=createContext<{goHome?:()=>void;changed?:(present:boolean)=>void;actions?:ReactNode;openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean}>({});
+const HeaderContext=createContext<{goHome?:()=>void;goStudy?:()=>void;changed?:(present:boolean)=>void;actions?:ReactNode;openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean}>({});
 export function WorkspaceNavigationProvider({
   open,
   children,
-  onHeaderPresenceChange, actions, openSwitcher, titleSwitcherOpen, goHome,
+  onHeaderPresenceChange, actions, openSwitcher, titleSwitcherOpen, goHome, goStudy,
 }: {
   open: () => void;
   goHome?: () => void;
+  goStudy?: () => void;
   children: ReactNode;
   onHeaderPresenceChange?:(present:boolean)=>void;actions?:ReactNode;
   openSwitcher?:(trigger:HTMLButtonElement)=>void;titleSwitcherOpen?:boolean;
 }) {
   useLayoutEffect(observeWindowControls, []);
-  return <Navigation.Provider value={open}><HeaderContext.Provider value={{goHome,changed:onHeaderPresenceChange,actions,openSwitcher,titleSwitcherOpen}}>{children}</HeaderContext.Provider></Navigation.Provider>;
+  return <Navigation.Provider value={open}><HeaderContext.Provider value={{goHome,goStudy,changed:onHeaderPresenceChange,actions,openSwitcher,titleSwitcherOpen}}>{children}</HeaderContext.Provider></Navigation.Provider>;
 }
 /** Inserted in existing title strips, never a second editor header. */
 export function SidebarToggle({ register = true }: { register?: boolean } = {}) {
@@ -42,12 +43,19 @@ export function SidebarToggle({ register = true }: { register?: boolean } = {}) 
 
 const headerControl = "inline-flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
 
+export function useStudyHomeNavigation(){ return useContext(HeaderContext).goStudy; }
+
 export function PageHeader({
-  title, feature, onBack, backHref, backLabel, actions, backDisabled = false,
-  globalActions = true, autoFocusBack = false, divider = true, shell = false,
+  title, feature, onFeatureClick, featureHref, breadcrumbs, onBack, backHref, backLabel, actions, backDisabled = false, primary = false,
+  globalActions = true, autoFocusBack = false, divider = true, shell = false, standaloneTitle,
 }: {
   title?: ReactNode;
+  standaloneTitle?: ReactNode;
   feature?: string;
+  onFeatureClick?:()=>void;
+  featureHref?:string;
+  primary?:boolean;
+  breadcrumbs?:{label:string;onClick?:()=>void}[];
   onBack?: () => void;
   backHref?: string;
   backLabel?: string;
@@ -58,29 +66,29 @@ export function PageHeader({
   divider?: boolean;
   shell?: boolean;
 }) {
-  const { goHome, actions: workspaceActions, openSwitcher, titleSwitcherOpen } = useContext(HeaderContext);
+  const { goHome, actions: workspaceActions } = useContext(HeaderContext);
   const { t } = usePaginationLanguage();
   const featureName = feature ?? (typeof title === "string" ? title : undefined);
   const item = feature ? title : undefined;
   const back = backLabel ?? t("ui.back");
-  const goBack = onBack ?? (featureName ? goHome : undefined);
+  const goBack = onBack ?? (!primary && featureName ? goHome : undefined);
 
   return <header data-page-header={shell ? undefined : ""} data-workspace-header={shell ? "" : undefined}
-    className={"workspace-topbar" + (divider ? " workspace-topbar-divider" : "")}>
+    className={"workspace-topbar" + (divider ? " workspace-topbar-divider" : "")} data-feature-breadcrumb={featureName && (primary || featureHref || onFeatureClick) ? "" : undefined}>
     <SidebarToggle register={!shell}/>
     {backHref ? <Link href={backHref} aria-label={back} className={headerControl}><ArrowLeft size={20}/></Link> :
       goBack && <button type="button" onClick={goBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={headerControl}><ArrowLeft size={20}/></button>}
     <div className="workspace-title">
-      <span className="workspace-brand">Nexus</span>
+      {standaloneTitle ?? <>
+      {goHome?<button type="button" className="workspace-brand hover:underline" onClick={goHome}>Nexus</button>:<span className="workspace-brand">Nexus</span>}
       {featureName && <div className="workspace-title-segment" data-workspace-feature>
-        {openSwitcher ? <TitleSwitchButton label={featureName + " · " + t("ui.overview")}
-          expanded={titleSwitcherOpen ?? false} onToggle={event => openSwitcher(event.currentTarget)}>
-          <span className="truncate">{featureName}</span>
-        </TitleSwitchButton> : <span className="truncate">{featureName}</span>}
+        {featureHref ? <Link href={featureHref} className="truncate hover:underline">{featureName}</Link> : feature && (onFeatureClick || onBack) ? <button type="button" className="min-w-0 truncate hover:underline" onClick={onFeatureClick ?? onBack} title={featureName}>{featureName}</button> : feature && backHref ? <Link href={backHref} className="truncate hover:underline">{featureName}</Link> : <span className="truncate">{featureName}</span>}
       </div>}
-      {item && <div className="workspace-title-segment workspace-title-item" data-workspace-item>
+      {breadcrumbs?.map((crumb,i)=><div key={i} className="workspace-title-segment workspace-title-item">{crumb.onClick?<button type="button" className="min-w-0 truncate hover:underline" onClick={crumb.onClick} title={crumb.label}>{crumb.label}</button>:<span className="truncate" aria-current="page" title={crumb.label}>{crumb.label}</span>}</div>)}
+      {!breadcrumbs&&item && <div className="workspace-title-segment workspace-title-item" data-workspace-item>
         {typeof item === "string" ? <span className="truncate" title={item}>{item}</span> : item}
       </div>}
+      </>}
     </div>
     <div className="workspace-topbar-actions">{actions}{globalActions && workspaceActions}</div>
   </header>;

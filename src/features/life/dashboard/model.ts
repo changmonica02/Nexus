@@ -11,7 +11,7 @@ export const lifeModules = {
   milestones: { group: "時間管理", label: "重要日期", optional: true },
   timer: { group: "時間管理", label: "計時工具", optional: true },
   tasks: { group: "任務管理", label: "任務", optional: true },
-  habits: { group: "任務管理", label: "習慣", optional: true },
+  habits: { group: "任務管理", label: "追蹤任務", optional: false },
   lists: { group: "生活紀錄", label: "自訂清單", optional: true },
 } as const;
 
@@ -26,7 +26,7 @@ export const cardRegistry = {
   schedule: { module: "schedule", title: "行程", period: "week" },
   timer: { module: "timer", title: "計時工具", period: "all" },
   tasks: { module: "tasks", title: "待辦任務", period: "all" },
-  habits: { module: "habits", title: "習慣", period: "day" },
+  habits: { module: "tasks", title: "追蹤任務", period: "day" },
   lists: { module: "lists", title: "自訂清單", period: "all" },
 } as const satisfies Record<string, { module: LifeModule; title: string; period: string }>;
 
@@ -58,7 +58,7 @@ export function newCard(type: CardType): Card {
 }
 
 export function templateCards(template: "daily" | "study" | "empty"): Card[] {
-  if (template === "daily") return [newCard("calendar"), { ...newCard("tasks"), period: "day" }, newCard("habits")];
+  if (template === "daily") return [newCard("calendar"), { ...newCard("tasks"), period: "day" }];
   if (template === "study") return [
     newCard("tasks"), { ...newCard("calendar"), period: "week" }, newCard("lists"),
   ];

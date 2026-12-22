@@ -132,29 +132,3 @@ export function HabitTrackingDialog({ habit, selected, today, repository, edit, 
     {error&&<p role="alert">{error}</p>}
   </ModalDialog>;
 }
-
-export default function HabitsPanel({ habits, date, today, selectDate, repository }: {
-  habits: Habit[]; date: Date; today: Date; selectDate: (date: Date) => void; repository: LifeRepository;
-}) {
-  const [editor, setEditor] = useState<Habit>();
-  const changeMonth = (offset: number) => selectDate(new Date(date.getFullYear(), date.getMonth() + offset, 1));
-  return <section className="space-y-3">
-    <h3 className="font-semibold">習慣追蹤</h3>
-    <div className="flex flex-wrap items-end gap-2">
-      <button type="button" className={control} onClick={() => changeMonth(-1)}>上個月</button>
-      <OutlinedField className="grid gap-1" label={"紀錄日期"}><input type="date" className={control} value={localDateInput(date)} onChange={event => {
-        if (event.target.value) selectDate(new Date(event.target.value + "T00:00:00"));
-      }}/></OutlinedField>
-      <button type="button" className={control} onClick={() => changeMonth(1)}>下個月</button>
-    </div>
-    {editor && <HabitForm key={editor.id} modal habit={editor} repository={repository} close={() => setEditor(undefined)}/>}
-    {!habits.length && <p className={surface}>尚無追蹤任務。</p>}
-    {habits.map(habit => <article key={habit.id} className={surface + " space-y-3"}>
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="min-w-0 break-words font-semibold">{habit.title}</h4>
-        <button className={control + " shrink-0"} onClick={() => setEditor(habit)}>編輯</button>
-      </div>
-      <HabitHistory key={localDateInput(date) + ":" + habit.revision} habit={habit} date={date} today={today} repository={repository} selectDate={selectDate}/>
-    </article>)}
-  </section>;
-}

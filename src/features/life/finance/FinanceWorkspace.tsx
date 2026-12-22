@@ -1,3 +1,5 @@
+import { FinanceKeypad, FinanceNumericField, financePrimary } from "./FinanceKeypad";
+import { walletIcon } from "./WalletIcons";
 import {RecurringDetailLayout,RecurringDetailSummary,RecurringDetailTabs,recurringHistoryClass,type RecurringAction} from "./RecurringDetailLayout";
 import { SharedPlanDetail, sharedPlanBalance, sharedPlanEvents } from "./SharedPlanDialogs";
 import { navigateDictionary, useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
@@ -13,9 +15,10 @@ import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories, categoryBreakdown, categoryPath } from "./categories";
 import { confirmDialog } from "../../../lib/confirmDialog";
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
-import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Wallet, Landmark, CreditCard, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeRepository } from "../LifeRepository";
@@ -67,8 +70,8 @@ const orderedOverview = (prefs: FinancePayloads["preferences"]) => [
 type SettingsPage="home"|"accounts"|"products"|"categories"|"overview"|"features"|"currency"|"calendar";
 const settingsTitles={home:"財務設定",accounts:"帳戶管理",products:"投資商品",categories:"分類管理",overview:"總覽配置",features:"功能顯示",currency:"幣別與匯率",calendar:"日曆整合"} as const;
 type PreferencePage="overview"|"features"|"currency"|"calendar";
-function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies, onClose }: {
-  prefs: FinancePayloads["preferences"]; row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository; page: PreferencePage; usedCurrencies: string[]; onClose: () => void;
+function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies, hidden, onClose }: {
+  prefs: FinancePayloads["preferences"]; row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository; page: PreferencePage; usedCurrencies: string[]; hidden: boolean; onClose: () => void;
 }) {
   const key = workspaceKey(owner, "finance.preferences", page, row?.revision);
   const [temporary] = useState(() => readWorkspaceDraft<{
@@ -121,8 +124,8 @@ function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies,
     }}><option value="">選擇幣別</option>{currencies.filter(code => code !== draft.currency && !visibleCurrencies.includes(code))
       .map(code => <option key={code}>{code}</option>)}</select></OutlinedField>
     <div className="grid gap-2 sm:grid-cols-3">{visibleCurrencies.map(code =>
-      <OutlinedField key={code} label={code + " 匯率"}><input className={control} inputMode="decimal" placeholder="未設定" value={draft.rates[code] ?? ""}
-        onChange={event => setDraft({ ...draft, rates: { ...draft.rates, [code]: event.target.value } })}/></OutlinedField>)}</div>
+      <OutlinedField key={code} label={code + " 匯率"}><FinanceNumericField className={control} digits={8} hidden={hidden} keypadTitle="輸入匯率" placeholder="未設定" value={draft.rates[code] ?? ""}
+        onValueChange={value => setDraft(current => ({ ...current, rates: { ...current.rates, [code]: value } }))}/></OutlinedField>)}</div>
     <details><summary>歷史匯率</summary>
       <p className="my-2 text-sm">同一幣別有歷史匯率時，報表依交易日或結算日採用當日以前最近的一筆。</p>
       <div className="flex flex-wrap items-end gap-2">
@@ -130,7 +133,7 @@ function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies,
         <OutlinedField className="grid gap-1" label={"外幣"}><select className={control} value={historyCurrency} onChange={event=>setHistoryCurrency(event.target.value)}>
           <option value="">請選擇</option>{currencies.filter(code=>code!==draft.currency).map(code=><option key={code}>{code}</option>)}
         </select></OutlinedField>
-        <OutlinedField className="grid gap-1" label={"歷史匯率"}><input className={control} inputMode="decimal" value={historyRate} onChange={event=>setHistoryRate(event.target.value)}/></OutlinedField>
+        <OutlinedField className="grid gap-1" label={"歷史匯率"}><FinanceNumericField className={control} digits={8} hidden={hidden} keypadTitle="輸入匯率" value={historyRate} onValueChange={setHistoryRate}/></OutlinedField>
         <button type="button" className={control} disabled={!historyDate||!historyCurrency||historyCurrency===draft.currency||!historyRate.trim()} onClick={()=>{
           const next={base:draft.currency,currency:historyCurrency,date:historyDate,rate:historyRate.trim()};
           const history=(draft.rateHistory??[]).filter(rate=>rate.base!==next.base||rate.currency!==next.currency||rate.date!==next.date);
@@ -166,39 +169,24 @@ function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies,
 function BalanceAdjustment({account,balance,repository,hidden}:{
   account:FinanceRecord<"account">; balance:bigint; repository:LifeRepository; hidden:boolean;
 }) {
-  const [value,setValue]=useState<string|null>(null);
-  const [pending,setPending]=useState(false);
-  const [error,setError]=useState("");
-  const currency=account.payload.currency;
-  if(value===null)return <button type="button" className={control+" w-full"} onClick={()=>{
-    setError("");
-    setValue(hidden?"":decimalText(balance,currencyDigits(currency)));
-  }}>調整餘額</button>;
-  return <form className="grid gap-3" onSubmit={async event=>{
-    event.preventDefault();
-    if(pending)return;
-    setPending(true);
-    try {
-      await repository.adjustAccountBalance(account,balance,minorUnits(value,currency));
-      setValue(null);
-    }catch(e){setError(e instanceof Error?e.message:String(e));}
-    finally{setPending(false);}
-  }}>
-    <OutlinedField label={"新餘額 ("+currency+")"}>
-      <input autoFocus required className={control} disabled={pending} value={value}
-        onFocus={e=>e.target.select()} onChange={e=>setValue(e.target.value)}/>
-    </OutlinedField>
-    <p className="text-xs opacity-70">差額會記為餘額調整，不計入收入或支出。</p>
-    {error&&<p role="alert">{error}</p>}
-    <div className="flex justify-end gap-2">
-      <button type="button" className={control} disabled={pending} onClick={()=>setValue(null)}>取消</button>
-      <button type="submit" className={control} disabled={pending}>確認調整</button>
-    </div>
-  </form>;
+  const [open, setOpen] = useState(false);
+  const currency = account.payload.currency;
+  return <>
+    <button type="button" className={"mx-auto min-h-12 w-full max-w-sm rounded-full px-4 font-medium " + financePrimary}
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>調整餘額</button>
+    {open && <FinanceKeypad title="調整餘額" initial={hidden ? "" : decimalText(balance, currencyDigits(currency))}
+      digits={currencyDigits(currency)} required onDismiss={() => setOpen(false)}
+      onConfirm={async value => {
+        await repository.adjustAccountBalance(account, balance, minorUnits(value, currency));
+        setOpen(false);
+      }}/>}
+  </>;
 }
 
-export default function FinanceWorkspace({ records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
-  localReady?:boolean; localError?:string; cloudStatus?:FinanceSyncStatus; onRetry?:()=>void;
+export type FinanceHeaderSlots = { title: HTMLElement | null; actions: HTMLElement | null; overview?: {current:(()=>void)|null} };
+
+export default function FinanceWorkspace({ header, records, repository, owner, anchor, upload, download, requested, focusId, selectedMonth, hideAmounts, onHideChange, localReady=true, localError="", cloudStatus, onRetry }: {
+  header?: FinanceHeaderSlots; localReady?:boolean; localError?:string; cloudStatus?:FinanceSyncStatus; onRetry?:()=>void;
   selectedMonth?: string; onMonthChange?: (month:string)=>void; hideAmounts?:boolean; onHideChange?:(hide:boolean)=>void;
   records: FinanceRecord[]; repository: LifeRepository; owner: string | null; anchor: Date;
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>; requested?: FinanceTab; focusId?: string; focusDate?: string;
@@ -230,6 +218,12 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     url.searchParams.set("finance", next);
     window.history.pushState(null, "", url);
     switchTab(next);
+  });
+  useEffect(()=>{
+    const target=header?.overview;
+    if(!target)return;
+    target.current=()=>navigate("overview");
+    return ()=>{target.current=null;};
   });
   const [localMonth] = useState(()=>localDateInput(new Date()).slice(0, 7));
   const month=(selectedTab==="overview"||selectedTab==="budget")?localDateInput(new Date()).slice(0,7):(selectedMonth??localMonth);
@@ -623,16 +617,17 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
   const newTransaction = (type: "expense" | "income" | "transfer", quick = false) => setEditor({
     kind: "transaction", quick, preset: { type, date: today },
   });
+  const includedAccounts = accounts.filter(row => !row.payload.excludedFromNet);
   const assetAllocation = [
-    {label:"資金帳戶",color:"#79988b",value:accounts.filter(row=>row.payload.type!=="cash"&&row.payload.type!=="wallet").reduce((sum,row)=>{const amount=convertFinance(current.balances.get(row.id)??BigInt(0),row.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
+    {label:"資金帳戶",color:"#79988b",value:includedAccounts.filter(row=>row.payload.type!=="cash"&&row.payload.type!=="wallet").reduce((sum,row)=>{const amount=convertFinance(current.balances.get(row.id)??BigInt(0),row.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
     {label:"投資市值",color:"#af9cbf",value:current.portfolios.reduce((sum,item)=>{const amount=item.market===null?null:convertFinance(item.market,item.instrument.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
-    {label:"現金與電子錢包",color:"#c8ac83",value:accounts.filter(row=>row.payload.type==="cash"||row.payload.type==="wallet").reduce((sum,row)=>{const amount=convertFinance(current.balances.get(row.id)??BigInt(0),row.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
+    {label:"現金與電子錢包",color:"#c8ac83",value:includedAccounts.filter(row=>row.payload.type==="cash"||row.payload.type==="wallet").reduce((sum,row)=>{const amount=convertFinance(current.balances.get(row.id)??BigInt(0),row.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
   ].filter(item=>item.value>BigInt(0));
   const allocationTotal=assetAllocation.reduce((sum,item)=>sum+item.value,BigInt(0));
-  const showAllocation=!hide&&!unavailable&&allocationTotal>BigInt(0)&&allocationTotal===current.assets&&!current.missing.length&&!current.portfolios.some(item=>item.market===null);
+  const showAllocation=!hide&&!unavailable&&allocationTotal>BigInt(0)&&allocationTotal===current.assets&&!current.netMissing.length&&!current.portfolios.some(item=>item.market===null);
   const investmentValue=current.portfolios.reduce((sum,item)=>sum+(item.market===null?BigInt(0):convertFinance(item.market,item.instrument.payload.currency,prefs,today)??BigInt(0)),BigInt(0));
   const investmentIncomplete=current.portfolios.some(item=>item.market===null||item.market!==BigInt(0)&&convertFinance(item.market,item.instrument.payload.currency,prefs,today)===null);
-  const fundsValue=accounts.reduce((sum,row)=>{const v=current.balances.get(row.id)??BigInt(0);return sum+(v>BigInt(0)?convertFinance(v,row.payload.currency,prefs,today)??BigInt(0):BigInt(0));},BigInt(0));
+  const fundsValue=includedAccounts.reduce((sum,row)=>{const v=current.balances.get(row.id)??BigInt(0);return sum+(v>BigInt(0)?convertFinance(v,row.payload.currency,prefs,today)??BigInt(0):BigInt(0));},BigInt(0));
   const gainColor=(v:bigint)=>v>BigInt(0)?expenseColor:v<BigInt(0)?incomeColor:"";
   const gain=(v:bigint,currency=prefs.currency)=>(!hide&&!unavailable&&v>BigInt(0)?"+":"")+write(v,currency);
   const netPanel = <section className={financeNet + " space-y-2"}>
@@ -651,18 +646,30 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"?expenseColor:p.type==="income"?incomeColor:"")}>{transactionAmount(row)}</span>
     </button>;
   };
+  const pageTitle = tab==="overview" ? "財務總覽" : tab==="transaction" ? "收支紀錄" : tab==="subscription" ? "週期收支"
+    : tab==="assetOverview" ? "資產管理" : tab==="settings" ? settingsTitles[settingsPage] : tabs[tab];
+  const visibilityLabel = hide ? "顯示金額" : "隱藏金額";
+  const headerButton = "inline-flex h-10 min-w-10 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
+  const headerActions = <>
+    <button type="button" className={headerButton+" gap-2 md:px-2"} aria-pressed={hide} aria-label={visibilityLabel} title={visibilityLabel}
+      onClick={()=>setHide(!hide)}>{hide ? <Eye size={18}/> : <EyeOff size={18}/>}<span className="hidden text-sm md:inline">{visibilityLabel}</span></button>
+    <button type="button" className={headerButton} aria-label="財務設定" title="財務設定" aria-pressed={tab==="settings"}
+      onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
+  </>;
   return <section ref={workspace} aria-label="財務" className={"mx-auto w-full min-w-0 max-w-6xl space-y-4 "+(["overview","transaction","subscription","assetOverview","goal"].includes(tab)?"pb-16":"")}>
     {["overview","transaction","subscription","assetOverview","goal"].includes(tab)&&!editor&&!detailOpen&&!structureOpen&&!assetMenu&&!budgetManage&&!assetHistory&&!payment&&!sharedDetail&&!legacyPayment&&!(tab==="subscription"&&recurringDetail)&&<button type="button" className="finance-quick-add grid size-14 place-items-center rounded-full bg-[#344a43] text-white shadow-lg hover:brightness-110 dark:bg-[#d6e6dc] dark:text-[#263d34]" aria-label="新增" title="新增" onClick={()=>{if(tab==="overview"||tab==="transaction")newTransaction("expense",true);else if(tab==="subscription")setEditor({kind:"subscription"});else if(tab==="assetOverview")setAssetMenu("add");else if(tab==="goal")setEditor({kind:"goal"});}}><Plus size={28} strokeWidth={2}/></button>}
-    <header className="flex min-h-12 w-full min-w-0 items-center gap-2">
-      {tab==="settings"&&<button type="button" aria-label="返回" className="grid size-10 shrink-0 place-items-center" onClick={backSettings}><ArrowLeft size={20}/></button>}{tab==="analysis"&&<button type="button" aria-label="返回資產" className="grid size-10 shrink-0 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}
-      <h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{tab==="overview"?"財務總覽":tab==="transaction"?"收支紀錄":tab==="subscription"?"週期收支":(tab==="assetOverview"?"資產管理":tab==="settings"?settingsTitles[settingsPage]:tabs[tab])}</h2>
-      <div className="flex shrink-0 items-center gap-1">
-        {tab!=="settings"&&<button type="button" className={control+" flex items-center gap-2"} aria-pressed={hide} aria-label={hide?"顯示金額":"隱藏金額"} onClick={()=>setHide(!hide)}>{hide?<Eye size={17}/>:<EyeOff size={17}/>}<span className="hidden sm:inline">{hide?"顯示金額":"隱藏金額"}</span></button>}
+    {header?.title && createPortal(<h2 className="truncate" title={pageTitle}>{tab==="overview"?"總覽":tab==="transaction"?"收支":tab==="subscription"?"週期":pageTitle}</h2>, header.title)}
+    {header?.actions && createPortal(headerActions, header.actions)}
+    {(!header?.title || !header.actions || tab==="settings" || tab==="analysis") && <header className="flex min-h-12 w-full min-w-0 items-center gap-2">
+      {tab==="settings" && <button type="button" aria-label="返回" className="grid size-10 shrink-0 place-items-center" onClick={backSettings}><ArrowLeft size={20}/></button>}
+      {tab==="analysis" && <button type="button" aria-label="返回資產" className="grid size-10 shrink-0 place-items-center" onClick={()=>navigate("assetOverview")}><ArrowLeft size={20}/></button>}
+      {!header?.title && <h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{pageTitle}</h2>}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         {tab==="settings"&&settingsPage==="products"&&<><button type="button" aria-label="全部更新" title="全部更新" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" disabled={quotesBusy||!quoteKey} onClick={()=>void refreshQuotes()}><RefreshCw size={19} className={quotesBusy?"animate-spin":""}/></button><button type="button" aria-label="新增商品" title="新增商品" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10 disabled:opacity-40" onClick={()=>setEditor({kind:"instrument"})}><Plus size={22}/></button></>}
         {tab==="settings"&&settingsPage==="accounts"&&<button type="button" aria-label="新增帳戶" title="新增帳戶" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" onClick={()=>setEditor({kind:"account"})}><Plus size={22}/></button>}
-        <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" aria-label="財務設定" aria-pressed={tab==="settings"} onClick={()=>tab==="settings"?backSettings():openSettings()}><Settings size={20}/></button>
+        {!header?.actions && headerActions}
       </div>
-    </header>
+    </header>}
     {tab!=="settings"&&<nav aria-label="財務功能" className="finance-bottom-nav">
       {navigation.map(group => {
         const previous = lastGroupView[group.title];
@@ -682,9 +689,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
     {problem && <p role="alert">{problem}</p>}
     {tab==="assetOverview"&&<>{netPanel}{shown("account")&&(()=>{const debt=false;return <section className="min-w-0 space-y-2"><div className="flex items-center justify-between"><h3 className="font-semibold">{debt?"負債帳戶":"資金帳戶"}</h3><strong>{write(debt?current.debts:fundsValue)}</strong></div>
         {accounts.filter(row=>isDebt(row.payload.type)===debt).length ? <ul className="divide-y divide-[var(--color-border)]">{accounts.filter(row=>isDebt(row.payload.type)===debt).map(row=>{
-          const p=row.payload,value=current.balances.get(row.id)??BigInt(0),Icon=p.type==="card"?CreditCard:p.type==="cash"||p.type==="wallet"?Wallet:Landmark;
+          const p=row.payload,value=current.balances.get(row.id)??BigInt(0),Icon=walletIcon(p.type,p.walletIcon);
           return <li key={row.id}><button type="button" className="flex min-h-20 w-full min-w-0 items-center gap-3 py-3 text-left" onClick={()=>openRecord(row)}>
-            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><Icon size={21}/></span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10" style={{backgroundColor: p.color + "26"}}><Icon size={21}/></span>
             <span className="min-w-0 flex-1"><strong className="block break-words">{p.title}</strong><span className="block text-xs opacity-70">{accountKinds[p.type]} · {p.currency}{p.archived?" · 已封存":""}</span>
             {p.type==="card"&&<span className="block text-xs opacity-70">已使用 {write(value<BigInt(0)?-value:BigInt(0),p.currency)} / 額度 {write(BigInt(p.limit),p.currency)} · 結帳 {p.statementDay} 日 · 繳款 {p.paymentDay} 日</span>}</span>
             <strong className={moneyValue+" max-w-[44%] shrink-0 text-right text-lg"}>{write(value,p.currency)}</strong><ChevronRight size={16} className="shrink-0 opacity-50"/>
@@ -704,9 +711,9 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
 
     {tab==="assetOverview"&&shown("debt")&&(()=>{const debt=true;return <section className="min-w-0 space-y-2"><div className="flex items-center justify-between"><h3 className="font-semibold">{debt?"負債帳戶":"資金帳戶"}</h3><strong>{write(debt?current.debts:fundsValue)}</strong></div>
         {accounts.filter(row=>isDebt(row.payload.type)===debt).length ? <ul className="divide-y divide-[var(--color-border)]">{accounts.filter(row=>isDebt(row.payload.type)===debt).map(row=>{
-          const p=row.payload,value=current.balances.get(row.id)??BigInt(0),Icon=p.type==="card"?CreditCard:p.type==="cash"||p.type==="wallet"?Wallet:Landmark;
+          const p=row.payload,value=current.balances.get(row.id)??BigInt(0),Icon=walletIcon(p.type,p.walletIcon);
           return <li key={row.id}><button type="button" className="flex min-h-20 w-full min-w-0 items-center gap-3 py-3 text-left" onClick={()=>openRecord(row)}>
-            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10"><Icon size={21}/></span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-500/10" style={{backgroundColor: p.color + "26"}}><Icon size={21}/></span>
             <span className="min-w-0 flex-1"><strong className="block break-words">{p.title}</strong><span className="block text-xs opacity-70">{accountKinds[p.type]} · {p.currency}{p.archived?" · 已封存":""}</span>
             {p.type==="card"&&<span className="block text-xs opacity-70">已使用 {write(value<BigInt(0)?-value:BigInt(0),p.currency)} / 額度 {write(BigInt(p.limit),p.currency)} · 結帳 {p.statementDay} 日 · 繳款 {p.paymentDay} 日</span>}</span>
             <strong className={moneyValue+" max-w-[44%] shrink-0 text-right text-lg"}>{write(value,p.currency)}</strong><ChevronRight size={16} className="shrink-0 opacity-50"/>
@@ -1033,7 +1040,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       hide={hide} initialView={sharedDetail.history?"history":"main"} edit={()=>{setSharedDetail(undefined);edit(row);}}/>)}
     {legacyPayment&&subscriptions.filter(row=>row.id===legacyPayment).map(row=><SettlementDialog key={row.id} row={settlementPlan(row)} records={records} repository={repository}
       hide={hide} close={()=>setLegacyPayment(undefined)}/>)}
-    {payment && <RecurringPaymentDialog key={payment.id+payment.payload.next} row={payment} records={records} repository={repository} close={()=>setPayment(undefined)}/>}
+    {payment && <RecurringPaymentDialog key={payment.id+payment.payload.next} row={payment} records={records} repository={repository} hidden={hide} close={()=>setPayment(undefined)}/>}
     {tab === "goal" && goalCards}
     {structureOpen&&!editor&&<FinancePanel aria-label="收支結構" dismissOnBackdrop onDismiss={()=>setStructureOpen(false)}>
       <header className="flex items-center gap-2 border-b border-[var(--color-border)] p-4"><button type="button" aria-label="返回" onClick={()=>setStructureOpen(false)}><ArrowLeft size={20}/></button><strong>收支結構</strong></header>
@@ -1067,9 +1074,25 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
         </div>
       </section>}
       {settingsPage==="categories"&&<CategoryManager categories={categories} records={records} prefs={prefs} row={prefsRow} owner={owner} repository={repository}/>}
-      {(settingsPage==="overview"||settingsPage==="features"||settingsPage==="currency"||settingsPage==="calendar")&&<div className="mx-auto max-w-2xl"><PreferenceEditor page={settingsPage} onClose={()=>setSettingsPage("home")} key={settingsPage+":"+(prefsRow?.revision??0)} prefs={prefs} row={prefsRow} owner={owner} repository={repository} usedCurrencies={records.flatMap(row=>"currency" in row.payload?[row.payload.currency]:[])}/></div>}
+      {(settingsPage==="overview"||settingsPage==="features"||settingsPage==="currency"||settingsPage==="calendar")&&<div className="mx-auto max-w-2xl"><PreferenceEditor page={settingsPage} onClose={()=>setSettingsPage("home")} key={settingsPage+":"+(prefsRow?.revision??0)} prefs={prefs} row={prefsRow} owner={owner} repository={repository} hidden={hide} usedCurrencies={records.flatMap(row=>"currency" in row.payload?[row.payload.currency]:[])}/></div>}
     </>}
-    {detailOpen && selectedRecord && !editor && <FinancePanel aria-label={text(selectedRecord)} dismissOnBackdrop={selectedRecord.kind==="transaction"||selectedRecord.kind==="instrument"}
+    {detailOpen && selectedRecord?.kind === "account" && !editor && <FinancePanel
+      aria-label={selectedRecord.payload.title} size="compact" dismissOnBackdrop onDismiss={() => setDetailOpen(false)}>
+      <div className="grid gap-4 overflow-y-auto px-5 py-7 text-center sm:px-8">
+        <div className="flex min-h-11 items-center justify-center gap-1">
+          <h2 className="min-w-0 break-words text-xl font-semibold">{selectedRecord.payload.title}</h2>
+          <button type="button" aria-label="編輯錢包" aria-haspopup="dialog" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-500/10"
+            onClick={() => edit(selectedRecord)}><Pencil size={17}/></button>
+        </div>
+        <p aria-label="目前餘額" className={moneyValue+" break-all text-3xl font-semibold"}>
+          {write(current.balances.get(selectedRecord.id) ?? BigInt(0), selectedRecord.payload.currency)}
+        </p>
+        {!selectedRecord.payload.archived && current.balances.has(selectedRecord.id) &&
+          <BalanceAdjustment key={selectedRecord.id} account={selectedRecord} balance={current.balances.get(selectedRecord.id)!}
+            repository={repository} hidden={hide}/>}
+      </div>
+    </FinancePanel>}
+    {detailOpen && selectedRecord && selectedRecord.kind !== "account" && !editor && <FinancePanel aria-label={text(selectedRecord)} dismissOnBackdrop={selectedRecord.kind==="transaction"||selectedRecord.kind==="instrument"}
       onDismiss={()=>setDetailOpen(false)}>
       <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2">{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="返回" onClick={()=>setDetailOpen(false)}><ArrowLeft size={20}/></button>}<h2 className="min-w-0 flex-1 break-words text-xl font-semibold">{selectedRecord.kind==="transaction"?"交易紀錄":text(selectedRecord)}</h2>{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="複製" onClick={()=>duplicateTransaction(selectedRecord)}><Copy size={18}/></button>}{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="編輯" onClick={()=>edit(selectedRecord)}><Pencil size={18}/></button>}{selectedRecord.kind==="transaction"&&<button type="button" className="grid size-10 place-items-center" aria-label="刪除" disabled={busy} onClick={()=>void deleteTransaction(selectedRecord)}><Trash2 size={18}/></button>}</div>
@@ -1088,13 +1111,6 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
             {p.interest&&BigInt(p.interest)>BigInt(0)&&<div><dt>利息</dt><dd>{write(BigInt(p.interest),accountsById.get(p.account)?.payload.currency)}</dd></div>}
           </dl></>;
         })()}
-        {selectedRecord.kind === "account" && <>
-          <p>{accountKinds[selectedRecord.payload.type]} · {selectedRecord.payload.currency}</p>
-          <p>目前餘額 {write(current.balances.get(selectedRecord.id) ?? BigInt(0), selectedRecord.payload.currency)}</p>
-          {!selectedRecord.payload.archived && current.balances.has(selectedRecord.id) &&
-            <BalanceAdjustment key={selectedRecord.id} account={selectedRecord} balance={current.balances.get(selectedRecord.id)!} repository={repository} hidden={hide}/>}
-          {selectedRecord.payload.archived && <p>已封存</p>}
-        </>}
         {selectedRecord.kind === "asset" && <p>估值 {write(BigInt(selectedRecord.payload.amount), selectedRecord.payload.currency)} · {selectedRecord.payload.date}</p>}
         {selectedRecord.kind === "budget" && <>
           <p>{selectedRecord.payload.month} · {selectedRecord.payload.category ? categoryLabel(selectedRecord.payload.category) : "整體預算"}</p>
@@ -1113,7 +1129,7 @@ export default function FinanceWorkspace({ records, repository, owner, anchor, u
       </div>
       {selectedRecord.kind!=="transaction"&&<FinancePanelActions>
         <button type="button" className={control} onClick={()=>setDetailOpen(false)}>返回清單</button>
-        {selectedRecord.kind!=="instrument"&&selectedRecord.kind!=="account"&&<button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>}
+        {selectedRecord.kind!=="instrument"&&<button type="button" className={control} onClick={()=>edit(selectedRecord)}>編輯</button>}
         {selectedRecord.kind==="instrument"&&<button type="button" className={control} onClick={()=>{setDetailOpen(false);setEditor({kind:"instrument",row:selectedRecord,priceOnly:true});}}>更新價格</button>}
       </FinancePanelActions>}
     </FinancePanel>}

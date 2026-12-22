@@ -33,7 +33,7 @@ export const kindLabels: Record<EditableKind, string> = {
 export function initialDraft(kind: EditableKind, base: string, anchor: Date): Draft {
   const date = localDateInput(anchor);
   return { title: "", notes: "", currency: base, date, month: date.slice(0, 7), mode: "repeat", folder: "", due: "", amount: "", color: "#668377",
-    opening: "0", limit: "0", statementDay: "1", paymentDay: "1", archived: "",
+    opening: "0", walletIcon: "", excludedFromNet: "", limit: "0", statementDay: "1", paymentDay: "1", archived: "",
     type: { account: "cash", transaction: "expense", subscription: "expense", asset: "liability", instrument: "stock", trade: "buy" }[kind as "account"] ?? "",
     account: "", target: "", targetAmount: "", interest: "0", category: "", attachment: "", source: "",
     billingMode: "manual", cycle: "month", interval: "1", anchorDay: date.slice(8, 10), next: date, state: "active", trial: "", url: "", until: "",
@@ -52,8 +52,9 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
   const title = field("title", "名稱", undefined, true);
   switch (kind) {
     case "account":
-      return [title, select("type", "帳戶類型", Object.entries(accountKinds)), currencyField(existing),
-        moneyField("opening", "期初餘額（負債請填負數）", unit), field("opened","期初日期","date",true), field("color", "顏色", "color"),
+      return [title, moneyField("opening", "期初餘額（負債請填負數）", unit), field("color", "顏色", "color"),
+        field("walletIcon", "圖示"), currencyField(existing), field("excludedFromNet", "排除", "check"),
+        select("type", "帳戶類型", Object.entries(accountKinds)), field("opened","期初日期","date",true),
         ...(draft.type === "card" ? [moneyField("limit", "信用額度", unit), field("statementDay", "結帳日", "number", true), field("paymentDay", "繳款日", "number", true)]
           : draft.type === "loan" ? [field("due", "貸款到期日", "date")] : []), field("archived", "封存帳戶", "check")];
     case "transaction": {
@@ -152,7 +153,11 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
       : field.type === "number" ? Number(value)
       : field.type === "check" ? !!value : value.trim();
   }
-  if (kind === "account") Object.assign(out, { limit: out.limit ?? "0", statementDay: out.statementDay ?? 1, paymentDay: out.paymentDay ?? 1, due: out.due ?? "" });
+  if (kind === "account") {
+    Object.assign(out, { limit: out.limit ?? "0", statementDay: out.statementDay ?? 1, paymentDay: out.paymentDay ?? 1, due: out.due ?? "" });
+    if (!out.walletIcon) delete out.walletIcon;
+    if (!out.excludedFromNet) delete out.excludedFromNet;
+  }
   if (kind === "transaction") Object.assign(out, {
     target: out.target ?? "", targetAmount: out.target ? out.targetAmount ?? out.amount : "0",
     category: out.category ?? "", attachment: draft.attachment, source: draft.source,

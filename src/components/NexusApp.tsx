@@ -43,7 +43,7 @@ import { measureRefreshPull } from "../lib/pullToRefresh";
 import {PageHeader, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 import Link from "next/link";
-import {Plus} from "lucide-react";
+import {Plus, CircleHelp} from "lucide-react";
 const ToolsOverview=lazy(()=>import("./ToolsOverview"));
 import FeatureIcon from "./FeatureIcon";
 const TrashPage=lazy(()=>import("./TrashPage"));
@@ -158,6 +158,10 @@ function NexusAppInner({
   const [deckManagement,setDeckManagement]=useState<{id:string;owner:string|null;from:"home"|"sets"}|null>(null);
   const [studyCreateOpen, setStudyCreateOpen] = useState(false);
   const [pageHeaderCount,setPageHeaderCount]=useState(0);
+  const [homeDateHeader,setHomeDateHeader]=useState<HTMLDivElement|null>(null);
+  const financeOverview=useRef<(()=>void)|null>(null);
+  const [financeHeaderTitle,setFinanceHeaderTitle]=useState<HTMLDivElement|null>(null);
+  const [lifeHeaderActions,setLifeHeaderActions]=useState<HTMLDivElement|null>(null);
   const pageHeaderChanged=useCallback((present:boolean)=>setPageHeaderCount(n=>Math.max(0,n+(present?1:-1))),[]);
   // Task 3: Split view (Obsidian style) - left/right closable
   const [secondaryActivePageId, setSecondaryActivePageId] = useState<string | null>(null);
@@ -165,6 +169,7 @@ function NexusAppInner({
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const [isQuickNoteMode, setIsQuickNoteMode] = useState(false);
   const [isTodoMode, setIsTodoMode] = useState(false);
+  const [planningHelp,setPlanningHelp]=useState(false);
   const [lifeState,setLifeState]=useState<LifeViewState>(initialLifeView);
   const [isStudySetMode, setIsStudySetMode] = useState(initialFeature==="study");
   const [isToolsMode,setIsToolsMode]=useState(false);
@@ -205,6 +210,7 @@ function NexusAppInner({
   }, [activePage]);
 
   const isFinanceMode=isTodoMode && lifeState.tab==="finance";
+  const isHealthMode=isTodoMode && lifeState.tab==="health";
   const isFeatureInterface = isToolsMode || !!externalContent || isHomeMode || isQuickNoteMode || isTodoMode || isStudySetMode || !!utilityMode;
   const overviewFeature = isStudySetMode ? "study" : isQuickNoteMode ? "quicknotes" :
     isToolsMode || utilityMode==="counter" || utilityMode==="draw" ? "tools" : utilityMode;
@@ -297,7 +303,8 @@ function NexusAppInner({
             syncEngineRef.current?.destroy();
             if (adapter.getWorkspaceOwner() !== userId) {
               setDeckManagement(null);
-              setLifeState(readWorkspaceView(workspaceKey(userId,"life.route"),initialLifeView()));
+              const restoredLife=readWorkspaceView(workspaceKey(userId,"life.route"),initialLifeView());
+              setLifeState(restoredLife.tab==="overview"?{...restoredLife,tab:"calendar"}:restoredLife);
               setPages([]);
               setAttachments([]);
               setTrashPages([]);
@@ -644,8 +651,9 @@ function NexusAppInner({
   const handleShowHome = useCallback(() => { setIsTrashMode(false); setIsHomeMode(true); setIsQuickNoteMode(false); setIsTodoMode(false); closeFeatureOverviews(); }, []);
   const handleShowQuickNotes = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(true); setIsTodoMode(false); closeFeatureOverviews(); }, []);
   const handleShowTodoList = useCallback(() => { setIsTrashMode(false); setIsHomeMode(false); setIsQuickNoteMode(false); setIsTodoMode(true); setActivePageId(null); closeFeatureOverviews();
-    setLifeState(current=>current.tab==="finance"?{...current,tab:"overview",scroll:0}:current);
+    setLifeState(current=>(current.tab==="finance"||current.tab==="health"||current.tab==="overview")?{...current,tab:"calendar",scroll:0}:current);
   }, []);
+  const handleShowHealth=useCallback(()=>{handleShowTodoList();setLifeState(current=>({...current,tab:"health",scroll:current.scrollByTab?.health??0}));},[handleShowTodoList]);
   const handleShowFinance=useCallback(()=>{
     handleShowTodoList();
     setLifeState(current=>({...current,tab:"finance",scroll:current.scrollByTab?.finance??0}));
@@ -1136,7 +1144,8 @@ function NexusAppInner({
     setIsNavigationOpen(false);
   }
   const switcherFromTitle = isAppLauncherOpen && launcherFromTitle;
-  const workspaceActions=(<div className="relative">
+  const workspaceActions=(<div className="relative flex items-center gap-1">
+            {isTodoMode&&lifeState.tab==="planning"&&<><button type="button" aria-label="規劃使用說明" title="規劃使用說明" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-zinc-500/10" onClick={()=>setPlanningHelp(true)}><CircleHelp size={19}/></button><FloatingPanel open={planningHelp} onClose={()=>setPlanningHelp(false)} label="規劃使用說明" corner><div className="fixed left-1/2 top-1/2 w-[min(90vw,24rem)] -translate-x-1/2 -translate-y-1/2 space-y-3 rounded-xl bg-[var(--color-bg)] p-5 text-[var(--color-text)]"><h2 className="font-semibold">規劃使用說明</h2><p>調整順序：拖曳六點把手至其他事項的上緣。</p><p>建立子任務：拖曳至可接收的事項中央，出現移入提示後放開。</p><p>解除從屬：向左拖至日期區域左側，出現獨立任務提示後放開。</p><p>變更日期：拖曳至其他日期的空白處。</p><p className="text-xs opacity-70">點擊外側關閉</p></div></FloatingPanel></>}
             <button type="button" onClick={event=>openWorkspaceSwitcher(event.currentTarget)} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen&&!switcherFromTitle?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
               <i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" />
             </button>
@@ -1146,6 +1155,7 @@ function NexusAppInner({
                 {[
                   {id:'calendar',action:handleShowTodoList},
                   {id:'finance',action:handleShowFinance},
+                  {id:'health',action:handleShowHealth},
                   {id:'study',action:handleShowStudySets},
                   {id:'dictionary',action:()=>window.dispatchEvent(new Event('nexus-open-dictionary'))},
                   {id:'tools',action:handleShowTools},
@@ -1157,17 +1167,22 @@ function NexusAppInner({
           </div>);
   return (
 
-    <WorkspaceNavigationProvider goHome={()=>navigate(handleShowHome)} onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
-    <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
+    <WorkspaceNavigationProvider goHome={()=>navigate(handleShowHome)} goStudy={()=>navigate(handleShowStudySets)} onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
+    <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: isHomeMode ? 0 : "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
       <input ref={backupInputRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportBackupFile} />
 
       {showWorkspaceHeader && (
-        <div className="fixed inset-x-0 top-0 z-40">
-          <PageHeader shell feature={isFinanceMode ? t("ui.feature.finance") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
-            title={isTodoMode&&!isFinanceMode ? <div id="life-header-navigation"/> : undefined}
-            actions={isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
+        <div className="absolute inset-x-0 top-0 z-40">
+          <PageHeader shell primary={isFinanceMode||isTodoMode&&!isHealthMode||isStudySetMode}
+            onFeatureClick={isFinanceMode?()=>financeOverview.current?.():isTodoMode&&!isHealthMode?()=>navigate(()=>{
+              const next={...lifeState,tab:"calendar" as const,scroll:lifeState.scrollByTab?.calendar??0};
+              writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);
+            }):undefined}
+            standaloneTitle={isHomeMode ? <div className="home-date-header w-full min-w-0" ref={setHomeDateHeader}/> : undefined} feature={isFinanceMode ? t("ui.feature.finance") : isHealthMode ? t("ui.feature.health") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
+            title={isFinanceMode ? <div className="w-full" ref={setFinanceHeaderTitle}/> : isHealthMode ? undefined : isTodoMode ? <div id="life-header-navigation"/> : undefined}
+            actions={isFinanceMode || isTodoMode && lifeState.tab==="calendar" ? <div className="flex items-center gap-1" ref={setLifeHeaderActions}/> : isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
               aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
         </div>
       )}
@@ -1184,7 +1199,7 @@ function NexusAppInner({
 
       <FloatingSidebar open={isNavigationOpen} onOpen={()=>{setIsAppLauncherOpen(false);setIsNavigationOpen(true);}} onClose={()=>setIsNavigationOpen(false)}>
         <Sidebar
-          active={trashRoute ? "trash" : externalContent ? null : isHomeMode ? "home" : isFinanceMode ? "finance" : isTodoMode ? "calendar" :
+          active={trashRoute ? "trash" : externalContent ? null : isHomeMode ? "home" : isFinanceMode ? "finance" : isHealthMode ? "health" : isTodoMode ? "calendar" :
             isQuickNoteMode || activePage?.kind === "quick_note" ? "quicknotes" :
             isStudySetMode || activePage?.kind === "study_set" ? "study" :
             utilityMode === "credentials" || utilityMode === "screenshots" ? utilityMode : isToolsMode || utilityMode ? "tools" : null}
@@ -1192,7 +1207,7 @@ function NexusAppInner({
           onOpen={id => {
             if (id === "trash") return navigate(() => onOpenTrash?.(), false);
             const destinations = {
-              home: handleShowHome, calendar: handleShowTodoList, finance: handleShowFinance, study: handleShowStudySets,
+              home: handleShowHome, calendar: handleShowTodoList, finance: handleShowFinance, health: handleShowHealth, study: handleShowStudySets,
               quicknotes: handleShowQuickNotes, tools: handleShowTools,
               credentials: () => handleShowUtility("credentials"),
               screenshots: () => handleShowUtility("screenshots"),
@@ -1209,13 +1224,40 @@ function NexusAppInner({
         />
       </FloatingSidebar>
 
-      <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${showWorkspaceHeader?"mt-14 h-[calc(100dvh-3.5rem)]":"h-full"}`}>
+      <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${showWorkspaceHeader?"mt-14 flex-1":"h-full"}`}>
       {managementActive&&<>{managementPage?<StudySetView key={`${deckManagement.owner}:${managementPage.id}`} managementOnly registerSettingsSave={registerStudySettingsFlush} page={managementPage} repository={storageRef.current!.getStudyRepository()} onOfficialChanged={refreshStudyPages} backLabel={t(deckManagement.from==='home'?'deck.backHome':'study.backToStudySets')} onBackToInterface={async()=>{await flushAllSaves();setDeckManagement(null);}}/>:<main className="flex-1 p-6"><p role="alert">{t('study.noDeck')}</p><button onClick={()=>setDeckManagement(null)}>{t('home.close')}</button></main>}</>}
       <div style={{display:managementActive?'none':'contents'}}>
       <Suspense fallback={<p role="status" className="m-auto">{t("common.loading")}</p>}>
       {trashRoute ? <TrashPage pages={trashPages.filter(isWorkspacePage)} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
-        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()}
-          suspended={!!managementActive} onCreateStudySet={()=>void createManagedStudySet()} onStudy={(id, mode) => {if(mode==='manage')void openDeckManagement(id);else void handleSelectPage(id, mode, 'home');}} onOpenPage={id => void handleSelectPage(id)} onOpenTodos={date=>navigate(()=>{handleShowTodoList();const day=date??new Date();setLifeState({...initialLifeView(),date:day.getTime(),month:new Date(day.getFullYear(),day.getMonth(),1).getTime()});})}
+        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()} todayContent={<TodoView headerIntegrated homeEmbedded homeDateHeader={homeDateHeader} storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} onStateChange={next=>{if(next.tab!=="overview"){handleShowTodoList();setLifeState(next);}}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+          pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
+          onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
+          onCreate={async(title,due,fields)=>{
+            const storage=storageRef.current!;
+            const owner=storage.getWorkspaceOwner?.();
+            const task=await storage.createPage({ ...fields, title, kind:'todo', due_date:due===undefined?Date.now():due, completed:false });
+            if(storageRef.current===storage&&storage.getWorkspaceOwner?.()===owner){
+              setPages(previous=>[task,...previous]);
+              syncEngineRef.current?.pushPage(task);
+            }
+          }}
+          onUpdate={async(id,patch)=>{
+            if (!("task_plan" in patch)) { patchPage(id,patch); return; }
+            const storage=storageRef.current!;
+            const owner=storage.getWorkspaceOwner?.();
+            const current=pendingSavesRef.current.get(id)??await storage.getPage(id);
+            if (!current || current.deleted_at!=null || (current.workspace_owner_id??null)!==(owner??null)) throw Error("找不到此任務");
+            const next={...current,...patch};
+            pendingSavesRef.current.set(id,next);
+            await flushSave(next);
+            const saved=await storage.getPage(id);
+            if(saved&&storageRef.current===storage&&storage.getWorkspaceOwner?.()===owner)
+              setPages(previous=>previous.map(row=>row.id===id?saved:row));
+          }}
+          onDelete={(id) => { void handleDeletePage(id); }}
+          onSelectPage={handleSelectPage}
+        />}
+          suspended={!!managementActive} onCreateStudySet={()=>void createManagedStudySet()} onStudy={(id, mode) => {if(mode==='manage')void openDeckManagement(id);else void handleSelectPage(id, mode, 'home');}} onOpenPage={id => void handleSelectPage(id)} onOpenTodos={date=>navigate(()=>{handleShowTodoList();const day=date??new Date();setLifeState({...initialLifeView(),tab:"calendar",date:day.getTime(),month:new Date(day.getFullYear(),day.getMonth(),1).getTime()});})}
         />
       ) : isQuickNoteMode ? (
         <QuickNotesView onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
@@ -1237,7 +1279,7 @@ function NexusAppInner({
           onSelectPage={handleSelectPage}
         />
       ) : isTodoMode ? (
-        <TodoView headerIntegrated storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <TodoView headerIntegrated calendarHeader={lifeHeaderActions} financeHeader={{title:financeHeaderTitle,actions:lifeHeaderActions,overview:financeOverview}} storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} state={lifeState} onStateChange={next=>{writeWorkspaceView(workspaceKey(storageRef.current?.getWorkspaceOwner?.(),"life.route"),next);setLifeState(next);}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
           onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
           onCreate={async(title,due,fields)=>{

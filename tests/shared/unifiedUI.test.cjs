@@ -173,7 +173,7 @@ test("navigation preferences preserve old custom/recent order by collapsing lega
       JSON.stringify(["web", "counter", "notes", "draw", "study"]),
     );
     const order = preferences.getStoredCustomFeatureOrder();
-    assert.deepEqual(order, ["tools", "study", "finance", "quicknotes", "screenshots", "credentials"]);
+    assert.deepEqual(order, ["tools", "study", "health", "finance", "quicknotes", "screenshots", "credentials"]);
     assert.equal(order.filter((id) => id === "tools").length, 1);
     for(const id of ["screenshots","credentials"])assert.equal(order.filter(x=>x===id).length,1);
     values.set(

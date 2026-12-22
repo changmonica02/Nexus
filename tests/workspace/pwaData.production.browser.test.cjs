@@ -92,9 +92,8 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   const openLife = async () => {
     await page.getByRole('button',{name:'Calendar and todos',exact:true}).click();
     await page.getByRole('button',{name:'Life',exact:true}).click();
-    const life=page.locator('[data-life-workspace]');
-    await life.getByRole('tab',{name:'Today',selected:true}).waitFor();
-    await life.getByRole('tab',{name:'Calendar',exact:true}).click();
+    const life=page.locator('[data-life-workspace]:not([data-home-life])');
+    await life.locator('.life-month-grid').waitFor();
     return life;
   };
   const switchAccount = async owner => {
@@ -125,7 +124,7 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   // Exercise lazy workspace modules online as a returning user before the offline restart.
   await openQuickNote('PWA Note');
   await page.locator('.ProseMirror').first().waitFor();
-  await home();await openLife();await navigateLife(page,'Tasks');
+  await home();await openLife();await navigateLife(page,'Planning');
   await home();
   // Start offline assertions after both navigator and transport have changed; an online
   // pull already starting during the transition is not an offline cold-launch request.
@@ -146,7 +145,17 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   const localPDF = await page.evaluate(async () => { const el = document.querySelector('iframe[src^="blob:"], embed[src^="blob:"], object[data^="blob:"]'); return (await (await fetch(el.src || el.data)).text()).slice(0, 8); }); assert.equal(localPDF, '%PDF-1.4');
   await home(); await openQuickNote('PWA Missing PDF'); await page.getByText(/not found|unavailable|無法|找不到/i).first().waitFor();
   await home();const life=await openLife();
-  await navigateLife(page,'Tasks');await life.getByLabel('Complete PWA Task',{exact:true}).check();await life.getByRole('group',{name:'Task views'}).getByRole('button',{name:'Completed',exact:true}).click();await life.getByRole('region',{name:'跨日期事項'}).getByRole('button',{name:/^PWA Task/}).click();await page.getByRole('dialog',{name:'編輯任務'}).getByRole('button',{name:'開啟完整任務',exact:true}).click();await page.getByLabel('Task date and time',{exact:true}).fill('2026-07-04T10:15');await page.locator('.ProseMirror').first().fill('OFFLINE_TASK_EDIT');await page.getByRole('button',{name:'Back',exact:true}).click();await life.getByRole('tab',{name:'Calendar',selected:true}).waitFor();assert.equal(await life.getByRole('group',{name:'Task views'}).getByRole('button',{name:'Completed',exact:true}).getAttribute('aria-pressed'),'true');
+  await navigateLife(page,'Planning');
+  const options=life.getByRole('group',{name:'規劃檢視'});
+  await options.getByRole('button',{name:'事項',exact:true}).click();
+  const complete=life.getByLabel('完成 PWA Task',{exact:true});
+  await complete.check();assert.equal(await complete.isChecked(),true);
+  await life.getByRole('button',{name:'PWA Task',exact:true}).click();
+  await page.getByRole('dialog',{name:'事項編輯器'}).getByRole('button',{name:'開啟完整任務',exact:true}).click();
+  await page.getByLabel('Task date and time',{exact:true}).fill('2026-07-04T10:15');
+  await page.locator('.ProseMirror').first().fill('OFFLINE_TASK_EDIT');
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await life.getByRole('tab',{name:'Planning',selected:true}).waitFor();
   const task=await page.evaluate(({A,id})=>window.pwaData.read(A,id),{A,id:ids.task});assert.equal(task.completed,true);assert.match(task.content_text,/OFFLINE_TASK_EDIT/);assert.equal(await page.evaluate(time=>new Date(time).getDate(),task.due_date),4);
   await home(); await page.getByRole('button', { name: 'Start learning', exact: true }).click();
   assert.equal(await page.evaluate(()=>navigator.onLine),false); await page.getByRole('button', { name: /Flip card to answer|翻至答案/i, exact: true }).click();

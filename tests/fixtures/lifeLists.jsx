@@ -12,6 +12,7 @@ storage.setWorkspaceOwner("life-browser-a");
 window.lifeStorage = storage;
 function App() {
   const [lifeState,setLifeState]=useState(initialLifeView);
+  const [calendarHeader,setCalendarHeader]=useState(null);
   window.openLegacyLife=tab=>setLifeState(previous=>({...previous,tab}));
   const [mode,setMode]=useState("life"), [toolKind,setToolKind]=useState("counter");
   window.showLifeTools=()=>{setToolKind("timer");setMode("tools");};
@@ -24,8 +25,9 @@ function App() {
       if (active) setTasks(pages);
     };
     window.reloadLifePages = load;
+    window.addEventListener('nexus-workspace-changed', load);
     void load();
-    return () => { active = false; };
+    return () => { active = false; window.removeEventListener('nexus-workspace-changed', load); };
   }, [owner]);
   window.switchLifeOwner = () => {
     const next = owner === "life-browser-a" ? "life-browser-b" : "life-browser-a";
@@ -35,8 +37,9 @@ function App() {
   return (
     <LanguageProvider initialLanguage="zh-TW">
       <div className="flex h-dvh min-w-0 flex-col">
-        <PageHeader shell feature={mode === "tools" ? "工具" : lifeState.tab === "finance" ? "財務" : "日曆"} title={mode === "life" && lifeState.tab !== "finance" ? <div id="life-header-navigation"/> : undefined}/>
-        {mode==="tools"?<ToolsOverview storage={storage} pages={tasks} kind={toolKind} onKind={setToolKind} onCreate={()=>{}} onOpen={()=>{}}/>:<TodoView headerIntegrated
+        <PageHeader shell primary={mode==="life"&&lifeState.tab!=="health"} feature={mode === "tools" ? "工具" : lifeState.tab === "finance" ? "財務" : lifeState.tab === "health" ? "健康" : "行事曆"} title={mode === "life" && lifeState.tab !== "finance" && lifeState.tab !== "health" ? <div id="life-header-navigation"/> : undefined}
+          actions={mode === "life" && lifeState.tab === "calendar" ? <div ref={setCalendarHeader}/> : undefined}/>
+        {mode==="tools"?<ToolsOverview storage={storage} pages={tasks} kind={toolKind} onKind={setToolKind} onCreate={()=>{}} onOpen={()=>{}}/>:<TodoView headerIntegrated calendarHeader={calendarHeader}
           key={owner}
           state={lifeState} onStateChange={setLifeState}
           storage={storage}

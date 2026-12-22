@@ -129,7 +129,9 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   const incomeCategories = new Map<string, bigint>();
   const addIncomeCategory=(category:string,value:bigint)=>incomeCategories.set(category||"未分類",(incomeCategories.get(category||"未分類")??BigInt(0))+value);
   const addValue = (value: bigint) => { if (value < BigInt(0)) debts -= value; else assets += value; };
-  for (const account of accounts) addValue(convert(balances.get(account.id) ?? BigInt(0), account.payload.currency));
+  for (const account of accounts) {
+    if (!account.payload.excludedFromNet) addValue(convert(balances.get(account.id) ?? BigInt(0), account.payload.currency));
+  }
   for (const { payload } of latestAssetValues(records, end)) {
     addValue(convert(-BigInt(payload.amount), payload.currency));
   }
@@ -137,6 +139,7 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   for (const item of portfolios) {
     if (item.market !== null) addValue(convert(item.market, item.instrument.payload.currency));
   }
+  const netMissing = [...missing];
   const transactions = financeRows(records, "transaction");
   const expensesById = new Map(transactions.filter(row => row.payload.type === "expense" && !row.payload.settlement).map(row => [row.id, row.payload]));
   const knownShares = new Map<string, bigint>();
@@ -218,17 +221,19 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
       categories.set(category, (categories.get(category) ?? BigInt(0)) + value);
     }
   }
-  return { prefs, balances, income, expense, cashIn, cashOut, advanceOutflow, reimbursements, assets, debts, net: assets - debts, categories, incomeCategories, missing: [...missing], portfolios };
+  return { prefs, balances, income, expense, cashIn, cashOut, advanceOutflow, reimbursements, assets, debts, net: assets - debts, categories, incomeCategories, missing: [...missing], netMissing, portfolios };
 }
 
 export function hasHistoricalNet(records: FinanceRecord[], through: string, totals = financeTotals(records, through, through)) {
-  const accounts = financeRows(records, "account");
+  const accounts = financeRows(records, "account").filter(row => !row.payload.excludedFromNet);
   const assets = latestAssetValues(records, through);
   const datedAccount = accounts.some(row => row.payload.opened && row.payload.opened <= through);
-  const datedActivity = (["transaction", "trade"] as const).some(kind =>
-    financeRows(records, kind).some(row => row.payload.date <= through));
+  const includedIds = new Set(accounts.map(row => row.id));
+  const datedActivity = financeRows(records, "trade").some(row => row.payload.date <= through)
+    || financeRows(records, "transaction").some(row => row.payload.date <= through
+      && (includedIds.has(row.payload.account) || includedIds.has(row.payload.target)));
   if (!datedAccount && !datedActivity && !assets.length) return false;
-  if (totals.missing.length || accounts.some(row => !row.payload.opened && BigInt(row.payload.opening) !== BigInt(0))) return false;
+  if (totals.netMissing.length || accounts.some(row => !row.payload.opened && BigInt(row.payload.opening) !== BigInt(0))) return false;
   if (totals.portfolios.some(item => item.quantity > BigInt(0) && (!item.instrument.payload.prices || item.market === null))) return false;
   const foreignCurrencies = [
     ...accounts.filter(row => totals.balances.get(row.id)).map(row => row.payload.currency),

@@ -35,7 +35,7 @@ const fields:Record<Entry,Field[]> = {
  medication:[["title","名稱"],["category","類型","select",{medicine:"藥物",vitamin:"維生素",supplement:"保健食品",routine:"日常照護",measurement:"定期測量",medical:"醫療事項",custom:"自訂照護"}],["quantity","每次數量","number"],["unit","單位"],["date","起始日期","date"],["until","結束日期","date"],["frequency","服用週期","select",{daily:"每日",weekly:"指定星期",monthly:"每月",interval:"固定間隔",asNeeded:"需要時"}],["weekdays","星期（日 0 至六 6）"],["interval","間隔（日／月）","number"],["times","預定時間（以逗號分隔，例如 08:00,20:00）"],["meal","餐前／餐後"],["stock","起始庫存","number"],["expiry","效期","date"]],
  dose:[["status","服用狀態","select",{taken:"已服用",missed:"未服用",skipped:"略過",cancelled:"已取消"}],["date","紀錄日期","date"],["planned","預定時間","time"],["actual","實際服用時間","datetime-local"],["quantity","實際服用數量","number"]],
  body:[["date","日期","date"],["time","測量時間","time"]],
- goal:[["title","名稱"],["metric","指標","select",metrics],["mode","方向","select",{increase:"增加",decrease:"減少",maintain:"指定範圍",minimum:"至少達到",maximum:"不超過",exact:"指定數值",frequency:"維持頻率",cumulative:"累積達成"}],["date","起始日期","date"],["until","目標日期","date"],["baseline","起始值","number"],["target","目標值／範圍下限","number"],["upper","範圍上限","number"],["current","自訂指標目前值","number"],["period","統計週期","select",{"":"依指標預設",day:"日",week:"週",month:"月"}],["aggregation","彙整方式","select",{"":"依指標預設",total:"累計",average:"每日平均"}],["habit","關聯習慣","habit"],["paused","停用目標","checkbox"]],
+ goal:[["title","名稱"],["metric","指標","select",metrics],["mode","方向","select",{increase:"增加",decrease:"減少",maintain:"指定範圍",minimum:"至少達到",maximum:"不超過",exact:"指定數值",frequency:"維持頻率",cumulative:"累積達成"}],["date","起始日期","date"],["until","目標日期","date"],["baseline","起始值","number"],["target","目標值／範圍下限","number"],["upper","範圍上限","number"],["current","自訂指標目前值","number"],["period","統計週期","select",{"":"依指標預設",day:"日",week:"週",month:"月"}],["aggregation","彙整方式","select",{"":"依指標預設",total:"累計",average:"每日平均"}],["habit","關聯追蹤任務","habit"],["paused","停用目標","checkbox"]],
  food:[["title","名稱"],["brand","品牌"],["category","分類"],["basis","基準份量（留空沿用單位預設）","number"],["usual","常用份量","number"],["favorite","標為常用","checkbox"],["unit","營養標示基準","select",{g:"每 100 g",ml:"每 100 ml","份":"每份"}],["grams","一份等於幾公克","number"],["ml","一份等於幾毫升","number"],...Object.entries(nutrition).map(([key,label]):Field=>[key,label,"number"]),["archived","封存","checkbox"]],
  recipe:[["title","名稱"],["archived","封存","checkbox"]],
  meal:[["title","名稱"],["date","日期","date"],["time","時間","time"],["meal","餐別","meal"]],
@@ -269,7 +269,7 @@ export function GoalList({rows,day,open,linked,addWater,group}:{rows:HealthRecor
   return <article className={surface+" space-y-2"} key={row.id}>
    {element(str(row,"title"),()=>open(row))}
    <p>{metrics[str(row,"metric") as keyof typeof metrics]??str(row,"metricName")} · {value(p.current)} / {str(row,"target")}{row.data.mode==="maintain"?"–"+row.data.upper:""}</p>
-   {habit&&<p className="text-sm">關聯習慣：{habit.title}</p>}
+   {habit&&<p className="text-sm">關聯追蹤任務：{habit.title}</p>}
    {addWater&&row.data.metric==="water"&&element("記錄飲水",addWater)}
    <p className="text-sm opacity-75">{str(row,"date")} 至 {str(row,"until")}</p>
    {p.ratio!==null&&<><progress className="w-full accent-emerald-600" aria-label="目標進度" max={100} value={p.ratio}/>
@@ -921,7 +921,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={!enabled(key as Group)} checked={enabled(key as Group)&&privacy["share_"+key]===true}
       onChange={event=>void change({["share_"+key]:event.target.checked})}/>允許顯示{label}摘要</label></div>)}
     <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={!enabled("goal")} checked={enabled("goal")&&privacy.habits===true}
-     onChange={event=>void change({habits:event.target.checked})}/>在習慣頁顯示已授權的關聯健康目標</label></fieldset>
+     onChange={event=>void change({habits:event.target.checked})}/>在任務頁顯示已授權的關聯健康目標</label></fieldset>
    {element("匯出我的健康資料",()=>downloadJsonFile("nexus-health-"+day+".json",{version:1,records:rows.map(({id,kind,data,created_at,updated_at})=>({id,kind,data,created_at,updated_at}))}))}
    </>}
    {settingsView==="privacy"&&element("管理日曆與任務整合",()=>setSettingsView("integration"))}

@@ -1,3 +1,4 @@
+import { FinanceNumericField } from "./FinanceKeypad";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { OutlinedField } from "../../../components/OutlinedField";
@@ -121,9 +122,9 @@ export default function SettlementDialog({ row, records, repository, hide, close
             }}/>{period.date} · {hide ? "••••" : money(period.remaining, currency)}</label>)}</fieldset>)}
           {payments.map(payment => <label key={payment.person} className="grid gap-1">
             {payment.person} 實際金額（{currency}，選填）
-            <input className={control} inputMode="decimal" value={Object.hasOwn(batchAmounts,payment.person)?batchAmounts[payment.person]:""}
-              placeholder={decimalText(payment.amount,currencyDigits(currency))}
-              onChange={event=>setBatchAmounts({...batchAmounts,[payment.person]:event.target.value})}/>
+            <FinanceNumericField className={control} digits={currencyDigits(currency)} hidden={hide} value={Object.hasOwn(batchAmounts,payment.person)?batchAmounts[payment.person]:""}
+              placeholder={hide ? undefined : decimalText(payment.amount,currencyDigits(currency))}
+              onValueChange={value=>setBatchAmounts(current=>({...current,[payment.person]:value}))}/>
           </label>)}
         </div> : <><details><summary className="cursor-pointer py-2 text-sm">調整期別（已選 {selected.length} 期）</summary><fieldset className="max-h-48 overflow-auto"><legend>未結算期數</legend>
           {periods.length === 0 && <p>目前沒有未結算期數。</p>}
@@ -134,8 +135,8 @@ export default function SettlementDialog({ row, records, repository, hide, close
           </label>)}
         </fieldset></details>
         <label className="grid gap-1">金額（{currency}，選填）
-          <input className={control} type="text" inputMode="decimal" autoCorrect="off" value={part}
-            placeholder={decimalText(amount, currencyDigits(currency))} onChange={event => setPart(event.target.value)}/>
+          <FinanceNumericField className={control} digits={currencyDigits(currency)} hidden={hide} value={part}
+            placeholder={hide ? undefined : decimalText(amount, currencyDigits(currency))} onValueChange={setPart}/>
         </label>
         </>}
         <section className="space-y-2 rounded-xl bg-zinc-500/5 p-3"><h3 className="text-sm font-semibold">收付款摘要</h3>

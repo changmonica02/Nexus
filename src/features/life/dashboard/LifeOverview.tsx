@@ -1,3 +1,6 @@
+import { civilDay, milestoneTarget } from "../milestoneDates";
+import { planningTree } from '../planningRelations';
+import type { ReactNode } from 'react';
 import AddMenu from "../AddMenu";
 import HabitCheckIn from "../HabitCheckIn";
 import { evaluateFormula } from "../listConfiguration";
@@ -31,7 +34,7 @@ const iconByModule = { finance: Wallet, health: HeartPulse, calendar: CalendarDa
 const cardWidths = { small: "", medium: "@3xl/life:col-span-2", large: "col-span-full" };
 const itemLimits = { small: 2, medium: 5, large: 10 };
 
-export default function LifeOverview({ dashboard, owner, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openRecurring, openTask, toggleTask }: {
+export default function LifeOverview({ dashboard, owner, todos, anchor, today, events, milestones, habits, finances, financeHide, health, healthShared, plannedExecutions, projectTaskSlot, openPlanned, completePlanned, openSchedule, selectedId, onSelectBoard, openModule, openRecurring, openTask, toggleTask, achievementButton }: {
   dashboard: ReturnType<typeof useLifeDashboard>;
   owner: string | null;
   todos: Page[];
@@ -55,8 +58,10 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
   openRecurring: () => void;
   openTask: (id: string) => void;
   toggleTask: (id: string, completed: boolean) => void;
+  achievementButton?: (id:string)=>ReactNode;
 }) {
   const { language } = useLanguage();
+  const nextMilestone=milestones.filter(event=>event.milestone&&event.deleted_at==null).map(event=>({event,days:(milestoneTarget({...event,milestone:{...event.milestone!,mode:"remaining"}},today)-civilDay(today))/86400000})).filter(row=>row.days>=0).sort((a,b)=>a.days-b.days)[0];
   const { config, repository, ready } = dashboard;
   const [baseline, setBaseline] = useState<LifeDashboardConfig>();
   const editing = !!baseline;
@@ -70,8 +75,16 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
 
   const board = config.boards.find(board => board.id === selectedId) ?? config.boards.find(board => board.id === config.defaultId) ?? config.boards[0];
   const financeSections = financeRows(finances,"preferences")[0]?.payload.hiddenSections ?? [];
-  const shown = board.cards.filter(card => card.type !== "timer" && (card.type !== "health" || healthShared) && !isFinanceCard(card.type) && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
-    && (!["lists", "schedule", "milestones", "habits"].includes(card.type) || repository) && (card.type !== "calendar" || !config.hiddenModules.includes("tasks") || events.length > 0 || milestones.length > 0));
+  const hasTaskCard = board.cards.some(card => card.type === "tasks" && !card.hidden);
+  const shown = board.cards.filter(card => {
+    const defaultTrackingCard = card.type === "habits" && !card.title.trim() && !card.listId
+      && card.size === "medium" && card.period === "day" && card.status === "all" && card.content === "items";
+    return card.type !== "timer" && (card.type !== "health" || healthShared) && !isFinanceCard(card.type)
+      && !card.hidden && !config.hiddenModules.includes(cardRegistry[card.type].module)
+      && (card.type !== "habits" || !config.hiddenModules.includes("habits") && !(hasTaskCard && defaultTrackingCard))
+      && (!["lists", "schedule", "milestones", "habits"].includes(card.type) || repository)
+      && (card.type !== "calendar" || !config.hiddenModules.includes("tasks") || events.length > 0 || milestones.length > 0);
+  });
   const needsLists = !!repository && (editing || shown.some(card => card.type === "lists"));
 
   useEffect(() => {
@@ -112,6 +125,7 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
         </button>
       </div>}
     </div>
+    {nextMilestone&&<p className="text-sm opacity-75">{nextMilestone.days===0?`今天是「${nextMilestone.event.title}」`:`距離「${nextMilestone.event.title}」還有 ${nextMilestone.days} 天`}</p>}
     {dashboard.error ? <div role="alert">{dashboard.error} <button className={control} onClick={dashboard.retry}>重試</button></div>
       : !ready && <p role="status">正在載入儀表板…</p>}
     {saveError && <p role="alert">{saveError}</p>}
@@ -214,7 +228,12 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
           const total=numeric.reduce((sum,value)=>sum+value,0);
           const checked=selectedValues.filter(value=>value===true).length;
           const checkCount=selectedValues.filter(value=>typeof value==="boolean").length;
-          const habitRows = card.type === "habits" ? habits.filter(habit => !card.listId || card.listId === habit.id).map(habit => ({
+          const habitRows = (card.type === "habits" || card.type === "tasks") && card.status !== "overdue" ? habits.filter(habit => {
+            if (card.type === "habits" && card.listId && card.listId !== habit.id) return false;
+            if (habit.started_on > localDateInput(anchor)) return false;
+            const completed = habitQuantity(habit, anchor) >= habit.goal;
+            return card.status === "all" || (card.status === "completed") === completed;
+          }).map(habit => ({
             habit, total: Object.entries(habit.quantities).reduce((sum, [date, quantity]) =>
               dateMatches(new Date(date + "T00:00:00").getTime(), card.period, anchor) ? sum + quantity : sum, 0),
           })) : [];
@@ -234,7 +253,8 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
             ...plannedTimeline,
             ...scheduleCalendarEvents([...schedule,...importantDates],timelineDays),
           ].sort((a,b)=>a.date-b.date||(a.startsAt??a.date)-(b.startsAt??b.date)||a.title.localeCompare(b.title)):undefined;
-          const count = timeline?timeline.length:plannedRows.length+(card.type === "habits" ? habitRows.length : card.type === "lists" ? records.length : tasks.length + schedule.length + importantDates.length);
+          const timelineRows=timeline?timelineDays.flatMap(day=>{const tree=planningTree(timeline.filter(item=>localDateInput(new Date(item.date))===localDateInput(day)),todos);return tree.roots.flatMap(item=>[{item,depth:0},...tree.childrenOf(item).flatMap(child=>[{item:child,depth:1},...tree.childrenOf(child).map(item=>({item,depth:2}))])]);}):undefined;
+          const count = timeline?timeline.length:plannedRows.length+habitRows.length+(card.type === "lists" ? records.length : tasks.length + schedule.length + importantDates.length);
           const limit = itemLimits[card.size];
           return <article key={card.id} className={surface + " " + cardWidths[card.size]} data-size={card.size}>
             <div className="flex items-start gap-2">
@@ -249,7 +269,7 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
               {!!checkCount&&<p>完成 {checked}/{checkCount} · {Math.round(checked/checkCount*100)}%</p>}
               {!count && <p className="text-sm opacity-75">這段期間沒有符合條件的項目。</p>}
               {card.content === "items" && count > 0 && <ul className="divide-y divide-[var(--color-border)]">
-                {timeline?.slice(0,limit).map(item=><li key={item.source+':'+item.sourceId+':'+item.date+':'+(item.occurrence??'')} className="flex min-h-11 items-center gap-2">
+                {timelineRows?.slice(0,limit).map(({item,depth})=><li key={item.source+':'+item.sourceId+':'+item.date+':'+(item.occurrence??'')} className="flex min-h-11 items-center gap-2" style={{paddingInlineStart:depth*16}}>
                   <span className="w-12 shrink-0 text-xs opacity-75">{card.period!=='day'?new Date(item.date).toLocaleDateString(language,{month:'numeric',day:'numeric'}):item.allDay?'全天':item.startsAt!=null?new Date(item.startsAt).toLocaleTimeString(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'當日'}</span>
                   {(item.source==='tasks'||item.source==='taskStart')&&<input type="checkbox" className="size-5 shrink-0" aria-label={`完成任務 ${item.title}`} checked={item.completed} onChange={event=>item.taskSlot?completePlanned?.(item):toggleTask(item.sourceId,event.target.checked)}/>}
                   <button type="button" className={'min-h-11 min-w-0 flex-1 break-words text-left '+(item.completed?'line-through opacity-75':'')} onClick={()=>{
@@ -257,11 +277,12 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
                     else if(item.source==='tasks')openTask(item.sourceId);
                     else {const event=[...events,...milestones].find(event=>event.id===item.sourceId);if(event)openSchedule(event,item.occurrence);}
                   }}>{item.source==='milestones'?'◆ ':''}{item.title}</button>
+                  {item.taskSlot&&achievementButton?.(item.sourceId)}
                 </li>)}
                 {!timeline&&plannedRows.slice(0,limit).map(({task,slot})=><li key={task.id+":"+slot.key}>
                   <button type="button" className="min-h-11 w-full break-words text-left" onClick={()=>openPlanned?.(task,slot)}>
                     {task.title}<small className="ml-2 opacity-75">{statusLabels[slot.status]}</small>
-                  </button>
+                  </button>{achievementButton?.(task.id)}
                 </li>)}
                 {!timeline&&tasks.slice(0, limit).map(task => <li key={task.id} className="flex min-h-11 items-center gap-2">
                   {!config.hiddenModules.includes("tasks") && <input type="checkbox" className="m-1 size-5 shrink-0" aria-label={`完成任務 ${task.title}`}
@@ -275,7 +296,7 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
                     {event.title}<small className="ml-2 opacity-75">{scheduleLabel(event, language)}</small>
                   </button></li>)}
                 {habitRows.slice(0, limit).map(({ habit, total }) => <li key={habit.id} className="py-2">
-                  <button type="button" className="min-h-11 w-full break-words text-left" onClick={() => openModule("habits")}>
+                  <button type="button" className="min-h-11 w-full break-words text-left" onClick={() => openModule("tasks")}>
                     <strong>{habit.title}</strong>
                     <span className="block text-sm opacity-75">期間紀錄 {total} ・當{habitPeriodLabel[habit.cadence]} {habitQuantity(habit, anchor)}/{habit.goal}
                       ・連續 {habitStats(habit, today).streak} {habitPeriodLabel[habit.cadence]}</span>

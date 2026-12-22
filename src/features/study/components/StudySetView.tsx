@@ -8,7 +8,7 @@ import ClearStudyHistoryDialog from './ClearStudyHistoryDialog';
 import StudyReviewHistory from './StudyReviewHistory';
 import {prepareStudySpeech} from "../prepareStudySpeech";
 import {officialPrivateCardsAvailable,downloadOfficialPack,deleteOfficialPack,packDeleteMessage} from '../officialPacks';
-import {PageHeader} from "../../../components/WorkspaceNavigation";
+import {PageHeader,useStudyHomeNavigation} from "../../../components/WorkspaceNavigation";
 import {Pagination} from "../../../components/pagination/Pagination";
 import {validDataPage} from "../../../components/pagination/model";
 import {confirmDialog} from '../../../lib/confirmDialog';
@@ -230,6 +230,7 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
   initialMode?: "manage" | "scheduled"; backLabel?:string; onOfficialChanged?:()=>Promise<void>; managementOnly?:boolean; registerSettingsSave?:(flush:()=>Promise<void>)=>(()=>void); page:Page; repository:StudyRepository; onBackToInterface?:()=>void;
 }) {
   const {t}=useLanguage();
+  const goStudy=useStudyHomeNavigation();
   const sessionExit=useRef<()=>Promise<void>>(async()=>{throw Error("study.exitPending");});
   const registerSessionExit=useCallback((exit:()=>Promise<void>)=>{sessionExit.current=exit;},[]);
   const leaving=useRef(false);
@@ -242,7 +243,7 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
   const [officialBusy,setOfficialBusy]=useState(false);
   const [sessionProgress,setSessionProgress]=useState({done:0,total:0});
   const reportProgress=useCallback((done:number,total:number)=>setSessionProgress({done,total}),[]);
-  const leave=async()=>{if(leaving.current)return;leaving.current=true;setExiting(true);setError('');try{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();await settingsFlush.current();if(mode==="scheduled")await sessionExit.current();if(managementOnly&&showCards&&mode==="manage"){setShowCards(false);return;}if(onBackToInterface)await onBackToInterface();else if(mode==="scheduled")setMode("manage");}catch(e){setError(studyErrorMessage(e,t));}finally{leaving.current=false;setExiting(false);}};
+  const leave=async(toStudy=false)=>{if(leaving.current)return;leaving.current=true;setExiting(true);setError('');try{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();await settingsFlush.current();if(mode==="scheduled")await sessionExit.current();if(toStudy&&goStudy){goStudy();return;}if(managementOnly&&showCards&&mode==="manage"){setShowCards(false);return;}if(onBackToInterface)await onBackToInterface();else if(mode==="scheduled")setMode("manage");}catch(e){setError(studyErrorMessage(e,t));}finally{leaving.current=false;setExiting(false);}};
   const officialAction=async(remove=false)=>{
     if(officialBusy)return;
     if(remove&&!await confirmDialog(packDeleteMessage(page.title)))return;
@@ -300,11 +301,11 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
     refresh.current();
   };
   const deckFeature=t("study.cards");
-  if(!snapshot)return <main className="flex-1"><PageHeader feature={deckFeature} title={page.title} onBack={()=>void leave()}/>{error||t("study.loadingCards")}</main>;
+  if(!snapshot)return <main className="flex-1"><PageHeader feature={deckFeature} title={page.title} onFeatureClick={goStudy?()=>void leave(true):undefined} onBack={()=>void leave()}/>{error||t("study.loadingCards")}</main>;
   const startButton=<button aria-label={t('study.start')} title={t('study.start')} className="study-start flex h-10 min-w-10 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"  disabled={!snapshot.settings.direction_confirmed||startingStudy} onClick={()=>{if(starting.current)return;starting.current=true;setStartingStudy(true);prepareStudySpeech();void settingsFlush.current().then(()=>setMode('scheduled')).catch(e=>setError(String(e))).finally(()=>{starting.current=false;setStartingStudy(false);});}}><Play size={18} aria-hidden="true"/><span>{t('study.start')}</span></button>;
   const historyButton=<button aria-label={t('study.history')} title={t('study.history')} className="study-history flex h-10 min-w-10 items-center justify-center rounded-lg px-2 text-sm hover:bg-zinc-500/10"  onClick={()=>setMode('history')}><History size={18} aria-hidden="true"/><span>{t('study.history')}</span></button>;
   return <main data-study-management={managementOnly?page.id:undefined} className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto" style={{backgroundColor:"var(--color-editor-bg)",color:"var(--color-text)"}}>
-    <PageHeader backDisabled={exiting} autoFocusBack={managementOnly} globalActions={mode!=='scheduled'} feature={deckFeature} title={page.title} onBack={(onBackToInterface||(managementOnly&&showCards)||mode==='scheduled')?()=>void leave():undefined} backLabel={managementOnly&&showCards?t('deck.backSettings'):backLabel??t('study.backToStudySets')} actions={showingCards?<>{historyButton}{startButton}</>:mode==='scheduled'?<span aria-label={t('study.batchProgress')} aria-live="polite">{sessionProgress.done}／{sessionProgress.total}</span>:mode==='history'?<button className="min-h-11 rounded border border-red-400 px-3 text-sm text-red-600" onClick={()=>setShowClear(true)}>{t('study.clearHistory')}</button>:undefined}/>
+    <PageHeader backDisabled={exiting} autoFocusBack={managementOnly} globalActions={mode!=='scheduled'} feature={deckFeature} title={page.title} onFeatureClick={goStudy?()=>void leave(true):undefined} onBack={(onBackToInterface||(managementOnly&&showCards)||mode==='scheduled')?()=>void leave():undefined} backLabel={managementOnly&&showCards?t('deck.backSettings'):backLabel??t('study.backToStudySets')} actions={showingCards?<>{historyButton}{startButton}</>:mode==='scheduled'?<span aria-label={t('study.batchProgress')} aria-live="polite">{sessionProgress.done}／{sessionProgress.total}</span>:mode==='history'?<button className="min-h-11 rounded border border-red-400 px-3 text-sm text-red-600" onClick={()=>setShowClear(true)}>{t('study.clearHistory')}</button>:undefined}/>
     <div className="study-frame mx-auto w-full">
       {!showingCards&&mode!=='scheduled'&&<div data-study-actions className="my-3 flex flex-wrap items-center gap-2">{mode==='manage'?<>
         {managementOnly&&!showCards&&<button className="min-h-11 rounded border px-3 text-sm" onClick={()=>void settingsFlush.current().then(()=>setShowCards(true)).catch(e=>setError(String(e)))}>{t('deck.viewCards')} · {t('studySet.cardCount',{count:cards.length})}</button>}

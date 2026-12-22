@@ -11,7 +11,7 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
   return <div className="life-month">
     <div className="life-month-weekdays">{days.slice(0, 7).map(day =>
       <span key={localDateKey(day)}>{weekday.format(day)}</span>)}</div>
-    <div className="life-month-grid" style={{ gridTemplateRows: `repeat(${days.length / 7}, minmax(96px, 1fr))` }}>
+    <div className="life-month-grid">
       {days.map(date => {
         const key = localDateKey(date);
         const items = sortCalendarEvents(events.get(key) ?? []);
@@ -46,7 +46,7 @@ export function CalendarYear({ months, events, selected, today, locale, select }
     {months.map(month => {
       const days = calendarDaysForMonth(month);
       return <section key={month.getTime()} className="rounded border border-[var(--color-border)] p-2">
-        <h3 className="mb-1 text-sm font-medium">{monthName.format(month)}</h3>
+        <h3 className="mb-1 text-sm font-medium"><button type="button" className="w-full rounded px-1 py-1 text-left hover:bg-zinc-500/10" onClick={()=>select(new Date(month.getFullYear(),month.getMonth(),1))}>{monthName.format(month)}</button></h3>
         <div className="grid grid-cols-7 text-center text-xs">
           {days.slice(0, 7).map(date => <span key={localDateKey(date)}>{weekday.format(date)}</span>)}
           {days.map(date => {

@@ -18,7 +18,7 @@ export default function CollectionControls({
   view: "list" | "cards";
   onView: (mode: "list" | "cards") => void;
   sort: string;
-  onSort: (key: string, ascending: boolean) => void;
+  onSort?: (key: string, ascending: boolean) => void;
   ascending?: boolean;
   sortOptions?: string[];
 }) {
@@ -34,7 +34,7 @@ export default function CollectionControls({
   const direction = t(ascending ? "ui.ascending" : "ui.descending");
   return (
     <div
-      aria-label={t("ui.viewSort")}
+      aria-label={onSort ? t("ui.viewSort") : undefined}
       className="inline-flex max-w-full items-center gap-1 rounded-lg bg-zinc-500/5 p-1 text-[var(--color-text)]"
     >
       <div className="flex items-center gap-1">
@@ -58,8 +58,8 @@ export default function CollectionControls({
           );
         })}
       </div>
-      <span aria-hidden className="h-4 w-px bg-[var(--color-border)]" />
-      <button
+      {onSort && <span aria-hidden className="h-4 w-px bg-[var(--color-border)]" />}
+      {onSort && <button
         type="button"
         aria-label={t("ui.sort")}
         aria-haspopup="menu"
@@ -70,8 +70,8 @@ export default function CollectionControls({
       >
         <span className="truncate">{t("ui.sort." + sort)}</span>
         {ascending ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
-      </button>
-      {open && (
+      </button>}
+      {onSort && open && (
         <FloatingPanel open onClose={() => setOpen(false)} label={t("ui.sort")}>
           <button
             type="button"

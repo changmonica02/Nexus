@@ -185,7 +185,7 @@ test(
           await drawer.waitFor({state:'hidden'});
           await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
           const rows=drawer.locator('nav button');
-          assert.deepEqual((await rows.allTextContents()).sort(),['首頁','垃圾桶','生活','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
+          assert.deepEqual((await rows.allTextContents()).sort(),['首頁','垃圾桶','行事曆','健康','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
           assert.equal(await rows.evaluateAll(nodes=>new Set(nodes.map(n=>n.getBoundingClientRect().left)).size),1);
           assert.equal(await drawer.locator('input[type=search]').count(),0);
           await drawer.getByRole('button',{name:'字卡',exact:true}).click();
@@ -196,7 +196,7 @@ test(
           assert.match(await topbar.locator('[data-workspace-feature]').innerText(),/字卡/);
           assert.equal(await topbar.locator('[data-workspace-item]').count(),0);
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
-          assert.ok(await topbar.getByRole('button',{name:'返回',exact:true}).isVisible());
+          assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           assert.ok(!(await topbar.innerText()).includes('▾'));
           assert.equal(await page.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
           await topbar.getByRole('button',{name:'建立學習集',exact:true}).click();
@@ -207,26 +207,35 @@ test(
           for(const kind of ['note','document','presentation','score','web']) {
             assert.equal(await page.evaluate(async kind=>{try{await window.fixtureStorage.createPage({kind});return false;}catch{return true;}},kind),true);
           }
-          await topbar.locator('[data-workspace-feature] button').click();
+          await topbar.getByRole('button',{name:'功能總覽',exact:true}).click();
           const menu=page.getByRole('dialog',{name:'功能總覽'});
           await menu.getByRole('button',{name:'字典',exact:true}).waitFor({timeout:5000});
           assert.equal(await menu.getByText(/^(製譜|網頁)$/).count(),0);
-          await menu.getByRole('button',{name:'生活',exact:true}).click();
-          await page.locator('[data-life-workspace]').waitFor();
+          await menu.getByRole('button',{name:'行事曆',exact:true}).click();
+          await page.locator('[data-life-workspace]:not([data-home-life])').waitFor();
+          assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
           await topbar.locator('[data-workspace-item] button').click();
           const lifeOptions=topbar.locator('.life-header-options');
           assert.equal(await lifeOptions.getByRole('tab',{name:'財務',exact:true}).count(),0);
-          await page.keyboard.press('Escape');
+          assert.equal(await lifeOptions.getByRole('tab',{name:'健康',exact:true}).count(),0);
+          await lifeOptions.getByRole('tab',{name:'規劃',exact:true}).click();
+          await page.getByRole('region',{name:'規劃',exact:true}).waitFor();
           await topbar.locator('[data-workspace-feature] button').click();
+          await page.locator('.life-month-grid').waitFor();
+          await page.keyboard.press('Escape');
+          await topbar.getByRole('button',{name:'功能總覽',exact:true}).click();
           await menu.getByRole('button',{name:'財務',exact:true}).click();
           await topbar.locator('[data-workspace-feature]').getByText('財務',{exact:true}).waitFor();
           const financeNav=page.getByRole('navigation',{name:'財務功能'});
           await financeNav.waitFor();
           assert.deepEqual(await financeNav.evaluate(el=>[getComputedStyle(el).position,getComputedStyle(el).bottom]),['fixed','0px']);
+          assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           await financeNav.getByRole('button',{name:'收支',exact:true}).click();
           await page.getByRole('heading',{name:'收支紀錄',exact:true}).waitFor();
           await topbar.locator('[data-workspace-feature] button').click();
+          await page.getByRole('heading',{name:'近期交易',exact:true}).waitFor();
+          await topbar.getByRole('button',{name:'功能總覽',exact:true}).click();
           await menu.getByRole('button',{name:'資料簿',exact:true}).click();
           await page.getByRole('button',{name:'測試資料'+'VeryLongTitle'.repeat(12),exact:true}).click();
           const title=topbar.locator('[data-workspace-item] > span');
@@ -300,13 +309,14 @@ test(
         if(process.env.NEXUS_LIFE){
           await page.waitForFunction(()=>!!window.fixtureStorage);await page.getByLabel('切換首頁',{exact:true}).waitFor();const life=page.locator('[data-life-workspace]');const baseline=await page.evaluate(()=>window.fixtureStorage.listPages());
           await page.getByRole('button',{name:'功能總覽',exact:true}).click();await page.getByRole('button',{name:'生活',exact:true}).click();await life.getByRole('heading',{name:'我的生活',exact:true}).waitFor();
-          await navigateLife(page,'任務');const manager=life.getByRole('region',{name:'跨日期事項'});
+          await navigateLife(page,'任務');const manager=life.getByRole('region',{name:'任務',exact:true});
           await life.getByLabel('新增任務標題',{exact:true}).fill('Unsaved title');await manager.getByText('Life today',{exact:true}).click();await page.getByRole('dialog',{name:'編輯任務'}).getByRole('button',{name:'取消',exact:true}).click();assert.equal(await life.getByLabel('新增任務標題',{exact:true}).inputValue(),'Unsaved title');await life.getByLabel('新增任務標題',{exact:true}).fill('');
           await life.getByLabel('搜尋任務',{exact:true}).fill('Life');await manager.getByText('Life undated',{exact:true}).waitFor();await manager.getByRole('button',{name:'今日',exact:true}).click();await manager.getByText('Life today',{exact:true}).waitFor();assert.equal(await manager.getByText('Life future',{exact:true}).count(),0);await manager.getByRole('button',{name:'即將到來',exact:true}).click();await manager.getByText('Life future',{exact:true}).waitFor();assert.equal(await manager.getByText('Life undated',{exact:true}).count(),0);await manager.getByRole('button',{name:'已完成',exact:true}).click();await manager.getByText('Life done',{exact:true}).waitFor();
-          await life.getByLabel('日曆日期',{exact:true}).fill('2026-04-15');await life.getByLabel('上一期間',{exact:true}).click();await life.getByRole('heading',{name:/2026年3月/}).waitFor();await life.getByLabel('下一期間',{exact:true}).click();await life.getByRole('heading',{name:/2026年4月/}).waitFor();
+          const editCalendarDate=async date=>{await life.getByRole('button',{name:/^編輯日期/}).click();const input=life.getByLabel('日曆日期',{exact:true});await input.fill(date);await input.press('Enter');};
+          await navigateLife(page,'日曆');await editCalendarDate('2026-04-15');await life.getByLabel('上一期間',{exact:true}).click();await life.getByRole('heading',{name:/2026年3月15日/}).waitFor();await life.getByLabel('下一期間',{exact:true}).click();await life.getByRole('heading',{name:/2026年4月15日/}).waitFor();await navigateLife(page,'任務');
           await manager.getByRole('button',{name:'全部',exact:true}).click();await life.getByLabel('搜尋任務',{exact:true}).fill('');await life.getByLabel('新增任務標題',{exact:true}).fill('Life created');await life.locator('form').first().evaluate(form=>{form.requestSubmit();form.requestSubmit();});await manager.getByText('Life created',{exact:true}).waitFor();assert.equal(await life.isVisible(),true);
           await manager.getByText('Life created',{exact:true}).click();await page.getByRole('dialog',{name:'編輯任務'}).getByRole('button',{name:'開啟完整任務',exact:true}).click();await page.locator('.ProseMirror').first().waitFor();await page.getByLabel('任務日期與時間',{exact:true}).waitFor();assert.equal(await page.getByLabel('任務日期與時間',{exact:true}).inputValue(),'2026-04-15T00:00');
-          await page.getByLabel('任務日期與時間',{exact:true}).fill('2026-04-16T09:30');await page.locator('.ProseMirror').first().fill('Life body');await page.getByRole('button',{name:'回到功能介面',exact:true}).click();await manager.waitFor();assert.equal(await life.getByLabel('日曆日期',{exact:true}).inputValue(),'2026-04-15');await life.getByLabel('日曆日期',{exact:true}).fill('2026-04-16');
+          await page.getByLabel('任務日期與時間',{exact:true}).fill('2026-04-16T09:30');await page.locator('.ProseMirror').first().fill('Life body');await page.getByRole('button',{name:'回到功能介面',exact:true}).click();await manager.waitFor();await navigateLife(page,'日曆');await life.getByRole('heading',{name:/2026年4月15日/}).waitFor();await editCalendarDate('2026-04-16');await navigateLife(page,'任務');
           const saved=await page.evaluate(async()=>{const all=await window.fixtureStorage.listPages();return all.filter(p=>p.title==='Life created');});assert.equal(saved.length,1);assert.match(saved[0].content_text,/Life body/);assert.equal(await page.evaluate(date=>new Date(date).getDate(),saved[0].due_date),16);assert.equal((await page.evaluate(()=>window.fixtureStorage.listPages())).length,baseline.length+1);
           await manager.getByLabel('完成 Life created',{exact:true}).check();await manager.getByRole('button',{name:'已完成',exact:true}).click();await life.getByLabel('搜尋任務',{exact:true}).fill('Life created');await manager.getByRole('button',{name:'更多操作 Life created',exact:true}).click();await page.getByRole('menuitem',{name:'刪除',exact:true}).click();await page.getByRole('dialog',{name:'刪除',exact:true}).getByRole('button',{name:'刪除',exact:true}).click();await until(page,async()=>!(await window.fixtureStorage.listPages()).some(p=>p.title==='Life created'));assert.equal(await life.isVisible(),true);
           for(const original of baseline){const current=await page.evaluate(id=>window.fixtureStorage.getPage(id),original.id);assert.deepEqual(current,original,'unrelated or pre-existing record preserved');}
@@ -338,8 +348,13 @@ test(
           await management.getByRole('button',{name:'返回學習組選擇',exact:true}).click();await sheet.getByRole('radio',{name:'Sample study_set',exact:true}).waitFor();assert.equal(await sheet.getByRole('radio',{name:'Sample study_set',exact:true}).isChecked(),true);await page.keyboard.press('Escape');assert.equal(await page.getByRole('button',{name:'切換學習組',exact:true}).evaluate(el=>document.activeElement===el),true);
           await page.getByRole('button',{name:'日曆與待辦',exact:true}).click();const calendar=page.getByRole('dialog',{name:'日曆與待辦',exact:true});await calendar.getByRole('button',{name:'Sample todo',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.keyboard.press('Escape');
           await page.getByRole('button',{name:'功能總覽',exact:true}).click();await page.getByRole('button',{name:'字卡',exact:true}).click();await page.getByRole('heading',{name:'我的學習集',exact:true}).waitFor();
-          await page.getByLabel('搜尋項目',{exact:true}).fill('Sample');await page.getByRole('button',{name:'更多操作 Sample study_set',exact:true}).click();await page.getByRole('menuitem',{name:'管理學習組',exact:true}).click();await management.getByLabel('每日新卡上限',{exact:true}).waitFor();assert.equal(await management.getByLabel('每日新卡上限',{exact:true}).inputValue(),width===1440?'9':'7');
-          await management.getByRole('button',{name:'返回學習集',exact:true}).click();assert.equal(await page.getByLabel('搜尋項目',{exact:true}).inputValue(),'Sample');assert.equal(await management.count(),0);
+          const studyCollection=page.getByRole('heading',{name:'我的學習集',exact:true}).locator('xpath=ancestor::section[1]');
+          assert.equal(await studyCollection.getByLabel('搜尋項目',{exact:true}).count(),0);
+          assert.equal(await studyCollection.getByRole('button',{name:'排序',exact:true}).count(),0);
+          const listView=studyCollection.getByRole('button',{name:'列表',exact:true});
+          await listView.click();
+          await page.getByRole('button',{name:'更多操作 Sample study_set',exact:true}).click();await page.getByRole('menuitem',{name:'管理學習組',exact:true}).click();await management.getByLabel('每日新卡上限',{exact:true}).waitFor();assert.equal(await management.getByLabel('每日新卡上限',{exact:true}).inputValue(),width===1440?'9':'7');
+          await management.getByRole('button',{name:'返回學習集',exact:true}).click();assert.equal(await listView.getAttribute('aria-pressed'),'true');assert.equal(await management.count(),0);
           await page.reload();await toggle.waitFor();assert.equal(await toggle.inputValue(),'learning');await page.getByRole('button',{name:'切換學習組',exact:true}).click();assert.equal(await sheet.getByRole('radio',{name:'Sample study_set',exact:true}).isChecked(),true);await page.keyboard.press('Escape');
           await page.keyboard.press('Control+k');await page.locator('input[placeholder]').filter({visible:true}).last().fill('Sample note');await page.getByText('Sample note',{exact:true}).last().click();await page.locator('.ProseMirror').first().waitFor();
           if(!await page.getByRole('button',{name:'首頁',exact:true}).isVisible())await page.getByRole('button',{name:'開啟導覽',exact:true}).click();
@@ -463,7 +478,7 @@ test(
         const initialWidth=await learningHome.evaluate(el=>el.getBoundingClientRect().width);
         await opener.click();await drawer.waitFor();
         assert.equal(await learningHome.evaluate(el=>el.getBoundingClientRect().width),initialWidth,'drawer overlays rather than resizing content');
-        assert.deepEqual((await drawer.locator('nav button').allTextContents()).sort(),['首頁','垃圾桶','生活','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
+        assert.deepEqual((await drawer.locator('nav button').allTextContents()).sort(),['首頁','垃圾桶','行事曆','健康','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
         assert.equal(await drawer.getByRole('button',{name:'關閉導覽',exact:true}).count(),1);
         await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
         assert.ok(await opener.evaluate(el=>el===document.activeElement),'closing drawer returns focus');

@@ -1,3 +1,5 @@
+import { FinanceKeypad, FinanceNumericField } from "./FinanceKeypad";
+import { WalletIconPicker, walletIcon } from "./WalletIcons";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { ArrowLeft, ChevronDown, ChevronRight, Check, Folder, FolderOpen, MoreHorizontal, Search, Link, RefreshCw } from "lucide-react";
 import CategoryPicker from "./CategoryPicker";
@@ -65,7 +67,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const [draft, setDraft] = useState(() => temporary?.fields ?? (isRecurring?{...initial,scenario:initial.scenario||"expense"}:initial));
   const [picker,setPicker]=useState<string>();
   const [expandedFolders,setExpandedFolders]=useState<string[]>([]);
-  const [keypadAmount,setKeypadAmount]=useState("");
+  const [iconPicker, setIconPicker] = useState(false);
   const names=draftPeople(draft.participants);
   const reusableMembers = (scenario === "shared" ? records : []).flatMap(source => {
     if (source.kind !== "subscription" || source.id === row?.id || source.payload.deleted ||
@@ -204,6 +206,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           task:row.payload.task,taskOccurrence:row.payload.taskOccurrence,taskRunOnce:row.payload.taskRunOnce,
         });
         if(settlement)Object.assign(payload,{settlement});
+        if (row?.kind === "account" && "icon" in row.payload) Object.assign(payload, { icon: row.payload.icon });
         const next = row ? { ...row, payload } as FinanceRecord
           : financeRow(owner, kind, payload as never,
             newId);
@@ -220,7 +223,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     finally { saving.current = false; setBusy(false); }
   }
 
-  const title = priceOnly?"更新價格":(row ? "編輯" : "新增") + (isRecurring&&!occurrence?"方案":kindLabels[kind]);
+  const accountEditor = kind === "account";
+  const walletType = draft.type as FinancePayloads["account"]["type"];
+  const WalletIcon = walletIcon(walletType, draft.walletIcon);
+  const title = priceOnly?"更新價格":(row ? "編輯" : "新增") + (row && accountEditor ? "錢包" : isRecurring&&!occurrence?"方案":kindLabels[kind]);
   const dismiss = async () => {
     if (busy || (dirty && !await confirmDialog({ title: "捨棄修改", message: "要捨棄表單中的變更嗎？" }))) return;
     discardWorkspaceDraft(draftKey);
@@ -290,20 +296,21 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     {pickerFolders.filter(f=>(f.parent??"")===parent).map(f=><div key={f.id}><button type="button" className="flex min-h-11 w-full items-center gap-2 text-left" aria-expanded={expandedFolders.includes(f.id)} onClick={()=>setExpandedFolders(old=>old.includes(f.id)?old.filter(id=>id!==f.id):[...old,f.id])}>{expandedFolders.includes(f.id)?<FolderOpen size={19} style={{color:f.color}}/>:<Folder size={19} style={{color:f.color}}/>}<span className="flex-1">{f.name}</span>{expandedFolders.includes(f.id)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</button>{expandedFolders.includes(f.id)&&categoryTree(f.id,depth+1)}</div>)}
     {(options??[]).filter(c=>(c.folder??"")===parent).map(c=><button type="button" key={c.id} className="flex min-h-11 w-full items-center gap-3 text-left" onClick={()=>choosePicker("category",c.id)}><span className="size-3 rounded-full" style={{background:c.color}}/><span className="flex-1">{c.name}</span>{draft.category===c.id&&<Check size={17}/>}</button>)}
   </div>;
-  if(kind==="transaction"&&picker&&pickerField) return <FinancePanel size="standard" aria-label={pickerField.label} dismissOnBackdrop busy={busy} onDismiss={()=>setPicker(undefined)}>
-    <header className="flex items-center gap-3 border-b border-[var(--color-border)] p-4"><button type="button" aria-label="返回" onClick={()=>setPicker(undefined)}><ArrowLeft size={20}/></button><h2 className="font-semibold">{picker==="type"?"其他交易類型":picker==="category"?"選擇分類":picker==="amount"?"輸入金額":pickerField.label}</h2></header>
+  if(kind==="transaction"&&picker&&picker!=="amount"&&pickerField) return <FinancePanel size="standard" aria-label={pickerField.label} dismissOnBackdrop busy={busy} onDismiss={()=>setPicker(undefined)}>
+    <header className="flex items-center gap-3 border-b border-[var(--color-border)] p-4"><button type="button" aria-label="返回" onClick={()=>setPicker(undefined)}><ArrowLeft size={20}/></button><h2 className="font-semibold">{picker==="type"?"其他交易類型":picker==="category"?"選擇分類":pickerField.label}</h2></header>
     <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
-    {picker==="category"&&options?<><button type="button" className="min-h-11 w-full text-left text-sm opacity-70" onClick={()=>choosePicker("category","")}>未指定分類</button>{categoryTree("",0)}</>:picker==="amount"?<>
-      <input aria-label="金額" inputMode="decimal" className="w-full bg-transparent py-4 text-right text-3xl font-semibold" type={hideAmounts?"password":"text"} value={keypadAmount} onChange={event=>setKeypadAmount(event.target.value)}/>
-      <div className="grid grid-cols-3 gap-2">{["7","8","9","4","5","6","1","2","3",".","0","⌫"].map(key=><button key={key} type="button" className={control+" min-h-12 text-xl"} onClick={()=>setKeypadAmount(old=>key==="⌫"?old.slice(0,-1):key==="."&&old.includes(".")?old:old.length<20?old+key:old)}>{key}</button>)}</div>
-      <div className="flex gap-2"><button type="button" className={control+" flex-1"} onClick={()=>setKeypadAmount("")}>清除</button><button type="button" className={control+" flex-1"} onClick={()=>choosePicker("amount",keypadAmount)}>確認</button></div>
-    </>:<div className="divide-y divide-[var(--color-border)]">{pickerField.options?.filter(([id])=>picker!=="type"||!["income","expense","transfer"].includes(id)).map(([id,label])=>{const account=pickerAccounts.find(a=>a.id===id);return <button key={id} type="button" className="flex min-h-12 w-full items-center gap-2 py-2 text-left" onClick={()=>choosePicker(picker,id)}><span className="flex-1">{label}{account&&pickerBalances&&<span className="block text-xs opacity-70">{hideAmounts?"••••":money(pickerBalances.get(id)??BigInt(0),account.payload.currency)}</span>}</span>{draft[picker]===id&&<Check size={17}/>}</button>})}</div>}
+    {picker==="category"&&options?<><button type="button" className="min-h-11 w-full text-left text-sm opacity-70" onClick={()=>choosePicker("category","")}>未指定分類</button>{categoryTree("",0)}</>:<div className="divide-y divide-[var(--color-border)]">{pickerField.options?.filter(([id])=>picker!=="type"||!["income","expense","transfer"].includes(id)).map(([id,label])=>{const account=pickerAccounts.find(a=>a.id===id);return <button key={id} type="button" className="flex min-h-12 w-full items-center gap-2 py-2 text-left" onClick={()=>choosePicker(picker,id)}><span className="flex-1">{label}{account&&pickerBalances&&<span className="block text-xs opacity-70">{hideAmounts?"••••":money(pickerBalances.get(id)??BigInt(0),account.payload.currency)}</span>}</span>{draft[picker]===id&&<Check size={17}/>}</button>})}</div>}
     </div>
   </FinancePanel>;
   return <FinancePanel dismissOnBackdrop={!isRecurring} aria-label={title} busy={busy} onDismiss={() => void dismiss()}
-    size={isRecurring?"editor":kind==="transaction"?"standard":"wide"}>
+    size={isRecurring?"editor":kind==="transaction"||accountEditor?"standard":"wide"}>
     <header className="shrink-0 border-b border-[var(--color-border)] p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <div className="flex items-center gap-2"><h2 className="flex-1 text-xl font-semibold">{title}</h2>{kind==="transaction"&&<><button type="button" className="grid size-10 place-items-center" aria-label="其他交易類型" onClick={()=>setPicker("type")}><MoreHorizontal size={20}/></button><button type="submit" form={formId} disabled={busy} className="min-h-10 px-2 font-medium">儲存</button></>}</div>
+      <div className="flex items-center gap-2">
+        {accountEditor && <button type="button" aria-label="返回" className="grid size-10 place-items-center" onClick={() => void dismiss()}><ArrowLeft size={20}/></button>}
+        <h2 className="flex-1 text-xl font-semibold">{title}</h2>
+        {kind==="transaction" && <button type="button" className="grid size-10 place-items-center" aria-label="其他交易類型" onClick={()=>setPicker("type")}><MoreHorizontal size={20}/></button>}
+        {(kind==="transaction" || accountEditor) && <button type="submit" form={formId} disabled={busy} className="min-h-10 px-2 font-medium">儲存</button>}
+      </div>
     </header>
     <form id={formId} onSubmit={event=>{
       event.preventDefault();
@@ -328,7 +335,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       </div><div className="grid grid-cols-2 gap-3"><label className="grid gap-1 text-sm">類型<select aria-label="類型" className={control+" w-full"} value={draft.type} onChange={e=>setDraft(old=>({...old,type:e.target.value}))}>{[["stock","股票"],["etf","ETF"],["fund","基金"],["other","其他"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label className="grid gap-1 text-sm">幣別<select aria-label="幣別" className={control+" w-full"} disabled={!!row||!!draft.quoteSymbol} value={draft.currency} onChange={e=>setDraft(old=>({...old,currency:e.target.value}))}>{currencies.map(code=><option key={code}>{code}</option>)}</select></label></div></>}
       <div className="border-t border-[var(--color-border)] pt-4 flex items-center gap-3"><div className="min-w-0 flex-1"><p className="text-sm opacity-70">目前估值 · {draft.currency}</p><p className="text-3xl font-semibold tabular-nums">{hideAmounts?"••••":draft.price||"未估值"}</p><p className="text-sm opacity-70">{draft.quoteSymbol?"收盤行情":"手動估值"} · {draft.priceDate}</p></div>{draft.quoteSymbol&&<button type="button" className={control+" flex items-center gap-2"} onClick={()=>void searchQuotes(true)}><RefreshCw size={16}/>更新</button>}</div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualQuote} onChange={e=>{if(e.target.checked){setManualQuote(true);setDraft(old=>({...old,quoteSymbol:"",quoteMarket:"",quoteName:""}));}else{if(!draft.quoteSymbol){void searchQuotes();setQuoteNotice("請選取搜尋結果以連結行情。");}else setManualQuote(false);}}}/>使用手動估值</label>
-      {manualQuote&&<div className="grid grid-cols-2 gap-3"><label className="grid gap-1 text-sm">單價<input aria-label={"目前單價（手動估值）（"+draft.currency+"）"} className={control+" w-full"} inputMode="decimal" type={hideAmounts?"password":"text"} value={draft.price} onChange={e=>setDraft(old=>({...old,price:e.target.value}))}/></label><label className="grid gap-1 text-sm">估值日期<input aria-label="估值日期" className={control+" w-full"} type="date" required value={draft.priceDate} onChange={e=>setDraft(old=>({...old,priceDate:e.target.value}))}/></label></div>}
+      {manualQuote&&<div className="grid grid-cols-2 gap-3"><label className="grid gap-1 text-sm">單價<FinanceNumericField aria-label={"目前單價（手動估值）（"+draft.currency+"）"} className={control+" w-full"} digits={currencyDigits(draft.currency)} hidden={hideAmounts} value={draft.price} onValueChange={value=>setDraft(old=>({...old,price:value}))}/></label><label className="grid gap-1 text-sm">估值日期<input aria-label="估值日期" className={control+" w-full"} type="date" required value={draft.priceDate} onChange={e=>setDraft(old=>({...old,priceDate:e.target.value}))}/></label></div>}
       {quoteNotice&&<p role="status" className="text-sm opacity-75">{quoteNotice}</p>}
     </fieldset>}
     {kind!=="instrument"&&(!isRecurring || scenario) &&
@@ -342,7 +349,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         </OutlinedField>}
         {impact && <p aria-live="polite">{impact}</p>}
         {groups.map(group=>{
-          const content=<div className={"grid min-w-0 gap-3 "+(kind==="transaction"?"":isRecurring&&!occurrence?"grid-cols-2":"sm:grid-cols-2")}>
+          const content=<div className={"grid min-w-0 gap-3 "+(kind==="transaction"?"":accountEditor||isRecurring&&!occurrence?"grid-cols-2":"sm:grid-cols-2")}>
         {group.fields.map(item => {
           const simple=isRecurring&&!occurrence&&scenario!=="shared";
           if(simple&&draft.type==="transfer"&&["category","trial","url"].includes(item.key))return null;
@@ -353,7 +360,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
               category.type !== (value === "income" ? "income" : "expense")) ? { category: "" } : {}),
           }));
           const action=draft.type==="income"?"收款":"付款";
-          const fieldLabel=isRecurring&&!occurrence?(item.key==="title"?"方案名稱":item.key==="amount"?"每期金額":item.key==="next"?"下次日期":item.key==="account"?(draft.type==="income"?"預設收款帳戶":draft.type==="transfer"?"轉出帳戶":"預設付款帳戶"):item.label):isRecurring && item.key==="amount"?"每次"+action+"金額":isRecurring && item.key==="next"?
+          const fieldLabel=accountEditor && row && item.key==="opening"?"初始餘額":isRecurring&&!occurrence?(item.key==="title"?"方案名稱":item.key==="amount"?"每期金額":item.key==="next"?"下次日期":item.key==="account"?(draft.type==="income"?"預設收款帳戶":draft.type==="transfer"?"轉出帳戶":"預設付款帳戶"):item.label):isRecurring && item.key==="amount"?"每次"+action+"金額":isRecurring && item.key==="next"?
             row?"預定日期":"首次預定"+action+"日期":item.label;
           const label=fieldLabel+(item.currency?`（${item.currency}）`:"");
           if (item.key==="cycle") return <OutlinedField key={item.key} label="週期">
@@ -364,19 +371,19 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if (scenario==="shared" && item.key==="selfShare") return null;
           if (scenario==="shared" && item.key==="sharedTotal") return null;
           if (item.key==="interval") return draft.cycle==="custom" ? <OutlinedField key={item.key} label="間隔天數">
-            <div className="flex min-w-0 items-center gap-2"><input aria-label="間隔天數" className={control+" min-w-0 flex-1"} type="number" min="1" max="3650" step="1" required value={draft.interval} onChange={event=>update(event.target.value)}/><span>天</span></div>
+            <div className="flex min-w-0 items-center gap-2"><FinanceNumericField aria-label="間隔天數" className={control+" min-w-0 flex-1"} digits={0} min={1} max={3650} required value={draft.interval} onValueChange={update}/><span>天</span></div>
           </OutlinedField> : null;
           if (item.key==="participants") return <div key={item.key} className="grid min-w-0 gap-2 sm:col-span-2">
             {scenario==="shared" && <div className="flex min-w-0 items-end gap-2 rounded-lg border border-[var(--color-border)] p-2">
               <span className="min-w-0 flex-1">本人 <span className="block text-xs opacity-70">固定成員</span></span>
-              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><input className={control+" w-full"} required inputMode="decimal"
-                value={draft.selfShare??""} onChange={event=>setDraft({...draft,selfShare:event.target.value})}/></OutlinedField>
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><FinanceNumericField className={control+" w-full"} required digits={currencyDigits(draft.currency)} hidden={hideAmounts}
+                value={draft.selfShare??""} onValueChange={value=>setDraft(current=>({...current,selfShare:value}))}/></OutlinedField>
             </div>}
             {names.map((name,index)=><div key={index} className="flex min-w-0 items-end gap-2">
               <OutlinedField className="grid min-w-0 flex-1 gap-1" label={"成員名稱"}><input className={control+" w-full"} required maxLength={80} value={name}
                 onChange={event=>updateMember(index,event.target.value)}/></OutlinedField>
-              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><input className={control+" w-full"} required inputMode="decimal"
-                value={draft["member:"+name.trim()]??""} onChange={event=>setDraft({...draft,["member:"+name.trim()]:event.target.value})}/></OutlinedField>
+              <OutlinedField className="grid min-w-0 flex-1 gap-1" label={<>每期負擔（{draft.currency}）</>}><FinanceNumericField className={control+" w-full"} required digits={currencyDigits(draft.currency)} hidden={hideAmounts}
+                value={draft["member:"+name.trim()]??""} onValueChange={value=>setDraft(current=>({...current,["member:"+name.trim()]:value}))}/></OutlinedField>
               <button className={control} type="button" aria-label={"刪除成員 "+(name||index+1)} onClick={()=>updateMember(index,null)}>刪除</button>
             </div>)}
             <button className={control+" justify-self-start"} type="button" disabled={names.length>=30} onClick={()=>updateMember(names.length,"")}>＋ 新增成員</button>
@@ -412,20 +419,42 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="grid grid-cols-3 gap-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
           if(kind==="budget"&&item.key==="mode")return <OutlinedFieldGroup key={item.key} label="預算週期"><div className="grid grid-cols-3 gap-1">{item.options?.map(([id,name])=><button key={id} type="button" aria-pressed={draft.mode===id} className={control+" "+(draft.mode===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{name}</button>)}</div><p className="mt-2 text-xs opacity-70">{draft.mode==="repeat"?"每月延續相同設定":draft.mode==="once"?"月底自動關閉":"停止總覽顯示"}</p></OutlinedFieldGroup>;
           if(kind==="budget"&&item.key==="category")return <OutlinedField key={item.key} label="預算範圍"><select aria-label="預算範圍" className={control} value={draft.folder?"folder:"+draft.folder:draft.category} onChange={event=>{const v=event.target.value;setDraft(old=>({...old,folder:v.startsWith("folder:")?v.slice(7):"",category:v.startsWith("folder:")?"":v}))}}><option value="">整體支出</option>{(categoryFolders??[]).filter(f=>f.type==="expense").map(f=><option key={f.id} value={"folder:"+f.id}>資料夾 · {f.name}</option>)}{options?.map(c=><option key={c.id} value={c.id}>分類 · {c.name}</option>)}</select></OutlinedField>;
-          if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <OutlinedFieldGroup key={item.key} label={label}><button type="button" aria-label={label} className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>{if(item.key==="amount")setKeypadAmount(draft.amount);setPicker(item.key)}}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":(draft.amount||"0")+" "+(item.currency??base)):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></OutlinedFieldGroup>;
+          if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <OutlinedFieldGroup key={item.key} label={label}><button type="button" aria-label={label} aria-haspopup="dialog" className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>setPicker(item.key)}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":(draft.amount||"0")+" "+(item.currency??base)):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></OutlinedFieldGroup>;
           if (item.key === "category" && options && !isRecurring) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
 
+          if (accountEditor && item.key === "walletIcon") return <OutlinedFieldGroup key={item.key} label="圖示">
+            <button type="button" aria-label="選擇圖示" aria-haspopup="dialog" className="grid min-h-11 w-full place-items-center" onClick={() => setIconPicker(true)}><WalletIcon size={23}/></button>
+          </OutlinedFieldGroup>;
+          if (accountEditor && item.key === "excludedFromNet") return <label key={item.key} className="col-span-2 flex items-center justify-between gap-3 border-y border-[var(--color-border)] py-3">
+            <span><strong className="block font-medium">排除</strong><span className="text-sm opacity-70">此錢包的餘額不計入淨資產</span></span>
+            <span className="relative inline-flex h-6 w-11 shrink-0">
+              <input type="checkbox" role="switch" aria-label="排除" className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+                checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>
+              <span aria-hidden="true" className="absolute inset-0 rounded-full bg-zinc-500/50 peer-checked:bg-[#42685a] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"/>
+              <span aria-hidden="true" className="absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"/>
+            </span>
+          </label>;
           if (item.type === "check") return <label key={item.key} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>{item.label}</label>;
-          const field=<OutlinedField key={item.key} label={label} className={simple&&["title","next","account","category","until","trial","url","notes","target"].includes(item.key)?"col-span-2":undefined}>
+          const fullWidth = accountEditor && !["color", "walletIcon"].includes(item.key)
+            || simple && ["title","next","account","category","until","trial","url","notes","target"].includes(item.key);
+          const ratio = draft.allocation === "ratio" && item.key.startsWith("member:");
+          const numeric = item.type === "money" || item.type === "quantity" || item.type === "number" || ratio;
+          const field=<OutlinedField key={item.key} label={label} className={fullWidth?"col-span-2":undefined}>
               {item.options ? <select aria-label={label} className={control} value={draft[item.key]} required={item.required} disabled={item.lock}
                 onChange={event => update(event.target.value)}>{item.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
                 : item.type === "textarea" ? <textarea aria-label={label} className={control} autoCorrect="on" spellCheck placeholder=" " rows={2} maxLength={4000} value={draft[item.key]} onChange={event => update(event.target.value)}/>
-                  : <input aria-label={label} className={control} type={item.type === "money" || item.type === "quantity" ? hideAmounts && !isRecurring ? "password" : "text" : item.type ?? "text"}
-                    inputMode={item.type === "money" || item.type === "quantity" ? "decimal" : item.type === "number" ? "numeric" : undefined}
-                    autoCorrect={item.type === undefined ? "on" : "off"}
-                    spellCheck={item.type === undefined}
-                    placeholder=" "
-                    required={item.required && !(quick && item.key === "title")} autoFocus={false} value={draft[item.key]} onChange={event => update(event.target.value)}/>}
+                  : numeric ? <FinanceNumericField aria-label={label} className={control} placeholder=" "
+                    keypadTitle={item.type === "money" ? undefined : "輸入數值"}
+                    digits={item.type === "money" ? currencyDigits(item.currency ?? base) : item.type === "quantity" ? 6 : 0}
+                    maxWholeDigits={ratio ? 24 : undefined}
+                    min={accountEditor && item.type === "number" ? 1 : undefined}
+                    max={accountEditor && item.type === "number" ? 31 : undefined}
+                    hidden={hideAmounts && (item.type === "money" || item.type === "quantity")}
+                    required={item.required} value={draft[item.key] ?? ""} onValueChange={update}/>
+                  : <input aria-label={label} className={control} type={item.type ?? "text"}
+                    autoCorrect={item.type === undefined ? "on" : "off"} spellCheck={item.type === undefined}
+                    placeholder=" " required={item.required && !(quick && item.key === "title")}
+                    value={draft[item.key]} onChange={event => update(event.target.value)}/>}
           </OutlinedField>;
           if(simple&&item.key==="next")return <div key={item.key} className="grid min-w-0 gap-3 col-span-2"><RecurringCycleFields cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} mode={draft.billingMode||"manual"} modeEnabled={draft.type==="expense"} onCycle={(cycle,interval)=>setDraft(current=>({...current,cycle,interval}))} onMode={billingMode=>setDraft(current=>({...current,billingMode}))}/>{field}<CustomDatePreview cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} next={draft.next} until={draft.until} anchorDay={row?.kind==="subscription"&&draft.next===row.payload.next?row.payload.anchorDay:Number(draft.next.slice(8,10))}/></div>;
           return field;
@@ -470,8 +499,12 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         <button type="button" className={control} onClick={() => { setDraft(current => ({ ...current, attachment: "" })); }}>解除附件連結</button>
       </div>}
       {problem && <p role="alert">{problem}</p>}
+      {accountEditor && dirty && stashDraft && <button type="button" className={control+" justify-self-end"} disabled={busy} onClick={()=>{
+        stashDraft();
+        close();
+      }}>暫存並關閉</button>}
     </form>
-    {kind!=="transaction"&&<FinancePanelActions>
+    {kind!=="transaction"&&!accountEditor&&<FinancePanelActions>
       {row && row.kind !== "account" && row.kind !== "subscription" && !priceOnly && <button type="button" className={control+(kind==="instrument"?" mr-auto text-red-600 border-transparent":"")} disabled={busy} onClick={async () => {
         if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
       }}>刪除</button>}
@@ -482,5 +515,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       }}>暫存並關閉</button>}
      {(!isRecurring || scenario) && <button type="submit" className={control} form={formId} disabled={busy||quoteBusy}>儲存</button>}
     </FinancePanelActions>}
+    {picker === "amount" && pickerField && <FinanceKeypad
+      initial={hideAmounts ? "" : draft.amount} digits={currencyDigits(pickerField.currency ?? base)} required
+      onDismiss={() => setPicker(undefined)} onConfirm={value => choosePicker("amount", value)}/>}
+    {accountEditor && iconPicker && <WalletIconPicker type={walletType} value={draft.walletIcon} onDismiss={() => setIconPicker(false)}
+      onConfirm={walletIcon => { setDraft(current => ({...current, walletIcon})); setIconPicker(false); }}/>}
   </FinancePanel>;
 }

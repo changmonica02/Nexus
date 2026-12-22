@@ -1,3 +1,4 @@
+import { FinanceNumericField } from "./FinanceKeypad";
 import {useRef,useState} from "react";
 import {OutlinedField} from "../../../components/OutlinedField";
 import {PlanSelectors,RecurringCycleFields,CustomDatePreview} from "./RecurringPlanFields";
@@ -91,7 +92,7 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
       {pay&&<OutlinedField label="預設付款帳戶"><select aria-label="預設付款帳戶" className={control} value={account} onChange={e=>setAccount(e.target.value)}><option value="">選擇帳戶</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.payload.title}</option>)}</select></OutlinedField>}
       <OutlinedField label="分類"><select aria-label="分類" className={control} value={category} onChange={e=>setCategory(e.target.value)}><option value="">未指定</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></OutlinedField>
       <label className="flex justify-between">本人參與分攤<input type="checkbox" checked={self} onChange={e=>setSelf(e.target.checked)}/></label>
-      {self&&<OutlinedField label="本人負擔金額"><input aria-label="本人負擔金額" className={control} inputMode="decimal" value={selfAmount} onChange={e=>setSelfAmount(e.target.value)}/></OutlinedField>}
+      {self&&<OutlinedField label="本人負擔金額"><FinanceNumericField aria-label="本人負擔金額" className={control} digits={currencyDigits(currency)} hidden={hide} value={selfAmount} onValueChange={setSelfAmount}/></OutlinedField>}
       {!pay&&<OutlinedField label="代墊成員"><select aria-label="代墊成員" className={control} value={payer} onChange={e=>setPayer(e.target.value)}>
         {payer==="none"&&<option value="none">沿用舊設定</option>}
         {payer==="legacy"&&<option value="legacy">{legacy?.split?.payer}</option>}
@@ -100,7 +101,7 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
       <h3 className="font-semibold">分攤成員</h3>
       {currentMembers.map(m=><div key={m.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
         <OutlinedField label="成員名稱"><input aria-label="成員名稱" className={control+" min-w-0"} value={m.name} onChange={e=>setMembers(current=>current.map(x=>x.id===m.id?{...x,name:e.target.value}:x))}/></OutlinedField>
-        <OutlinedField label="應繳金額"><input aria-label="應繳金額" className={control+" min-w-0"} inputMode="decimal" value={m.amount} onChange={e=>setMembers(current=>current.map(x=>x.id===m.id?{...x,amount:e.target.value}:x))}/></OutlinedField>
+        <OutlinedField label="應繳金額"><FinanceNumericField aria-label="應繳金額" className={control+" min-w-0"} digits={currencyDigits(currency)} hidden={hide} value={m.amount} onValueChange={amount=>setMembers(current=>current.map(x=>x.id===m.id?{...x,amount}:x))}/></OutlinedField>
         <button type="button" className={control} disabled={currentMembers.length===1} onClick={()=>{
           const hasHistory=row&&sharedPlanEvents(row,records).some(({payload:{event}})=>
             event.kind==="charge"?(event.payable?.id===m.id||event.shares.some(share=>share.id===m.id)):"member" in event&&event.member===m.id);
@@ -210,7 +211,7 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
       <div className="rounded-xl bg-zinc-500/10 p-3"><p className="text-sm opacity-70">目前餘額</p><strong className={"text-2xl tabular-nums "+(current===zero?"":payable?"text-red-600":"text-green-700 dark:text-green-400")}>{balanceText(current,payable)}</strong></div>
       <nav className="flex gap-2">{(["receipt","adjust"] as const).map(mode=><button key={mode} type="button" className={"rounded-full px-4 py-2 text-sm "+(view===mode?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>changeMode(mode)}>{mode==="receipt"?"收付款":"餘額調整"}</button>)}</nav>
       {view==="adjust"&&<><p className="text-sm">調整後狀態</p><nav className="flex flex-wrap gap-2">{(["due","advance","settled"] as const).map(t=><button type="button" key={t} className={"rounded-full px-3 py-2 text-sm "+(target===t?"bg-black/10 font-semibold dark:bg-white/15":"opacity-60")} onClick={()=>setTarget(t)}>{t==="settled"?"已結清":t==="advance"?(payable?"預付":"預收"):(payable?(settings.payer?"代付":"待付"):(settings.payer?"代收":"待收"))}</button>)}</nav></>}
-      {(view==="receipt"||target!=="settled")&&<div className="flex items-end gap-2"><label className="grid min-w-0 flex-1 gap-1">{view==="adjust"?"調整後餘額":"實際"+action+"金額"}<input className={control+" min-w-0"} inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+      {(view==="receipt"||target!=="settled")&&<div className="flex items-end gap-2"><label className="grid min-w-0 flex-1 gap-1">{view==="adjust"?"調整後餘額":"實際"+action+"金額"}<FinanceNumericField className={control+" min-w-0"} digits={currencyDigits(row.payload.currency)} hidden={hide} value={amount} onValueChange={setAmount}/></label>
       {view==="receipt"&&<button className={control} disabled={current>=zero} onClick={()=>setAmount(decimalText(-current,currencyDigits(row.payload.currency)))}>全部結清</button>}</div>}
       {view==="receipt"?<label className="grid gap-1">帳戶<select aria-label="帳戶" className={control} value={account} onChange={e=>setAccount(e.target.value)}><option value="">選擇帳戶</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.payload.title}</option>)}</select></label>:<p className="text-sm opacity-70">直接設定目前餘額，不影響每期分攤金額及資金帳戶。</p>}
       <label className="grid gap-1">日期<input type="date" className={control} value={date} max={localDateInput(new Date())} onChange={e=>setDate(e.target.value)}/></label>

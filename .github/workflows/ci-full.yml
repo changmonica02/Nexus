@@ -94,7 +94,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Prepare and verify Playwright browsers
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Select installed Chromium
@@ -156,7 +156,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Prepare and verify Playwright browsers
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Select installed Chromium
@@ -230,7 +230,7 @@ jobs:
   study-b:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -244,7 +244,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Prepare and verify Playwright browsers
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Session and visibility regression
@@ -267,7 +267,7 @@ jobs:
   dictionary-c:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -281,7 +281,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Prepare and verify Playwright browsers
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Dictionary list identity and pending work regression
@@ -360,7 +360,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.browser-plan.outputs.cache-id }}-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Prepare and verify Playwright browsers
         if: steps.browser-plan.outputs.required == 'true'
-        timeout-minutes: 8
+        timeout-minutes: 20
         env:
           BROWSER_ENGINES: ${{ steps.browser-plan.outputs.engines }}
         run: |

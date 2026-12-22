@@ -1,3 +1,4 @@
+import { FinanceNumericField } from "./FinanceKeypad";
 import {OutlinedField} from "../../../components/OutlinedField";
 import {control} from "../dashboard/styles";
 import {scheduledDates} from "./recurringWorkspace";
@@ -16,7 +17,7 @@ export function RecurringCycleFields({cycle,interval,mode,onCycle,onMode,modeEna
    <OutlinedField label="週期"><select aria-label="週期" className={control} value={cycle} onChange={e=>onCycle(e.target.value as Cycle,e.target.value==="custom"&&custom?interval||"1":"1")}><option value="week">每週</option><option value="month">每月</option><option value="quarter">每季</option><option value="year">每年</option><option value="custom">自訂</option></select></OutlinedField>
    <OutlinedField label="計費方式"><select aria-label="計費方式" className={control} value={modeEnabled?mode:"manual"} disabled={!modeEnabled} onChange={e=>onMode(e.target.value)}><option value="manual">手動</option><option value="automatic">自動</option></select></OutlinedField>
   </div>
-  {custom&&<OutlinedField label="間隔天數"><div className="flex min-w-0 items-center gap-2"><input aria-label="間隔天數" className={control+" min-w-0 flex-1"} type="number" min="1" max="3650" step="1" required value={interval} onChange={e=>onCycle("custom",e.target.value)}/><span className="shrink-0">天</span></div></OutlinedField>}
+  {custom&&<OutlinedField label="間隔天數"><div className="flex min-w-0 items-center gap-2"><FinanceNumericField aria-label="間隔天數" className={control+" min-w-0 flex-1"} digits={0} min={1} max={3650} required value={interval} onValueChange={value=>onCycle("custom",value)}/><span className="shrink-0">天</span></div></OutlinedField>}
  </>;
 }
 export function CustomDatePreview({cycle,interval,next,until,anchorDay}:{cycle:Cycle;interval:string;next:string;until?:string;anchorDay:number}){

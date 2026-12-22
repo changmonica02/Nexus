@@ -14,7 +14,7 @@ export default function AddMenu({ items, label = "新增", iconOnly = false }: {
   }, [open]);
   if (!items.length) return null;
   return <div ref={root} className="relative text-[var(--color-text)]">
-    <button ref={trigger} type="button" className={control + " inline-flex items-center gap-2"} aria-label={label} aria-expanded={open} onClick={() => {setAlignRight((root.current?.getBoundingClientRect().left??0)+176>window.innerWidth-12);setOpen(!open);}}>
+    <button ref={trigger} type="button" className={iconOnly?"inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg hover:bg-zinc-500/10":control + " inline-flex items-center gap-2"} aria-label={label} aria-expanded={open} onClick={() => {setAlignRight((root.current?.getBoundingClientRect().left??0)+176>window.innerWidth-12);setOpen(!open);}}>
       <Plus size={16} aria-hidden="true"/>{!iconOnly&&<>{label}<ChevronDown size={14} aria-hidden="true"/></>}
     </button>
     {open && <div data-life-add-options className={"absolute z-20 mt-1 grid max-h-[55dvh] w-44 max-w-[80vw] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1 shadow-lg "+(alignRight?"right-0":"left-0")}>

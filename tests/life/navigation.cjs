@@ -16,29 +16,40 @@ async function navigateLife(page, name) {
     await page.getByRole('region',{name:'財務',exact:true}).waitFor();
     return;
   }
-  if (await page.locator('[data-finance-workspace]').count() &&
-      await page.evaluate(() => typeof window.openLegacyLife === 'function')) {
-    await page.evaluate(() => window.openLegacyLife('overview'));
+  await page.locator('[data-life-workspace], [data-finance-workspace], [data-workspace-header]').first().waitFor();
+  const fixture = await page.evaluate(() => typeof window.openLegacyLife === 'function');
+  // The overview and old module routes are retained for focused component regressions,
+  // but are no longer primary calendar navigation destinations.
+  const legacyRoutes = { '今日':'overview', '總覽':'overview', '健康管理':'health', '健康紀錄':'health', '任務':'tasks', '行程':'schedule' };
+  if (fixture && legacyRoutes[name]) {
+    await page.evaluate(tab => window.openLegacyLife(tab), legacyRoutes[name]);
+    const label = {overview:'今日',health:'健康紀錄',tasks:'任務',schedule:'行程'}[legacyRoutes[name]];
+    await page.getByRole('tabpanel',{name:label,exact:true}).waitFor();
+    return;
   }
-
-  const calendarManagers = ['行程', '重要日期', '任務', '習慣', 'Tasks'];
-  const recordModules = { '我的清單': '自訂清單' };
-  const target = calendarManagers.includes(name) || ['日曆', '月曆', 'Calendar'].includes(name)
-    ? (name==='Tasks'||name==='Calendar'?'Calendar':'行事曆') : Object.hasOwn(recordModules, name) ? '生活紀錄' : name === '總覽' ? '今日' : name === '健康管理' ? '健康紀錄' : name;
-  const desktop = page.getByRole('tab', { name: target, exact: true }).filter({ visible: true });
-  const mobile = page.getByRole('navigation', { name: /生活主要導覽|Life navigation/ })
-    .getByRole('button', { name: target, exact: true }).filter({ visible: true });
-  await desktop.or(mobile).first().click();
-
-  if (Object.hasOwn(recordModules, name)) {
-    await page.getByRole('region',{name:'生活紀錄'}).getByRole('button', { name: new RegExp('^' + recordModules[name]) }).click();
-  }
-  if (calendarManagers.includes(name)) {
-    if (!await page.getByRole('region', { name: '跨日期事項', exact: true }).isVisible()) {
-      await page.getByRole('button', { name: '清單檢視', exact: true }).click();
+  if (await page.locator('[data-finance-workspace]').count() || await page.getByRole('tabpanel',{name:'健康紀錄',exact:true}).count()) {
+    if (fixture) await page.evaluate(() => window.openLegacyLife('calendar'));
+    else {
+      await page.getByRole('button',{name:'開啟導覽',exact:true}).first().click();
+      await page.getByRole('dialog',{name:'開啟導覽',exact:true}).getByRole('button',{name:'行事曆',exact:true}).click();
     }
-    const filter = name === '習慣' ? '任務' : name;
-    await page.getByRole('group', { name: '事項類型', exact: true }).getByRole('button', { name: filter, exact: true }).click();
+    await page.getByRole('tabpanel',{name:'行事曆',exact:true}).waitFor();
+  }
+
+  const destinations = { '日曆': '行事曆', '月曆': '行事曆', '我的清單': '生活紀錄', '總覽': '今日', '健康管理': '健康紀錄' };
+  const target = destinations[name] ?? name;
+  const desktop = page.getByRole('tab', { name: target, exact: true }).filter({ visible: true });
+  const mobile = page.getByRole('navigation', { name: /行事曆主要導覽|Calendar navigation/ })
+    .getByRole('button', { name: target, exact: true }).filter({ visible: true });
+  const destination = desktop.or(mobile).first();
+  if (!(await destination.isVisible())) {
+    const switcher = page.getByRole('button',{name:/切換行事曆分頁/}).filter({visible:true});
+    if (await switcher.count()) await switcher.first().click();
+  }
+  await destination.click();
+
+  if (name === '我的清單') {
+    await page.getByRole('region',{name:'生活紀錄'}).getByRole('button', { name: /^自訂清單/ }).click();
   }
 }
 module.exports = { navigateLife };

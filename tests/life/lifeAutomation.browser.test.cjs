@@ -66,7 +66,10 @@ test("automation editor persists all four write actions and shows stored executi
     await configure("建立採購待辦","task"); await save(); await saved("建立採購待辦");
     await configure("規劃書籍費用","estimate");
     await page.getByLabel("幣別").selectOption("USD");
-    await page.getByLabel("預估金額").fill("12.50");
+    await page.getByLabel("預估金額").click();
+    const keypad=page.getByRole("dialog",{name:"輸入金額"});
+    for(const key of "12.50") await keypad.getByRole("button",{name:key,exact:true}).click();
+    await keypad.getByRole("button",{name:"確認",exact:true}).click();
     await save(); await saved("規劃書籍費用");
     await configure("建立採購關聯","relation");
     await page.getByLabel("存入清單").selectOption("linked-list");

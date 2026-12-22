@@ -5,6 +5,10 @@ import type { LifeSyncBase } from "../syncRecords";
 import { currencies, decimalUnits, isUnits, roundRatio } from "./money";
 
 export const accountKinds = { cash: "現金", bank: "銀行帳戶", card: "信用卡", wallet: "電子錢包", broker: "投資帳戶", loan: "貸款", other: "其他" } as const;
+export const walletIconLabels = {
+  cash: "鈔票", wallet: "錢包", bank: "銀行", card: "卡片", savings: "存錢筒", coins: "硬幣",
+  payment: "行動付款", receipt: "收據", building: "建築", gem: "寶石", money: "貨幣", shield: "盾牌",
+} as const;
 export const transactionKinds = { income: "收入", expense: "支出", transfer: "轉帳", cardPayment: "信用卡繳款", adjustment: "餘額調整", repayment: "清償貸款" } as const;
 export const optionalFinanceSections = { budget:"預算", subscription:"週期交易", asset:"負債", goal:"財務目標", instrument:"投資" } as const;
 export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
@@ -62,7 +66,7 @@ export function budgetHistory(p:FinancePayloads["budget"], month:string):Record<
   return history;
 }
 export type FinancePayloads = {
-  account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; color: string; archived: boolean; opened?: string;
+  account: Common & { type: keyof typeof accountKinds; currency: string; opening: string; color: string; archived: boolean; opened?: string; walletIcon?: string; excludedFromNet?: boolean;
     limit: string; statementDay: number; paymentDay: number; due: string };
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
     targetAmount: string; interest?: string; category: string; attachment: string; source: string; cashOverride?: boolean; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
@@ -365,6 +369,8 @@ export function validateFinance(row: FinanceRecord) {
       const p = row.payload;
       valid = Object.hasOwn(accountKinds, p.type) && units(p.opening, true) && units(p.limit)
         && (!p.opened||financeDate(p.opened)) && /^#[0-9a-fA-F]{6}$/.test(p.color)
+        && (p.walletIcon === undefined || Object.hasOwn(walletIconLabels, p.walletIcon))
+        && (p.excludedFromNet === undefined || typeof p.excludedFromNet === "boolean")
         && allowedDay(p.statementDay) && allowedDay(p.paymentDay) && (!p.due || financeDate(p.due));
       break;
     }

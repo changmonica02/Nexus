@@ -9,6 +9,7 @@ import type { StudyRepository } from '../features/study/StudyRepository';
 import type { StudySnapshot } from '../features/study/studyFSRS';
 import { scheduledCounts } from '../features/study/scheduledStudy';
 import ModalDialog from './ModalDialog';
+import type {ReactNode} from 'react';
 
 type Preferences = { deckId: string | null };
 function readPreferences(key: string): Preferences {
@@ -19,8 +20,9 @@ function readPreferences(key: string): Preferences {
 }
 
 /** Presentation only: cards, sessions and todos stay in their existing repositories. */
-export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPage, onOpenTodos, onCreateStudySet, suspended = false }: {
+export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPage, onOpenTodos, onCreateStudySet, todayContent, suspended = false }: {
   owner: string | null; pages: Page[]; repository: StudyRepository;
+  todayContent?: ReactNode;
   onStudy: (id: string, mode: 'manage' | 'scheduled') => void;
   onOpenPage: (id: string) => void; onOpenTodos: (date?:Date) => void; onCreateStudySet: () => void; suspended?: boolean;
 }) {
@@ -80,11 +82,12 @@ export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPa
   </div>;
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
       {preferenceError && <p role="status" className="w-full text-right text-xs">{t('home.preferenceError')}</p>}
-    <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <h1 className="sr-only">{t('home.learning')}</h1>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-1.5">{todayContent}</div>
       <section data-learning-home aria-label={t('home.learning')} className="mx-auto mt-auto w-full max-w-xl shrink-0 text-center">
         {current?.error?<div className="mb-4 text-sm"><p role="alert">{t('home.loadError')}</p><button className={button} onClick={()=>setNow(Date.now())}>{t('home.retry')}</button></div>:snapshot&&(!snapshot.settings.direction_confirmed||!cardCount)?<p className="mb-4 text-sm opacity-65">{t(!snapshot.settings.direction_confirmed?'home.confirmDirection':'home.emptyDeck')}</p>:null}
-        <p aria-live="polite" data-study-counts className="mb-5 whitespace-nowrap text-xs tabular-nums sm:text-sm">
+        <p aria-live="polite" data-study-counts className="mb-1 whitespace-nowrap text-[11px] leading-tight tabular-nums opacity-75 sm:text-xs">
           {counts?t('home.counts',{fresh:counts.new,learning:counts.learning,review:counts.review}):deck&&!current?.error?t('study.loadingCards'):t('home.chooseHint')}
         </p>
         <div className="flex items-center justify-center gap-3 sm:gap-6">
