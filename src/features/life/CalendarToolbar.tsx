@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, RotateCw, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { localDateInput, addDays, localDateKey } from "../../lib/todoCalendar";
 import type { CalendarView } from "./CalendarPeriod";
 import type { LifeCalendarEvent } from "./calendarSources";
@@ -77,8 +78,8 @@ export function DateNavigationHeader({date, level, locale, onTitle, onToday, onM
   const unit = level === "week" ? "週" : level === "month" ? "月" : "年";
   return <div className="life-calendar-date-controls flex min-w-0 items-center justify-center gap-1">
     <button type="button" className={dateControl} aria-label={`上一${unit}`} onClick={() => onMove(-1)}><ChevronLeft size={19}/></button>
-    <h2 className={compact ? "min-w-0 text-base" : "min-w-0 text-lg"}>{onTitle?<button type="button" className="flex min-h-10 items-center justify-center gap-1 rounded-lg px-1 font-semibold hover:bg-zinc-500/10" aria-expanded={pickerOnly ? level === "year" : level !== "week"} aria-label={`${date.toLocaleDateString(locale,{year:"numeric",month:"long"})}，${level === "year" || (!compact&&level==="month") ? "收合月曆" : level === "week" ? "展開月曆" : "選擇年份與月份"}`} onClick={onTitle}>
-      {date.toLocaleDateString(locale, level === "year" ? {year:"numeric"} : {year:"numeric",month:"long"})}<ChevronDown size={16} className={`shrink-0 transition-transform ${level === "year" || (!compact&&level==="month") ? "rotate-180" : ""}`}/>
+    <h2 className={compact ? "min-w-0 text-base" : "min-w-0 text-lg"}>{onTitle?<button type="button" className="flex min-h-10 items-center justify-center gap-1 rounded-lg px-1 font-semibold hover:bg-zinc-500/10" aria-expanded={pickerOnly ? level === "year" : level !== "week"} aria-label={`${date.toLocaleDateString(locale,{year:"numeric",month:"long"})}，${level === "year" || (!pickerOnly&&level==="month") ? "收合月曆" : level === "week" ? "展開月曆" : "選擇年份與月份"}`} onClick={onTitle}>
+      {date.toLocaleDateString(locale, level === "year" ? {year:"numeric"} : {year:"numeric",month:"long"})}<ChevronDown size={16} className={`shrink-0 transition-transform ${level === "year" || (!pickerOnly&&level==="month") ? "rotate-180" : ""}`}/>
     </button>:<span className="font-semibold">{date.toLocaleDateString(locale,{year:"numeric",month:"long"})}</span>}</h2>
     <button type="button" className={dateControl+" text-sm"} aria-label="回到今天" onClick={onToday}>今天</button>
     <button type="button" className={dateControl} aria-label={`下一${unit}`} onClick={() => onMove(1)}><ChevronRight size={19}/></button>
@@ -106,21 +107,20 @@ function NavigationPanel({open, children}: {open:boolean; children:ReactNode}) {
   return <div className="life-date-panel" data-open={open} aria-hidden={!open} inert={!open}><div className="min-h-0 overflow-hidden">{children}</div></div>;
 }
 
-export function PlanningDateNavigation({selected, today, locale, dates, browseMonth, navigationDates, onBrowse, onSelect, compact=false}: {
+export function PlanningDateNavigation({selected, today, locale, dates, browseMonth, navigationDates, onBrowse, onSelect, compact=false, headerTarget}: {
   selected:Date; today:Date; locale:string; dates:Map<string,LifeCalendarEvent[]>; browseMonth?:Date;
-  navigationDates:Map<string,LifeCalendarEvent[]>; onBrowse:(month:Date|undefined)=>void; onSelect:(date:Date)=>void; compact?:boolean;
+  navigationDates:Map<string,LifeCalendarEvent[]>; onBrowse:(month:Date|undefined)=>void; onSelect:(date:Date)=>void; compact?:boolean; headerTarget?:HTMLElement|null;
 }) {
-  const [level,setLevel]=useState<"week"|"month"|"year">("week");
+  const [level,setLevel]=useState<"week"|"month">("week");
   const touch=useRef<number|null>(null);
   const cursor=browseMonth??dateNavigationMonth(selected);
   const select=(date:Date)=>{setLevel("week");onBrowse(undefined);onSelect(date);};
   const move=(direction:-1|1)=>{
     if(level==="week")select(addDays(selected,7*direction));
-    else onBrowse(dateNavigationMonth(cursor,direction*(level==="year"?12:1)));
+    else onBrowse(dateNavigationMonth(cursor,direction));
   };
   const title=()=>{
     if(level==="week"){onBrowse(dateNavigationMonth(selected));setLevel("month");}
-    else if(compact)setLevel(level==="month"?"year":"month");
     else {setLevel("week");onBrowse(undefined);}
   };
   const dayButton=(day:Date, monthView:boolean)=>{
@@ -131,8 +131,9 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
       <span aria-hidden="true" className={`size-1 rounded-full ${count?"bg-[#7292c4]":"bg-transparent"}`}/>
     </button>;
   };
+  const header=<DateNavigationHeader date={level==="week"?selected:cursor} level={level} locale={locale} compact={compact} onTitle={title} onToday={()=>select(today)} onMove={move}/>;
   return <div>
-    <DateNavigationHeader date={level==="week"?selected:cursor} level={level} locale={locale} compact={compact} onTitle={title} onToday={()=>select(today)} onMove={move}/>
+    {headerTarget?createPortal(header,headerTarget):header}
     <NavigationPanel open={level==="week"}>
       <div className="grid grid-cols-7 gap-1 pt-2" onTouchStart={event=>{touch.current=event.touches[0].clientX;}} onTouchCancel={()=>{touch.current=null;}} onTouchEnd={event=>{if(touch.current===null)return;const dx=event.changedTouches[0].clientX-touch.current;touch.current=null;if(Math.abs(dx)>65)move(dx<0?1:-1);}}>
         {dateNavigationWeek(selected).map(day=>dayButton(day,false))}
@@ -144,8 +145,5 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
         {dateNavigationMonthDays(cursor).map(day=>dayButton(day,true))}
       </div>
     </NavigationPanel>
-    {compact&&<NavigationPanel open={level==="year"}>
-      <div className="pt-2"><YearMonthPicker date={cursor} today={today} locale={locale} onYear={year=>onBrowse(new Date(year,cursor.getMonth(),1))} onMonth={month=>{onBrowse(month);setLevel("month");}}/></div>
-    </NavigationPanel>}
   </div>;
 }

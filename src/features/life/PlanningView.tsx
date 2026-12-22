@@ -13,7 +13,7 @@ import { civilDay, milestoneTarget } from './milestoneDates';
 import type { ScheduleEvent } from './syncRecords';
 
 type Props={
- compact?:boolean;milestones?:ScheduleEvent[];
+ compact?:boolean;dateHeader?:HTMLElement|null;milestones?:ScheduleEvent[];
  period:"day"|"week";setPeriod:(period:"day"|"week")=>void;
  canScheduleTask:(item:LifeCalendarEvent)=>boolean;scheduleTask:(item:LifeCalendarEvent,start:number,end:number)=>unknown;
  adjustTimeline:(item:LifeCalendarEvent,start:number,end:number)=>void;
@@ -25,7 +25,7 @@ type Props={
  onCreate:(title:string,due:number)=>unknown;onUpdate:(id:string,patch:Partial<Page>)=>unknown;openTaskEditor:(id:string)=>void;setEventError:(error:string)=>void;
  changePlanningParent:(id:string,parent:PlanningParent|undefined,day:Date)=>unknown;movePlanningTask:(id:string,day:Date,target?:string)=>unknown;
 };
-export default function PlanningView({compact=false,milestones=[],todos,dates,navigationDates,browseMonth,onBrowse,gridDays,selected,today,language,tasksHidden,scheduleHidden,milestonesHidden,hasRepository,planningBusy,setPlanningBusy,planningDrag,setPlanningDrag,setDate,createTask,createSchedule,createMilestone,openEvent,completeCalendarItem,adjustAmount,achievementButton,renderHabit,onCreate,onUpdate,openTaskEditor,setEventError,changePlanningParent,movePlanningTask,period,setPeriod,canScheduleTask,scheduleTask,adjustTimeline}:Props){
+export default function PlanningView({compact=false,dateHeader,milestones=[],todos,dates,navigationDates,browseMonth,onBrowse,gridDays,selected,today,language,tasksHidden,scheduleHidden,milestonesHidden,hasRepository,planningBusy,setPlanningBusy,planningDrag,setPlanningDrag,setDate,createTask,createSchedule,createMilestone,openEvent,completeCalendarItem,adjustAmount,achievementButton,renderHabit,onCreate,onUpdate,openTaskEditor,setEventError,changePlanningParent,movePlanningTask,period,setPeriod,canScheduleTask,scheduleTask,adjustTimeline}:Props){
  const [planningCollapsed,setPlanningCollapsed]=useState<Record<string,boolean>>({});
  const [planningDraft,setPlanningDraft]=useState<Record<string,string>>({});
  const movablePlanningTask=(id:string)=>findMovablePlanningTask(todos,id);
@@ -54,7 +54,7 @@ export default function PlanningView({compact=false,milestones=[],todos,dates,na
  const next=milestones.map(event=>({event,days:(milestoneTarget({...event,milestone:{...event.milestone!,mode:"remaining"}},today)-civilDay(today))/86400000})).filter(row=>row.days>=0).sort((a,b)=>a.days-b.days)[0];
  return <section aria-label={compact?"今日規劃":"規劃"} className={compact?"space-y-2":"life-planning-view"}>
  {<div className={compact?"space-y-4 pb-3":"life-planning-dates"}>
- <PlanningDateNavigation compact={compact} selected={selected} today={today} locale={language} dates={dates} navigationDates={navigationDates} browseMonth={browseMonth} onBrowse={onBrowse} onSelect={setDate}/>
+ <PlanningDateNavigation compact={compact} headerTarget={dateHeader} selected={selected} today={today} locale={language} dates={dates} navigationDates={navigationDates} browseMonth={browseMonth} onBrowse={onBrowse} onSelect={setDate}/>
  {compact&&<div className="grid grid-cols-2 gap-3">
  <div className="min-w-0 rounded-2xl bg-[#edf2fa] p-3 text-[#324d75] sm:p-4"><p className="text-sm text-[#59708f]">今日進度</p><div className="mt-2 flex items-center justify-between gap-1"><div className="min-w-0"><p className="text-2xl font-semibold tabular-nums">{completed}/{tasks.length}</p><p className="text-xs text-[#59708f]">已完成任務</p></div><svg className="size-12 shrink-0 sm:size-16" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="31" fill="none" stroke="#d6e0ef" strokeWidth="7"/><circle cx="40" cy="40" r="31" fill="none" stroke="#7292c4" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${tasks.length?completed/tasks.length*194.78:0} 194.78`} transform="rotate(-90 40 40)"/></svg></div></div>
  <button type="button" disabled={!next} className="min-w-0 rounded-2xl bg-[#f4efe7] p-3 text-left text-[#69543b] sm:p-4" onClick={()=>{if(next)openEvent({source:"milestones",sourceId:next.event.id,date:today.getTime(),title:next.event.title,completed:false,allDay:true});}}><div className="flex items-center justify-between gap-1 text-sm text-[#8c7962]">重要日期<CalendarHeart size={17}/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{next?next.days:"—"} <span className="text-xs font-normal">天</span></p><p className="break-words text-sm">{next?next.event.title:"尚無重要日期"}</p></button>

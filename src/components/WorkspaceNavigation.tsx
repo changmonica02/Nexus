@@ -44,9 +44,10 @@ const headerControl = "inline-flex size-10 shrink-0 items-center justify-center 
 
 export function PageHeader({
   title, feature, onFeatureClick, breadcrumbs, onBack, backHref, backLabel, actions, backDisabled = false,
-  globalActions = true, autoFocusBack = false, divider = true, shell = false,
+  globalActions = true, autoFocusBack = false, divider = true, shell = false, standaloneTitle,
 }: {
   title?: ReactNode;
+  standaloneTitle?: ReactNode;
   feature?: string;
   onFeatureClick?:()=>void;
   breadcrumbs?:{label:string;onClick?:()=>void}[];
@@ -73,6 +74,7 @@ export function PageHeader({
     {backHref ? <Link href={backHref} aria-label={back} className={headerControl}><ArrowLeft size={20}/></Link> :
       goBack && <button type="button" onClick={goBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={headerControl}><ArrowLeft size={20}/></button>}
     <div className="workspace-title">
+      {standaloneTitle ?? <>
       {goHome?<button type="button" className="workspace-brand hover:underline" onClick={goHome}>Nexus</button>:<span className="workspace-brand">Nexus</span>}
       {featureName && <div className="workspace-title-segment" data-workspace-feature>
         {feature && (onFeatureClick || onBack) ? <button type="button" className="min-w-0 truncate hover:underline" onClick={onFeatureClick ?? onBack}>{featureName}</button> : feature && backHref ? <Link href={backHref} className="truncate hover:underline">{featureName}</Link> : <span className="truncate">{featureName}</span>}
@@ -81,6 +83,7 @@ export function PageHeader({
       {!breadcrumbs&&item && <div className="workspace-title-segment workspace-title-item" data-workspace-item>
         {typeof item === "string" ? <span className="truncate" title={item}>{item}</span> : item}
       </div>}
+      </>}
     </div>
     <div className="workspace-topbar-actions">{actions}{globalActions && workspaceActions}</div>
   </header>;

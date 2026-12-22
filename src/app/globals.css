@@ -850,6 +850,16 @@ dialog.life-finance-editor.finance-keypad {
   }
 }
 
+/* The home date controls replace the redundant brand link in the fixed topbar. */
+.home-date-header .life-calendar-date-controls { gap:0; }
+.home-date-header .life-calendar-date-controls h2 { flex:none; white-space:nowrap; }
+.home-date-header .life-calendar-date-controls > button { width:clamp(1.75rem,8vw,2.5rem); }
+@media (max-width:30rem) {
+  .home-date-header .life-calendar-date-controls h2 { font-size:clamp(.8rem,3.7vw,1rem); }
+  .home-date-header .life-calendar-date-controls h2 button { gap:2px; padding-inline:0; }
+  .home-date-header .life-calendar-date-controls h2 svg { width:.875rem; }
+}
+
 /* Embedded home uses its own fixed learning footer, not the life navigation footer. */
 [data-home-life] #life-content { padding: 0; }
 [data-home-life] #life-content > div { max-width: none; }

@@ -158,6 +158,7 @@ function NexusAppInner({
   const [deckManagement,setDeckManagement]=useState<{id:string;owner:string|null;from:"home"|"sets"}|null>(null);
   const [studyCreateOpen, setStudyCreateOpen] = useState(false);
   const [pageHeaderCount,setPageHeaderCount]=useState(0);
+  const [homeDateHeader,setHomeDateHeader]=useState<HTMLDivElement|null>(null);
   const [financeHeaderTitle,setFinanceHeaderTitle]=useState<HTMLDivElement|null>(null);
   const [lifeHeaderActions,setLifeHeaderActions]=useState<HTMLDivElement|null>(null);
   const pageHeaderChanged=useCallback((present:boolean)=>setPageHeaderCount(n=>Math.max(0,n+(present?1:-1))),[]);
@@ -1172,7 +1173,7 @@ function NexusAppInner({
 
       {showWorkspaceHeader && (
         <div className="absolute inset-x-0 top-0 z-40">
-          <PageHeader shell feature={isFinanceMode ? t("ui.feature.finance") : isHealthMode ? t("ui.feature.health") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
+          <PageHeader shell standaloneTitle={isHomeMode ? <div className="home-date-header w-full min-w-0" ref={setHomeDateHeader}/> : undefined} feature={isFinanceMode ? t("ui.feature.finance") : isHealthMode ? t("ui.feature.health") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
             title={isFinanceMode ? <div className="w-full" ref={setFinanceHeaderTitle}/> : isHealthMode ? undefined : isTodoMode ? <div id="life-header-navigation"/> : undefined}
             actions={isFinanceMode || isTodoMode && lifeState.tab==="calendar" ? <div className="flex items-center gap-1" ref={setLifeHeaderActions}/> : isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
               aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
@@ -1221,7 +1222,7 @@ function NexusAppInner({
       <div style={{display:managementActive?'none':'contents'}}>
       <Suspense fallback={<p role="status" className="m-auto">{t("common.loading")}</p>}>
       {trashRoute ? <TrashPage pages={trashPages.filter(isWorkspacePage)} loading={trashLoading} error={trashError} onRetry={()=>void refreshTrash()} onBack={()=>navigate(()=>onLeaveTrash?.(),false)} onRestore={id=>handleBulkRestorePages([id])} onDelete={handlePermanentDeletePage}/> : externalContent ?? (isHomeMode ? (
-        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()} todayContent={<TodoView headerIntegrated homeEmbedded storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} onStateChange={next=>{if(next.tab!=="overview"){handleShowTodoList();setLifeState(next);}}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
+        <HomeScreen key={storageRef.current!.getWorkspaceOwner?.() ?? 'anonymous'} owner={storageRef.current!.getWorkspaceOwner?.() ?? null} pages={pages} repository={storageRef.current!.getStudyRepository()} todayContent={<TodoView headerIntegrated homeEmbedded homeDateHeader={homeDateHeader} storage={storageRef.current!} key={storageRef.current!.getWorkspaceOwner?.()??'anonymous'} onStateChange={next=>{if(next.tab!=="overview"){handleShowTodoList();setLifeState(next);}}} onRenamePage={handleRenamePage} onDuplicatePage={handleDuplicatePage}
           pages={pages.filter(page=>page.kind==='todo'&&!page.deleted_at)}
           onAdoptTask={task=>setPages(previous=>[task,...previous.filter(row=>row.id!==task.id)])}
           onCreate={async(title,due,fields)=>{
