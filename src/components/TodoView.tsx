@@ -168,7 +168,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [habitEditor,setHabitEditor]=useState<Habit>();
  const original=controlled??local;
  const stored=original.tab==='habits'?{...original,tab:'tasks' as const}:original.tab==='timer'?{...original,tab:'overview' as const}:original;
- const state=stored.tab==='overview'||stored.tab==='records'||stored.tab==='planning'||enabled.includes(stored.tab)?stored:{...stored,tab:'overview' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(!controlled)setLocal(next);if(onStateChange)onStateChange(next);};
+ const state=(!homeEmbedded&&stored.tab==='overview')?{...stored,tab:'calendar' as const}:stored.tab==='overview'||stored.tab==='records'||stored.tab==='planning'||enabled.includes(stored.tab)?stored:{...stored,tab:homeEmbedded?'overview' as const:'calendar' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(!controlled)setLocal(next);if(onStateChange)onStateChange(next);};
  const scroller=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(scroller.current)scroller.current.scrollTop=state.scroll;},[state.tab,state.scroll]);
  const [,refreshCivilDay]=useState(0);
