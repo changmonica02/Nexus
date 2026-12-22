@@ -5,10 +5,11 @@ import { fromWall, zonalTime, type ScheduleRule } from "./scheduleRecurrence";
 import { control } from "./dashboard/styles";
 import type { TaskRule, TaskSettings } from "./taskPlan";
 
-export default function TaskPlanFields({ value, change, single = false, sources }: {
+export default function TaskPlanFields({ value, change, single = false, sources, child = false }: {
   value: TaskSettings;
   change: (value: TaskSettings) => void;
   single?: boolean;
+  child?: boolean;
   sources?:ActionSources;
 }) {
   const patch = (fields: Partial<TaskSettings>) => change({ ...value, ...fields });
@@ -25,13 +26,13 @@ export default function TaskPlanFields({ value, change, single = false, sources 
   };
   return <div className="grid gap-3">
     <OutlinedField className="grid gap-1" label={"任務說明"}><textarea className={control} rows={2} maxLength={4000} value={value.notes} onChange={event=>patch({notes:event.target.value})}/></OutlinedField>
-    <div className="grid gap-2 sm:grid-cols-2">
+    {!child&&<div className="grid gap-2 sm:grid-cols-2">
       <OutlinedField className="grid gap-1" label={"開始日期"}><input type="date" required className={control} value={value.anchor} onChange={event=>patch({anchor:event.target.value})}/></OutlinedField>
       {time("dueAt","截止日期")}
       {recurrence.mode!=="flexible"&&<>{time("startsAt","預定開始")}{time("endsAt","預定結束")}</>}
-    </div>
-    <p className="text-xs opacity-75">時間以 {value.zone} 為準</p>
-    {!single&&<>
+    </div>}
+    {!child&&<p className="text-xs opacity-75">時間以 {value.zone} 為準</p>}
+    {!single&&!child&&<>
       <OutlinedField className="grid gap-1" label={"重複週期"}><select aria-label="重複週期" className={control} value={recurrence.mode} onChange={event=>{
         const mode=event.target.value as TaskRule["mode"];
         const rule:TaskRule=mode==="fixed"?{mode,rule:{frequency:"day",interval:1,weekdays:[],until:"",count:null,zone:value.zone,exceptions:[],overrides:{}}}
@@ -84,8 +85,8 @@ export default function TaskPlanFields({ value, change, single = false, sources 
           onChange={event=>patch({recurrence:{...recurrence,count:event.target.value?Number(event.target.value):null}})}/></OutlinedField>
       </div>}
     </>}
-    {recurrence.mode!=="once"&&<TaskLinkFields action={value.action} change={action=>patch({action})} sources={sources}/>}
-    <label className="flex items-center gap-2"><input type="checkbox" checked={value.tracking} onChange={event=>patch({tracking:event.target.checked})}/>啟用習慣追蹤</label>
+    {!child&&recurrence.mode!=="once"&&<TaskLinkFields action={value.action} change={action=>patch({action})} sources={sources}/>}
+    {!child&&recurrence.mode!=="once"&&<label className="flex items-center gap-2"><input type="checkbox" checked={value.tracking} onChange={event=>patch({tracking:event.target.checked})}/>成就追蹤</label>}
     <div className="grid gap-2 sm:grid-cols-3">
       <OutlinedField className="grid gap-1" label={"目標種類"}><select aria-label="目標種類" className={control} value={value.goal.kind} onChange={event=>{
         const kind=event.target.value as TaskSettings["goal"]["kind"];
