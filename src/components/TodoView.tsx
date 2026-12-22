@@ -160,7 +160,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const original=controlled??local;
  const legacy=['schedule','milestones','tasks','habits'].includes(original.tab)?original.tab as 'schedule'|'milestones'|'tasks'|'habits':undefined;
  const stored=legacy?{...original,tab:'calendar' as const,calendarView:'list' as const,calendarManager:legacy}:original.tab==='timer'?{...original,tab:'overview' as const}:original;
- const state=stored.tab==='overview'||stored.tab==='records'||enabled.includes(stored.tab)||stored.tab==='calendar'&&enabled.some(id=>['schedule','milestones','tasks','habits'].includes(id))?stored:{...stored,tab:'overview' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(onStateChange)onStateChange(next);else setLocal(next);};
+ const state=stored.tab==='overview'||stored.tab==='records'||stored.tab==='planning'||enabled.includes(stored.tab)||stored.tab==='calendar'&&enabled.some(id=>['schedule','milestones','tasks','habits'].includes(id))?stored:{...stored,tab:'overview' as const},change=(patch:Partial<LifeViewState>)=>{const next={...state,...patch};if(patch.tab&&patch.tab!==state.tab){next.scrollByTab={...state.scrollByTab,[state.tab]:scroller.current?.scrollTop??state.scroll};next.scroll=state.scrollByTab?.[patch.tab]??0;}if(onStateChange)onStateChange(next);else setLocal(next);};
  const manager=state.calendarManager??(!dashboard.config.hiddenModules.includes('tasks')?'tasks':!dashboard.config.hiddenModules.includes('schedule')?'schedule':'milestones');
  const setManager=(calendarManager:LifeViewState['calendarManager'])=>change({calendarManager});
  const scroller=useRef<HTMLDivElement>(null);
@@ -227,10 +227,10 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const dateValue=selected.getTime();
  const gridAnchor=new Date(dateValue);
  const calendarMonths=view==='year'?Array.from({length:12},(_,index)=>new Date(month.getFullYear(),index,1)):[];
- const gridDays=view==='year'?calendarMonths.flatMap(first=>calendarDaysForMonth(first).filter(date=>date.getMonth()===first.getMonth()))
+ const gridDays=state.tab==='planning'?Array.from({length:31},(_,index)=>addDays(selected,index)):view==='year'?calendarMonths.flatMap(first=>calendarDaysForMonth(first).filter(date=>date.getMonth()===first.getMonth()))
   :view==="list"?Array.from({length:31},(_,index)=>addDays(new Date(state.calendarListStart??dateValue),index))
   :view==="month"?calendarDaysForMonth(month):view==="week"?calendarWeek(gridAnchor):[gridAnchor];
- const calendarTodos=useMemo(()=>tasksHidden||!sources.tasks?[]:todos,[tasksHidden,sources.tasks,todos]);
+ const calendarTodos=useMemo(()=>tasksHidden||(!sources.tasks&&state.tab!=='planning')?[]:todos,[tasksHidden,sources.tasks,todos,state.tab]);
  const executionByTask=new Map<string,TaskExecution[]>();
  for(const row of executions) {
   const entries=executionByTask.get(row.task_id)??[];
@@ -245,7 +245,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   change({tab:'health',scroll:0});
  };
  const gridFirst=localDateInput(addDays(gridDays[0],-1)),gridLast=localDateInput(addDays(gridDays.at(-1)!,1));
- const slots=state.tab==='calendar'?calendarTodos.flatMap(task=>task.task_plan&&!task.task_plan.retired
+ const slots=state.tab==='calendar'||state.tab==='planning'?calendarTodos.flatMap(task=>task.task_plan&&!task.task_plan.retired
   ?taskSlots(task.task_plan,executionByTask.get(task.id)??[],gridFirst,gridLast,Date.now(),slot=>projectHealth(task.id,slot)).map(slot=>({task,slot})):[]):[];
  const plannedEvents=plannedTaskEvents(slots);
  const passedFilter=(item:LifeCalendarEvent)=>calendarFilter==='all'||(calendarFilter==='once'?!item.recurring:
@@ -259,18 +259,18 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   if(task?.task_plan)setInstanceEditor({id});
   else setTaskEditor(id);
  };
- const dates=eventsByLocalDay(state.tab==='calendar'?[
+ const dates=eventsByLocalDay(state.tab==='calendar'||state.tab==='planning'?[
   ...taskCalendarEvents(calendarTodos),
   ...plannedEvents,
-  ...(!scheduleHidden&&sources.schedule?scheduleCalendarEvents(appointments,gridDays):[]),
-  ...(!milestonesHidden&&sources.milestones?scheduleCalendarEvents(milestones,gridDays):[]),
-  ...(!tasksHidden&&sources.tasks&&!habitsHidden&&sources.habits?habitCalendarEvents(legacyHabits,gridDays,new Date()):[]),
+  ...(!scheduleHidden&&(sources.schedule||state.tab==='planning')?scheduleCalendarEvents(appointments,gridDays):[]),
+  ...(!milestonesHidden&&(sources.milestones||state.tab==='planning')?scheduleCalendarEvents(milestones,gridDays):[]),
+  ...(!tasksHidden&&(sources.tasks||state.tab==='planning')&&!habitsHidden&&(sources.habits||state.tab==='planning')?habitCalendarEvents(legacyHabits,gridDays,new Date()):[]),
   ...(!healthHidden&&sources.health?healthEvents(health,gridDays,healthSettings??{}):[]),
   ...(!financeHidden&&sources.finance?financeCalendarEvents(finances,gridDays):[]),
- ].filter(passedFilter):[],gridDays);
+ ].filter(item=>state.tab==='planning'?['tasks','taskStart','schedule','milestones','habits'].includes(item.source):passedFilter(item)):[],gridDays);
  const todayKey=localDateKey(today),dayKey=localDateKey(selected);
  const dailyItems=sortCalendarEvents(dates.get(dayKey)??[]);
- const sectionLabel=(tab:LifeModule|'overview'|'records')=>tab==='overview'?(language==='en'?'Today':'今日'):tab==='records'?(language==='en'?'Life records':'生活紀錄'):tab==='calendar'?(language==='en'?'Calendar':'行事曆'):tab==='finance'&&language==='en'?'Finance':tab==='health'&&language==='en'?'Health':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
+ const sectionLabel=(tab:LifeModule|'overview'|'records'|'planning')=>tab==='planning'?(language==='en'?'Planning':'規劃'):tab==='overview'?(language==='en'?'Today':'今日'):tab==='records'?(language==='en'?'Life records':'生活紀錄'):tab==='calendar'?(language==='en'?'Calendar':'行事曆'):tab==='finance'&&language==='en'?'Finance':tab==='health'&&language==='en'?'Health':tab==='schedule'||tab==='timer'||tab==='milestones'||tab==='habits'||tab==='finance'||tab==='health'?lifeModules[tab].label:t('life.'+tab);
  const filtered=state.tab==='calendar'&&view==='list'&&(manager==='tasks'||manager==='habits')?todos.filter(p=>{
   if(p.task_plan) {
    if(!(p.title+" "+p.task_plan.segments.at(-1)?.settings.notes).toLocaleLowerCase().includes(state.query.toLocaleLowerCase().trim()))return false;
@@ -441,7 +441,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   {!headerIntegrated&&<header className="shrink-0 border-b border-[var(--color-border)] px-4 py-2"><h1 className="text-2xl font-semibold">{t(state.tab==="finance"?"ui.feature.finance":"life.title")}</h1></header>}
   <div className="life-layout">
    {state.tab!=="finance"&&<LifeNavigation enabled={enabled} active={state.tab} title={t('life.title')} navigationLabel={t('life.sections')} mobileLabel={language==='en'?'Life navigation':'生活主要導覽'} label={sectionLabel} open={tab=>
-    tab==='overview'||tab==='records'?navigateDictionary(()=>change({tab,calendarManager:undefined,scroll:0})):openModule(tab)}/>}
+    tab==='overview'||tab==='records'||tab==='planning'?navigateDictionary(()=>change({tab,calendarManager:undefined,scroll:0})):openModule(tab)}/>}
    <div ref={scroller} id="life-content" role="tabpanel" aria-label={sectionLabel(state.tab)} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
     <div className={state.tab==='calendar'?'min-w-0 space-y-2':'mx-auto max-w-7xl space-y-4'}>
      {eventError&&<p role="alert">{eventError}</p>}
@@ -510,6 +510,46 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
          {!dashboard.config.hiddenModules.includes("lists")&&storage&&<button type="button" className={button} onClick={()=>openModule("lists",true)}>新增生活紀錄</button>}
          {!dashboard.config.hiddenModules.includes("health")&&repository&&<button type="button" className={button} onClick={()=>openModule("health",true)}>記錄飲水</button>}
        </div>
+     </section>}
+     {state.tab==='planning'&&<section aria-label="規劃" className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+       <h2 className="mr-auto text-lg font-semibold">規劃</h2>
+       <button className={button} onClick={()=>setDate(today)}>今天</button>
+       <button className={button} aria-label="上一期間" onClick={()=>setDate(addDays(selected,-31))}>←</button>
+       <input type="date" aria-label="規劃起始日期" className={button} value={localDateInput(selected)} onChange={event=>{if(event.target.value)setDate(new Date(event.target.value+'T00:00:00'));}}/>
+       <button className={button} aria-label="下一期間" onClick={()=>setDate(addDays(selected,31))}>→</button>
+      </div>
+      {gridDays.map(day=>{
+       const items=sortCalendarEvents(dates.get(localDateKey(day))??[]);
+       return <section key={localDateKey(day)} className="border-b border-[var(--color-border)] pb-3">
+        <div className="flex items-center justify-between gap-2">
+         <h3 className="font-semibold">{day.toLocaleDateString(language,{month:'long',day:'numeric',weekday:'long'})}</h3>
+         <AddMenu items={[
+          ...(!tasksHidden?[{label:'新增任務',action:()=>{setDate(day);setNewTask('regular');}}]:[]),
+          ...(!scheduleHidden&&repository?[{label:'新增行程',action:()=>createSchedule(day)}]:[]),
+          ...(!milestonesHidden&&repository?[{label:'新增重要日期',action:()=>{setOccurrence(undefined);setEventEditor(newMilestone(owner,day));}}]:[]),
+         ]}/>
+        </div>
+        {items.map(item=>{
+         const isTask=item.source==='tasks'||item.source==='taskStart';
+         const habit=item.source==='habits'?habits.find(row=>row.id===item.sourceId):undefined;
+         return <div key={calendarEventKey(item)} className="flex min-h-11 items-center gap-2">
+          {isTask?<input type="checkbox" aria-label={'完成 '+item.title} checked={item.completed} onChange={()=>completeCalendarItem(item)}/>:<span aria-hidden="true">{item.source==='milestones'?'◇':habit?'↻':'◷'}</span>}
+          {item.startsAt!=null&&<time className="text-sm opacity-65">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}</time>}
+          <button type="button" className="min-w-0 flex-1 break-words text-left" onClick={()=>openEvent(item)}>{item.title}</button>
+          {item.recurring&&<span aria-label="重複" className="opacity-60">↻</span>}
+          {item.taskSlot&&<span className="text-sm opacity-70">{item.taskSlot.amount}/{item.taskSlot.settings.goal.target}</span>}
+          {habit&&repository&&<HabitCheckIn habit={habit} date={day} repository={repository}/>}
+         </div>;
+        })}
+       </section>;
+      })}
+      {!tasksHidden&&<section className="space-y-2"><h3 className="font-semibold">未安排</h3>
+       {todos.filter(task=>!task.task_plan&&task.due_date==null&&task.task_start_at==null&&!task.completed).map(task=><div key={task.id} className="flex min-h-11 items-center gap-2"><input type="checkbox" aria-label={'完成 '+task.title} checked={!!task.completed} onChange={()=>void onUpdate(task.id,{completed:true})}/><button className="flex-1 text-left" onClick={()=>openTaskEditor(task.id)}>{task.title}</button></div>)}
+      </section>}
+      {newTask&&<NewCalendarTask owner={owner} date={selected} sources={linkSources} create={onCreate} close={()=>setNewTask(undefined)} startTracking={newTask==='tracked'}/>}
+      {trackedTask&&repository&&habits.find(habit=>habit.id===trackedTask.id)&&<HabitTrackingDialog habit={habits.find(habit=>habit.id===trackedTask.id)!} selected={trackedTask.date} today={today} repository={repository} close={()=>setTrackedTask(undefined)} edit={()=>{setHabitEditor(habits.find(habit=>habit.id===trackedTask.id));setTrackedTask(undefined);}}/>}
+      {habitEditor&&repository&&<HabitForm modal key={habitEditor.id} habit={habitEditor} repository={repository} close={()=>setHabitEditor(undefined)}/>}
      </section>}
      {state.tab==='calendar'&&<>
       {calendarSettlement&&settlementSeries?.kind==='subscription'&&repository&&<SettlementDialog
