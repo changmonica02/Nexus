@@ -43,11 +43,13 @@ export function SidebarToggle({ register = true }: { register?: boolean } = {}) 
 const headerControl = "inline-flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-500/10";
 
 export function PageHeader({
-  title, feature, onBack, backHref, backLabel, actions, backDisabled = false,
+  title, feature, onFeatureClick, breadcrumbs, onBack, backHref, backLabel, actions, backDisabled = false,
   globalActions = true, autoFocusBack = false, divider = true, shell = false,
 }: {
   title?: ReactNode;
   feature?: string;
+  onFeatureClick?:()=>void;
+  breadcrumbs?:{label:string;onClick?:()=>void}[];
   onBack?: () => void;
   backHref?: string;
   backLabel?: string;
@@ -58,7 +60,7 @@ export function PageHeader({
   divider?: boolean;
   shell?: boolean;
 }) {
-  const { goHome, actions: workspaceActions, openSwitcher, titleSwitcherOpen } = useContext(HeaderContext);
+  const { goHome, actions: workspaceActions } = useContext(HeaderContext);
   const { t } = usePaginationLanguage();
   const featureName = feature ?? (typeof title === "string" ? title : undefined);
   const item = feature ? title : undefined;
@@ -71,14 +73,12 @@ export function PageHeader({
     {backHref ? <Link href={backHref} aria-label={back} className={headerControl}><ArrowLeft size={20}/></Link> :
       goBack && <button type="button" onClick={goBack} autoFocus={autoFocusBack} disabled={backDisabled} aria-label={back} className={headerControl}><ArrowLeft size={20}/></button>}
     <div className="workspace-title">
-      <span className="workspace-brand">Nexus</span>
+      {goHome?<button type="button" className="workspace-brand hover:underline" onClick={goHome}>Nexus</button>:<span className="workspace-brand">Nexus</span>}
       {featureName && <div className="workspace-title-segment" data-workspace-feature>
-        {openSwitcher ? <TitleSwitchButton label={featureName + " · " + t("ui.overview")}
-          expanded={titleSwitcherOpen ?? false} onToggle={event => openSwitcher(event.currentTarget)}>
-          <span className="truncate">{featureName}</span>
-        </TitleSwitchButton> : <span className="truncate">{featureName}</span>}
+        {feature && (onFeatureClick || onBack) ? <button type="button" className="min-w-0 truncate hover:underline" onClick={onFeatureClick ?? onBack}>{featureName}</button> : feature && backHref ? <Link href={backHref} className="truncate hover:underline">{featureName}</Link> : <span className="truncate">{featureName}</span>}
       </div>}
-      {item && <div className="workspace-title-segment workspace-title-item" data-workspace-item>
+      {breadcrumbs?.map((crumb,i)=><div key={i} className="workspace-title-segment workspace-title-item">{crumb.onClick?<button type="button" className="min-w-0 truncate hover:underline" onClick={crumb.onClick} title={crumb.label}>{crumb.label}</button>:<span className="truncate" aria-current="page" title={crumb.label}>{crumb.label}</span>}</div>)}
+      {!breadcrumbs&&item && <div className="workspace-title-segment workspace-title-item" data-workspace-item>
         {typeof item === "string" ? <span className="truncate" title={item}>{item}</span> : item}
       </div>}
     </div>
