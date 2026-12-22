@@ -45,7 +45,8 @@ import {calendarEventKey,sortCalendarEvents,eventsByLocalDay,habitCalendarEvents
 import LifeNavigation from '../features/life/LifeNavigation';
 import {newScheduleEvent,ScheduleForm,SchedulePanel} from '../features/life/SchedulePanel';
 import {MilestoneForm,MilestonesPanel,newMilestone} from '../features/life/Milestones';
-import CalendarTaskEditor,{NewCalendarTask} from "../features/life/CalendarTaskEditor";
+import LifeItemEditor from "../features/life/LifeItemEditor";
+import {NewCalendarTask} from "../features/life/CalendarTaskEditor";
 import TaskLinkRunner from "../features/life/TaskLinkRunner";
 import { projectTaskLink } from "../features/life/taskLink";
 import TaskOccurrenceEditor from "../features/life/TaskOccurrenceEditor";
@@ -475,10 +476,10 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
      {!taskLink&&activeTask?.task_plan&&repository&&<TaskOccurrenceEditor key={activeTask.id+":"+(activeSlot?.key??"")}
       page={activeTask} slot={activeSlot} executions={executionByTask.get(activeTask.id)??[]} repository={repository}
       update={onUpdate} sources={linkSources} runLink={slot=>setTaskLink({slot,task:activeTask})} project={slot=>projectHealth(activeTask.id,slot)} recordHealth={!healthHidden?recordTaskHealth:undefined} close={()=>setInstanceEditor(undefined)}/>}
-     {taskEditor&&todos.find(task=>task.id===taskEditor)&&<CalendarTaskEditor key={taskEditor} page={todos.find(task=>task.id===taskEditor)!} update={onUpdate} remove={onDelete} convert={repository?event=>repository.convertPlanningItem(taskEditor,"schedule",event):undefined} close={()=>setTaskEditor(undefined)} open={()=>open(taskEditor)}/>}
+     {repository&&taskEditor&&todos.find(task=>task.id===taskEditor)&&<LifeItemEditor key={taskEditor} page={todos.find(task=>task.id===taskEditor)!} repository={repository} update={onUpdate} remove={onDelete} close={()=>setTaskEditor(undefined)} advanced={()=>{setTaskEditor(undefined);open(taskEditor);}}/>}
      {repository&&eventEditor&&(eventEditor.milestone
       ?<MilestoneForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>
-      :<ScheduleForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>)}
+      :eventEditor.revision&&!eventEditor.repeat_rule&&!eventEditor.all_day&&pages.some(page=>page.id===eventEditor.id&&page.life_mode==="schedule")?<LifeItemEditor key={eventEditor.id} event={eventEditor} repository={repository} update={onUpdate} remove={onDelete} close={()=>setEventEditor(undefined)}/>:<ScheduleForm key={eventEditor.id+":"+(occurrence??"")} occurrence={occurrence} initial={eventEditor} repository={repository} close={()=>setEventEditor(undefined)}/>)}
      {state.tab==='health'&&repository?<HealthWorkspace key={JSON.stringify([owner,healthFocus,healthOccurrence,healthTask])} rows={health} owner={owner} day={healthOccurrence?.day??(healthFocus||healthTask?localDateInput(selected):todayInput)} plannedTime={healthOccurrence?.time} taskFocus={healthTask} planExercise={tasksHidden?undefined:day=>{
       const date=new Date(day+'T00:00:00');setNewTask('tracked');
       change({tab:'calendar',calendarManager:undefined,date:date.getTime(),month:new Date(date.getFullYear(),date.getMonth(),1).getTime(),scroll:0});
