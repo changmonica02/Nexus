@@ -86,6 +86,17 @@ export class LifeRepository {
     }
   }
 
+  async convertPlanningItem(id:string,mode:"task"|"schedule",schedule?:ScheduleEvent) {
+    const owner=this.owner();
+    const page=await this.db.get("pages",id) as Page|undefined;
+    if(this.owner()!==owner||!page||page.workspace_owner_id!==owner||page.kind!=="todo"||page.deleted_at!=null)throw Error("找不到事項");
+    if((page.life_mode??"task")===mode)return;
+    if(mode==="schedule"&&(page.planning_parent||!schedule||schedule.id!==id||schedule.workspace_owner_id!==owner||schedule.milestone))throw Error("請先移出父事項並設定行程時間");
+    if(mode==="schedule"&&schedule&&(!Number.isSafeInteger(schedule.starts_at)||!Number.isSafeInteger(schedule.ends_at)||schedule.ends_at<schedule.starts_at))throw Error("請確認起訖時間");
+    const value:Page={...page,...(mode==="schedule"?schedulePageFields(schedule!):{life_mode:"task" as const}),updated_at:Date.now()};
+    await new WorkspacePersistence(this.db).mutate(owner,[{type:"pages",kind:"save",value}],[{type:"pages",id,revision:page.revision}]);
+  }
+
   async readUnifiedSchedules(): Promise<ScheduleEvent[]> {
     const owner=this.owner();
     const pages=await this.db.getAll("pages") as Page[];
@@ -232,7 +243,7 @@ export class LifeRepository {
     const owner=this.owner();
     const task=await this.db.get("pages",rule.updateTask!) as Page|undefined;
     if(this.owner()!==owner)throw Error("帳號已切換");
-    if(!task||task.workspace_owner_id!==owner||task.deleted_at!=null||task.kind!=="todo")throw Error("待辦不存在或已刪除");
+    if(!task||task.workspace_owner_id!==owner||task.deleted_at!=null||task.kind!=="todo"||task.life_mode==="schedule")throw Error("待辦不存在或已刪除");
     const field=rule.updateField!;
     if(field==="completed"&&(task.task_repeat||task.task_plan))throw Error("週期待辦的完成狀態須手動更新");
     const desired=field==="completed"?rule.updateValue==="true":rule.updateValue!.trim();
