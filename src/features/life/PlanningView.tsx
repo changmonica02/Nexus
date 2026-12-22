@@ -1,3 +1,4 @@
+import { PlanningDragHandle } from './PlanningDrag';
 import { useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import type { Page } from '../../lib/types';
 import { addDays, localDateKey, localDateInput } from '../../lib/todoCalendar';
@@ -53,7 +54,7 @@ export default function PlanningView({todos,dates,gridDays,selected,today,langua
          const hasChildren=steps.length+children.length>0;
          return <PlanningItem key={calendarEventKey(item)} item={item} dragged={planningDrag} tasks={todos} events={ordered} canMove={canMove} onDrop={(id,parent)=>void changePlanningParent(id,parent,day)} onReorder={(id,target)=>void movePlanningTask(id,day,target)}>
           <div className="flex min-h-11 items-center gap-2">
-          {canMove&&<span draggable={!planningBusy} onDragStart={event=>{event.dataTransfer.setData('text/plain',item.sourceId);setPlanningDrag(item.sourceId);}} onDragEnd={()=>setPlanningDrag(undefined)} className="cursor-grab select-none px-1" aria-label="拖曳排序">⠿</span>}
+          {canMove&&<PlanningDragHandle id={item.sourceId} disabled={planningBusy} onStart={setPlanningDrag} onEnd={()=>setPlanningDrag(undefined)} onPlace={(id,drop)=>{const date=new Date(drop.day+'T00:00:00');if(drop.parent)void changePlanningParent(id,drop.parent as PlanningParent,date);else void movePlanningTask(id,date,drop.target);}}/>}
           {hasChildren&&<button type="button" aria-expanded={!planningCollapsed[item.sourceId]} onClick={()=>setPlanningCollapsed(old=>({...old,[item.sourceId]:!old[item.sourceId]}))}>{planningCollapsed[item.sourceId]?'▸':'▾'}</button>}
           {isTask?<input type="checkbox" aria-label={'完成 '+item.title} checked={item.completed} onChange={()=>completeCalendarItem(item)}/>:<span aria-hidden="true">{habit?'↻':'◷'}</span>}
           {item.startsAt!=null&&<time className="text-sm opacity-65">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}{timeBlock&&item.endsAt!=null?' – '+new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.endsAt):''}</time>}
@@ -68,7 +69,7 @@ export default function PlanningView({todos,dates,gridDays,selected,today,langua
           {!planningCollapsed[item.sourceId]&&<div className="ml-5">{children.map(child=>renderItem(child,depth+1))}{task&&steps.map(step=><label key={step.id} className="ml-5 flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={step.done} onChange={event=>void onUpdate(task.id,{task_steps:steps.map(row=>row.id===step.id?{...row,done:event.target.checked}:row)})}/>{step.title}</label>)}</div>}
          </PlanningItem>;
        };
-       return <section onDragOver={event=>{if(planningDrag)event.preventDefault();}} onDrop={event=>{event.preventDefault();if(planningDrag)void movePlanningTask(planningDrag,day);}} key={localDateKey(day)} className="border-b border-[var(--color-border)] pb-3">
+       return <section data-planning-day={localDateInput(day)} data-planning-drop="" onDragOver={event=>{if(planningDrag)event.preventDefault();}} onDrop={event=>{event.preventDefault();if(planningDrag)void movePlanningTask(planningDrag,day);}} key={localDateKey(day)} className="border-b border-[var(--color-border)] pb-3">
         <div className="flex items-center justify-between gap-2">
          <h3 className="font-semibold">{day.toLocaleDateString(language,{month:'long',day:'numeric',weekday:'long'})}</h3>
          <AddMenu items={[
