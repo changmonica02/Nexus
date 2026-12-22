@@ -72,7 +72,7 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     await nav("活動與休息");
     await page.getByRole("button",{name:"新增",exact:true}).click();
     await page.getByRole("button",{name:"安排運動任務",exact:true}).click();
-    await page.getByRole("dialog",{name:"新增任務",exact:true}).getByRole("button",{name:"取消",exact:true}).click();
+    await page.getByRole("dialog",{name:"新增事項",exact:true}).getByRole("button",{name:"關閉",exact:true}).click();
     await page.evaluate(async()=>{
       const date = new Date();
       const day = [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");

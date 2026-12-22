@@ -432,6 +432,18 @@ test("mixed life sync preserves legacy configuration, revision conflicts, schedu
     await sync(localB);
     await sync(localA);
     assert.deepEqual(await a.getLifeRepository().readSchedule(), []);
+    // Existing pre-unification schedule records must remain editable and synchronized.
+    await rpc(pg,"life_schedule_events",{...event,id:"legacy-appointment",title:"舊行程"});
+    await sync(localA);await sync(localB);
+    const legacy=(await a.getLifeRepository().readSchedule()).find(row=>row.id==="legacy-appointment");
+    assert.equal(legacy.title,"舊行程");
+    await a.getLifeRepository().saveSchedule({...legacy,notes:"更新舊行程"});
+    await sync(localA);await sync(localB);
+    const updated=(await b.getLifeRepository().readSchedule()).find(row=>row.id===legacy.id);
+    assert.equal(updated.notes,"更新舊行程");
+    await b.getLifeRepository().saveSchedule(updated,true);
+    await sync(localB);await sync(localA);
+    assert.deepEqual(await a.getLifeRepository().readSchedule(), []);
 
     const habit = {
       id: "reading", workspace_owner_id: owner, revision: 0, created_at: 1, updated_at: 1, deleted_at: null,
@@ -466,6 +478,7 @@ test("mixed life sync preserves legacy configuration, revision conflicts, schedu
     await pg.exec("set role authenticated");
     assert.equal((await pg.query("select * from life_dashboard_configs")).rows.length, 0);
     assert.equal((await pg.query("select * from life_schedule_events")).rows.length, 0);
+    assert.equal((await pg.query("select * from pages where life_mode = 'schedule'")).rows.length, 0);
     assert.equal((await pg.query("select * from life_habits")).rows.length, 0);
     await assert.rejects(pg.query("delete from life_schedule_events"), /permission denied/);
   } finally { await a.close(); await b.close(); await pg.close(); }

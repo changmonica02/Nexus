@@ -156,7 +156,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Prepare and verify Playwright browsers
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           bash tests/tools/prepare-playwright.sh chromium webkit
       - name: Select installed Chromium
@@ -360,7 +360,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.browser-plan.outputs.cache-id }}-1.62.1-${{ hashFiles('package-lock.json') }}
       - name: Prepare and verify Playwright browsers
         if: steps.browser-plan.outputs.required == 'true'
-        timeout-minutes: 8
+        timeout-minutes: 20
         env:
           BROWSER_ENGINES: ${{ steps.browser-plan.outputs.engines }}
         run: |

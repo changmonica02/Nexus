@@ -1,4 +1,6 @@
 import {useState,useRef,useEffect} from "react";
+import {useUnsavedDraft} from "../dictionary/useUnsavedDraft";
+import {discardWorkspaceDraft,readWorkspaceDraft,stashWorkspaceDraft,workspaceKey} from "./workspaceSession";
 import type {Page} from "../../lib/types";
 import type {ScheduleEvent} from "./syncRecords";
 import type {LifeRepository} from "./LifeRepository";
@@ -35,6 +37,10 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const snapshot=JSON.stringify({kind,title,start,end,date,notes,settings,repeat,allDay,visible,scope});
  const initial=useRef(snapshot);
+ const draftKey=useRef(workspaceKey(page?.workspace_owner_id??event?.workspace_owner_id,page?"life.task":"life.schedule",page?.id??event?.id,page?.updated_at??event?.updated_at,slot?.key??occurrence)).current;
+ const [recovered]=useState(()=>readWorkspaceDraft<{kind:LifeItemKind;title:string;start:string;end:string;date:string;notes:string;settings:typeof settings;repeat:ScheduleRule|null;allDay:boolean;visible:boolean;scope:TaskScope}>(draftKey));
+ useEffect(()=>{if(!recovered)return;setKind(recovered.kind);setTitle(recovered.title);setStart(recovered.start);setEnd(recovered.end);setDate(recovered.date);setNotes(recovered.notes);setSettings(recovered.settings);setRepeat(recovered.repeat);setAllDay(recovered.allDay);setVisible(recovered.visible);setScope(recovered.scope);},[recovered]);
+ useUnsavedDraft(snapshot!==initial.current,busy,undefined,draftKey?()=>stashWorkspaceDraft(draftKey,JSON.parse(snapshot)):undefined);
  const saving=useRef(false);
  const basePlan=useRef(page?.task_plan??{segments:[],excluded:[],overrides:{}});
  const currentEvent=useRef(event);
@@ -57,10 +63,10 @@ export default function LifeItemEditor({page,event,repository,update,remove,clos
    basePlan.current=task_plan;
   }
  };
- const save=async(exit=false)=>{if(saving.current)return;if(snapshot===initial.current){if(exit)close();return;}saving.current=true;setBusy(true);setError("");try{await persist();initial.current=snapshot;if(exit)close();}catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{saving.current=false;setBusy(false);}};
+ const save=async(exit=false)=>{if(saving.current)return;if(snapshot===initial.current){if(exit){discardWorkspaceDraft(draftKey);close();}return;}saving.current=true;setBusy(true);setError("");try{await persist();initial.current=snapshot;discardWorkspaceDraft(draftKey);if(exit)close();}catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{saving.current=false;setBusy(false);}};
  const dismiss=()=>{if(!saving.current)void save(true);};
  useEffect(()=>{if(deferred||busy||error||snapshot===initial.current||!title.trim())return;const timer=setTimeout(()=>void save(),500);return ()=>clearTimeout(timer);},[snapshot,deferred,busy,error]);
- const run=async(action:()=>Promise<unknown>)=>{if(saving.current)return;saving.current=true;setBusy(true);setError("");try{await action();close();}catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{saving.current=false;setBusy(false);}};
+ const run=async(action:()=>Promise<unknown>)=>{if(saving.current)return;saving.current=true;setBusy(true);setError("");try{await action();discardWorkspaceDraft(draftKey);close();}catch(e){setError(e instanceof Error?e.message:"儲存失敗");}finally{saving.current=false;setBusy(false);}};
  return <ModalDialog dismissOnBackdrop aria-label="事項編輯器" busy={busy} onDismiss={dismiss} className="m-auto max-h-[90dvh] w-[min(94vw,30rem)] overflow-hidden flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)]">
  <div className="mb-4 flex items-center gap-3"><h2 className="mr-auto text-lg font-semibold">編輯事項</h2><span role="status" className="text-xs opacity-70">{busy?"儲存中":error?"儲存失敗":snapshot===initial.current?"已儲存":deferred?"關閉時自動儲存":"等待儲存"}</span><button type="button" aria-label="關閉編輯器" disabled={busy} onClick={dismiss} className="px-2 text-xl">×</button></div>
  <fieldset disabled={busy} className="grid min-h-0 gap-3 overflow-y-auto overscroll-contain">
