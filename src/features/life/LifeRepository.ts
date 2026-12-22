@@ -283,8 +283,16 @@ export class LifeRepository {
     const date=Date.parse(occurrence.day+"T00:00:00Z");
     const value:ScheduleEvent={id,workspace_owner_id:owner,revision:0,created_at:date,updated_at:date,
       deleted_at:null,title:occurrence.title,starts_at:date,ends_at:date,all_day:true,category:"自動化",notes:""};
+    const existing=await this.db.get("pages",id) as Page|undefined;
+    if(this.owner()!==owner)throw Error("帳號已切換");
+    if(existing){
+      if(existing.workspace_owner_id!==owner)throw Error("事項識別碼衝突");
+      if(receipt)await new WorkspacePersistence(this.db).mutate(owner,[receipt]);
+      return;
+    }
+    const {change}=await this.unifiedScheduleChange(value,owner);
     await new WorkspacePersistence(this.db).mutate(owner,[
-      {type:"life_schedule_events",kind:"save",value,createOnce:true},
+      {...change,createOnce:true},
       ...(receipt?[receipt]:[]),
     ]);
   }
