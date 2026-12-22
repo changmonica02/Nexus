@@ -1,3 +1,4 @@
+import { civilDay, milestoneTarget } from "../milestoneDates";
 import { planningTree } from '../planningRelations';
 import type { ReactNode } from 'react';
 import AddMenu from "../AddMenu";
@@ -60,6 +61,7 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
   achievementButton?: (id:string)=>ReactNode;
 }) {
   const { language } = useLanguage();
+  const nextMilestone=milestones.filter(event=>event.milestone&&event.deleted_at==null).map(event=>({event,days:(milestoneTarget({...event,milestone:{...event.milestone!,mode:"remaining"}},today)-civilDay(today))/86400000})).filter(row=>row.days>=0).sort((a,b)=>a.days-b.days)[0];
   const { config, repository, ready } = dashboard;
   const [baseline, setBaseline] = useState<LifeDashboardConfig>();
   const editing = !!baseline;
@@ -115,6 +117,7 @@ export default function LifeOverview({ dashboard, owner, todos, anchor, today, e
         </button>
       </div>}
     </div>
+    {nextMilestone&&<p className="text-sm opacity-75">{nextMilestone.days===0?`今天是「${nextMilestone.event.title}」`:`距離「${nextMilestone.event.title}」還有 ${nextMilestone.days} 天`}</p>}
     {dashboard.error ? <div role="alert">{dashboard.error} <button className={control} onClick={dashboard.retry}>重試</button></div>
       : !ready && <p role="status">正在載入儀表板…</p>}
     {saveError && <p role="alert">{saveError}</p>}
