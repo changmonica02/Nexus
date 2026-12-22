@@ -22,7 +22,6 @@ type Props={
 export default function PlanningView({compact=false,milestones=[],todos,dates,gridDays,selected,today,language,tasksHidden,scheduleHidden,milestonesHidden,hasRepository,planningBusy,setPlanningBusy,planningDrag,setPlanningDrag,setDate,createTask,createSchedule,createMilestone,openEvent,completeCalendarItem,adjustAmount,achievementButton,renderHabit,onCreate,onUpdate,openTaskEditor,setEventError,changePlanningParent,movePlanningTask}:Props){
  const [planningCollapsed,setPlanningCollapsed]=useState<Record<string,boolean>>({});
  const [planningDraft,setPlanningDraft]=useState<Record<string,string>>({});
- const [hideCompleted,setHideCompleted]=useState(false);
  const movablePlanningTask=(id:string)=>findMovablePlanningTask(todos,id);
  const button='min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-zinc-500/10';
  const daily=dates.get(localDateKey(today))??[];
@@ -32,7 +31,6 @@ export default function PlanningView({compact=false,milestones=[],todos,dates,gr
  {compact&&<div className="space-y-0.5 border-b border-[var(--color-border)] pb-2"><h2 className="text-sm font-semibold">{today.toLocaleDateString(language,{month:"long",day:"numeric",weekday:"long"})}</h2>{next&&<button type="button" className="text-xs text-left" onClick={()=>openEvent({source:"milestones",sourceId:next.event.id,date:today.getTime(),title:next.event.title,completed:false,allDay:true})}>距離「{next.event.title}」還有 {next.days} 天</button>}<p className="text-xs opacity-70">待完成 {tasks.filter(item=>!item.completed).length} ｜ 已完成 {tasks.filter(item=>item.completed).length} ｜ 行程 {daily.filter(item=>item.source==="schedule").length}</p></div>}
       <div className="flex flex-wrap items-center gap-2">
        <h2 className="mr-auto text-base font-semibold">{compact?"今日規劃":"規劃"}</h2>
-       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hideCompleted} onChange={event=>setHideCompleted(event.target.checked)}/>隱藏已完成</label>
        {!compact&&<><button className={button} onClick={()=>setPlanningCollapsed({})}>全部展開</button>
        <button className={button} onClick={()=>setPlanningCollapsed(Object.fromEntries([...todos.map(task=>task.id),...Array.from(dates.values()).flat().map(item=>item.sourceId)].map(id=>[id,true])))}>全部收合</button>
        <button className={button} onClick={()=>setDate(today)}>今天</button>
@@ -48,9 +46,7 @@ export default function PlanningView({compact=false,milestones=[],todos,dates,gr
        let cursor=0;
        const ordered=items.map(item=>item.source==='tasks'&&movablePlanningTask(item.sourceId)?movable[cursor++]:item);
        const {roots,childrenOf}=planningTree(ordered,todos);
-       const hasPending=(item:LifeCalendarEvent,depth=0):boolean=>!item.completed||!!todos.find(row=>row.id===item.sourceId)?.task_steps?.some(step=>!step.done)||(depth<2&&childrenOf(item).some(child=>hasPending(child,depth+1)));
        const renderItem=(item:LifeCalendarEvent,depth=0):import('react').ReactNode=>{
-         if(hideCompleted&&!hasPending(item,depth))return null;
          const isTask=item.source==='tasks'||item.source==='taskStart';
          const task=isTask?todos.find(row=>row.id===item.sourceId):undefined;
          const habit=item.source==='habits';
