@@ -53,41 +53,53 @@ type Adjust = (item: LifeCalendarEvent, start: number, end: number) => void;
 type Gesture = { x: number; y: number; item: LifeCalendarEvent; day: Date; resize: boolean };
 const hourHeight = 48;
 
-export function CalendarPeriod({ days, events, locale, select, selected, create, adjust, activate, canAdjust, taskDrop }: PeriodProps & {
+export function CalendarPeriod({ days, events, locale, select, selected, create, adjust, activate, canAdjust, taskDrop, renderAllDay, scrollMemory, orderAllDay }: PeriodProps & {
   selected: Date;
   create?: (date: Date) => void;
   adjust?: Adjust;
   activate?: (item:LifeCalendarEvent)=>void;
   canAdjust?: (item:LifeCalendarEvent)=>boolean;
   taskDrop?:boolean;
+  renderAllDay?: (item:LifeCalendarEvent)=>React.ReactNode;
+  scrollMemory?: Map<string,number>;
+  orderAllDay?: (items:LifeCalendarEvent[])=>LifeCalendarEvent[];
 }) {
+  const [allDayOpen,setAllDayOpen]=useState(true);
   const [now, setNow] = useState(() => new Date());
   const scroll = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const renderedDays = days.map(day => {
     const items = sortCalendarEvents(events.get(localDateKey(day)) ?? []);
-    return { day, allDay: items.filter(item => item.allDay || item.startsAt == null),
+    const allDay=items.filter(item => item.allDay || item.startsAt == null);
+    return { day, allDay: orderAllDay?orderAllDay(allDay):allDay,
       timed: layoutTimeline(items.filter(item => !item.allDay && item.startsAt != null), day) };
   });
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+  const rangeKey=days.map(localDateKey).join(",");
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 8 * hourHeight;
-  }, [days.length]);
+    const el=scroll.current;if(!el)return;
+    const selectedDay=renderedDays.find(row=>localDateKey(row.day)===localDateKey(selected));
+    const first=selectedDay?.timed[0]?.start;
+    const minute=localDateKey(selected)===localDateKey(now)?Math.max(0,minutesOnDay(now.getTime())-60):first??480;
+    el.scrollTop=scrollMemory?.get(rangeKey)??(scrollMemory?minute/60*hourHeight:8*hourHeight);
+  // Restore only when the visible date range changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rangeKey,scrollMemory]);
   return <div className="life-timeline" style={{ "--calendar-days": days.length, "--calendar-hour": hourHeight + "px" } as React.CSSProperties}>
-    <div ref={scroll} className="life-timeline-scroll">
+    <div ref={scroll} className="life-timeline-scroll" onScroll={event=>scrollMemory?.set(rangeKey,event.currentTarget.scrollTop)}>
       <div className="life-timeline-grid life-timeline-header">
-        <div className="life-timeline-gutter">全天</div>
+        <div className="life-timeline-gutter">{renderAllDay?<button type="button" aria-expanded={allDayOpen} aria-label={allDayOpen?"收合當日事項":"展開當日事項"} onClick={()=>setAllDayOpen(open=>!open)}>全天 {allDayOpen?"▾":"▸"}</button>:"全天"}</div>
         {renderedDays.map(({ day, allDay }) => <div key={localDateKey(day)} className="life-timeline-heading">
-          <button type="button" aria-pressed={localDateKey(selected) === localDateKey(day)}
+          {(!renderAllDay||days.length>1)&&<button type="button" aria-pressed={localDateKey(selected) === localDateKey(day)}
             aria-current={localDateKey(now) === localDateKey(day) ? "date" : undefined} onClick={() => select(day)}>
             {day.toLocaleDateString(locale, { weekday: "short", day: "numeric" })}
-          </button>
-          <div className="life-all-day">{allDay.map(item =>
-            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} activate={() => activate ? activate(item) : select(day)}/>)}</div>
+          </button>}
+          {(!renderAllDay||allDayOpen)&&<div className="life-all-day">{allDay.map(item =>
+            <div key={calendarEventKey(item)} data-planning-row={calendarEventKey(item)} className="flex min-w-0 items-center gap-1">{renderAllDay?.(item)}<div className="min-w-0 flex-1"><CalendarItem item={item} locale={locale} activate={() => activate ? activate(item) : select(day)}/></div></div>)}</div>}
         </div>)}
       </div>
       <div className="life-timeline-grid">
@@ -156,3 +168,4 @@ function calendarDayDifference(from: Date, to: Date) {
   const civil = (day: Date) => Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
   return (civil(to) - civil(from)) / 86_400_000;
 }
+

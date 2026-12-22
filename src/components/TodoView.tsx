@@ -1,8 +1,8 @@
 "use client";
 import PlanningView from '../features/life/PlanningView';
-import { relationPatches, reorderPatches, planningChildren, planningParent, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
+import { relationPatches, reorderPatches, planningChildren, planningParent, movablePlanningTask, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
 import TaskAchievements from "../features/life/TaskAchievements";
-import { DateNavigationHeader, YearMonthPicker, dateNavigationMonth, dateNavigationWeek, dateNavigationMonthDays } from "../features/life/CalendarToolbar";
+import { DateNavigationHeader, dateNavigationMonth, dateNavigationWeek, dateNavigationMonthDays } from "../features/life/CalendarToolbar";
 import { OutlinedField } from "./OutlinedField";
 import { useLifeViewPreference } from "../features/life/useLifeViewPreference";
 import { confirmDialog } from "../lib/confirmDialog";
@@ -61,7 +61,7 @@ import {initialLifeView,type LifeViewState} from "../features/life/navigation";
 export {initialLifeView,type LifeViewState} from "../features/life/navigation";
 /** Calendar/tasks share todo Pages; custom lists use their own workspace records. */
 export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,onRenamePage,onDuplicatePage,onAdoptTask,state:controlled,onStateChange,storage,headerIntegrated=false,homeEmbedded=false,financeHeader}:PageActions&{
- pages:Page[];onCreate:(title:string,dueDate?:number|null,fields?:TaskSchedulingFields)=>void|Promise<unknown>;onUpdate:(id:string,patch:Partial<Page>)=>void|Promise<unknown>;onDelete:(id:string)=>void;onSelectPage:(id:string)=>void;
+ pages:Page[];onCreate:(title:string,dueDate?:number|null,fields?:TaskSchedulingFields & {sort_order?:number})=>void|Promise<unknown>;onUpdate:(id:string,patch:Partial<Page>)=>void|Promise<unknown>;onDelete:(id:string)=>void;onSelectPage:(id:string)=>void;
  onAdoptTask?:(page:Page)=>void;headerIntegrated?:boolean;homeEmbedded?:boolean;financeHeader?:FinanceHeaderSlots;calendarHeader?:HTMLElement|null;storage?:StorageAdapter;state?:LifeViewState;onStateChange?:(state:LifeViewState)=>void;
 }){
  const {t,language}=useLanguage();const [local,setLocal]=useState(initialLifeView);
@@ -88,7 +88,6 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [habits,setHabits]=useState<Habit[]>([]);
  const [eventEditor,setEventEditor]=useLifeViewPreference<ScheduleEvent|undefined>(owner,"calendar.eventEditor",undefined);
  const [eventError,setEventError]=useState('');
- const [yearCursor,setYearCursor]=useState<Date>();
  const [planningBrowseMonth,setPlanningBrowseMonth]=useState<Date>();
  const [planningPeriod,setPlanningPeriod]=useLifeViewPreference<"day"|"week">(owner,"planning.period","day");
 
@@ -210,9 +209,11 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const visibleHealth=healthHidden?[]:shared(health,healthSettings??{});
  const financeHidden=dashboard.config.hiddenModules.includes('finance');
  const homeWeek=dateNavigationWeek(selected);
- useEffect(()=>{if(state.tab!=='calendar')setYearCursor(undefined);if(state.tab!=='planning'&&!homeEmbedded)setPlanningBrowseMonth(undefined);},[state.tab,homeEmbedded]);
+ useEffect(()=>{if(state.tab!=='planning'&&!homeEmbedded)setPlanningBrowseMonth(undefined);},[state.tab,homeEmbedded]);
  const gridDays=homeEmbedded||state.tab==='planning'?homeWeek:calendarDaysForMonth(month);
- const calendarTodos=useMemo(()=>tasksHidden?[]:homeEmbedded||state.tab==='planning'?todos:!sources.tasks?[]:todos.filter(task=>task.life_calendar_visible!==false),[tasksHidden,sources.tasks,todos,state.tab,homeEmbedded]);
+ const formalPlanning=!homeEmbedded&&state.tab==="planning";
+ const planningTodos=useMemo(()=>formalPlanning?todos.map(task=>!task.task_plan&&!task.task_repeat&&task.due_date==null&&task.task_start_at==null?{...task,due_date:new Date(localDateInput(new Date(task.created_at))+"T00:00:00").getTime()}:task):todos,[formalPlanning,todos]);
+ const calendarTodos=useMemo(()=>tasksHidden?[]:homeEmbedded||state.tab==='planning'?planningTodos:!sources.tasks?[]:todos.filter(task=>task.life_calendar_visible!==false),[tasksHidden,sources.tasks,todos,planningTodos,state.tab,homeEmbedded]);
  const executionByTask=new Map<string,TaskExecution[]>();
  for(const row of executions) {
   const entries=executionByTask.get(row.task_id)??[];
@@ -324,7 +325,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  ];
  const collection=(items:Page[],key:string)=><PageCollection pages={items} initialView="list" initialSort="due_date" initialAscending viewStorageKey={key} sortOptions={['due_date','updated_at','title','created_at']} onSelectPage={openTaskEditor} onRenamePage={onRenamePage} onDuplicatePage={onDuplicatePage} onDeletePage={id=>todos.find(task=>task.id===id)?.task_plan?openTaskEditor(id):onDelete(id)} leadingControl={item=>!item.task_plan&&<input aria-label={t('ui.completeTask',{name:item.title})} type="checkbox" checked={!!item.completed} onChange={event=>onUpdate(item.id,{completed:event.target.checked})}/>}/>;
  const setDate=(date:Date)=>change({date:date.getTime(),month:new Date(date.getFullYear(),date.getMonth(),1).getTime(),calendarListStart:undefined,scroll:0});
- const selectCalendarDate=(date:Date)=>{setYearCursor(undefined);setDate(date);};
+ const selectCalendarDate=setDate;
  const openEvent=(event:LifeCalendarEvent)=>{
   if(event.source==='health'){
    setHealthFocus(event.sourceId);setHealthTask(undefined);
@@ -389,10 +390,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
     }}>{action}</button>)}
   </div>;
  };
- const browseCalendarMonth=(target:Date)=>{setYearCursor(undefined);change({month:dateNavigationMonth(target).getTime(),calendarListStart:undefined,scroll:0});};
+ const browseCalendarMonth=(target:Date)=>{change({month:dateNavigationMonth(target).getTime(),calendarListStart:undefined,scroll:0});};
  const movePeriod=(direction:-1|1)=>{
-  if(yearCursor)setYearCursor(dateNavigationMonth(yearCursor,direction*12));
-  else browseCalendarMonth(dateNavigationMonth(month,direction));
+  browseCalendarMonth(dateNavigationMonth(month,direction));
  };
  const completeCalendarItem=(item:LifeCalendarEvent)=>{
   if(item.taskSlot&&repository){
@@ -468,7 +468,28 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   catch(error){setEventError(String(error));}finally{setPlanningBusy(false);setPlanningDrag(undefined);}
  };
  const changePlanningParent=(id:string,parent:PlanningParent|undefined,day:Date)=>applyPlanningPatches(relationPatches(todos,id,parent,day,dates.get(localDateKey(day))??[]));
- const movePlanningTask=(id:string,day:Date,target?:string)=>applyPlanningPatches(reorderPatches(todos,id,day,target));
+ const movePlanningTask=(id:string,day:Date,target?:string)=>{
+  if(!formalPlanning)return applyPlanningPatches(reorderPatches(todos,id,day,target));
+  if(id===target)return;
+  const task=planningTodos.find(row=>row.id===id);
+  if(!task)return;
+  const legacy=!!movablePlanningTask(planningTodos,id);
+  const dayItems=dates.get(localDateKey(day))??[];
+  const orderedIds=Array.from(new Set(dayItems.filter(item=>item.source==="tasks"&&(item.allDay||item.startsAt==null)&&!planningParent(planningTodos.find(row=>row.id===item.sourceId))).map(item=>item.sourceId)));
+  if(!legacy&&!dayItems.some(item=>item.sourceId===id&&item.source==="tasks"&&item.taskSlot?.settings.recurrence.mode==="once"&&item.allDay))return;
+  const peers=planningTodos.filter(row=>row.id!==id&&orderedIds.includes(row.id)).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0)||a.created_at-b.created_at);
+  const index=target?peers.findIndex(row=>row.id===target):-1;
+  peers.splice(index<0?peers.length:index,0,task);
+  const patches=new Map((legacy?reorderPatches(planningTodos,id,day,target):[]).map(row=>[row.id,row.patch]));
+  peers.forEach((row,i)=>patches.set(row.id,{...patches.get(row.id),sort_order:(i+1)*1024}));
+  return applyPlanningPatches(Array.from(patches,([id,patch])=>({id,patch})));
+ };
+ const createPlanningTask=(title:string,due?:number|null,fields?:TaskSchedulingFields)=>{
+  if(!formalPlanning)return onCreate(title,due,fields);
+  const day=due??selected.getTime();
+  const sort_order=Math.max(0,...planningTodos.map(task=>task.sort_order??0))+1024;
+  return onCreate(title,day,{...fields,sort_order});
+ };
  const achievementPage=todos.find(row=>row.id===achievementTask);
  const button='min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-zinc-500/10';
  return <main data-home-life={homeEmbedded?"":undefined} data-life-workspace data-finance-workspace={state.tab==="finance"? "":undefined} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
@@ -476,8 +497,8 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   <div className={homeEmbedded||state.tab==="health"?"flex min-h-0 flex-1 overflow-hidden":"life-layout"}>
    {!homeEmbedded&&state.tab!=="finance"&&state.tab!=="health"&&<LifeNavigation enabled={enabled} active={state.tab} title={t('life.title')} navigationLabel={t('life.sections')} mobileLabel={language==='en'?'Calendar navigation':'行事曆主要導覽'} label={sectionLabel} open={tab=>
     tab==='overview'||tab==='records'||tab==='planning'||tab==='achievements'?navigateDictionary(()=>change({tab,scroll:0})):openModule(tab)}/>}
-   <div ref={scroller} id="life-content" role="tabpanel" aria-label={sectionLabel(state.tab)} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-    <div className={state.tab==='calendar'?'min-w-0 space-y-2':'mx-auto max-w-7xl space-y-4'}>
+   <div ref={scroller} id="life-content" data-planning-layout={formalPlanning?"true":undefined} role="tabpanel" aria-label={sectionLabel(state.tab)} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className={formalPlanning?'mx-auto flex min-h-0 min-w-0 flex-1 w-full max-w-7xl flex-col':state.tab==='calendar'?'min-w-0 space-y-2':'mx-auto max-w-7xl space-y-4'}>
      {achievementPage?.task_plan&&<TaskAchievements title={achievementPage.title} history={executionHistory(achievementPage.task_plan,executionByTask.get(achievementPage.id)??[],todayInput,slot=>projectHealth(achievementPage.id,slot))} close={()=>setAchievementTask(undefined)}/>}
      {eventError&&<p role="alert">{eventError}</p>}
      {recurringPayment&&repository&&recurringPayment.workspace_owner_id===owner&&<RecurringPaymentDialog key={recurringPayment.id+recurringPayment.payload.next} row={recurringPayment} records={finances.filter(row=>row.workspace_owner_id===owner)} repository={repository} hidden={financeHide} close={()=>setRecurringPayment(undefined)}/>}
@@ -506,7 +527,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
         if(event){setOccurrence(undefined);setEventEditor(event);}
        }}/>:<>
      {newTask&&<NewCalendarTask createSchedule={repository&&!scheduleHidden?event=>repository.saveSchedule(event):undefined} owner={owner} date={selected} sources={linkSources}
-       create={onCreate} close={()=>setNewTask(undefined)} startTracking={newTask==='tracked'}/>}
+       create={createPlanningTask} close={()=>setNewTask(undefined)} startTracking={newTask==='tracked'}/>}
      {trackedTask&&repository&&legacyTrackedHabit&&<HabitTrackingDialog
        habit={legacyTrackedHabit} selected={trackedTask.date} today={today} repository={repository}
        close={()=>setTrackedTask(undefined)} edit={()=>{setHabitEditor(legacyTrackedHabit);setTrackedTask(undefined);}}
@@ -589,8 +610,8 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        </div>
      </section>}
      {(state.tab==='planning'||homeEmbedded)&&<>
-      <PlanningView compact={homeEmbedded} milestones={milestonesHidden?[]:milestones} todos={todos} dates={dates} navigationDates={navigationDates} browseMonth={planningBrowseMonth} onBrowse={setPlanningBrowseMonth} gridDays={homeWeek} selected={selected} today={today} language={language} tasksHidden={!!tasksHidden} scheduleHidden={!!scheduleHidden} milestonesHidden={!!milestonesHidden} hasRepository={!!repository} planningBusy={planningBusy} setPlanningBusy={setPlanningBusy} planningDrag={planningDrag} setPlanningDrag={setPlanningDrag} setDate={setDate} createTask={day=>{setDate(day);setNewTask('regular');}} createSchedule={createSchedule} createMilestone={day=>{setOccurrence(undefined);setEventEditor(newMilestone(owner,day));}} openEvent={item=>{if(item.taskSlot)setInstanceEditor({id:item.sourceId,slot:item.taskSlot});else openEvent(item);}} completeCalendarItem={completeCalendarItem} adjustAmount={adjustAmount} achievementButton={achievementButton} renderHabit={(id,day)=>{const habit=habits.find(row=>row.id===id);return habit&&repository?<HabitCheckIn habit={habit} date={day} repository={repository}/>:null;}} onCreate={onCreate} onUpdate={onUpdate} openTaskEditor={openTaskEditor} setEventError={setEventError} changePlanningParent={changePlanningParent} movePlanningTask={movePlanningTask} period={planningPeriod} setPeriod={setPlanningPeriod} canScheduleTask={canScheduleTask} scheduleTask={schedulePlanningTask} adjustTimeline={adjustPlanningEvent}/>
-      {newTask&&<NewCalendarTask createSchedule={repository&&!scheduleHidden?event=>repository.saveSchedule(event):undefined} owner={owner} date={selected} sources={linkSources} create={onCreate} close={()=>setNewTask(undefined)} startTracking={newTask==='tracked'}/>}
+      <PlanningView compact={homeEmbedded} milestones={milestonesHidden?[]:milestones} todos={planningTodos} dates={dates} navigationDates={navigationDates} browseMonth={planningBrowseMonth} onBrowse={setPlanningBrowseMonth} gridDays={homeWeek} selected={selected} today={today} language={language} tasksHidden={!!tasksHidden} scheduleHidden={!!scheduleHidden} milestonesHidden={!!milestonesHidden} hasRepository={!!repository} planningBusy={planningBusy} setPlanningBusy={setPlanningBusy} planningDrag={planningDrag} setPlanningDrag={setPlanningDrag} setDate={setDate} createTask={day=>{setDate(day);setNewTask('regular');}} createSchedule={createSchedule} createMilestone={day=>{setOccurrence(undefined);setEventEditor(newMilestone(owner,day));}} openEvent={item=>{if(item.taskSlot)setInstanceEditor({id:item.sourceId,slot:item.taskSlot});else openEvent(item);}} completeCalendarItem={completeCalendarItem} adjustAmount={adjustAmount} achievementButton={achievementButton} renderHabit={(id,day)=>{const habit=habits.find(row=>row.id===id);return habit&&repository?<HabitCheckIn habit={habit} date={day} repository={repository}/>:null;}} onCreate={createPlanningTask} onUpdate={onUpdate} openTaskEditor={openTaskEditor} setEventError={setEventError} changePlanningParent={changePlanningParent} movePlanningTask={movePlanningTask} period={planningPeriod} setPeriod={setPlanningPeriod} canScheduleTask={canScheduleTask} scheduleTask={schedulePlanningTask} adjustTimeline={adjustPlanningEvent}/>
+      {homeEmbedded&&newTask&&<NewCalendarTask createSchedule={repository&&!scheduleHidden?event=>repository.saveSchedule(event):undefined} owner={owner} date={selected} sources={linkSources} create={createPlanningTask} close={()=>setNewTask(undefined)} startTracking={newTask==='tracked'}/>}
       {trackedTask&&repository&&habits.find(habit=>habit.id===trackedTask.id)&&<HabitTrackingDialog habit={habits.find(habit=>habit.id===trackedTask.id)!} selected={trackedTask.date} today={today} repository={repository} close={()=>setTrackedTask(undefined)} edit={()=>{setHabitEditor(habits.find(habit=>habit.id===trackedTask.id));setTrackedTask(undefined);}}/>}
       {habitEditor&&repository&&<HabitForm modal key={habitEditor.id} habit={habitEditor} repository={repository} close={()=>setHabitEditor(undefined)}/>}
      </>}
@@ -599,7 +620,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        row={settlementPlan(settlementSeries)} records={finances} repository={repository} hide={financeHide}
        initialPerson={calendarSettlement.person} initialPeriod={calendarSettlement.day} close={()=>setCalendarSettlement(undefined)}/>}
       <div className="life-calendar-toolbar">
-       <DateNavigationHeader pickerOnly date={yearCursor??month} level={yearCursor?"year":"month"} locale={language} onToday={()=>selectCalendarDate(today)} onMove={movePeriod} onTitle={()=>{if(yearCursor)browseCalendarMonth(yearCursor);else setYearCursor(dateNavigationMonth(month));}}/>
+       <DateNavigationHeader date={month} level="month" locale={language} onToday={()=>selectCalendarDate(today)} onMove={movePeriod}/>
        <details ref={filterPopover} className="life-calendar-filter"><summary>篩選</summary><div className="life-calendar-filter-panel" aria-label="事件來源">
         <OutlinedField className="flex items-center gap-2" label={"重複類型"}><select value={calendarFilter} onChange={event=>setCalendarFilter(event.target.value)}>
          <option value="all">全部</option><option value="once">單次</option><option value="recurring">週期性</option><option value="tracked">追蹤任務</option>
@@ -621,9 +642,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       </section>}
 
       <div className="life-calendar-layout" data-details-open="true">
-       <div className="min-w-0">{yearCursor
-        ?<YearMonthPicker date={yearCursor} today={today} locale={language} onYear={year=>setYearCursor(new Date(year,yearCursor.getMonth(),1))} onMonth={browseCalendarMonth}/>
-        :<CalendarMonth days={gridDays} events={dates} selected={selected} today={today} month={month} locale={language} select={selectCalendarDate}/>}</div>
+       <div className="min-w-0"><CalendarMonth days={gridDays} events={dates} selected={selected} today={today} month={month} locale={language} select={selectCalendarDate}/></div>
        <aside id="life-calendar-details" className="life-day-details space-y-3" aria-label="日期詳情">
         <h3 className="font-semibold" aria-live="polite">{selected.toLocaleDateString(language)} · {t('life.dayItems')}</h3>
         <AddMenu items={[

@@ -29,90 +29,64 @@ export default function PlanningView({compact=false,milestones=[],todos,dates,na
  const [planningCollapsed,setPlanningCollapsed]=useState<Record<string,boolean>>({});
  const [planningDraft,setPlanningDraft]=useState<Record<string,string>>({});
  const movablePlanningTask=(id:string)=>findMovablePlanningTask(todos,id);
+ const taskFor=(item:LifeCalendarEvent)=>todos.find(task=>task.id===item.sourceId);
+ const compareTaskOrder=(a:LifeCalendarEvent,b:LifeCalendarEvent)=>(taskFor(a)?.sort_order??0)-(taskFor(b)?.sort_order??0)||(compact?0:(taskFor(a)?.created_at??0)-(taskFor(b)?.created_at??0));
+ const orderAllDay=(items:LifeCalendarEvent[])=>{
+  const ordered=items.filter(item=>item.source==="tasks").sort(compareTaskOrder);let i=0;
+  return items.map(item=>item.source==="tasks"?ordered[i++]:item);
+ };
  const [menu,setMenu]=useState(false);
  const [display,setDisplay]=useState<"items"|"timeline">("items");
- const timelineHost=useRef<HTMLDivElement>(null);
- const [wide,setWide]=useState(false);
- useEffect(()=>{
-  const host=timelineHost.current;if(!host)return;
-  const measure=()=>setWide(host.clientWidth>=720);
-  measure();const observer=new ResizeObserver(measure);observer.observe(host);
-  return ()=>observer.disconnect();
- },[compact,display]);
+ const timelineScroll=useRef(new Map<string,number>());
+ const itemsScroll=useRef<HTMLDivElement>(null);
+ const itemsScrollTop=useRef(0);
+ useEffect(()=>{if(display==="items"&&itemsScroll.current)itemsScroll.current.scrollTop=itemsScrollTop.current;},[display]);
+ useEffect(()=>{itemsScrollTop.current=0;if(itemsScroll.current)itemsScroll.current.scrollTop=0;},[selected.getTime()]);
  const placeTime=(item:LifeCalendarEvent,drop:PlanningDrop)=>{
   if(drop.minute===undefined)return;
   const date=new Date(drop.day+'T00:00:00');date.setMinutes(drop.minute);
   const start=date.getTime(),end=start+Math.min(60,1440-drop.minute)*60_000;
   void scheduleTask(item,start,end);
  };
- const pending=todos.filter(task=>!task.task_plan&&!task.task_repeat&&task.due_date==null&&task.task_start_at==null&&!task.completed);
- const pendingEvent=(task:Page):LifeCalendarEvent=>({source:'tasks',sourceId:task.id,date:selected.getTime(),title:task.title,completed:false,allDay:true});
- const waitingDays=display==="timeline"&&period==="week"&&wide?gridDays:[selected];
- const waiting=Array.from(new Map(waitingDays.flatMap(day=>(dates.get(localDateKey(day))??[]).filter(item=>item.source==="tasks"&&!item.completed&&item.allDay&&item.taskSlot?.startsAt==null&&todos.find(task=>task.id===item.sourceId)?.task_start_at==null)).map(item=>[calendarEventKey(item),item])).values());
-
-
  const daily=dates.get(localDateKey(today))??[];
  const tasks=daily.filter(item=>item.source==="tasks");
  const completed=tasks.filter(item=>item.completed).length;
  const next=milestones.map(event=>({event,days:(milestoneTarget({...event,milestone:{...event.milestone!,mode:"remaining"}},today)-civilDay(today))/86400000})).filter(row=>row.days>=0).sort((a,b)=>a.days-b.days)[0];
- const pendingSection=!compact&&!tasksHidden&&<section className="rounded-xl border border-[var(--color-border)] p-3">
-          <h3 className="font-semibold">待安排事項</h3>
-          <p className="my-1 text-xs opacity-65">{display==="timeline"?"拖曳任務至下方時間軸，或點選任務編輯。":"點選任務編輯；切換至時間軸即可拖曳安排時間。"}</p>
-          {!pending.length&&!waiting.length&&<p className="text-sm opacity-65">沒有待安排的任務</p>}
-          <div className="max-h-40 overflow-y-auto">
-          {pending.map(task=>{const item=pendingEvent(task);return <div key={task.id} data-planning-row={task.id} className="flex min-h-11 items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-            {canScheduleTask(item)&&<PlanningDragHandle label={display==="timeline"?"拖曳安排時間":"拖曳安排日期"} id={task.id} disabled={planningBusy} onStart={setPlanningDrag} onEnd={()=>setPlanningDrag(undefined)} onPlace={(id,drop)=>{if(drop.minute!==undefined)placeTime(item,drop);else if(drop.parent)void changePlanningParent(id,drop.parent as PlanningParent,new Date(drop.day+'T00:00:00'));else void movePlanningTask(id,new Date(drop.day+'T00:00:00'),drop.target);}}/>}
-            <input type="checkbox" aria-label={'完成 '+task.title} checked={!!task.completed} onChange={()=>void onUpdate(task.id,{completed:true})}/>
-            <button className="min-w-0 flex-1 break-words text-left" onClick={()=>openTaskEditor(task.id)}>{task.title}</button>
-            </div></div>;})}
-          {waiting.map(item=><div key={calendarEventKey(item)} data-planning-row={calendarEventKey(item)} className="flex min-h-11 items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              {display==="timeline"&&canScheduleTask(item)&&<PlanningDragHandle label="拖曳安排時間" id={calendarEventKey(item)} disabled={planningBusy} onStart={()=>{}} onEnd={()=>{}} onPlace={(_,drop)=>placeTime(item,drop)}/>}
-              <input type="checkbox" aria-label={'完成 '+item.title} checked={item.completed} onChange={()=>completeCalendarItem(item)}/>
-              <button className="min-w-0 flex-1 break-words text-left" onClick={()=>openEvent(item)}>{item.title}</button>
-              <span className="shrink-0 text-xs opacity-65">{new Date(item.date).toLocaleDateString(language,{month:"numeric",day:"numeric"})}</span>
-            </div>
-          </div>)}
-          </div>
-        </section>;
- return <section aria-label={compact?"今日規劃":"規劃"} className={compact?"space-y-2":"space-y-3"}>
- {<div className="space-y-4 pb-3">
+ return <section aria-label={compact?"今日規劃":"規劃"} className={compact?"space-y-2":"life-planning-view"}>
+ {<div className={compact?"space-y-4 pb-3":"life-planning-dates"}>
  <PlanningDateNavigation compact={compact} selected={selected} today={today} locale={language} dates={dates} navigationDates={navigationDates} browseMonth={browseMonth} onBrowse={onBrowse} onSelect={setDate}/>
  {compact&&<div className="grid grid-cols-2 gap-3">
  <div className="min-w-0 rounded-2xl bg-[#edf2fa] p-3 text-[#324d75] sm:p-4"><p className="text-sm text-[#59708f]">今日進度</p><div className="mt-2 flex items-center justify-between gap-1"><div className="min-w-0"><p className="text-2xl font-semibold tabular-nums">{completed}/{tasks.length}</p><p className="text-xs text-[#59708f]">已完成任務</p></div><svg className="size-12 shrink-0 sm:size-16" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="31" fill="none" stroke="#d6e0ef" strokeWidth="7"/><circle cx="40" cy="40" r="31" fill="none" stroke="#7292c4" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${tasks.length?completed/tasks.length*194.78:0} 194.78`} transform="rotate(-90 40 40)"/></svg></div></div>
  <button type="button" disabled={!next} className="min-w-0 rounded-2xl bg-[#f4efe7] p-3 text-left text-[#69543b] sm:p-4" onClick={()=>{if(next)openEvent({source:"milestones",sourceId:next.event.id,date:today.getTime(),title:next.event.title,completed:false,allDay:true});}}><div className="flex items-center justify-between gap-1 text-sm text-[#8c7962]">重要日期<CalendarHeart size={17}/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{next?next.days:"—"} <span className="text-xs font-normal">天</span></p><p className="break-words text-sm">{next?next.event.title:"尚無重要日期"}</p></button>
  </div>}</div>}
-      {!compact&&<div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex rounded-lg border border-[var(--color-border)] p-1" role="group" aria-label="規劃檢視">
-          {(["items","timeline"] as const).map(value=><button key={value} type="button" aria-pressed={display===value} className={"rounded-md px-4 py-1.5 text-sm "+(display===value?"bg-[#e7edfa] text-[#315ba0]":"hover:bg-zinc-500/10")} onClick={()=>{setDisplay(value);setMenu(false);}}>{value==="items"?"事項":"時間軸"}</button>)}
+      {!compact&&<div className="life-planning-toolbar">
+        <div className="min-w-0 flex-1 text-sm font-semibold tabular-nums">{display==="timeline"&&period==="week"?`${gridDays[0].toLocaleDateString(language,{month:"numeric",day:"numeric"})}–${gridDays.at(-1)!.toLocaleDateString(language,{month:"numeric",day:"numeric"})}`:selected.toLocaleDateString(language,{month:"numeric",day:"numeric"})}</div>
+        {display==="timeline"&&<div className="life-planning-segments" role="group" aria-label="規劃期間">
+          {(["day","week"] as const).map(value=><button key={value} type="button" aria-pressed={period===value} onClick={()=>setPeriod(value)}>{value==="day"?"日":"週"}</button>)}
+        </div>}
+        <div className="life-planning-segments" role="group" aria-label="規劃檢視">
+          {(["items","timeline"] as const).map(value=><button key={value} type="button" aria-pressed={display===value} onClick={()=>{setDisplay(value);setMenu(false);}}>{value==="items"?"事項":"時間軸"}</button>)}
         </div>
-        {display==="items"&&<div className="relative"><button type="button" aria-label="清單操作" aria-expanded={menu} className="p-2" onClick={()=>setMenu(!menu)}><Ellipsis size={19}/></button>{menu&&<div className="absolute right-0 z-30 w-36 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1 shadow-lg"><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed({});setMenu(false);}}>全部展開</button><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed(Object.fromEntries([...todos.map(task=>task.id),...Array.from(dates.values()).flat().map(item=>item.sourceId)].map(id=>[id,true])));setMenu(false);}}>全部收合</button></div>}</div>}
-        {display==="timeline"&&<AddMenu iconOnly items={[
+        <AddMenu iconOnly items={[
           ...(!tasksHidden?[{label:'新增任務',action:()=>createTask(selected)}]:[]),
           ...(!scheduleHidden&&hasRepository?[{label:'新增行程',action:()=>createSchedule(selected)}]:[]),
           ...(!milestonesHidden&&hasRepository?[{label:'新增重要日期',action:()=>createMilestone(selected)}]:[]),
-        ]}/>}
+        ]}/>
       </div>}
-      {display==="timeline"&&pendingSection}
-      {!compact&&display==="timeline"&&<div ref={timelineHost} className="min-w-0 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">時間安排</h3>
-          <div className="flex rounded-lg border border-[var(--color-border)] p-1" role="group" aria-label="規劃期間">
-            {(["day","week"] as const).map(value=><button key={value} type="button" aria-pressed={period===value} className={"rounded-md px-4 py-1.5 text-sm "+(period===value?"bg-[#e7edfa] text-[#315ba0]":"hover:bg-zinc-500/10")} onClick={()=>setPeriod(value)}>{value==="day"?"日":"週"}</button>)}
-          </div>
-        </div>
-        {period==="week"&&!wide&&<p className="text-xs opacity-65">點選上方日期查看該日時間軸</p>}
-        <CalendarPeriod days={period==="week"&&wide?gridDays:[selected]} events={dates} selected={selected} locale={language} select={setDate} activate={openEvent}
-          create={!scheduleHidden&&hasRepository?createSchedule:undefined} adjust={adjustTimeline} canAdjust={item=>item.source==="schedule"?hasRepository:canScheduleTask(item)} taskDrop={!tasksHidden}/>
+      {!compact&&display==="timeline"&&<div className="life-planning-timeline">
+        <CalendarPeriod days={period==="week"?gridDays:[selected]} events={dates} selected={selected} locale={language} select={setDate} activate={openEvent}
+          create={!scheduleHidden&&hasRepository?createSchedule:undefined} adjust={adjustTimeline} canAdjust={item=>item.source==="schedule"?hasRepository:canScheduleTask(item)} taskDrop={!tasksHidden} scrollMemory={timelineScroll.current} orderAllDay={orderAllDay}
+          renderAllDay={(item)=>canScheduleTask(item)&&!item.completed?<PlanningDragHandle label="拖曳安排時間" id={calendarEventKey(item)} disabled={planningBusy} onStart={()=>{}} onEnd={()=>{}} onPlace={(_,drop)=>placeTime(item,drop)}/>:null}/>
       </div>}
-      {(compact||display==="items")&&[selected].map(day=>{
+      {(compact||display==="items")&&<div ref={compact?undefined:itemsScroll} className={compact?undefined:"life-planning-items"} onScroll={compact?undefined:event=>{itemsScrollTop.current=event.currentTarget.scrollTop;}}>
+      {[selected].map(day=>{
        const dayEvents=sortCalendarEvents(dates.get(localDateKey(day))??[]);
        const labels=dayEvents.filter(item=>item.source==='milestones');
        const items=dayEvents.filter(item=>item.source!=='milestones');
-       const movable=items.filter(item=>item.source==='tasks'&&movablePlanningTask(item.sourceId)).sort((a,b)=>(movablePlanningTask(a.sourceId)?.sort_order??0)-(movablePlanningTask(b.sourceId)?.sort_order??0));
+       const orderedTask=(item:LifeCalendarEvent)=>item.source==='tasks'&&(compact?!!movablePlanningTask(item.sourceId):item.allDay||item.startsAt==null);
+       const movable=items.filter(orderedTask).sort(compareTaskOrder);
        let cursor=0;
-       const ordered=items.map(item=>item.source==='tasks'&&movablePlanningTask(item.sourceId)?movable[cursor++]:item);
+       const ordered=items.map(item=>orderedTask(item)?movable[cursor++]:item);
        const {roots,childrenOf}=planningTree(ordered,todos);
        const renderItem=(item:LifeCalendarEvent,depth=0):import('react').ReactNode=>{
          const isTask=item.source==='tasks'||item.source==='taskStart';
@@ -120,7 +94,7 @@ export default function PlanningView({compact=false,milestones=[],todos,dates,na
          const habit=item.source==='habits';
          const steps=task?.task_steps??[];
          const children=depth<2?childrenOf(item):[];
-         const canMove=item.source==='tasks'&&!!movablePlanningTask(item.sourceId);
+         const canMove=item.source==='tasks'&&(!!movablePlanningTask(item.sourceId)||(!compact&&!!item.allDay&&item.taskSlot?.settings.recurrence.mode==='once'));
          const timeBlock=item.source==='schedule'&&item.startsAt!=null&&item.endsAt!=null&&item.endsAt>item.startsAt;
          const hasChildren=steps.length+children.length>0;
          return <PlanningItem key={calendarEventKey(item)} item={item} depth={depth} dragged={planningDrag} tasks={todos} events={ordered} canMove={canMove} onDrop={(id,parent)=>void changePlanningParent(id,parent,day)} onReorder={(id,target)=>void movePlanningTask(id,day,target)}>
@@ -142,19 +116,21 @@ export default function PlanningView({compact=false,milestones=[],todos,dates,na
          </PlanningItem>;
        };
        return <section data-planning-day={localDateInput(day)} data-planning-drop="" onDragOver={event=>{if(planningDrag)event.preventDefault();}} onDrop={event=>{event.preventDefault();if(planningDrag)void movePlanningTask(planningDrag,day);}} key={localDateKey(day)} className={compact?"pb-3":"border-b border-[var(--color-border)] pb-2"}>
-        <div className="flex items-center justify-between gap-2">
+        {compact?<div className="flex items-center justify-between gap-2">
          <h3 className={compact?"min-w-0 text-base font-semibold":"flex items-baseline gap-2 font-medium"}>{compact?(localDateKey(day)===localDateKey(today)?"今日規劃":day.toLocaleDateString(language,{month:"long",day:"numeric"})+"規劃"):<><span className="text-xl font-semibold tabular-nums">{day.getDate()}</span><span className="text-sm">{day.toLocaleDateString(language,{weekday:"long"})}</span>{localDateKey(day)===localDateKey(today)&&<span className="text-xs opacity-60">今天</span>}</>}</h3>{!compact&&items.some(item=>item.source==="tasks")&&<span className="ml-auto text-xs opacity-60">{items.filter(item=>item.source==="tasks"&&item.completed).length}/{items.filter(item=>item.source==="tasks").length}</span>}
          <AddMenu iconOnly items={[
           ...(!tasksHidden?[{label:'新增任務',action:()=>createTask(day)}]:[]),
           ...(!scheduleHidden&&hasRepository?[{label:'新增行程',action:()=>createSchedule(day)}]:[]),
           ...(!milestonesHidden&&hasRepository?[{label:'新增重要日期',action:()=>createMilestone(day)}]:[]),
          ]}/>
-        </div>
+        </div>:<div className="flex items-center justify-between gap-2">
+          <span className="text-xs opacity-65">{items.filter(item=>item.source==="tasks"&&item.completed).length}/{items.filter(item=>item.source==="tasks").length} 已完成</span>
+          {display==="items"&&<div className="relative"><button type="button" aria-label="清單操作" aria-expanded={menu} className="p-2" onClick={()=>setMenu(!menu)}><Ellipsis size={19}/></button>{menu&&<div className="absolute right-0 z-30 w-36 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1 shadow-lg"><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed({});setMenu(false);}}>全部展開</button><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed(Object.fromEntries([...todos.map(task=>task.id),...Array.from(dates.values()).flat().map(item=>item.sourceId)].map(id=>[id,true])));setMenu(false);}}>全部收合</button></div>}</div>}
+        </div>}
         {!!labels.length&&<div className="flex flex-wrap gap-2 py-2">{labels.map(item=><button key={calendarEventKey(item)} type="button" onClick={()=>openEvent(item)} className="rounded-md bg-violet-500/10 px-2 py-1 text-sm text-violet-600 dark:text-violet-300">{item.title}</button>)}</div>}
-        {compact?roots.map(item=>renderItem(item)):["全天","時間安排"].map((label,index)=>{const group=roots.filter(item=>(!!item.allDay||item.startsAt==null)===(index===0));return group.length>0?<section key={label} className="py-1"><h4 className="text-xs font-medium opacity-60">{label}</h4>{group.map(item=>renderItem(item))}</section>:null;})}{!roots.length&&!labels.length&&<p className="py-2 text-sm opacity-60">尚無安排事項</p>}
+        {compact?roots.map(item=>renderItem(item)):["當日事項","時間安排"].map((label,index)=>{const group=roots.filter(item=>(!!item.allDay||item.startsAt==null)===(index===0));return group.length>0?<section key={label} className="py-1"><h4 className="text-xs font-medium opacity-60">{label}</h4>{group.map(item=>renderItem(item))}</section>:null;})}{!roots.length&&!labels.length&&<p className="py-2 text-sm opacity-60">尚無安排事項</p>}
         {!tasksHidden&&<form className="flex gap-2 py-0.5" onSubmit={async event=>{event.preventDefault();const key=localDateKey(day),title=planningDraft[key]?.trim();if(!title||planningBusy)return;setPlanningBusy(true);try{await onCreate(title,day.getTime());setPlanningDraft(old=>({...old,[key]:''}));}catch(error){setEventError(String(error));}finally{setPlanningBusy(false);}}}><input className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm" enterKeyHint="done" aria-label="快速新增任務" placeholder="+ 新增任務" value={planningDraft[localDateKey(day)]??''} onChange={event=>setPlanningDraft(old=>({...old,[localDateKey(day)]:event.target.value}))}/></form>}
        </section>;
-      })}
-      {display==="items"&&pendingSection}
+      })}</div>}
 </section>;
 }

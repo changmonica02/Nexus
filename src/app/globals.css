@@ -862,3 +862,26 @@ dialog.life-finance-editor.finance-keypad {
 .life-nav-choice[aria-current="date"] .life-nav-day { border-radius:50%; background:#315ba0; color:#fff; }
 .life-nav-choice[aria-current="date"]:not(:has(.life-nav-day)) { box-shadow:inset 0 0 0 1px #7292c4; }
 @media (prefers-reduced-motion:reduce) { .life-date-panel { transition:none; } }
+
+/* The full planning page has one bounded content area; its date and action
+   controls remain outside of the scrolling timeline/list. */
+[data-life-workspace] #life-content[data-planning-layout="true"] { display:flex; flex-direction:column; overflow:hidden; }
+.life-planning-view { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; gap:8px; }
+.life-planning-dates { flex:none; }
+.life-planning-dates .life-date-panel .life-nav-choice { padding-block:4px; }
+.life-planning-toolbar { display:flex; flex:none; align-items:center; gap:4px; min-width:0; padding-block:6px; border-block:1px solid var(--color-border); }
+.life-planning-segments { display:flex; flex:none; padding:2px; border:1px solid var(--color-border); border-radius:9px; white-space:nowrap; }
+.life-planning-segments button { padding-inline:clamp(5px,1.2vw,12px); min-height:34px; font-size:.8125rem; border-radius:6px; }
+.life-planning-segments button[aria-pressed="true"] { background:#e7edfa; color:#315ba0; }
+.dark .life-planning-segments button[aria-pressed="true"] { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); color:#b8cef4; }
+.life-planning-items { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.life-planning-timeline { display:flex; flex:1; min-height:0; min-width:0; }
+.life-planning-timeline .life-timeline { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; }
+.life-planning-timeline .life-timeline-scroll { flex:1; min-height:0; max-height:none; }
+.life-planning-timeline .life-timeline-grid { grid-template-columns:44px repeat(var(--calendar-days),minmax(110px,1fr)); min-width:max(100%,calc(44px + 110px * var(--calendar-days))); }
+.life-planning-timeline .life-all-day { max-height:96px; }
+.life-planning-timeline .life-all-day [data-planning-row]>button { min-width:20px; min-height:24px; padding:0 3px; font-size:.75rem; }
+@media (max-height:640px) {
+  .life-planning-dates .life-nav-choice { gap:0; padding-block:1px; }
+  .life-planning-dates .life-nav-day { min-height:1.25rem; }
+}
