@@ -451,14 +451,31 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   return <button type="button" className="shrink-0 text-sm font-medium text-amber-600" aria-label={task.title+' 成就紀錄'} onClick={()=>setAchievementTask(id)}>♨ {streak} 次</button>;
  };
  const movablePlanningTask=(id:string)=>todos.find(task=>task.id===id&&!task.task_plan&&!task.task_repeat&&task.task_start_at==null);
+ const planningParent=(task:Page|undefined):string|undefined=>{
+  const value=(task?.content_json as {planningParent?:unknown}|undefined)?.planningParent;
+  return typeof value==='string'?value:undefined;
+ };
+ const changePlanningParent=async(id:string,parent:string|undefined,day:Date)=>{
+  const task=movablePlanningTask(id);if(!task||planningBusy)return;
+  const children=todos.filter(row=>planningParent(row)==='task:'+id);
+  if(parent?.startsWith('task:')){
+   const target=movablePlanningTask(parent.slice(5));
+   if(!target||target.id===id||children.length||task.task_steps?.length||planningParent(target)?.startsWith('task:'))return;
+  }
+  setPlanningBusy(true);
+  try{await onUpdate(id,{due_date:day.getTime(),content_json:{...task.content_json,planningParent:parent??null}});
+   for(const child of children)await onUpdate(child.id,{due_date:day.getTime()});
+  }catch(error){setEventError(String(error));}finally{setPlanningBusy(false);setPlanningDrag(undefined);}
+ };
  const movePlanningTask=async(id:string,day:Date,target?:string)=>{
   const task=movablePlanningTask(id);if(!task||id===target||planningBusy)return;
-  const peers=todos.filter(row=>row.id!==id&&movablePlanningTask(row.id)&&row.due_date!=null&&localDateKey(new Date(row.due_date))===localDateKey(day)).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0)||a.id.localeCompare(b.id));
+  const peers=todos.filter(row=>row.id!==id&&movablePlanningTask(row.id)&&!planningParent(row)&&row.due_date!=null&&localDateKey(new Date(row.due_date))===localDateKey(day)).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0)||a.id.localeCompare(b.id));
   const index=target?peers.findIndex(row=>row.id===target):-1;
   peers.splice(index<0?peers.length:index,0,task);
   setPlanningBusy(true);
-  try{for(let i=0;i<peers.length;i++){const row=peers[i];const patch:Partial<Page>={sort_order:(i+1)*1024};if(row.id===id)patch.due_date=day.getTime();await onUpdate(row.id,patch);}}
-  catch(error){setEventError(String(error));}finally{setPlanningBusy(false);setPlanningDrag(undefined);}
+  try{for(let i=0;i<peers.length;i++){const row=peers[i];const patch:Partial<Page>={sort_order:(i+1)*1024};if(row.id===id){patch.due_date=day.getTime();patch.content_json={...row.content_json,planningParent:null};}await onUpdate(row.id,patch);}
+   for(const child of todos.filter(row=>planningParent(row)==='task:'+id))await onUpdate(child.id,{due_date:day.getTime()});
+  }catch(error){setEventError(String(error));}finally{setPlanningBusy(false);setPlanningDrag(undefined);}
  };
  const achievementPage=todos.find(row=>row.id===achievementTask);
  const button='min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-zinc-500/10';
@@ -541,7 +558,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       <div className="flex flex-wrap items-center gap-2">
        <h2 className="mr-auto text-lg font-semibold">規劃</h2>
        <button className={button} onClick={()=>setPlanningCollapsed({})}>全部展開</button>
-       <button className={button} onClick={()=>setPlanningCollapsed(Object.fromEntries(todos.map(task=>[task.id,true])))}>全部收合</button>
+       <button className={button} onClick={()=>setPlanningCollapsed(Object.fromEntries([...todos.map(task=>task.id),...appointments.map(item=>item.id)].map(id=>[id,true])))}>全部收合</button>
        <button className={button} onClick={()=>setDate(today)}>今天</button>
        <button className={button} aria-label="上一期間" onClick={()=>setDate(addDays(selected,-31))}>←</button>
        <input type="date" aria-label="規劃起始日期" className={button} value={localDateInput(selected)} onChange={event=>{if(event.target.value)setDate(new Date(event.target.value+'T00:00:00'));}}/>
@@ -554,6 +571,36 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        const movable=items.filter(item=>item.source==='tasks'&&movablePlanningTask(item.sourceId)).sort((a,b)=>(movablePlanningTask(a.sourceId)?.sort_order??0)-(movablePlanningTask(b.sourceId)?.sort_order??0));
        let cursor=0;
        const ordered=items.map(item=>item.source==='tasks'&&movablePlanningTask(item.sourceId)?movable[cursor++]:item);
+       const parentKey=(item:LifeCalendarEvent)=>item.source==='schedule'?'schedule:'+calendarEventKey(item):'task:'+item.sourceId;
+       const childrenOf=(item:LifeCalendarEvent)=>ordered.filter(child=>child.source==='tasks'&&planningParent(todos.find(row=>row.id===child.sourceId))===parentKey(item)&&child.sourceId!==item.sourceId);
+       const roots=ordered.filter(item=>item.source!=='tasks'||!ordered.some(parent=>parent!==item&&(parent.source==='schedule'||parent.source==='tasks')&&parentKey(parent)===planningParent(todos.find(row=>row.id===item.sourceId))));
+       const renderItem=(item:LifeCalendarEvent,depth=0):import('react').ReactNode=>{
+         const isTask=item.source==='tasks'||item.source==='taskStart';
+         const task=isTask?todos.find(row=>row.id===item.sourceId):undefined;
+         const habit=item.source==='habits'?habits.find(row=>row.id===item.sourceId):undefined;
+         const steps=task?.task_steps??[];
+         const children=depth<2?childrenOf(item):[];
+         const canMove=item.source==='tasks'&&!!movablePlanningTask(item.sourceId);
+         const timeBlock=item.source==='schedule'&&item.startsAt!=null&&item.endsAt!=null&&item.endsAt>item.startsAt;
+         const canParent=item.source==='schedule'||canMove&&depth<2&&!planningParent(task)?.startsWith('task:');
+         const hasChildren=steps.length+children.length>0;
+         return <div key={calendarEventKey(item)} className={timeBlock?'my-1 rounded-lg border-l-4 border-blue-500/60 bg-blue-500/10 px-3 py-1':undefined} onDragOver={event=>{if(planningDrag&&(canMove||canParent))event.preventDefault();}} onDrop={event=>{if(!planningDrag||(!canMove&&!canParent))return;event.preventDefault();event.stopPropagation();if(canParent&&(item.source==='schedule'||event.clientX>event.currentTarget.getBoundingClientRect().left+64))void changePlanningParent(planningDrag,parentKey(item),day);else if(canMove)void movePlanningTask(planningDrag,day,item.sourceId);}}>
+          <div className="flex min-h-11 items-center gap-2">
+          {canMove&&<span draggable={!planningBusy} onDragStart={event=>{event.dataTransfer.setData('text/plain',item.sourceId);setPlanningDrag(item.sourceId);}} onDragEnd={()=>setPlanningDrag(undefined)} className="cursor-grab select-none px-1" aria-label="拖曳排序">⠿</span>}
+          {hasChildren&&<button type="button" aria-expanded={!planningCollapsed[item.sourceId]} onClick={()=>setPlanningCollapsed(old=>({...old,[item.sourceId]:!old[item.sourceId]}))}>{planningCollapsed[item.sourceId]?'▸':'▾'}</button>}
+          {isTask?<input type="checkbox" aria-label={'完成 '+item.title} checked={item.completed} onChange={()=>completeCalendarItem(item)}/>:<span aria-hidden="true">{habit?'↻':'◷'}</span>}
+          {item.startsAt!=null&&<time className="text-sm opacity-65">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}{timeBlock&&item.endsAt!=null?' – '+new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.endsAt):''}</time>}
+          <button type="button" className="min-w-0 flex-1 break-words text-left" onClick={()=>openEvent(item)}>{item.title}</button>
+          {isTask&&achievementButton(item.sourceId)}
+          {item.recurring&&<span aria-label="重複" className="opacity-60">↻</span>}
+          {item.taskSlot&&<span className="text-sm opacity-70">{item.taskSlot.amount}/{item.taskSlot.settings.goal.target}</span>}
+          {habit&&repository&&<HabitCheckIn habit={habit} date={day} repository={repository}/>}
+          {hasChildren&&<span className="text-xs opacity-70">{steps.filter(step=>step.done).length+children.filter(child=>child.completed).length}/{steps.length+children.length}</span>}
+          {canMove&&planningParent(task)&&<button type="button" className="px-2" aria-label="解除父子關係" onClick={()=>void changePlanningParent(item.sourceId,undefined,day)}>↤</button>}
+          </div>
+          {!planningCollapsed[item.sourceId]&&<div className="ml-5">{children.map(child=>renderItem(child,depth+1))}{task&&steps.map(step=><label key={step.id} className="ml-5 flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={step.done} onChange={event=>void onUpdate(task.id,{task_steps:steps.map(row=>row.id===step.id?{...row,done:event.target.checked}:row)})}/>{step.title}</label>)}</div>}
+         </div>;
+       };
        return <section onDragOver={event=>{if(planningDrag)event.preventDefault();}} onDrop={event=>{event.preventDefault();if(planningDrag)void movePlanningTask(planningDrag,day);}} key={localDateKey(day)} className="border-b border-[var(--color-border)] pb-3">
         <div className="flex items-center justify-between gap-2">
          <h3 className="font-semibold">{day.toLocaleDateString(language,{month:'long',day:'numeric',weekday:'long'})}</h3>
@@ -565,29 +612,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
         </div>
         {!!labels.length&&<div className="flex flex-wrap gap-2 py-2">{labels.map(item=><button key={calendarEventKey(item)} type="button" onClick={()=>openEvent(item)} className="rounded-md bg-violet-500/10 px-2 py-1 text-sm text-violet-600 dark:text-violet-300">{item.title}</button>)}</div>}
         {!tasksHidden&&<form className="flex gap-2 py-1" onSubmit={async event=>{event.preventDefault();const key=localDateKey(day),title=planningDraft[key]?.trim();if(!title||planningBusy)return;setPlanningBusy(true);try{await onCreate(title,day.getTime());setPlanningDraft(old=>({...old,[key]:''}));}catch(error){setEventError(String(error));}finally{setPlanningBusy(false);}}}><input className="min-w-0 flex-1 bg-transparent px-2 py-2" aria-label="快速新增任務" placeholder="+ 新增任務" value={planningDraft[localDateKey(day)]??''} onChange={event=>setPlanningDraft(old=>({...old,[localDateKey(day)]:event.target.value}))}/><button type="submit" disabled={planningBusy||!planningDraft[localDateKey(day)]?.trim()} className={button}>新增</button></form>}
-        {ordered.map(item=>{
-         const isTask=item.source==='tasks'||item.source==='taskStart';
-         const habit=item.source==='habits'?habits.find(row=>row.id===item.sourceId):undefined;
-         const task=isTask?todos.find(row=>row.id===item.sourceId):undefined;
-         const steps=task?.task_steps??[];
-         const canMove=item.source==='tasks'&&!!movablePlanningTask(item.sourceId);
-         const timeBlock=item.source==='schedule'&&item.startsAt!=null&&item.endsAt!=null&&item.endsAt>item.startsAt;
-         return <div className={timeBlock?'my-1 rounded-lg border-l-4 border-blue-500/60 bg-blue-500/10 px-3 py-1':undefined} key={calendarEventKey(item)} onDragOver={event=>{if(canMove&&planningDrag)event.preventDefault();}} onDrop={event=>{if(!canMove||!planningDrag)return;event.preventDefault();event.stopPropagation();void movePlanningTask(planningDrag,day,item.sourceId);}}>
-         <div className="flex min-h-11 items-center gap-2">
-          {canMove&&<span draggable={!planningBusy} onDragStart={event=>{event.dataTransfer.setData('text/plain',item.sourceId);setPlanningDrag(item.sourceId);}} onDragEnd={()=>setPlanningDrag(undefined)} className="cursor-grab select-none px-1" aria-label="拖曳排序">⠿</span>}
-          {!!steps.length&&<button type="button" aria-expanded={!planningCollapsed[item.sourceId]} onClick={()=>setPlanningCollapsed(old=>({...old,[item.sourceId]:!old[item.sourceId]}))}>{planningCollapsed[item.sourceId]?'▸':'▾'}</button>}
-          {isTask?<input type="checkbox" aria-label={'完成 '+item.title} checked={item.completed} onChange={()=>completeCalendarItem(item)}/>:<span aria-hidden="true">{item.source==='milestones'?'◇':habit?'↻':'◷'}</span>}
-          {item.startsAt!=null&&<time className="text-sm opacity-65">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}{timeBlock&&item.endsAt!=null?' – '+new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.endsAt):''}</time>}
-          <button type="button" className="min-w-0 flex-1 break-words text-left" onClick={()=>openEvent(item)}>{item.title}</button>
-          {isTask&&achievementButton(item.sourceId)}
-          {item.recurring&&<span aria-label="重複" className="opacity-60">↻</span>}
-          {item.taskSlot&&<span className="text-sm opacity-70">{item.taskSlot.amount}/{item.taskSlot.settings.goal.target}</span>}
-          {habit&&repository&&<HabitCheckIn habit={habit} date={day} repository={repository}/>}
-          {!!steps.length&&<span className="text-xs opacity-70">{steps.filter(step=>step.done).length}/{steps.length}</span>}
-         </div>
-         {task&&!planningCollapsed[task.id]&&steps.map(step=><label key={step.id} className="ml-10 flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={step.done} onChange={event=>void onUpdate(task.id,{task_steps:steps.map(row=>row.id===step.id?{...row,done:event.target.checked}:row)})}/>{step.title}</label>)}
-         </div>;
-        })}
+        {roots.map(item=>renderItem(item))}
        </section>;
       })}
       {!tasksHidden&&<section className="space-y-2"><h3 className="font-semibold">未安排</h3>
