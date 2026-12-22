@@ -121,7 +121,7 @@ export function validateTaskExecution(row: TaskExecution) {
 
 export const executionId = (task: string, occurrence: string) => JSON.stringify([task, occurrence]);
 
-function shift(time: number | null, settings: TaskSettings, day: string) {
+export function shiftTaskTime(time: number | null, settings: TaskSettings, day: string) {
   if (time === null || day === settings.anchor) return time;
   return fromWall(zonalTime(time, settings.zone) + utcDay(day) - utcDay(settings.anchor), settings.zone);
 }
@@ -147,11 +147,11 @@ export function taskSlots(plan: TaskPlan, executions: TaskExecution[], from: str
       const override = plan.overrides[key];
       const details = override ?? settings;
       const day = override?.anchor ?? record?.day ?? original;
-      const startsAt = override || !record ? shift(details.startsAt, details, day) : record.scheduled_start;
-      const shiftedEnd = override || !record ? shift(details.endsAt, details, day) : record.scheduled_end;
+      const startsAt = override || !record ? shiftTaskTime(details.startsAt, details, day) : record.scheduled_start;
+      const shiftedEnd = override || !record ? shiftTaskTime(details.endsAt, details, day) : record.scheduled_end;
       const endsAt = startsAt!=null&&shiftedEnd!=null&&shiftedEnd<=startsAt
         ? startsAt+Math.max(60_000,(details.endsAt??0)-(details.startsAt??0)) : shiftedEnd;
-      const dueAt = override || !record ? shift(details.dueAt, details, day) : record.due_at;
+      const dueAt = override || !record ? shiftTaskTime(details.dueAt, details, day) : record.due_at;
       const last = override ? day : through < day ? day : through;
       const endDay = endsAt == null ? last : dayKey(zonalTime(endsAt - 1, settings.zone));
       const dueDay = dueAt == null ? last : dayKey(zonalTime(dueAt, settings.zone));
@@ -356,3 +356,14 @@ export function sameTaskData(left: unknown, right: unknown) {
   });
   return canonical(left)===canonical(right);
 }
+
+export function settingsForSlot(slot:TaskSlot,future = false):TaskSettings {
+  let recurrence=slot.settings.recurrence;
+  if(future&&recurrence.mode==="fixed"&&recurrence.rule.count!=null) {
+    recurrence={...recurrence,rule:{...recurrence.rule,count:Math.max(1,recurrence.rule.count-(slot.ordinal??0))}};
+  } else if(future&&(recurrence.mode==="flexible"||recurrence.mode==="after")&&recurrence.count!=null){
+    recurrence={...recurrence,count:Math.max(1,recurrence.count-(slot.ordinal??0))};
+  }
+  return { ...slot.settings, recurrence, anchor:slot.day, startsAt:slot.startsAt, endsAt:slot.endsAt, dueAt:slot.dueAt };
+}
+

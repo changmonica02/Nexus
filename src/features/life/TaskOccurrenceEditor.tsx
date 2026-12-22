@@ -11,7 +11,7 @@ import { actionNames,type ActionSources } from "./taskLink";
 import TaskDetails from "./TaskDetails";
 import TaskPlanFields from "./TaskPlanFields";
 import LifeItemEditor from "./LifeItemEditor";
-import { defaultTaskSettings, editTaskPlan, executionHistory, statusLabels,
+import { defaultTaskSettings, editTaskPlan, executionHistory, statusLabels, settingsForSlot,
   type TaskExecution, type TaskScope, type TaskSettings, type TaskSlot, type TaskStatus } from "./taskPlan";
 
 export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink, remove, recordOnly=false, initialRecord=false }: {
@@ -136,12 +136,3 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
   </ModalDialog>;
 }
 
-function settingsForSlot(slot:TaskSlot,future = false):TaskSettings {
-  let recurrence=slot.settings.recurrence;
-  if(future&&recurrence.mode==="fixed"&&recurrence.rule.count!=null) {
-    recurrence={...recurrence,rule:{...recurrence.rule,count:Math.max(1,recurrence.rule.count-(slot.ordinal??0))}};
-  } else if(future&&(recurrence.mode==="flexible"||recurrence.mode==="after")&&recurrence.count!=null){
-    recurrence={...recurrence,count:Math.max(1,recurrence.count-(slot.ordinal??0))};
-  }
-  return { ...slot.settings, recurrence, anchor:slot.day, startsAt:slot.startsAt, endsAt:slot.endsAt, dueAt:slot.dueAt };
-}

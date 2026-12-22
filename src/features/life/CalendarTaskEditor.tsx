@@ -3,7 +3,7 @@ import { newScheduleEvent } from "./SchedulePanel";
 import type { ScheduleEvent } from "./syncRecords";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Page, TaskSchedulingFields } from "../../lib/types";
 import { localDateTimeInput } from "../../lib/todoCalendar";
 import { confirmDialog } from "../../lib/confirmDialog";
@@ -76,25 +76,28 @@ export function NewCalendarTask({ date, owner, create, close, startTracking = fa
   sources?:ActionSources;
 }) {
   const draftKey = workspaceKey(owner, "life.newTask", date.getTime(), startTracking);
-  const [temporary] = useState(() => readWorkspaceDraft<{ title: string; settings: ReturnType<typeof defaultTaskSettings>; details: TaskSchedulingFields }>(draftKey));
+  const [temporary] = useState(() => readWorkspaceDraft<{ title: string; settings: ReturnType<typeof defaultTaskSettings>; details: TaskSchedulingFields;kind?:LifeItemKind;start?:string;end?:string;notes?:string }>(draftKey));
   const [title, setTitle] = useState(temporary?.title ?? "");
-  const [kind,setKind]=useState<LifeItemKind>("task");
+  const [kind,setKind]=useState<LifeItemKind>(temporary?.kind??"task");
   const [schedule]=useState(()=>newScheduleEvent(owner,date));
-  const [start,setStart]=useState(localDateTimeInput(schedule.starts_at));
-  const [end,setEnd]=useState("");
-  const [notes,setNotes]=useState("");
+  const [start,setStart]=useState(temporary?.start??localDateTimeInput(schedule.starts_at));
+  const [end,setEnd]=useState(temporary?.end??"");
+  const [notes,setNotes]=useState(temporary?.notes??"");
   const [initial] = useState(() => ({...defaultTaskSettings(date), tracking:startTracking}));
   const [settings,setSettings] = useState(temporary?.settings ?? initial);
   const details:TaskSchedulingFields = {};
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dirty = !!title.trim();
-  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,{title, settings, details}) : undefined);
+  useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,{title, settings, details,kind,start,end,notes}) : undefined);
   const finish = () => { discardWorkspaceDraft(draftKey); close(); };
+  const saving=useRef(false);
   const dismiss = async () => {
+      if(saving.current)return;
       if(!title.trim()){if(!busy)finish();return;}
 
       if (busy || !title.trim()) return;
+      saving.current=true;
       setBusy(true);
       setError("");
       try {
@@ -103,7 +106,7 @@ export function NewCalendarTask({ date, owner, create, close, startTracking = fa
         await create(title.trim(),Date.parse(settings.anchor+"T00:00:00"),{task_plan}); finish();
       }
       catch (error) { setError(error instanceof Error?error.message:"儲存失敗"); }
-      finally { setBusy(false); }
+      finally { saving.current=false;setBusy(false); }
   };
   return <ModalDialog dismissOnBackdrop aria-label="新增事項" busy={busy} onDismiss={()=>void dismiss()} className="m-auto max-h-[90dvh] w-[min(94vw,30rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40"><header className="mb-3 flex items-center gap-2"><h2 className="mr-auto text-lg font-semibold">新增事項</h2><span className="text-xs opacity-70">{busy?"儲存中":title.trim()?"關閉時自動建立":""}</span><button type="button" aria-label="關閉" disabled={busy} onClick={()=>void dismiss()}>×</button></header><div className="grid gap-3">
       {createSchedule&&<LifeItemKindSelect value={kind} change={setKind}/>}

@@ -1,3 +1,4 @@
+import { pageSchedule } from "../../features/life/LifeItemModel";
 import { withoutCustomIcons } from "../../features/life/withoutCustomIcons";
 import { stockHeads, stockId, validateStockTransition, type StockEvent, type StockPosition } from "../../features/life/inventory";
 import { validateTaskPlan, type TaskExecution } from "../../features/life/taskPlan";
@@ -191,6 +192,11 @@ export class WorkspacePersistence {
           throw Error("Retired page cannot be saved or restored in Nexus");
         }
         if(change.createOnce&&(old||(await metadata.get(key(owner,type,value.id)))?.hard_deleted))continue;
+        if(type==="pages"&&(kind==="save"||kind==="restore")&&(value as Page).life_mode==="schedule"){
+          const event=pageSchedule(value as Page);
+          if(!event||(value as Page).kind!=="todo")throw Error("行程資料格式無效");
+          validateLifeSyncRecord("life_schedule_events",event);
+        }
         if (type==="pages" && kind==="save" && (value as Page).task_plan) {
           if ((value as Page).kind!=="todo") throw Error("僅任務可設定週期");
           validateTaskPlan((value as Page).task_plan!);

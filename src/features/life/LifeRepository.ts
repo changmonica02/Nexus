@@ -8,7 +8,7 @@ import { purchasedCount, validateReplenishment, type Replenishment, type Purchas
 import { emptyStock, stockId, type StockData, type StockEvent, type StockPosition } from "./inventory";
 import type { TaskLink } from "./taskLink";
 import { civilAdvance } from "./civilPeriods";
-import { convertHabit, makeExecution, sameTaskData, type TaskExecution, type TaskSlot, type TaskStatus } from "./taskPlan";
+import { convertHabit, defaultTaskSettings, editTaskPlan, makeExecution, sameTaskData, type TaskExecution, type TaskSlot, type TaskStatus } from "./taskPlan";
 import { automationRunId, automationScheduleId, validAutomationAction, type Reminder, type ReminderRule, type AutomationRun, type AutomationRunStatus } from "./reminderModel";
 import { previewFieldConversion } from "./listConfiguration";
 import type { HealthRecord } from "./health/model";
@@ -23,7 +23,7 @@ import { LIFE_STORES, emptyLife, lifeBase, type LifeData, type LifeItem, type Li
 import { dashboardSettingsKey, isDashboardConfig, sameConfig, type LifeDashboardConfig } from "./dashboard/model";
 
 import type { Page } from "../../lib/types";
-import { dashboardId, type DashboardRecord, type ScheduleEvent, type Habit, type TimerResult, type AutomationRunRecord } from "./syncRecords";
+import { dashboardId, validateLifeSyncRecord, type DashboardRecord, type ScheduleEvent, type Habit, type TimerResult, type AutomationRunRecord } from "./syncRecords";
 
 /** Uses the workspace transaction/outbox, not a separate sync queue. */
 export class LifeRepository {
@@ -86,15 +86,25 @@ export class LifeRepository {
     }
   }
 
-  async convertPlanningItem(id:string,mode:"task"|"schedule",schedule?:ScheduleEvent) {
+  async convertPlanningItem(id:string,mode:"task"|"schedule",schedule?:ScheduleEvent,taskPatch?:Partial<Page>) {
     const owner=this.owner();
-    const page=await this.db.get("pages",id) as Page|undefined;
-    if(this.owner()!==owner||!page||page.workspace_owner_id!==owner||page.kind!=="todo"||page.deleted_at!=null)throw Error("找不到事項");
+    const existing=await this.db.get("pages",id) as Page|undefined;
+    const legacy=!existing&&mode==="task"?await this.db.get("life_schedule_events",id) as ScheduleEvent|undefined:undefined;
+    if(this.owner()!==owner)throw Error("帳號已切換");
+    if(existing&&(existing.workspace_owner_id!==owner||existing.kind!=="todo"||existing.deleted_at!=null)||!existing&&(!legacy||legacy.workspace_owner_id!==owner||legacy.deleted_at!=null||legacy.milestone))throw Error("找不到事項");
+    const page:Page=existing??{id,kind:"todo",title:legacy!.title,format:"flow",content_json:{type:"doc",content:[{type:"paragraph"}]},content_text:"",created_at:legacy!.created_at,updated_at:legacy!.updated_at,deleted_at:null,revision:1,device_id:"life",workspace_owner_id:owner,...schedulePageFields(legacy!)};
     if((page.life_mode??"task")===mode)return;
-    if(mode==="schedule"&&(page.planning_parent||!schedule||schedule.id!==id||schedule.workspace_owner_id!==owner||schedule.milestone))throw Error("請先移出父事項並設定行程時間");
-    if(mode==="schedule"&&schedule&&(!Number.isSafeInteger(schedule.starts_at)||!Number.isSafeInteger(schedule.ends_at)||schedule.ends_at<schedule.starts_at))throw Error("請確認起訖時間");
-    const value:Page={...page,...(mode==="schedule"?schedulePageFields(schedule!):{life_mode:"task" as const}),updated_at:Date.now()};
-    await new WorkspacePersistence(this.db).mutate(owner,[{type:"pages",kind:"save",value}],[{type:"pages",id,revision:page.revision}]);
+    if(mode==="schedule"){
+      const pages=await this.db.getAll("pages") as Page[];
+      if(this.owner()!==owner)throw Error("帳號已切換");
+      if(page.planning_parent||pages.some(child=>child.workspace_owner_id===owner&&child.deleted_at==null&&child.planning_parent===id)||!schedule||schedule.id!==id||schedule.workspace_owner_id!==owner||schedule.milestone)throw Error("請先移出子事項並設定行程時間");
+      validateLifeSyncRecord("life_schedule_events",schedule);
+    }
+    const previous=pageSchedule(page);
+    const settings=previous?{...defaultTaskSettings(new Date(previous.starts_at)),anchor:previous.all_day?new Date(previous.starts_at).toISOString().slice(0,10):localDateInput(new Date(previous.starts_at)),notes:previous.notes}:undefined;
+    const taskFields:Partial<Page>=taskPatch??(settings?{task_plan:page.task_plan??editTaskPlan({segments:[],excluded:[],overrides:{}},undefined,"all",settings),due_date:Date.parse(settings.anchor+"T00:00:00")}:{}); 
+    const value:Page={...page,...(mode==="schedule"?schedulePageFields(schedule!):{...taskFields,life_mode:"task" as const}),updated_at:Date.now()};
+    await new WorkspacePersistence(this.db).mutate(owner,[{type:"pages",kind:"save",value}],[{type:"pages",id,revision:existing?.revision??null},...(legacy?[{type:"life_schedule_events" as const,id,revision:legacy.revision}]:[])]);
   }
 
   async readUnifiedSchedules(): Promise<ScheduleEvent[]> {
@@ -107,7 +117,7 @@ export class LifeRepository {
 
   private async unifiedScheduleChange(event:ScheduleEvent,owner:string|null,remove=false) {
     if(event.workspace_owner_id!==owner||event.milestone)throw Error("事項類型或帳號不符");
-    if(!remove&&(!event.title.trim()||event.title.length>100||!Number.isSafeInteger(event.starts_at)||!Number.isSafeInteger(event.ends_at)||event.ends_at<event.starts_at))throw Error("請確認行程名稱與起訖時間");
+    if(!remove)validateLifeSyncRecord("life_schedule_events",event);
     const existing=await this.db.get("pages",event.id) as Page|undefined;
     if(this.owner()!==owner)throw Error("帳號已切換");
     if(existing&&(existing.workspace_owner_id!==owner||existing.kind!=="todo"||existing.life_mode!=="schedule"))throw Error("事項識別碼衝突");
@@ -145,6 +155,8 @@ export class LifeRepository {
       if(this.owner()!==owner)throw Error("帳號已切換");
       if(page||!legacy)return this.saveUnifiedSchedule(event,remove);
       if(legacy.workspace_owner_id!==owner||legacy.deleted_at!=null||legacy.revision!==event.revision)throw Error("行程已更新，請重新載入");
+      await new WorkspacePersistence(this.db).mutate(owner,[{type:"life_schedule_events",kind:remove?"soft_delete":"save",value:event}],[{type:"life_schedule_events",id:event.id,revision:event.revision},{type:"pages",id:event.id,revision:null}]);
+      return;
     }
     await new WorkspacePersistence(this.db).mutate(owner, [{
       type: "life_schedule_events", kind: remove ? "soft_delete" : "save", value: event,
@@ -390,10 +402,11 @@ export class LifeRepository {
         return;
       }
     }
+    if(!legacy||legacy.workspace_owner_id!==owner||legacy.deleted_at!=null||legacy.revision!==previous.revision)throw Error("行程已更新，請重新載入");
     await new WorkspacePersistence(this.db).mutate(owner, [
       { type: "life_schedule_events", kind: "save", value: previous },
       ...(next ? [{ type: "life_schedule_events" as const, kind: "save" as const, value: next }] : []),
-    ]);
+    ],[{type:"life_schedule_events",id:previous.id,revision:previous.revision},...(next?[{type:"life_schedule_events" as const,id:next.id,revision:null}]:[])]);
   }
 
   async readHealth() {

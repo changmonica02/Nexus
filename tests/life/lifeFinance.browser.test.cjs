@@ -669,7 +669,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     await fill(dialog,"重複次數","3");
     await dialog.getByRole("button",{name:"儲存行程"}).click();
     await dialog.waitFor({state:"hidden"});
-    const occurrence=await page.evaluate(()=>{const date=new Date();const month=date.getMonth();date.setDate(date.getDate()+7);return {label:date.toLocaleDateString("zh-TW"),nextMonth:date.getMonth()!==month};});
+    const occurrence=await page.evaluate(()=>{const date=new Date();const month=date.getMonth();date.setDate(date.getDate()+7);return {label:date.toLocaleDateString("zh-TW"),key:[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-"),nextMonth:date.getMonth()!==month};});
     if(occurrence.nextMonth)await page.getByRole("button",{name:"下一月",exact:true}).click();
     const occurrenceCell=page.locator(".life-month-cell").filter({has:page.getByRole("button",{name:new RegExp("^"+occurrence.label+" · ")})});
     await occurrenceCell.getByRole("button",{name:/每週回顧/}).click();
@@ -678,10 +678,13 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
     const scheduleItem=calendarDetails.locator("details").filter({has:page.locator("summary").filter({hasText:"每週回顧"})});
     await scheduleItem.locator("summary").click();
     await scheduleItem.getByRole("button",{name:"編輯",exact:true}).click();
-    dialog=page.getByRole("dialog",{name:"編輯行程",exact:true});
-    await choose(dialog,"套用範圍","single");
+    dialog=page.getByRole("dialog",{name:"事項編輯器",exact:true});
+    await choose(dialog,"套用範圍","all");
+    await choose(dialog,"套用範圍","one");
+    assert.equal(await dialog.getByLabel("開始時間",{exact:true}).inputValue(),occurrence.key);
     await fill(dialog,"名稱","單次回顧");
-    await dialog.getByRole("button",{name:"儲存行程"}).click();
+    await dialog.getByRole("button",{name:"關閉編輯器"}).click();
+    await dialog.waitFor({state:"hidden"});
     await occurrenceCell.getByRole("button",{name:/單次回顧/}).waitFor();
     await page.getByRole("button",{name:"回到今天",exact:true}).click();
     await page.locator(".life-month-cell").filter({has:page.locator("[data-calendar-day][aria-current=date]")}).getByRole("button",{name:/每週回顧/}).waitFor();
