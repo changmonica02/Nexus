@@ -10,7 +10,7 @@ import type { TaskHealthKind } from "./health/taskProgress";
 import { actionNames,type ActionSources } from "./taskLink";
 import TaskDetails from "./TaskDetails";
 import TaskPlanFields from "./TaskPlanFields";
-import { defaultTaskSettings, editTaskPlan, executionHistory, statusLabels, taskStatistics,
+import { defaultTaskSettings, editTaskPlan, executionHistory, statusLabels,
   type TaskExecution, type TaskScope, type TaskSettings, type TaskSlot, type TaskStatus } from "./taskPlan";
 
 export default function TaskOccurrenceEditor({ page, slot, executions, repository, update, close, project, recordHealth, sources, runLink }: {
@@ -26,13 +26,12 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
   recordHealth?: (id:string,kind:TaskHealthKind,day:string)=>void;
 }) {
   const plan = page.task_plan!;
-  const [tab,setTab] = useState<"record"|"settings"|"history">(slot?"record":plan.retired?"history":"settings");
+  const [tab,setTab] = useState<"record"|"settings">(slot?"record":"settings");
   const [scope,setScope] = useState<TaskScope>(slot?"one":"all");
   const [title,setTitle] = useState(page.title);
   const [initialSettings] = useState<TaskSettings>(()=>slot?settingsForSlot(slot):plan.segments.at(-1)?.settings??defaultTaskSettings(new Date()));
   const [settings,setSettings] = useState(initialSettings);
-  const [selected,setSelected] = useState(slot?.key);
-  const [group,setGroup] = useState<"daily"|"weekly"|"monthly">("daily");
+  const selected = slot?.key;
   const today = localDateInput(new Date());
   const history = executionHistory(plan,executions,today,project);
   const current = (selected && history.find(row => row.key === selected)) || slot;
@@ -77,14 +76,12 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
       title: "捨棄修改", message: "要捨棄任務的修改嗎？",
     }))) close();
   };
-  const stats = taskStatistics(history,today,group);
   return <ModalDialog dismissOnBackdrop aria-label="週期任務" busy={busy} onDismiss={() => void dismiss()}
     className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] space-y-3 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
     <h2 className="break-words text-lg font-semibold">{page.title}</h2>
     <nav className="flex flex-wrap gap-2" aria-label="任務操作">
       {current&&<button type="button" className={control} aria-pressed={tab==="record"} onClick={()=>setTab("record")}>本次執行</button>}
       {!plan.retired&&<button type="button" className={control} aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}>任務設定</button>}
-      <button type="button" className={control} aria-pressed={tab==="history"} onClick={()=>setTab("history")}>歷史與趨勢</button>
     </nav>
     {tab==="record"&&current&&<section className="grid gap-2">
       <p>{current.day}{current.day!==current.through?" 至 "+current.through:""} · {statusLabels[current.status]}</p>
@@ -114,7 +111,8 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
         <button type="button" className={control} disabled={busy} onClick={()=>void record("pending")}>恢復為未完成</button>
       </div>
     </section>}
-    {tab==="settings"&&<form className="grid gap-3" onSubmit={event=>{event.preventDefault();void savePlan();}}>
+    {tab==="settings"&&plan.retired&&<p>此任務已停止排程，執行紀錄仍保留於成就紀錄。</p>}
+    {tab==="settings"&&!plan.retired&&<form className="grid gap-3" onSubmit={event=>{event.preventDefault();void savePlan();}}>
       {slot&&<OutlinedField className="grid gap-1" label={"套用範圍"}><select aria-label="套用範圍" className={control} value={scope} onChange={event=>changeScope(event.target.value as TaskScope)}>
         <option value="one">僅本次</option><option value="future">本次及後續</option><option value="all">整個系列</option>
       </select></OutlinedField>}
@@ -128,21 +126,6 @@ export default function TaskOccurrenceEditor({ page, slot, executions, repositor
         }}>刪除排程</button>
       </div>
     </form>}
-    {tab==="history"&&<section className="grid gap-2">
-      <p>完成率 {stats.rate}% · 目前連續 {stats.current} · 最長連續 {stats.longest}</p>
-      <OutlinedField className="grid gap-1" label={"趨勢區間"}><select aria-label="趨勢區間" className={control} value={group} onChange={event=>setGroup(event.target.value as typeof group)}>
-        <option value="daily">每日</option><option value="weekly">每週</option><option value="monthly">每月</option></select></OutlinedField>
-      <p className="text-xs opacity-75">跳過與尚未到期的週期不列入完成率。已到期的部分完成列為未達成。</p>
-      <ul className="max-h-36 overflow-auto text-sm">{stats.periods.map(([day,result])=><li key={day} className="border-b border-[var(--color-border)] py-1">
-        {day} · {result.completed} / {result.attempted} 期 · 進度 {result.amount} / {result.target}
-      </li>)}</ul>
-      <h3 className="font-semibold">執行紀錄</h3>
-      <ul className="max-h-48 overflow-auto">{history.slice().reverse().map(row=><li key={row.key}>
-        <button type="button" className={control+" w-full text-left"} onClick={()=>{setSelected(row.key);setAmount(row.record?.amount??0);setCompletedTime(localDateTimeInput(row.record?.completed_at));setTab("record");}}>
-          {row.day} · {statusLabels[row.status]} · {row.amount} / {(row.record?.goal??row.settings.goal).target}
-        </button>
-      </li>)}</ul>
-    </section>}
     {error&&<p role="alert">{error}</p>}
     <button type="button" className={control} onClick={() => void dismiss()} disabled={busy}>關閉</button>
   </ModalDialog>;
