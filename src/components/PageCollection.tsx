@@ -194,6 +194,7 @@ export default function PageCollection({
   initialSort = "updated_at",
   initialAscending = false,
   sortOptions,
+  sortEnabled = true,
   ...actions
 }: PageActions & {
   pages: Page[];
@@ -210,14 +211,18 @@ export default function PageCollection({
   initialSort?: string;
   initialAscending?: boolean;
   sortOptions?: string[];
+  sortEnabled?: boolean;
 }) {
   const { t } = useLanguage();
-  const [{ view: visibleView, sort, ascending }, setPreferences] =
+  const [preferences, setPreferences] =
     useCollectionPreferences(
       viewStorageKey ??
         "nexus-" + (pages[0] ? featureForPage(pages[0]) : "items") + "-view",
       { view: initialView, sort: initialSort, ascending: initialAscending },
     );
+  const visibleView = preferences.view;
+  const sort = sortEnabled ? preferences.sort : initialSort;
+  const ascending = sortEnabled ? preferences.ascending : initialAscending;
   const ordered = [...pages].sort((a, b) => {
     const result =
       sort === "due_date"
@@ -237,13 +242,13 @@ export default function PageCollection({
   });
   return (
     <section aria-label={t("ui.items")} className={compact ? "space-y-2" : "space-y-3"}>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {toolbarContent}
+      <div className="flex items-center justify-end gap-2">
+        {toolbarContent && <div className="min-w-0 flex-1">{toolbarContent}</div>}
         <CollectionControls
           view={visibleView}
           onView={(view) => setPreferences({ view })}
           sort={sort}
-          onSort={(sort, ascending) => setPreferences({ sort, ascending })}
+          onSort={sortEnabled ? (sort, ascending) => setPreferences({ sort, ascending }) : undefined}
           ascending={ascending}
           sortOptions={sortOptions}
         />
