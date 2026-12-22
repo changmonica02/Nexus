@@ -43,7 +43,7 @@ import { measureRefreshPull } from "../lib/pullToRefresh";
 import {PageHeader, WorkspaceNavigationProvider} from "./WorkspaceNavigation";
 import FloatingPanel from "./FloatingPanel";
 import Link from "next/link";
-import {Plus} from "lucide-react";
+import {Plus, CircleHelp} from "lucide-react";
 const ToolsOverview=lazy(()=>import("./ToolsOverview"));
 import FeatureIcon from "./FeatureIcon";
 const TrashPage=lazy(()=>import("./TrashPage"));
@@ -167,6 +167,7 @@ function NexusAppInner({
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const [isQuickNoteMode, setIsQuickNoteMode] = useState(false);
   const [isTodoMode, setIsTodoMode] = useState(false);
+  const [planningHelp,setPlanningHelp]=useState(false);
   const [lifeState,setLifeState]=useState<LifeViewState>(initialLifeView);
   const [isStudySetMode, setIsStudySetMode] = useState(initialFeature==="study");
   const [isToolsMode,setIsToolsMode]=useState(false);
@@ -1138,7 +1139,8 @@ function NexusAppInner({
     setIsNavigationOpen(false);
   }
   const switcherFromTitle = isAppLauncherOpen && launcherFromTitle;
-  const workspaceActions=(<div className="relative">
+  const workspaceActions=(<div className="relative flex items-center gap-1">
+            {isTodoMode&&lifeState.tab==="planning"&&<><button type="button" aria-label="規劃使用說明" title="規劃使用說明" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-zinc-500/10" onClick={()=>setPlanningHelp(true)}><CircleHelp size={19}/></button><FloatingPanel open={planningHelp} onClose={()=>setPlanningHelp(false)} label="規劃使用說明" corner><div className="fixed left-1/2 top-1/2 w-[min(90vw,24rem)] -translate-x-1/2 -translate-y-1/2 space-y-3 rounded-xl bg-[var(--color-bg)] p-5 text-[var(--color-text)]"><h2 className="font-semibold">規劃使用說明</h2><p>調整順序：拖曳六點把手至其他事項的上緣。</p><p>建立子任務：拖曳至可接收的事項中央，出現移入提示後放開。</p><p>解除從屬：向左拖至日期區域左側，出現獨立任務提示後放開。</p><p>變更日期：拖曳至其他日期的空白處。</p><p className="text-xs opacity-70">點擊外側關閉</p></div></FloatingPanel></>}
             <button type="button" onClick={event=>openWorkspaceSwitcher(event.currentTarget)} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen&&!switcherFromTitle?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
               <i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" />
             </button>
