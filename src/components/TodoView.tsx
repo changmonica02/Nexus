@@ -86,7 +86,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [occurrence,setOccurrence]=useLifeViewPreference<string|undefined>(owner,"calendar.occurrence",undefined);
  const [events,setEvents]=useState<ScheduleEvent[]>([]);
  const [executions,setExecutions]=useState<TaskExecution[]>([]);
- const [instanceEditor,setInstanceEditor]=useLifeViewPreference<{id:string; slot?:TaskSlot}|undefined>(owner,"calendar.instanceEditor",undefined);
+ const [instanceEditor,setInstanceEditor]=useLifeViewPreference<{id:string; slot?:TaskSlot;recordOnly?:boolean}|undefined>(owner,"calendar.instanceEditor",undefined);
  const [habits,setHabits]=useState<Habit[]>([]);
  const [eventEditor,setEventEditor]=useLifeViewPreference<ScheduleEvent|undefined>(owner,"calendar.eventEditor",undefined);
  const [eventError,setEventError]=useState('');
@@ -415,11 +415,13 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const completeCalendarItem=(item:LifeCalendarEvent)=>{
   if(item.taskSlot&&repository){
    const task=todos.find(row=>row.id===item.sourceId);
-   if(task&&(item.taskSlot.settings.action||!item.taskSlot.record&&item.taskSlot.amount>0)){setInstanceEditor({id:task.id,slot:item.taskSlot});return;}
+   if(task&&(item.taskSlot.settings.action||!item.taskSlot.record&&item.taskSlot.amount>0)){setInstanceEditor({id:task.id,slot:item.taskSlot,recordOnly:true});return;}
    if(task)void repository.saveTaskExecution(task,item.taskSlot,item.completed?'pending':'complete',item.taskSlot.amount)
     .catch(error=>setEventError(String(error)));
   } else void onUpdate(item.sourceId,{completed:!item.completed});
  };
+ const amountBusy=useRef(new Set<string>());
+ const adjustAmount=async(item:LifeCalendarEvent,delta:number)=>{const slot=item.taskSlot,task=todos.find(row=>row.id===item.sourceId);if(!slot||!task||!repository||slot.settings.action||amountBusy.current.has(task.id))return;amountBusy.current.add(task.id);try{const amount=Math.max(0,slot.amount+delta);await repository.saveTaskExecution(task,slot,amount>=slot.settings.goal.target?"complete":amount>0?"partial":"pending",amount);}catch(error){setEventError(String(error));}finally{amountBusy.current.delete(task.id);}};
  const adjustSchedule=async(item:LifeCalendarEvent,starts_at:number,ends_at:number)=>{
   const row=appointments.find(event=>event.id===item.sourceId);
   if(!row||!repository)return;
@@ -477,7 +479,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
      {taskLink&&repository&&<TaskLinkRunner {...taskLink} owner={owner} sources={linkSources}
       hideAmounts={financeHide} repository={repository} close={()=>setTaskLink(undefined)}/>}
      {!taskLink&&activeTask?.task_plan&&repository&&<TaskOccurrenceEditor key={activeTask.id+":"+(activeSlot?.key??"")}
-      page={activeTask} slot={activeSlot} executions={executionByTask.get(activeTask.id)??[]} repository={repository}
+      page={activeTask} recordOnly={instanceEditor?.recordOnly} slot={activeSlot} executions={executionByTask.get(activeTask.id)??[]} repository={repository}
       update={onUpdate} remove={onDelete} sources={linkSources} runLink={slot=>setTaskLink({slot,task:activeTask})} project={slot=>projectHealth(activeTask.id,slot)} recordHealth={!healthHidden?recordTaskHealth:undefined} close={()=>setInstanceEditor(undefined)}/>}
      {repository&&taskEditor&&todos.find(task=>task.id===taskEditor)&&<LifeItemEditor key={taskEditor} page={todos.find(task=>task.id===taskEditor)!} repository={repository} update={onUpdate} remove={onDelete} close={()=>setTaskEditor(undefined)} advanced={()=>{setTaskEditor(undefined);open(taskEditor);}}/>}
      {repository&&eventEditor&&(eventEditor.milestone
@@ -571,7 +573,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
        </div>
      </section>}
      {(state.tab==='planning'||homeEmbedded)&&<>
-      <PlanningView compact={homeEmbedded} milestones={milestonesHidden?[]:milestones} todos={todos} dates={dates} gridDays={gridDays} selected={homeEmbedded?today:selected} today={today} language={language} tasksHidden={!!tasksHidden} scheduleHidden={!!scheduleHidden} milestonesHidden={!!milestonesHidden} hasRepository={!!repository} planningBusy={planningBusy} setPlanningBusy={setPlanningBusy} planningDrag={planningDrag} setPlanningDrag={setPlanningDrag} setDate={setDate} createTask={day=>{setDate(day);setNewTask('regular');}} createSchedule={createSchedule} createMilestone={day=>{setOccurrence(undefined);setEventEditor(newMilestone(owner,day));}} openEvent={openEvent} completeCalendarItem={completeCalendarItem} achievementButton={achievementButton} renderHabit={(id,day)=>{const habit=habits.find(row=>row.id===id);return habit&&repository?<HabitCheckIn habit={habit} date={day} repository={repository}/>:null;}} onCreate={onCreate} onUpdate={onUpdate} openTaskEditor={openTaskEditor} setEventError={setEventError} changePlanningParent={changePlanningParent} movePlanningTask={movePlanningTask}/>
+      <PlanningView compact={homeEmbedded} milestones={milestonesHidden?[]:milestones} todos={todos} dates={dates} gridDays={gridDays} selected={homeEmbedded?today:selected} today={today} language={language} tasksHidden={!!tasksHidden} scheduleHidden={!!scheduleHidden} milestonesHidden={!!milestonesHidden} hasRepository={!!repository} planningBusy={planningBusy} setPlanningBusy={setPlanningBusy} planningDrag={planningDrag} setPlanningDrag={setPlanningDrag} setDate={setDate} createTask={day=>{setDate(day);setNewTask('regular');}} createSchedule={createSchedule} createMilestone={day=>{setOccurrence(undefined);setEventEditor(newMilestone(owner,day));}} openEvent={item=>{if(item.taskSlot)setInstanceEditor({id:item.sourceId,slot:item.taskSlot});else openEvent(item);}} completeCalendarItem={completeCalendarItem} adjustAmount={adjustAmount} openRecord={item=>{if(item.taskSlot)setInstanceEditor({id:item.sourceId,slot:item.taskSlot,recordOnly:true});}} achievementButton={achievementButton} renderHabit={(id,day)=>{const habit=habits.find(row=>row.id===id);return habit&&repository?<HabitCheckIn habit={habit} date={day} repository={repository}/>:null;}} onCreate={onCreate} onUpdate={onUpdate} openTaskEditor={openTaskEditor} setEventError={setEventError} changePlanningParent={changePlanningParent} movePlanningTask={movePlanningTask}/>
       {newTask&&<NewCalendarTask createSchedule={repository&&!scheduleHidden?event=>repository.saveSchedule(event):undefined} owner={owner} date={selected} sources={linkSources} create={onCreate} close={()=>setNewTask(undefined)} startTracking={newTask==='tracked'}/>}
       {trackedTask&&repository&&habits.find(habit=>habit.id===trackedTask.id)&&<HabitTrackingDialog habit={habits.find(habit=>habit.id===trackedTask.id)!} selected={trackedTask.date} today={today} repository={repository} close={()=>setTrackedTask(undefined)} edit={()=>{setHabitEditor(habits.find(habit=>habit.id===trackedTask.id));setTrackedTask(undefined);}}/>}
       {habitEditor&&repository&&<HabitForm modal key={habitEditor.id} habit={habitEditor} repository={repository} close={()=>setHabitEditor(undefined)}/>}
