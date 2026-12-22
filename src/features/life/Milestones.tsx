@@ -87,26 +87,30 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
     <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (!busy) void submit(); }}>
       {scopeOptions}
       <OutlinedField className="grid gap-1" label={"名稱"}><input required className={control} maxLength={160} value={name} onChange={event => setName(event.target.value)}/></OutlinedField>
-      <OutlinedField className="grid gap-1" label={"日期"}><input required className={control} type="date" value={date} onChange={event => setDate(event.target.value)}/></OutlinedField>
-      {!single&&<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={details.yearly}
-        onChange={event => toggleYearly(event.target.checked)}/>每年重複</label>}
-      {!single&&details.yearly&&repeat&&<div className="grid gap-2 sm:grid-cols-3">
-        <OutlinedField className="grid gap-1" label={"間隔年數"}><input type="number" min="1" max="365" className={control}
-          value={repeat.interval} onChange={event=>setRepeat({...repeat,interval:Number(event.target.value)})}/></OutlinedField>
-        <OutlinedField className="grid gap-1" label={"重複結束日期"}><input type="date" className={control} value={repeat.until}
-          onChange={event=>setRepeat({...repeat,until:event.target.value})}/></OutlinedField>
-        <OutlinedField className="grid gap-1" label={"重複次數"}><input type="number" min="1" max="10000" className={control}
-          value={repeat.count??""} onChange={event=>setRepeat({...repeat,count:event.target.value?Number(event.target.value):null})}/></OutlinedField>
-      </div>}
-      <OutlinedField className="grid gap-1" label={"天數顯示"}><select className={control} value={details.mode}
-        onChange={event => setDetails({ ...details, mode: event.target.value as Milestone["mode"] })}>
-        <option value="remaining">倒數至下次日期</option><option value="elapsed">自上次日期累計</option>
-      </select></OutlinedField>
-      <OutlinedField className="grid gap-1" label={"卡片樣式"}><select className={control} value={details.style}
-        onChange={event => setDetails({ ...details, style: event.target.value as Milestone["style"] })}>
-        <option value="green">霧綠</option><option value="sand">暖沙</option><option value="plain">素面</option>
-      </select></OutlinedField>
-      <label className="grid gap-1">圖片（PNG、JPEG、WebP，最多 128 KiB）<input className={control} type="file" accept="image/png,image/jpeg,image/webp"
+      <div className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] px-3">
+        <label className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span>日期</span><input required className="min-w-0 max-w-full bg-transparent text-right text-sm" type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
+        {!single&&<label className="flex min-h-12 items-center justify-between gap-3 py-2"><span>每年重複</span><input type="checkbox" role="switch" className="relative h-6 w-11 shrink-0 appearance-none rounded-full bg-gray-400/40 transition-colors checked:bg-[#7292c4] before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-white before:shadow-sm before:transition-transform checked:before:translate-x-5" checked={details.yearly} onChange={event=>toggleYearly(event.target.checked)}/></label>}
+        {!single&&details.yearly&&repeat&&<>
+          <label className="flex min-h-12 items-center justify-between gap-2 py-2"><span className="text-sm opacity-75">重複頻率</span><span className="flex items-center gap-1 text-sm">每 <input aria-label="間隔年數" type="number" min="1" max="365" required className="w-16 rounded-md bg-[var(--color-sidebar-bg)] px-2 py-1 text-right" value={repeat.interval} onChange={event=>setRepeat({...repeat,interval:Number(event.target.value)})}/> 年</span></label>
+          <label className="flex min-h-12 items-center justify-between gap-2 py-2"><span className="text-sm opacity-75">結束條件</span><select className="min-w-0 bg-transparent text-right text-sm" value={repeat.until&&repeat.count!=null?"both":repeat.until?"date":repeat.count!=null?"count":"never"} onChange={event=>setRepeat({...repeat,until:event.target.value==="date"?(repeat.until||date):"",count:event.target.value==="count"?(repeat.count??1):null})}>
+            <option value="never">永不結束</option><option value="date">指定日期</option><option value="count">指定次數</option>{repeat.until&&repeat.count!=null&&<option value="both" disabled>日期與次數（既有設定）</option>}
+          </select></label>
+          {!!repeat.until&&<label className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span className="text-sm opacity-75">結束日期</span><input required type="date" min={date} className="min-w-0 max-w-full bg-transparent text-right text-sm" value={repeat.until} onChange={event=>setRepeat({...repeat,until:event.target.value})}/></label>}
+          {repeat.count!=null&&<label className="flex min-h-12 items-center justify-between gap-2 py-2"><span className="text-sm opacity-75">重複次數</span><input required type="number" min="1" max="10000" className="w-24 rounded-md bg-[var(--color-sidebar-bg)] px-2 py-1 text-right text-sm" value={repeat.count} onChange={event=>setRepeat({...repeat,count:Number(event.target.value)})}/></label>}
+        </>}
+      </div>
+      <div className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] px-3">
+        <label className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span>天數顯示</span><select className="min-w-0 bg-transparent text-right text-sm" value={details.mode} onChange={event=>setDetails({...details,mode:event.target.value as Milestone["mode"]})}>
+          <option value="remaining">倒數至下次日期</option><option value="elapsed">自上次日期累計</option>
+        </select></label>
+        <label className="flex min-h-12 items-center justify-between gap-2 py-2"><span>卡片樣式</span><select className="bg-transparent text-right text-sm" value={details.style} onChange={event=>setDetails({...details,style:event.target.value as Milestone["style"]})}>
+          <option value="green">霧綠</option><option value="sand">暖沙</option><option value="plain">素面</option>
+        </select></label>
+      </div>
+      <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] p-4 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {details.image?<img alt="封面預覽" src={details.image} className="max-h-28 rounded-lg object-contain"/>:<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 16 5-5 5 5 3-3 5 5M15 7h4m-2-2v4"/></svg>}
+        <span className="text-sm">{details.image?"更換封面圖片":"新增封面圖片"}</span><span className="text-xs opacity-60">PNG、JPEG、WebP · 最多 128 KiB</span><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
         onChange={event => {
           const file = event.target.files?.[0];
           if (!file) return;
@@ -125,7 +129,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
       {details.image && <button type="button" className={control} disabled={busy} onClick={() => setDetails({ ...details, image: null })}>移除圖片</button>}
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={control} disabled={busy}>儲存重要日期</button>
+        <button className="min-h-11 w-full rounded-xl bg-[#e7edfa] px-4 py-2 font-medium text-[#315ba0] disabled:opacity-50 dark:bg-[#293c59] dark:text-[#b8cef4]" disabled={busy}>儲存重要日期</button>
         <button type="button" className={control} disabled={busy} onClick={() => void dismiss()}>取消</button>
         {!!initial.revision && <button type="button" className={control} disabled={busy} onClick={async () => {
           if (await confirmDialog({ title: "刪除重要日期", message: `確定刪除「${initial.title}」？`, danger: true })) await submit(true);
