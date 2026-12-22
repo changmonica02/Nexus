@@ -1,11 +1,11 @@
 import { TitleSwitchButton } from "../../components/WorkspaceNavigation";
-import { CalendarDays, HeartPulse, LayoutDashboard, ListTree, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { CalendarDays, CalendarHeart, HeartPulse, LayoutDashboard, ListTree, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeModule } from "./dashboard/model";
 
-const entries = ["overview", "calendar", "planning", "health", "records"] as const;
-const icons = { overview: LayoutDashboard, calendar: CalendarDays, planning: ListTree, health: HeartPulse, records: ListTree };
+const entries = ["overview", "calendar", "planning", "milestones", "health", "records"] as const;
+const icons = { overview: LayoutDashboard, calendar: CalendarDays, planning: ListTree, milestones: CalendarHeart, health: HeartPulse, records: ListTree };
 export default function LifeNavigation({ enabled, active, title, navigationLabel = title, mobileLabel = '生活主要導覽', label, open }: {
   enabled: LifeModule[]; active: LifeModule | "overview" | "records" | "planning"; title: string; navigationLabel?: string; mobileLabel?: string;
   label: (tab: LifeModule | "overview" | "records" | "planning") => string; open: (tab: LifeModule | "overview" | "records" | "planning") => void;
@@ -43,9 +43,9 @@ export default function LifeNavigation({ enabled, active, title, navigationLabel
     }}>
       {visibleEntries.map(item => {
         const Icon = icons[item], name = label(item);
-        return <button key={item} type="button" role="tab" title={name} aria-label={name} aria-controls="life-content" aria-selected={primaryActive === item}
+        return <div key={item}>{item===visibleEntries.find(entry=>entry==="milestones"||entry==="health"||entry==="records")&&<div role="separator" className="my-2 border-t border-[var(--color-border)]"/>}<button type="button" role="tab" title={name} aria-label={name} aria-controls="life-content" aria-selected={primaryActive === item}
           className={"flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-zinc-500/10 " + (primaryActive === item ? "bg-zinc-500/15 font-semibold" : "")}
-          onClick={() => { open(item); setExpanded(false); }}><Icon size={18} className="shrink-0" aria-hidden="true"/><span className="life-nav-label">{name}</span></button>;
+          onClick={() => { open(item); setExpanded(false); }}><Icon size={18} className="shrink-0" aria-hidden="true"/><span className="life-nav-label">{name}</span></button></div>;
       })}
     </div>
   ;
