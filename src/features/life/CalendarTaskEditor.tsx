@@ -1,3 +1,6 @@
+import { LifeItemKindSelect, LifeItemTitle, type LifeItemKind } from "./LifeItemEditorFields";
+import { newScheduleEvent } from "./SchedulePanel";
+import type { ScheduleEvent } from "./syncRecords";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
 import { useState } from "react";
@@ -60,17 +63,23 @@ export default function CalendarTaskEditor({ page, update, remove, open, close }
   </ModalDialog>;
 }
 
-export function NewCalendarTask({ date, owner, create, close, startTracking = false, sources }: {
+export function NewCalendarTask({ date, owner, create, close, startTracking = false, sources, createSchedule }: {
   date: Date;
   owner: string | null;
   create: (title: string, due: number | null, fields?: TaskSchedulingFields) => void | Promise<unknown>;
   close: () => void;
   startTracking?: boolean;
+  createSchedule?: (event:ScheduleEvent)=>Promise<unknown>;
   sources?:ActionSources;
 }) {
   const draftKey = workspaceKey(owner, "life.newTask", date.getTime(), startTracking);
   const [temporary] = useState(() => readWorkspaceDraft<{ title: string; settings: ReturnType<typeof defaultTaskSettings>; details: TaskSchedulingFields }>(draftKey));
   const [title, setTitle] = useState(temporary?.title ?? "");
+  const [kind,setKind]=useState<LifeItemKind>("task");
+  const [schedule]=useState(()=>newScheduleEvent(owner,date));
+  const [start,setStart]=useState(localDateTimeInput(schedule.starts_at));
+  const [end,setEnd]=useState("");
+  const [notes,setNotes]=useState("");
   const [initial] = useState(() => ({...defaultTaskSettings(date), tracking:startTracking}));
   const [settings,setSettings] = useState(temporary?.settings ?? initial);
   const [details,setDetails]=useState<TaskSchedulingFields>(temporary?.details ?? {});
@@ -84,24 +93,28 @@ export function NewCalendarTask({ date, owner, create, close, startTracking = fa
   };
   return <ModalDialog dismissOnBackdrop aria-label="新增任務" busy={busy} onDismiss={() => void dismiss()}
     className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
-    <h2 className="mb-3 text-lg font-semibold">新增任務</h2>
+    <h2 className="mb-3 text-lg font-semibold">新增事項</h2>
     <form className="grid gap-3" onSubmit={async event => {
       event.preventDefault();
       if (busy || !title.trim()) return;
       setBusy(true);
       setError("");
       try {
+        if(kind==="schedule"&&createSchedule){const starts_at=Date.parse(start),ends_at=end?Date.parse(end):starts_at;if(!Number.isFinite(starts_at)||!Number.isFinite(ends_at)||ends_at<starts_at)throw Error("請確認起訖時間");await createSchedule({...schedule,title:title.trim(),starts_at,ends_at,notes});finish();return;}
         const task_plan=editTaskPlan({segments:[],excluded:[],overrides:{}},undefined,"all",settings);
         await create(title.trim(),settings.dueAt,{...details,task_plan}); finish();
       }
       catch (error) { setError(error instanceof Error?error.message:"儲存失敗"); }
       finally { setBusy(false); }
     }}>
-      <OutlinedField className="grid gap-1" label={"名稱"}><input autoFocus className={control} maxLength={500} required value={title} onChange={event => setTitle(event.target.value)}/></OutlinedField>
+      {createSchedule&&<LifeItemKindSelect value={kind} change={setKind}/>}
+      <LifeItemTitle value={title} change={setTitle} maxLength={kind==="task"?500:160}/>
+      {kind==="schedule"?<><OutlinedField label="開始時間"><input required type="datetime-local" className={control} value={start} onChange={e=>setStart(e.target.value)}/></OutlinedField><OutlinedField label="結束時間（選填）"><input type="datetime-local" className={control} value={end} onChange={e=>setEnd(e.target.value)}/></OutlinedField><OutlinedField label="備註"><textarea className={control} value={notes} onChange={e=>setNotes(e.target.value)}/></OutlinedField></>:<>
       <TaskPlanFields value={settings} change={setSettings} sources={sources}/>
       <TaskDetails page={{...details} as Page} legacyScheduling={false} apply={patch=>setDetails(current=>({...current,...patch}))}/>
+      </>}
       {error && <p role="alert">{error}</p>}
-      <div className="flex gap-2"><button className={control} disabled={busy}>儲存任務</button>
+      <div className="flex gap-2"><button className={control} disabled={busy}>儲存事項</button>
         <button type="button" className={control} onClick={() => void dismiss()}>取消</button></div>
     </form>
   </ModalDialog>;
