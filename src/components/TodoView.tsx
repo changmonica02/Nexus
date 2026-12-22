@@ -1,4 +1,5 @@
-import { planningParent, movablePlanningTask as findMovablePlanningTask, planningParentKey, planningTree, relationPatches, reorderPatches, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
+import { PlanningItem, PlanningParentSelect } from '../features/life/PlanningItem';
+import { planningParent, movablePlanningTask as findMovablePlanningTask, planningTree, relationPatches, reorderPatches, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
 import TaskAchievements from "../features/life/TaskAchievements";
 "use client";
 import { OutlinedField } from "./OutlinedField";
@@ -563,9 +564,8 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
          const children=depth<2?childrenOf(item):[];
          const canMove=item.source==='tasks'&&!!movablePlanningTask(item.sourceId);
          const timeBlock=item.source==='schedule'&&item.startsAt!=null&&item.endsAt!=null&&item.endsAt>item.startsAt;
-         const canParent=item.source==='schedule'||canMove&&depth<2&&!planningParent(task)?.startsWith('task:');
          const hasChildren=steps.length+children.length>0;
-         return <div key={calendarEventKey(item)} className={timeBlock?'my-1 rounded-lg border-l-4 border-blue-500/60 bg-blue-500/10 px-3 py-1':undefined} onDragOver={event=>{if(planningDrag&&(canMove||canParent))event.preventDefault();}} onDrop={event=>{if(!planningDrag||(!canMove&&!canParent))return;event.preventDefault();event.stopPropagation();if(canParent&&(item.source==='schedule'||event.clientX>event.currentTarget.getBoundingClientRect().left+64))void changePlanningParent(planningDrag,planningParentKey(item),day);else if(canMove)void movePlanningTask(planningDrag,day,item.sourceId);}}>
+         return <PlanningItem key={calendarEventKey(item)} item={item} dragged={planningDrag} tasks={todos} events={ordered} canMove={canMove} onDrop={(id,parent)=>void changePlanningParent(id,parent,day)} onReorder={(id,target)=>void movePlanningTask(id,day,target)}>
           <div className="flex min-h-11 items-center gap-2">
           {canMove&&<span draggable={!planningBusy} onDragStart={event=>{event.dataTransfer.setData('text/plain',item.sourceId);setPlanningDrag(item.sourceId);}} onDragEnd={()=>setPlanningDrag(undefined)} className="cursor-grab select-none px-1" aria-label="拖曳排序">⠿</span>}
           {hasChildren&&<button type="button" aria-expanded={!planningCollapsed[item.sourceId]} onClick={()=>setPlanningCollapsed(old=>({...old,[item.sourceId]:!old[item.sourceId]}))}>{planningCollapsed[item.sourceId]?'▸':'▾'}</button>}
@@ -577,10 +577,10 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
           {item.taskSlot&&<span className="text-sm opacity-70">{item.taskSlot.amount}/{item.taskSlot.settings.goal.target}</span>}
           {habit&&repository&&<HabitCheckIn habit={habit} date={day} repository={repository}/>}
           {hasChildren&&<span className="text-xs opacity-70">{steps.filter(step=>step.done).length+children.filter(child=>child.completed).length}/{steps.length+children.length}</span>}
-          {canMove&&planningParent(task)&&<button type="button" className="px-2" aria-label="解除父子關係" onClick={()=>void changePlanningParent(item.sourceId,undefined,day)}>↤</button>}
+          {canMove&&<PlanningParentSelect id={item.sourceId} value={planningParent(task)} tasks={todos} events={ordered} onChange={parent=>void changePlanningParent(item.sourceId,parent,day)}/>}
           </div>
           {!planningCollapsed[item.sourceId]&&<div className="ml-5">{children.map(child=>renderItem(child,depth+1))}{task&&steps.map(step=><label key={step.id} className="ml-5 flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={step.done} onChange={event=>void onUpdate(task.id,{task_steps:steps.map(row=>row.id===step.id?{...row,done:event.target.checked}:row)})}/>{step.title}</label>)}</div>}
-         </div>;
+         </PlanningItem>;
        };
        return <section onDragOver={event=>{if(planningDrag)event.preventDefault();}} onDrop={event=>{event.preventDefault();if(planningDrag)void movePlanningTask(planningDrag,day);}} key={localDateKey(day)} className="border-b border-[var(--color-border)] pb-3">
         <div className="flex items-center justify-between gap-2">
