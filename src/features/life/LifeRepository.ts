@@ -1,3 +1,4 @@
+import { pageSchedule, schedulePageFields } from "./LifeItemModel";
 import { automaticBilling, automaticFinanceId, billingDue, scheduledDates } from "./finance/recurringWorkspace";
 import { chargeEvent, receiptEvent, sharedEventCash, isSharedBilling, sharedBalances, storeSharedEvent, decodeSharedEvent, decodeSharedSettings, type SharedEvent } from "./finance/sharedBalance";
 import { withoutCustomIcons } from "./withoutCustomIcons";
@@ -83,6 +84,25 @@ export class LifeRepository {
     if (!owner || !await new WorkspacePersistence(this.db).resolveDashboard(owner, preferLocal)) {
       throw Error("請先重新同步以取得雲端版本，再處理衝突。");
     }
+  }
+
+  async readUnifiedSchedules(): Promise<ScheduleEvent[]> {
+    const owner=this.owner();
+    const pages=await this.db.getAll("pages") as Page[];
+    if(this.owner()!==owner)throw Error("帳號已切換");
+    return pages.filter(page=>page.kind==="todo"&&page.workspace_owner_id===owner&&page.deleted_at==null)
+      .flatMap(page=>{const event=pageSchedule(page);return event?[event]:[];});
+  }
+
+  async saveUnifiedSchedule(event:ScheduleEvent,remove=false) {
+    const owner=this.owner();
+    if(event.workspace_owner_id!==owner||event.milestone)throw Error("事項類型或帳號不符");
+    const existing=await this.db.get("pages",event.id) as Page|undefined;
+    if(this.owner()!==owner)throw Error("帳號已切換");
+    if(existing&&(existing.workspace_owner_id!==owner||existing.kind!=="todo"||existing.life_mode!=="schedule"))throw Error("事項識別碼衝突");
+    if(remove&&!existing)throw Error("找不到行程");
+    const value:Page={...(existing??{id:event.id,kind:"todo",title:event.title,format:"flow",content_json:{type:"doc",content:[{type:"paragraph"}]},content_text:"",created_at:event.created_at,updated_at:event.updated_at,deleted_at:null,revision:1,device_id:"life",workspace_owner_id:owner}),...schedulePageFields(event),updated_at:Date.now()};
+    await new WorkspacePersistence(this.db).mutate(owner,[{type:"pages",kind:remove?"soft_delete":"save",value}], [{type:"pages",id:event.id,revision:existing?.revision??null}]);
   }
 
   async readSchedule(): Promise<ScheduleEvent[]> {
