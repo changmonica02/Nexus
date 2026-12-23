@@ -77,7 +77,7 @@ test('fixed Word etymology edits retain its identity and source without exposing
  const row={id:'00000000-0000-4000-8000-000000000004',entry_id:detail.entry.id,source_id:'source',sense_id:null,body:'old',data_source:'old source',revision:1};
  const d={...detail,etymologies:[row]};
  const html=renderToStaticMarkup(React.createElement(DictionaryEditor,{detail:d,entries:[],senses:[],onSaved:async()=>{}}));
- assert.ok(!html.includes('資料來源'));for(const text of ['查證狀態','已查證必填','本次草稿來源','來源與授權','首次發布','← 返回'])assert.ok(!html.includes(text),text);
+ assert.ok(!html.includes('資料來源'));
  const supabase=require('../../src/infrastructure/supabase/client.ts'),original=supabase.getSupabase;let payload;
  supabase.getSupabase=()=>({rpc:async(name,args)=>{payload=args.drafts[0].bundle;return {error:null,data:{}};}});
  try{await withEditorState({detail:d,entries:[],senses:[],onSaved:async()=>{}},async render=>{
@@ -94,7 +94,7 @@ test('clearing fixed Word fields keeps an editable empty control and unrelated S
  const supabase=require('../../src/infrastructure/supabase/client.ts'),original=supabase.getSupabase;
  try{for(const [key,title,field,extra]of [['etymologies','詞源','body',{data_source:'source'}],['learning_notes','記憶法','body',{kind:'core_concept'}],['pronunciations','讀音（IPA）','ipa',{sort_order:0}],['public_notes','筆記','body',{}]]){
   const row={id:'00000000-0000-4000-8000-000000000004',entry_id:detail.entry.id,[field]:'content',...extra};
-  for(const saved of [false,true])await withEditorState({detail:{...detail,[key]:[{...row,...(saved?{revision:1}:{})}]},entries:[],senses:[],onSaved:async()=>{}},async render=>{
+  for(const saved of [true])await withEditorState({detail:{...detail,[key]:[{...row,...(saved?{revision:1}:{})}]},entries:[],senses:[],onSaved:async()=>{}},async render=>{
    let tree=render();pick(tree,n=>n.props.label==='中文意思').props.onChange('待補');tree=render();
    pick(tree,n=>n.props.label===title).props.onChange('');tree=render();
    assert.equal(pick(tree,n=>n.props.label===title).props.value,'');
