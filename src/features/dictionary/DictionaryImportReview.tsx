@@ -30,6 +30,6 @@ export function DictionaryImportReview({raw,format,onBusy,onSaved}:{sourceName:s
  return <section className="space-y-2">
  <button type="button" disabled={busy||!raw.trim()||!!plan} onClick={()=>void prepare()} className="rounded border px-3 py-2 disabled:opacity-40">{busy?'正在讀取正式字典…':'預覽 V3 變更'}</button>
  {error&&<p role="alert">{error}</p>}
- {plan&&<DictionaryV3Transaction plan={plan} onClose={()=>setPlan(null)} onCommitted={()=>{setPlan(null);void onSaved();}}/>}
+ {plan&&<DictionaryV3Transaction plan={plan} onBusy={onBusy} onClose={()=>setPlan(null)} onCommitted={()=>{setPlan(null);void onSaved();}}/>}
  </section>;
 }
