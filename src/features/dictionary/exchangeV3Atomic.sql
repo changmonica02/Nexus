@@ -3,7 +3,7 @@
 -- Candidate only: install after integration and regression validation.
 create or replace function public.apply_dictionary_exchange_v3_drafts(operations jsonb, preview boolean default true)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare op jsonb; eid uuid; current_record jsonb; draft jsonb; drafts jsonb := '[]'; ids uuid[] := '{}'; result jsonb; tbl text;
+declare op jsonb; eid uuid; current_record jsonb; draft jsonb; drafts jsonb := '[]'; ids uuid[] := '{}'; result jsonb; tbl text; base_bundle jsonb; rows jsonb; phase_draft jsonb; phase_drafts jsonb := '[]'; entry_row jsonb;
 begin
  if preview is null then raise exception 'Explicit preview flag required'; end if;
  if auth.uid() is null or not public.is_dictionary_admin() then raise exception 'Dictionary admin required'; end if;
@@ -45,7 +45,39 @@ begin
   update public.dictionary_entries set status='draft' where id=any(ids);
   -- Remove outgoing relations of explicitly deleted entries before target removal.
   delete from public.dictionary_relations where entry_id in (select (value->>'entry_id')::uuid from jsonb_array_elements(operations) where value->>'operation'='delete');
-  if jsonb_array_length(drafts)>0 then result := public.apply_dictionary_drafts(drafts,false,true); else result:='{}'; end if;
+  -- Phase 1: establish every entry and sense before writing cross-entry relations.
+  -- Keep existing segments untouched until the full relation set is available.
+  for draft in select value from jsonb_array_elements(drafts) loop
+   eid := (draft#>>'{bundle,dictionary_entries,0,id}')::uuid;
+   entry_row := (draft#>'{bundle,dictionary_entries,0}')-'word_segments';
+   base_bundle := jsonb_build_object('dictionary_entries',jsonb_build_array(entry_row),
+     'dictionary_senses',coalesce(draft#>'{bundle,dictionary_senses}','[]'));
+   perform public.apply_dictionary_bundle(base_bundle,false,true);
+  end loop;
+  -- Phase 2: remove only explicitly omitted dependent rows from final drafts.
+  -- Senses are retained until all relation updates have finished.
+  for draft in select value from jsonb_array_elements(drafts) loop
+   eid := (draft#>>'{bundle,dictionary_entries,0,id}')::uuid;
+   foreach tbl in array array['dictionary_examples','dictionary_pronunciations','dictionary_relations','dictionary_etymologies','dictionary_learning_notes','dictionary_sense_derivations','dictionary_public_notes'] loop
+    rows := case tbl when 'dictionary_examples' then draft->'examples' when 'dictionary_pronunciations' then draft->'pronunciations' when 'dictionary_sense_derivations' then draft->'derivations' when 'dictionary_public_notes' then draft->'public_notes' else draft->'bundle'->tbl end;
+    if rows is not null then
+     if jsonb_typeof(rows) is distinct from 'array' then raise exception 'Invalid final collection'; end if;
+     execute format('delete from public.%I t where t.entry_id=$1 and not exists(select 1 from jsonb_array_elements($2) x where (x->>''id'')::uuid=t.id)',tbl) using eid,rows;
+    end if;
+   end loop;
+   -- Refresh entry/sense revisions changed by phase 1, under the same lock.
+   entry_row := (draft#>'{bundle,dictionary_entries,0}')||jsonb_build_object('revision',(select revision from public.dictionary_entries where id=eid));
+   draft := jsonb_set(draft,'{bundle,dictionary_entries,0}',entry_row);
+   draft := jsonb_set(draft,'{bundle,dictionary_senses}',coalesce((select jsonb_agg(x.value||jsonb_build_object('revision',s.revision)) from jsonb_array_elements(draft#>'{bundle,dictionary_senses}') x join public.dictionary_senses s on s.id=(x.value->>'id')::uuid),'[]'));
+   phase_drafts := phase_drafts||jsonb_build_array(draft-'replace_editor_children');
+  end loop;
+  -- Phase 3: write final relations and extensions while all target senses exist.
+  if jsonb_array_length(phase_drafts)>0 then result := public.apply_dictionary_drafts(phase_drafts,false,true); else result:='{}'; end if;
+  -- Phase 4: remove obsolete senses only after every relation has been updated.
+  for draft in select value from jsonb_array_elements(drafts) loop
+   eid := (draft#>>'{bundle,dictionary_entries,0,id}')::uuid;
+   delete from public.dictionary_senses s where s.entry_id=eid and not exists(select 1 from jsonb_array_elements(draft#>'{bundle,dictionary_senses}') x where (x->>'id')::uuid=s.id);
+  end loop;
   for op in select value from jsonb_array_elements(operations) where value->>'operation'='delete' loop
    eid:=(op->>'entry_id')::uuid;
    if exists(select 1 from public.dictionary_relations where target_entry_id=eid) then raise exception 'Remaining composition reference'; end if;
