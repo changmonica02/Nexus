@@ -1,8 +1,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { build } = require('esbuild');
-const { chromium, webkit, devices } = require('playwright');
+const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+
+const { devices } = require('playwright');
 const http = require('node:http');
 
 function mockSpeech() {
@@ -72,8 +73,7 @@ test(
   { timeout: 90000 },
   async t => {
     const js = (
-      await build({
-        entryPoints: ['tests/fixtures/studySpeech.jsx'],
+      await buildFixture('tests/fixtures/studySpeech.jsx',{
         bundle: true,
         write: false,
         jsx: 'automatic',
@@ -98,11 +98,9 @@ test(
       );
     });
 
-    await new Promise(resolve =>
-      server.listen(0, '127.0.0.1', resolve)
-    );
+    await listenFixture(server);
 
-    t.after(() => new Promise(resolve => server.close(resolve)));
+    t.after(() => closeFixture(server));
 
     const kind = process.env.SPEECH_BROWSER || 'chromium';
 
@@ -110,14 +108,7 @@ test(
     // WebKit 使用 iPad 模擬非 Android 的既有行為。
     const isAndroid = kind === 'chromium';
 
-    const browser = await (kind === 'webkit' ? webkit : chromium).launch(
-      kind === 'webkit'
-        ? { executablePath: process.env.WEBKIT_EXECUTABLE || undefined }
-        : {
-            executablePath:
-              process.env.BROWSER_EXECUTABLE || '/usr/bin/chromium',
-          }
-    );
+    const browser = await launchBrowser(kind);
 
     try {
       for (const mode of [
