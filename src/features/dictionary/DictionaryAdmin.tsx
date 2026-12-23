@@ -34,6 +34,7 @@ import {confirmDialog} from '../../lib/confirmDialog';
 import { useEffect, useLayoutEffect, useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import MorphemeWordLinks from './MorphemeWordLinks';
+import {readMorphemeWordLinks} from './morphemeLinks';
 import MorphemeProfileEditor from './MorphemeProfileEditor';
 import {effectiveMorphemeProfile,type MorphemeProfile} from './morphemeProfile';
 import MorphemeSenseEditor from './MorphemeSenseEditor';
@@ -205,7 +206,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       stateRef.current={...latest,bundle:live,baseline:ack.bundle,dirty:stillDirty};
       setBundle(live);setBaseline(ack.bundle);
     },
-    status:(status,error)=>{statusRef.current=status;setSaveStatus(status);if(status==='saving'||status==='saved')setMessage('');if(error)setMessage(services.current.t(error instanceof Error?error.message:String(error)));},
+    status:(status,error)=>{statusRef.current=status;setSaveStatus(status);if(status==='saving'||status==='saved')setMessage('');if(error){const reason=error instanceof Error?error.message:String(error);setMessage(reason.includes('dictionary_relations_target_entry_id_target_sense_id_fkey')?services.current.t('此義項仍被其他單字引用，請先解除關聯並完成發布，再重新儲存。'):services.current.t(reason));}},
   });
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const complete=useCallback(()=>{if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{if(!locked&&!queue.current!.composing)void queue.current!.flush();},180);},[locked]);
@@ -236,10 +237,32 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       if(removed){invalidateDictionary();navigation.leave(onDeleted);}
     }catch(e){setMessage(deletionFailureText(e,t));}finally{deletePending.current=false;setBusy(false);}
   };
+  const removingSense=useRef(false);
   const removeSense=async(row:Row)=>{
-    if(busy||locked)return;
+    if(busy||locked||removingSense.current||linkOwner.current)return;
     if(bundle.dictionary_senses.length<=1){setMessage(tr('至少必須保留一個義項'));return;}
-    try{withoutSense(bundle,String(row.id));if(Number(row.revision)>0&&!await confirmDialog(t('draft.confirmRemove')))return;const next=withoutSense(stateRef.current.bundle,String(row.id));setBundle(next);complete();}catch(error){setMessage(error instanceof Error?error.message:String(error));}
+    removingSense.current=true;
+    try{
+      const id=String(row.id);
+      withoutSense(stateRef.current.bundle,id);
+      if(detail.entry.kind!=='word'&&Number(row.revision)>0){
+        const client=getSupabase();
+        if(!client)throw Error(tr('無法確認連結單字，請稍後再試。'));
+        const links=await readMorphemeWordLinks(client,detail.entry.id,id);
+        if(!links||!Array.isArray(links.items)||!Number.isFinite(links.total))throw Error(tr('無法確認連結單字，請稍後再試。'));
+        if(links.total>0||links.items.length>0||links.has_more){
+          const names=[...new Set(links.items.map(link=>link.headword))].join('、');
+          setMessage(tr('此衍生構詞仍有連結單字，請先從下方「連結單字」解除關聯；已發布單字須完成發布後才能刪除。')+(names?' '+names:''));
+          return;
+        }
+      }
+      if(Number(row.revision)>0&&!await confirmDialog(t('draft.confirmRemove')))return;
+      const live=stateRef.current.bundle;
+      if(live.dictionary_senses.length<=1){setMessage(tr('至少必須保留一個義項'));return;}
+      if(linkOwner.current)return;
+      const next=withoutSense(live,id);setBundle(next);complete();
+    }catch(error){setMessage(error instanceof Error?error.message:String(error));}
+    finally{removingSense.current=false;}
   };
   const removeContent=async(table:'dictionary_etymologies'|'dictionary_learning_notes'|'dictionary_examples'|'dictionary_pronunciations',row:Row,_title:string)=>{
     void _title;
