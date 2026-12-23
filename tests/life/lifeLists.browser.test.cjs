@@ -3,58 +3,34 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
-  http = require("node:http");
-const { build } = require("esbuild"),
-  { [process.env.LIFE_BROWSER ?? "chromium"]: chromium } = require("playwright");
-const root = path.resolve(__dirname, "../..");
+  os = require("node:os");
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require("../fixtures/browserEnvironment.cjs");
+const {webkit}=require("playwright");
 test(
   "life workspace: multiple lists, typed fields, nested categories, attachments, preserved field IDs, offline reload and responsive views",
   { timeout: 120000 },
-  async () => {
+  async t => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-life-lists-"));
-    await build({
-      entryPoints: ["tests/fixtures/lifeLists.jsx"],
+    await buildFixture("tests/fixtures/lifeLists.jsx",{
       outfile: path.join(tmp, "fixture.js"),
       format: "esm",
       bundle: true,
       jsx: "automatic",
       define: { "process.env": JSON.stringify({ NODE_ENV: "development" }) },
     });
-    const css = (
-      await require("postcss")([require("@tailwindcss/postcss")({ base: root })]).process(
-        fs.readFileSync("src/app/globals.css", "utf8"),
-        {
-          from: path.join(root, "src/app/globals.css"),
-        },
-      )
-    ).css;
-    const server = http.createServer((req, res) => {
-      if (req.url === "/fixture.js") {
-        res.setHeader("content-type", "application/javascript");
-        res.end(fs.readFileSync(path.join(tmp, "fixture.js")));
-      } else if (req.url === "/fixture.css") res.end(css);
-      else
-        res.end(
-          '<html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script></html>',
-        );
-    });
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
-    const browser = process.env.LIFE_BROWSER === "webkit" ? null : await chromium.launch({
-        executablePath: process.env.LIFE_BROWSER === "webkit" ? undefined : process.env.BROWSER_EXECUTABLE,
-        args: process.env.LIFE_BROWSER === "webkit" ? [] : ["--no-sandbox"],
-      }),
+    const url=await serveFixture(t,{js:fs.readFileSync(path.join(tmp,"fixture.js")),css:await fixtureCss()});
+    const browser = process.env.LIFE_BROWSER === "webkit" ? null : await launchBrowser(process.env.LIFE_BROWSER ?? "chromium",{executablePath:process.env.LIFE_BROWSER==="webkit"?process.env.WEBKIT_EXECUTABLE:process.env.BROWSER_EXECUTABLE}),
       errors = [];
     let context;
     try {
       // WebKit's ephemeral data store cannot persist IndexedDB Blobs. Use an
       // isolated persistent profile to exercise actual file storage and reload.
       context = process.env.LIFE_BROWSER === "webkit"
-        ? await chromium.launchPersistentContext(path.join(tmp, "profile"), { viewport: { width: 320, height: 640 } })
+        ? await webkit.launchPersistentContext(path.join(tmp, "profile"), { viewport: { width: 320, height: 640 } })
         : await browser.newContext({ viewport: { width: 320, height: 640 } });
       const page = await context.newPage();
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(url);
       const open = async () => {
         await navigateLife(page, "我的清單");
       };
@@ -410,7 +386,6 @@ test(
     } finally {
       await context?.close();
       await browser?.close();
-      await new Promise((r) => server.close(r));
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   },
