@@ -456,6 +456,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const {t}=usePaginationLanguage();
   const [format,setFormat]=useState<'json'|'ai'>('json');
   const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState('');
+  const [importSuccess,setImportSuccess]=useState(false);
 
   const [modal,setModal]=useState<'new'|'import'|'export'|'sync'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
   const [reviewDraft,setReviewDraft]=useState(false);
@@ -514,7 +515,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     {reviewTarget&&<DictionaryModal title={t('persistent.queue')} onClose={()=>setReviewTarget(null)}><PersistentReviewPanel entryId={reviewTarget==='*'?undefined:reviewTarget} onChanged={()=>setReload(n=>n+1)}/></DictionaryModal>}
     <DictionaryBulkPublish disabled={busy||loading}>{bulk=>{
       const actions=<DictionaryListActions busy={busy||loading} onNew={()=>setModal('new')}>
-        <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('import')}>{t("exchange.import")}</button>
+        <button className={actionRow} disabled={busy||loading} onClick={()=>{setImportSuccess(false);setMessage('');setModal('import');}}>{t("exchange.import")}</button>
         <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('export')}>{t("exchange.export")}</button>
         <hr className="my-1"/>
         {listing.data?.workAvailable&&<Link className={actionRow} href={adminReviewHref(undefined,listKey)}>{t('persistent.openQueue')}</Link>}
@@ -526,6 +527,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     }}</DictionaryBulkPublish>
     {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('deleted')==='1'&&<p role="status">{t('dictionary.entryDeleted')}</p>}
     {modal==='sync'&&<DictionaryReviewSync button={button} onClose={()=>setModal(null)} onRefresh={()=>{setPage(0);setReload(n=>n+1);}}/>}
+    {importSuccess&&<div role="status" className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3 text-sm"><span>字典變更已成功套用。</span><button type="button" className={button} onClick={()=>setImportSuccess(false)}>關閉</button></div>}
     {listing.error&&<p role="alert">{listing.error}<button className="ml-2 underline" onClick={listing.retry}>重試</button></p>}
 
 
@@ -549,7 +551,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
       <input aria-label={t("exchange.file")} type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void action(async()=>{if(file.size>64*1024*1024)throw Error("File exceeds 64 MiB");const text=await file.text();setSourceName(file.name);if(!file.name.toLowerCase().endsWith(".json"))throw Error("只接受新版 JSON 檔案");let nextFormat:typeof format="json";if(nextFormat==="json"){try{if(JSON.parse(text.replace(/^\uFEFF/,'')).format==="nexus-dictionary-ai")nextFormat="ai";}catch{}}setFormat(nextFormat);setFileText(text);});}}/>
       <OutlinedField className="block space-y-1 text-sm" label={t("exchange.pasteFile")}><textarea aria-label={t("exchange.pasteFile")} className={control+" max-h-64 resize-y font-mono text-xs"} rows={8} value={fileText} onChange={e=>setFileText(e.target.value)}/></OutlinedField>
       </fieldset>
-      {format==='ai'?<AIImport key={fileText} raw={fileText} onBusy={setBusy} onSaved={()=>refresh()}/>:<DictionaryImportReview key={fileText} sourceName={sourceName} raw={fileText} format={format} onBusy={setBusy} onSaved={()=>refresh()}/>}
+      {format==='ai'?<AIImport key={fileText} raw={fileText} onBusy={setBusy} onSaved={()=>refresh()}/>:<DictionaryImportReview key={fileText} sourceName={sourceName} raw={fileText} format={format} onBusy={setBusy} onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
     </section>{message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}</DictionaryModal>}</>
     {modal!=='import'&&message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}
   </div>;
