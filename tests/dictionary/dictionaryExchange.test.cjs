@@ -628,6 +628,12 @@ test(
       doc.records[0].snapshot.detail.entry.headword = "proposed";
       let s = await previewExchange(c, owner, doc);
       for(const item of s.items)for(const issue of item.issues)issue.selectedAction=issue.allowedActions.includes("review")?"review":issue.allowedActions.includes("incoming")?"incoming":issue.allowedActions.includes("keep")?"keep":null;
+      assert.equal(s.items.length, 1);
+      assert.ok(s.items[0].context, JSON.stringify(s.items[0].issues));
+      const { resolveImportItem } = require("../../src/features/dictionary/importReview.ts");
+      const resolved = resolveImportItem(s.items[0]);
+      assert.ok(resolved, JSON.stringify(s.items[0].issues));
+      assert.equal(resolved.effect, "write");
       await pg.query(
         "update dictionary_senses set gloss_zh_tw='newer' where entry_id=$1",
         [id(100)],
