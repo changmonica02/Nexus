@@ -1,7 +1,7 @@
 "use client";
 import {OutlinedField} from "../../components/OutlinedField";
-import {useEffect,useRef,useState} from 'react';
-import {Search,SlidersHorizontal} from 'lucide-react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {Search,SlidersHorizontal,ChevronLeft,ChevronRight} from 'lucide-react';
 import {semanticDomains} from './semanticDomains';
 import {morphemeKinds,type CatalogFilter} from './catalog';
 import {sourceLanguages} from './morphemeProfile';
@@ -11,6 +11,12 @@ const focus='focus-visible:outline-2 focus-visible:outline-offset-2 focus-visibl
 const categoryButton='min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm transition-colors hover:bg-[var(--color-panel-bg)] '+focus;
 const control='min-h-11 w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm';
 
+function CategoryRail({label,children}:{label:string;children:ReactNode}){
+ const rail=useRef<HTMLDivElement>(null);
+ const [edges,setEdges]=useState({left:false,right:false});
+ useEffect(()=>{const el=rail.current;if(!el)return;const measure=()=>setEdges({left:el.scrollLeft>1,right:el.scrollLeft+el.clientWidth<el.scrollWidth-1});measure();const observer=new ResizeObserver(measure);observer.observe(el);for(const child of Array.from(el.children))observer.observe(child);el.addEventListener('scroll',measure,{passive:true});return()=>{observer.disconnect();el.removeEventListener('scroll',measure);};},[children]);
+ return <div className="relative min-w-0"><div ref={rail} role="group" aria-label={label} className="flex min-w-0 gap-1 overflow-x-auto pb-1">{children}</div>{edges.left&&<button type="button" aria-label={label+' ←'} className="absolute left-0 top-0 flex h-9 w-7 items-center justify-center bg-[var(--color-bg)] shadow-sm" onClick={()=>rail.current?.scrollBy({left:-180,behavior:'smooth'})}><ChevronLeft size={16}/></button>}{edges.right&&<button type="button" aria-label={label+' →'} className="absolute right-0 top-0 flex h-9 w-7 items-center justify-center bg-[var(--color-bg)] shadow-sm" onClick={()=>rail.current?.scrollBy({left:180,behavior:'smooth'})}><ChevronRight size={16}/></button>}</div>;
+}
 export default function DictionaryCatalogNavigation({filter,onChange,sourceLanguageFilter=false}:{filter:CatalogFilter;onChange:(next:CatalogFilter)=>void;sourceLanguageFilter?:boolean}){
  const {language}=usePaginationLanguage(),en=language==='en',text=(zh:string,english:string)=>en?english:zh;
  const [input,setInput]=useState(filter.query),[expanded,setExpanded]=useState(false);
@@ -49,7 +55,7 @@ export default function DictionaryCatalogNavigation({filter,onChange,sourceLangu
    </div>}
   </form>
   {filterLabels.length>0&&<div className="flex flex-wrap items-center gap-2 text-xs">{filterLabels.map(f=><button key={f.label} type="button" className={'min-h-8 rounded-full border border-[var(--color-border)] px-2 '+focus} onClick={()=>update(f.clear)} aria-label={text('移除','Remove')+' '+f.label}>{f.label} ×</button>)}<button type="button" className={'min-h-9 underline '+focus} onClick={()=>update({kinds:[...morphemeKinds],subdomain:null,sourceLanguage:undefined})}>{text('清除','Clear')}</button></div>}
-  <div role="group" aria-label={text('語意大分類','Semantic domains')} className="flex min-w-0 gap-1 overflow-x-auto pb-1"><button type="button" className={categoryButton+(!selected?' font-semibold bg-[var(--color-panel-bg)]':' opacity-70')} aria-pressed={!selected} onClick={()=>update({domain:null,subdomain:null})}>{text('總覽','Overview')}</button>{semanticDomains.map(d=><button key={d.code} type="button" className={categoryButton+(selected?.code===d.code?' font-semibold bg-[var(--color-panel-bg)]':' opacity-70')} aria-pressed={selected?.code===d.code} onClick={()=>update({domain:d.code,subdomain:null})}>{en?d.en:d.zh}</button>)}</div>
-  {hasSubdomains&&<div role="group" aria-label={text('語意小分類','Semantic subdomains')} className="flex min-w-0 gap-1 overflow-x-auto pb-1">{[['',text('全部','All')],...selected!.children.map(c=>[c[0],en?c[2]:c[1]])].map(([code,label])=><button key={code} type="button" aria-pressed={(filter.subdomain??'')===code} className={categoryButton+((filter.subdomain??'')===code?' font-semibold bg-[var(--color-panel-bg)]':' opacity-70')} onClick={()=>update({subdomain:code||null})}>{label}</button>)}</div>}
+  <CategoryRail label={text('語意大分類','Semantic domains')}><button type="button" className={categoryButton+(!selected?' font-semibold bg-[var(--color-panel-bg)]':' opacity-70')} aria-pressed={!selected} onClick={()=>update({domain:null,subdomain:null})}>{text('總覽','Overview')}</button>{semanticDomains.map(d=><button key={d.code} type="button" className={categoryButton+(selected?.code===d.code?' font-semibold bg-[var(--color-panel-bg)]':' opacity-70')} aria-pressed={selected?.code===d.code} onClick={()=>update({domain:d.code,subdomain:null})}>{en?d.en:d.zh}</button>)}</CategoryRail>
+  {hasSubdomains&&<CategoryRail label={text('語意小分類','Semantic subdomains')}>{[['',text('全部','All')],...selected!.children.map(c=>[c[0],en?c[2]:c[1]])].map(([code,label])=><button key={code} type="button" aria-pressed={(filter.subdomain??'')===code} className={categoryButton+((filter.subdomain??'')===code?' font-semibold bg-[var(--color-panel-bg)]':' opacity-70')} onClick={()=>update({subdomain:code||null})}>{label}</button>)}</CategoryRail>}
  </section>;
 }
