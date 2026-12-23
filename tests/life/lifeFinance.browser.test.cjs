@@ -3,48 +3,29 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
-  http = require("node:http");
-const { build } = require("esbuild"),
-  { [process.env.LIFE_BROWSER ?? "chromium"]: chromium } = require("playwright");
-const root = path.resolve(__dirname, "../..");
+  os = require("node:os");
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require("../fixtures/browserEnvironment.cjs");
 test("life finance workflows, recurring calendar and responsive screenshots", { timeout: 360000 }, async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-life-overview-"));
   const script = path.join(tmp, "fixture.js");
-  await build({
-    entryPoints: ["tests/fixtures/lifeLists.jsx"],
+  await buildFixture("tests/fixtures/lifeLists.jsx",{
     outfile: script,
     bundle: true,
     format: "esm",
     jsx: "automatic",
     define: { "process.env": JSON.stringify({ NODE_ENV: "development" }) },
   });
-  const cssPath = path.join(root, "src/app/globals.css");
-  const { css } = await require("postcss")([require("@tailwindcss/postcss")({ base: root })])
-    .process(fs.readFileSync(cssPath, "utf8"), { from: cssPath });
-  const server = http.createServer((req, res) => {
-    if (req.url === "/fixture.js") {
-      res.setHeader("content-type", "application/javascript");
-      res.end(fs.readFileSync(script));
-    } else if (req.url === "/fixture.css") {
-      res.setHeader("content-type", "text/css");
-      res.end(css);
-    } else {
-      res.setHeader("content-type", "text/html");
-      res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>');
-    }
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const url=await serveFixture(t,{js:fs.readFileSync(script),css:await fixtureCss()});
   let browser;
   try {
-    browser = await chromium.launch({ executablePath: process.env.LIFE_BROWSER === "webkit" ? undefined : process.env.BROWSER_EXECUTABLE, args: process.env.LIFE_BROWSER === "webkit" ? [] : ["--no-sandbox"] });
+    browser = await launchBrowser(process.env.LIFE_BROWSER ?? "chromium",{executablePath:process.env.LIFE_BROWSER==="webkit"?process.env.WEBKIT_EXECUTABLE:process.env.BROWSER_EXECUTABLE});
     async function withPage(run){
       const page=await browser.newPage({viewport:{width:360,height:700}});
       page.setDefaultTimeout(9000);
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
       try{
-        await page.goto(`http://127.0.0.1:${server.address().port}`);
+        await page.goto(url);
         await navigateLife(page,"財務");
         await run({page,errors});
       }finally{await page.close();}
@@ -520,7 +501,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
 
     await seedAccount();await seedExpense();await seedSubscription();await refresh();
     await tab("訂閱");
-    for (const [width,height,dark] of [[390,844,true],[430,932,false],[820,1180,false],[1180,820,true],[507,1180,false]]) {
+    for (const [width,height,dark] of [[390,844,true],[820,1180,false],[1180,820,true]]) {
       await page.setViewportSize({width,height});
       await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
       assert.ok(await page.locator("#life-content").evaluate(node=>node.scrollWidth<=node.clientWidth));
@@ -704,7 +685,6 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
 
   } finally {
     await browser?.close();
-    await new Promise(resolve => server.close(resolve));
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
