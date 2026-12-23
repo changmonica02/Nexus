@@ -648,7 +648,7 @@ test(
 test("V3 parser isolates explicit deletion from the V2 importer", () => {
   const {parseVersionedExchange, parseExchangeV3} = require("../../src/features/dictionary/dictionaryExchange.ts");
   const base = {format:"nexus-dictionary-exchange", schema_version:3,
-    exported_at:"2026-12-23T00:00:00Z",scope:{kinds:["root"],statuses:[],query:""},records:[]};
+    exported_at:"2026-12-23T00:00:00Z",scope:{kinds:["root"],query:""},records:[]};
   const deletion = {operation:"delete",entry_id:id(10),version:"a".repeat(32)};
   const raw = records => JSON.stringify({...base,records});
   assert.deepEqual(parseVersionedExchange(raw([deletion])).records,[deletion]);
@@ -657,6 +657,8 @@ test("V3 parser isolates explicit deletion from the V2 importer", () => {
   assert.throws(()=>parseExchangeV3(raw([{...deletion,version:null}])),/version/);
   assert.throws(()=>parseExchangeV3(raw([{...deletion,snapshot:{}}])),/unsupported field/);
   assert.throws(()=>parseExchangeV3(raw([{...deletion,operation:"merge"}])),/operation/);
-  const v2 = {...base,schema_version:2};
-  assert.deepEqual(parseVersionedExchange(JSON.stringify(v2)),parseExchange(JSON.stringify(v2)));
+  const v2 = {...base,schema_version:2,scope:{...base.scope,statuses:[]}};
+  assert.deepEqual(parseExchange(JSON.stringify(v2)),v2);
+  assert.throws(()=>parseVersionedExchange(JSON.stringify(v2)),/schema version/);
+  assert.throws(()=>parseExchangeV3(JSON.stringify({...base,scope:{...base.scope,statuses:[]}})),/unsupported field statuses/);
 });
