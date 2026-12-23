@@ -3,45 +3,26 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
-  http = require("node:http");
-const { build } = require("esbuild"),
-  { [process.env.LIFE_BROWSER ?? "chromium"]: chromium } = require("playwright");
-const root = path.resolve(__dirname, "../..");
-test("health records persist and calendar sharing is opt-in", { timeout: 60000 }, async () => {
+  os = require("node:os");
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require("../fixtures/browserEnvironment.cjs");
+test("health records persist and calendar sharing is opt-in", { timeout: 60000 }, async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-life-overview-"));
   const script = path.join(tmp, "fixture.js");
-  await build({
-    entryPoints: ["tests/fixtures/lifeLists.jsx"],
+  await buildFixture("tests/fixtures/lifeLists.jsx",{
     outfile: script,
     bundle: true,
     format: "esm",
     jsx: "automatic",
     define: { "process.env": JSON.stringify({ NODE_ENV: "development" }) },
   });
-  const cssPath = path.join(root, "src/app/globals.css");
-  const { css } = await require("postcss")([require("@tailwindcss/postcss")({ base: root })])
-    .process(fs.readFileSync(cssPath, "utf8"), { from: cssPath });
-  const server = http.createServer((req, res) => {
-    if (req.url === "/fixture.js") {
-      res.setHeader("content-type", "application/javascript");
-      res.end(fs.readFileSync(script));
-    } else if (req.url === "/fixture.css") {
-      res.setHeader("content-type", "text/css");
-      res.end(css);
-    } else {
-      res.setHeader("content-type", "text/html");
-      res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>');
-    }
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const url=await serveFixture(t,{js:fs.readFileSync(script),css:await fixtureCss()});
   let browser;
   try {
-    browser = await chromium.launch({ executablePath: process.env.LIFE_BROWSER === "webkit" ? undefined : process.env.BROWSER_EXECUTABLE, args: process.env.LIFE_BROWSER === "webkit" ? [] : ["--no-sandbox"] });
+    browser = await launchBrowser(process.env.LIFE_BROWSER ?? "chromium",{executablePath:process.env.LIFE_BROWSER==="webkit"?process.env.WEBKIT_EXECUTABLE:process.env.BROWSER_EXECUTABLE});
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, timezoneId: "Asia/Taipei" });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.goto(url);
     await navigateLife(page, "健康管理");
     const nav = async name => {
       const main=page.getByRole("navigation",{name:"健康功能"});
@@ -311,7 +292,6 @@ test("health records persist and calendar sharing is opt-in", { timeout: 60000 }
     assert.deepEqual(errors,[]);
   } finally {
     await browser?.close();
-    await new Promise(resolve => server.close(resolve));
     fs.rmSync(tmp,{recursive:true,force:true});
   }
 });
