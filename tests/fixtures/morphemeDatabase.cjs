@@ -1,5 +1,6 @@
 require('../loadStudy.cjs');
 const base=require('./dictionaryTransferDatabase.cjs'),fs=require('node:fs');
+const {applyMigrations,migrationFiles}=require('./workspaceDatabase.cjs');
 const migration='20261112012042_dictionary_morpheme_senses.sql';
 async function database(){const pg=await base.database();await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/'+migration,'utf8'));await pg.exec(fs.readFileSync('supabase/migrations/20261112120627_dictionary_catalog_query_plan.sql','utf8'));await pg.exec('set role authenticated');return pg;}
 // Current V3 profile. Historical tests retain the original database() profile.
@@ -7,13 +8,9 @@ async function v3Database(){
  const pg=await database();
  try{
   await pg.exec('reset role');
-  const dir=require('node:path').resolve(__dirname,'../../supabase/migrations');
-  const files=fs.readdirSync(dir).filter(f=>/^202611(13|14|15|16|25).*dictionary.*\.sql$/.test(f)).sort();
+  const files=migrationFiles(f=>/^202611(13|14|15|16|25).*dictionary.*\.sql$/.test(f));
   files.push('20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql');
-  for(const file of files){
-   try{await pg.exec(fs.readFileSync(require('node:path').join(dir,file),'utf8'));}
-   catch(error){throw new Error('Test migration '+file+': '+error.message,{cause:error});}
-  }
+  await applyMigrations(pg,files);
   await pg.query('select 1 from public.dictionary_v3_preview_receipts limit 1');
   await pg.exec('set role authenticated');
   return pg;
