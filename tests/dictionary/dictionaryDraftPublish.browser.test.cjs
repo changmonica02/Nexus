@@ -22,7 +22,13 @@ test(
     let browser, server;
     try {
       await require('../fixtures/dictionaryRetention.cjs').applyDictionaryRetention(pg,{persistentInstalled:true});
-      await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/20261105065440_dictionary_word_segments.sql','utf8'));await pg.exec('set role authenticated');
+      await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/20261105065440_dictionary_word_segments.sql','utf8'));const linksMigration=fs.readFileSync('supabase/migrations/20261112012042_dictionary_morpheme_senses.sql','utf8');
+      // Install the actual read-only link RPC without changing this legacy publication fixture's schema.
+      const linkStart=linksMigration.indexOf('create or replace function public.get_dictionary_morpheme_links(');
+      const linkEnd=linksMigration.indexOf('commit;',linkStart);
+      assert.ok(linkStart>=0&&linkEnd>linkStart);
+      await pg.exec(linksMigration.slice(linkStart,linkEnd));
+      await pg.exec('set role authenticated');
       await build({
         entryPoints: ["tests/fixtures/dictionaryDraftPublish.jsx"],
         outfile: path.join(tmp, "fixture.js"),
@@ -89,6 +95,7 @@ test(
               calls.push(body);
               const fields = {
                 get_dictionary_entry: ["entry_uuid"],
+                get_dictionary_morpheme_links: ["entry_uuid", "sense_uuid", "page_number"],
                 get_dictionary_ai_snapshot: ["entry_uuid"],
                 apply_dictionary_drafts: ["drafts", "preview", "allow_edits"],
                 delete_dictionary_draft_sense: [
