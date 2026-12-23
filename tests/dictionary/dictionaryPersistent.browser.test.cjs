@@ -17,7 +17,7 @@ const {
 } = require("../../src/features/dictionary/draftPipeline.ts");
 const {database,client:catalogClient}=require("../fixtures/morphemeRetirementDatabase.cjs");
 test(
-  "real SQL + actual admin/import/review components: desktop/tablet/mobile, file summary, safe partial Review, cross-device saved decision, apply, color and English",
+  "real SQL + actual admin/import/review components: desktop/tablet/mobile, V3 preview, cancel and atomic publication",
   { timeout: 150000 },
   async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-persistent-")),
@@ -68,7 +68,11 @@ test(
           let raw = "";
           for await (const part of req) raw += part;
           const { name, args } = JSON.parse(raw);
-          const result = await (name === "search_dictionary_catalog" ? catalogClient(pg) : client(pg)).rpc(name, args);
+          const result = name === 'dictionary_v3_baselines'
+            ? {data:await sql(pg,'select dictionary_v3_baselines($1::uuid[]) v',[args.entry_ids]),error:null}
+            : name === 'confirm_dictionary_exchange_v3'
+            ? {data:await sql(pg,'select confirm_dictionary_exchange_v3($1::jsonb,$2::jsonb,$3::uuid) v',[JSON.stringify(args.operations),args.expected_changes==null?null:JSON.stringify(args.expected_changes),args.preview_token??null]),error:null}
+            : await (name === "search_dictionary_catalog" ? catalogClient(pg) : client(pg)).rpc(name, args);
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify(result));
         } catch (e) {
@@ -90,6 +94,9 @@ test(
     try {
       for (const width of [1280, 820, 390]) {
         pg = await database();
+        await pg.exec('reset role');
+        for(const file of ['20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql']) await pg.exec(fs.readFileSync(path.join(root,'supabase/migrations',file),'utf8'));
+        await pg.exec('set role authenticated');
         const d = draft(100);
         d.headword = "throw";
         await sql(pg, "select apply_dictionary_drafts($1,false,true) v", [
@@ -122,10 +129,10 @@ test(
         current.snapshot.detail.public_notes??=[];
         const raw = JSON.stringify({
           format: "nexus-dictionary-exchange",
-          schema_version: 2,
+          schema_version: 3,
           exported_at: new Date().toISOString(),
-          scope: { kinds: [], statuses: [], query: "" },
-          records: [current],
+          scope: { kinds: [], query: "" },
+          records: [{operation:"update",entry_id:d.entry_id,version:current.version,snapshot:current.snapshot}],
         });
         const first = await browser.newContext({
             viewport: { width, height: 900 },
@@ -146,89 +153,21 @@ test(
             mimeType: "application/json",
             buffer: Buffer.from(raw),
           });
-        await page
-          .getByRole("button", { name: "分析", exact: true })
-          .click();
-        await page
-          .getByRole("button", { name: "匯入全部", exact: true })
-          .waitFor();
-        await page
-          .getByRole("button", { name: "匯入全部", exact: true })
-          .click();
-        await page
-          .getByRole("dialog")
-          .last()
-          .getByRole("button", { name: "匯入全部", exact: true })
-          .click();
-        try {
-          await page
-            .getByText(/throw · 已建立／更新 Review Draft/)
-            .waitFor({ timeout: 7000 });
-        } catch (e) {
-          console.error(
-            "PERSISTENT_UI",
-            await page.locator("body").innerText(),
-            JSON.stringify(
-              (
-                await pg.query(
-                  "select item,result from dictionary_import_review_items",
-                )
-              ).rows,
-            ),
-          );
-          throw e;
-        }
-        assert.equal(
-          (await pg.query("select * from dictionary_senses")).rows.length,
-          1,
-        );
-        assert.equal(
-          (
-            await pg.query(
-              "select candidate from dictionary_review_drafts where state='active'",
-            )
-          ).rows[0].candidate.bundle.dictionary_senses.length,
-          2,
-        );
+        const preview=page.getByRole("button",{name:"預覽 V3 變更",exact:true});
+        await preview.click();
+        const dialog=page.getByRole("dialog",{name:"確認字典變更",exact:true});
+        await dialog.waitFor();
+        assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),1);
+        await dialog.getByRole("button",{name:"取消",exact:true}).click();
+        assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),1);
+        await preview.click();
+        await dialog.getByRole("button",{name:"確認全部變更",exact:true}).click();
+        await page.getByText("字典變更已成功套用。",{exact:true}).waitFor();
+        assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),2);
+        assert.equal(await sql(pg,"select gloss_zh_tw v from dictionary_senses where entry_id=$1 and id<>$2",[d.entry_id,id(103)]),"投擲（需決策）");
+        assert.equal(await sql(pg,"select count(*)::int v from dictionary_review_drafts where entry_id=$1 and state='active'",[d.entry_id]),0);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await first.close();
-        const second = await browser.newContext({
-            viewport: { width, height: 900 },
-            isMobile: width === 390,
-            hasTouch: width <= 820,
-          }),
-          other = await second.newPage();
-        other.on("pageerror", (e) => errors.push(e.message));
-        await other.goto(base + "/?review=all");
-        await other.getByText("投擲（需決策）", { exact: false }).first().waitFor();
-        await other
-          .getByLabel("處理操作 gloss_zh_tw", { exact: true })
-          .selectOption("keep");
-        await other.getByText("已決策，尚未套用", { exact: true }).waitFor();
-        await other.reload();
-        await other.getByText("已決策，尚未套用", { exact: true }).waitFor();
-        await other
-          .getByRole("button", { name: "套用已決策項目", exact: true })
-          .click();
-        await other
-          .getByRole("dialog")
-          .last()
-          .getByRole("button", { name: "套用已決策項目", exact: true })
-          .click();
-        await other
-          .getByRole("heading", { name: "匯入待審核 · 0", exact: true })
-          .waitFor();
-        assert.equal(
-          await other.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-          true,
-        );
-        assert.equal(await sql(pg,"select count(*)::int v from dictionary_review_drafts where entry_id=$1 and state='active'",[d.entry_id]),1,'The applied import leaves an editor Review for manual publication');
-        await other.goto(base + "/?en=1");
-        await other
-          .getByRole("link", { name: /throw.*Pending review/ })
-          .waitFor();
-        await second.close();
         await pg.close();
         pg = null;
       }
