@@ -844,6 +844,39 @@ dialog[data-workspace-drawer]::backdrop {
   bottom: calc(4.75rem + env(safe-area-inset-bottom));
 }
 
+.finance-bottom-nav button svg { display: none; }
+.finance-overview-pair { grid-template-columns: minmax(0,1fr); }
+@media (min-width: 960px) and (orientation: landscape) {
+  [data-finance-workspace] .life-layout:has(.finance-bottom-nav) { position: relative; padding-inline-start: 176px; }
+  [data-finance-workspace] .finance-bottom-nav {
+    inset: 0 auto 0 0;
+    width: 176px;
+    grid-template-columns: minmax(0,1fr);
+    align-content: start;
+    gap: 4px;
+    padding: 8px;
+    border-top: 0;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-sidebar-bg);
+    box-shadow: none;
+    clip-path: none;
+    overflow-y: auto;
+  }
+  [data-finance-workspace] .finance-bottom-nav button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding-inline: 12px;
+    text-align: start;
+    border-radius: 8px;
+  }
+  [data-finance-workspace] .finance-bottom-nav button svg { display: block; flex-shrink: 0; }
+  [data-finance-workspace] #life-content:has(.finance-bottom-nav) { padding-bottom: max(1.5rem,env(safe-area-inset-bottom)); }
+  [data-finance-workspace] .finance-quick-add { bottom: max(1.25rem,calc(env(safe-area-inset-bottom) + 1rem)); }
+  .finance-overview-pair--two { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
 dialog.life-finance-editor.finance-keypad {
   min-height: min(34rem, 90dvh);
   max-height: 100dvh;
