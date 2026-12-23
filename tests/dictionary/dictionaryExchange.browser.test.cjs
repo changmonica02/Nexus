@@ -327,7 +327,7 @@ test(
       const mobileImport = mobilePage.getByRole("dialog", { name: "匯入資料", exact: true });
       await mobileImport.waitFor();
       await mobileImport.getByLabel("匯入檔案", { exact: true }).waitFor();
-      await mobileImport.getByRole("button", { name: "分析", exact: true }).waitFor();
+      await mobileImport.getByRole("button", { name: "預覽 V3 變更", exact: true }).waitFor();
       assert.equal(
         await mobilePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         true,
