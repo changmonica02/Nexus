@@ -1,10 +1,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+const {buildFixture,serveFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 
 const { devices } = require('playwright');
-const http = require('node:http');
 
 function mockSpeech() {
   window.speechCalls = [];
@@ -83,24 +82,7 @@ test(
       })
     ).outputFiles[0].text;
 
-    const server = http.createServer((req, res) => {
-      res.setHeader(
-        'Content-Type',
-        req.url.startsWith('/bundle')
-          ? 'application/javascript'
-          : 'text/html'
-      );
-
-      res.end(
-        req.url.startsWith('/bundle')
-          ? js
-          : '<div id="root"></div><script type="module" src="/bundle.js"></script>'
-      );
-    });
-
-    await listenFixture(server);
-
-    t.after(() => closeFixture(server));
+    const url = await serveFixture(t,{js});
 
     const kind = process.env.SPEECH_BROWSER || 'chromium';
 
@@ -134,12 +116,7 @@ test(
           errors.push(error.message);
         });
 
-        await page.goto(
-          'http://127.0.0.1:' +
-            server.address().port +
-            '?mode=' +
-            mode
-        );
+        await page.goto(url + '/?mode=' + mode);
 
         const replay = page.getByRole('button', {
           name: '重新播放發音',
@@ -224,6 +201,13 @@ test(
             'en-US',
             'Android must retain the English locale'
           );
+        }
+
+        // Initialization variants are verified above; run the shared lifecycle once per engine.
+        if (mode !== 'ready') {
+          assert.deepEqual(errors, []);
+          await context.close();
+          continue;
         }
 
         // 翻面不得重新播放。
@@ -378,7 +362,6 @@ test(
       );
     } finally {
       await browser.close();
-      await new Promise(resolve => server.close(resolve));
     }
   }
 );
