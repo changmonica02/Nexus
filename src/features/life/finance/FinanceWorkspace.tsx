@@ -18,7 +18,7 @@ import { confirmDialog } from "../../../lib/confirmDialog";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
-import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw, LayoutDashboard, Wallet } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeRepository } from "../LifeRepository";
@@ -672,11 +672,12 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     </header>}
     {tab!=="settings"&&<nav aria-label="財務功能" className="finance-bottom-nav">
       {navigation.map(group => {
+        const Icon = group.title==="總覽"?LayoutDashboard:group.title==="收支"?Receipt:group.title==="週期款項"?CalendarClock:Wallet;
         const previous = lastGroupView[group.title];
         const firstView = group.title==="資產" ? "assetOverview" : previous && group.views.some(view=>view===previous) && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
           className="min-h-12 min-w-0 rounded-xl px-1 text-sm"
-          onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}>{group.title==="週期款項"?"週期收支":group.title}</button>;
+          onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}><Icon size={18} aria-hidden="true"/><span>{group.title==="週期款項"?"週期收支":group.title}</span></button>;
       })}
     </nav>}
     {activeGroup && activeGroup.title!=="資產" && activeGroup.views.length > 1 && <nav aria-label={activeGroup.title + "檢視"} className="flex flex-wrap gap-1">
@@ -810,17 +811,15 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
       };
       const enabled = orderedOverview(prefs).filter(item=>!item.hidden).map(item=>item.id);
       const hasPending = pending.length > 0 || (!hidden.includes("subscription") && pendingPeriods.some(item=>item.date<=today));
+      const pendingAndGoals = <div className={"finance-overview-pair grid gap-4 border-t border-[var(--color-border)] pt-4 "+(enabled.includes("goals")&&panels.goals?"finance-overview-pair--two":"")}>{panels.pending}{enabled.includes("goals")&&panels.goals}</div>;
       return <div className="space-y-3">
         {enabled.includes("net") && panels.net}
         {panels.cashFlow}
         {enabled.includes("budget")&&panels.budget}
-        <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 divide-y divide-[var(--color-border)]">
-          {enabled.includes("categories") && panels.categories}
-          {hasPending && <div className="pt-4">{panels.pending}</div>}
-        </div>
+        {enabled.includes("categories") && <div className="border-t border-[var(--color-border)] pt-4">{panels.categories}</div>}
+        {hasPending && pendingAndGoals}
         {panels.recent}
-        {!hasPending && <div className="border-t border-[var(--color-border)] pt-4">{panels.pending}</div>}
-        {enabled.includes("goals") && panels.goals && <div className="border-t border-[var(--color-border)] pt-4">{panels.goals}</div>}
+        {!hasPending && pendingAndGoals}
         <div className="grid gap-3 md:grid-cols-2">
           {enabled.filter(id=>!["net","cashFlow","pending","recent","categories","budget","goals"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
         </div>
