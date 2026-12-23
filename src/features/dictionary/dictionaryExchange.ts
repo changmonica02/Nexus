@@ -594,3 +594,74 @@ export async function recheckExchangeItem(
   });
   return next;
 }
+
+
+/** V3 uses the existing snapshot payload and explicit destructive intent.
+ * Parsing does not authorize or execute any write. */
+export const exchangeV3Collections = [
+  "senses", "relations", "etymologies", "learning_notes", "examples",
+  "pronunciations", "derivations", "public_notes", "word_segments", "component_order",
+] as const;
+export type ExchangeV3Collection = typeof exchangeV3Collections[number];
+export type ExchangeV3Record =
+  | (ExchangeRecord & { operation: "create" | "update"; replace_collections?: ExchangeV3Collection[] })
+  | { operation: "delete"; entry_id: string; version: string };
+export interface ExchangeV3Document extends Omit<ExchangeDocument, "schema_version" | "records"> {
+  schema_version: 3;
+  records: ExchangeV3Record[];
+}
+const exchangeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function parseExchangeV3(raw: string): ExchangeV3Document {
+  const doc: unknown = JSON.parse(raw.replace(/^\uFEFF/, ""));
+  keys(doc, ["format", "schema_version", "exported_at", "scope", "records"], "exchange");
+  if (doc.format !== exchangeFormat || doc.schema_version !== 3)
+    throw Error("Unsupported dictionary exchange schema version");
+  if (!Array.isArray(doc.records) || doc.records.length > 50000)
+    throw Error("Expected at most 50,000 records");
+  // Reuse V2 envelope validation without interpreting V3 operations as V2 writes.
+  const base = parseExchange(JSON.stringify({...doc, schema_version: 2, records: []}));
+  const seen = new Set<string>();
+  const records: ExchangeV3Record[] = doc.records.map((value, index) => {
+    if (!object(value)) throw Error("Invalid V3 record");
+    const operation = value.operation;
+    if (operation !== "create" && operation !== "update" && operation !== "delete")
+      throw Error("Invalid V3 operation");
+    const id = value.entry_id;
+    if (typeof id !== "string" || !exchangeUuid.test(id) || seen.has(id.toLowerCase()))
+      throw Error("Invalid or duplicate V3 entry identity");
+    seen.add(id.toLowerCase());
+    if (operation === "delete") {
+      keys(value, ["operation", "entry_id", "version"], "V3 delete");
+      if (typeof value.version !== "string" || !/^[0-9a-f]{32}$/.test(value.version))
+        throw Error("V3 delete requires an existing version");
+      return {operation, entry_id: id, version: value.version};
+    }
+    const {operation: _operation, replace_collections, ...payload} = value;
+    if (operation === "create" ? payload.version !== null :
+        typeof payload.version !== "string" || !/^[0-9a-f]{32}$/.test(payload.version))
+      throw Error("V3 operation/version mismatch");
+    if (replace_collections !== undefined &&
+        (!Array.isArray(replace_collections) ||
+         replace_collections.some(s => !exchangeV3Collections.includes(s as ExchangeV3Collection)) ||
+         new Set(replace_collections).size !== replace_collections.length))
+      throw Error("Invalid V3 replacement collections");
+    if (operation === "create" && replace_collections !== undefined)
+      throw Error("V3 create cannot replace existing collections");
+    const record = parseExchange(JSON.stringify({...base, records: [payload]})).records[0];
+    if (!record.snapshot || record.import_candidate)
+      throw Error("V3 create/update requires a complete snapshot");
+    const draft = draftFromExchange(record, index + 1);
+    if (draft.entry_id !== id) throw Error("V3 record identity mismatch");
+    for (const section of (replace_collections ?? []) as ExchangeV3Collection[]) {
+      if (!Array.isArray(draft[section])) throw Error("V3 replacement requires an explicit array: " + section);
+    }
+    return {...record, operation, ...(replace_collections === undefined ? {} :
+      {replace_collections: replace_collections as ExchangeV3Collection[]})};
+  });
+  return {...base, schema_version: 3, records};
+}
+/** Version-aware parser for the V3 workflow. The legacy importer remains V2-only. */
+export function parseVersionedExchange(raw: string): ExchangeDocument | ExchangeV3Document {
+  const doc: unknown = JSON.parse(raw.replace(/^\uFEFF/, ""));
+  return object(doc) && doc.schema_version === 3 ? parseExchangeV3(raw) : parseExchange(raw);
+}
