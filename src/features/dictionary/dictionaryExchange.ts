@@ -653,6 +653,7 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
     const draft = draftFromExchange(record, index + 1);
     if (draft.entry_id !== id) throw Error("V3 record identity mismatch");
     for (const section of (replace_collections ?? []) as ExchangeV3Collection[]) {
+      if (section === "word_segments" && draft.word_segments === null) continue;
       if (!Array.isArray(draft[section])) throw Error("V3 replacement requires an explicit array: " + section);
     }
     return {...record, operation, ...(replace_collections === undefined ? {} :
