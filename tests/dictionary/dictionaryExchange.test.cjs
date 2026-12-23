@@ -23,21 +23,39 @@ const { applyLegacyImport } = require("../fixtures/legacyDictionaryImport.cjs");
 const {
   createExportJob,
   continueExport,
-  exportDocument,
 } = require("../../src/features/dictionary/exchangeExport.ts");
 const {
   loadImportSession,
   persistImportSession,
 } = require("../../src/features/dictionary/importSessionStore.ts");
 const { openDB, deleteDB } = require("idb");
-async function exportAll(c) {
-  const job = await createExportJob(owner, {
-    kinds: [],
-    statuses: [],
-    query: "",
+// Historical SQL fixture only: retain V2 review provenance for compatibility tests.
+// The production exportDocument remains strictly V3.
+async function exportLegacyDocument(c, scope = { kinds: [], statuses: [], query: "" }) {
+  const job = await continueExport(c, await createExportJob(owner, scope), () => {});
+  const { dictionaryJobDatabase } = require("../../src/features/dictionary/importSessionStore.ts");
+  const db = await dictionaryJobDatabase();
+  let records;
+  try {
+    records = (await db.getAllFromIndex("export_pages", "job", JSON.stringify([job.owner_id, job.id])))
+      .sort((a,b) => a.page-b.page).flatMap(p => p.records);
+  } finally { db.close(); }
+  assert.equal(job.complete, true);
+  assert.equal(records.length, job.total);
+  assert.equal(new Set(records.map(r => r.entry_id ?? r.snapshot.detail.entry.id)).size, records.length);
+  const {cleanIpaRecord} = require("../../src/features/dictionary/retiredPronunciation.ts");
+  const {currentMorphemeFields,scrubMorphemeSources} = require("../../src/features/dictionary/retiredMorphemeFields.ts");
+  records = records.map(raw => {
+    const record = scrubMorphemeSources(raw);
+    const detail = record.snapshot.detail;
+    const {inflections, ...current} = detail;
+    assert.ok(!inflections?.length, "legacy fixture must not export retired inflections");
+    const complete = detail.entry.kind === "word" ? {...current, derivations:current.derivations??[], public_notes:current.public_notes??[]} : current;
+    return cleanIpaRecord(currentMorphemeFields({...record,snapshot:{...record.snapshot,detail:complete}}));
   });
-  return exportDocument(await continueExport(c, job, () => {}));
+  return {format:"nexus-dictionary-exchange",schema_version:2,exported_at:job.exported_at,scope,records};
 }
+const exportAll = exportLegacyDocument;
 const save = (pg, d) =>
   sql(pg, "select apply_dictionary_drafts($1,false,true) v", [
     JSON.stringify([mapDictionaryDraft(d)]),
@@ -349,14 +367,11 @@ test(
           .metadata.component_order,
         [id(22), id(32)],
       );
-      const filteredJob = await createExportJob(owner, {
+      const filtered = await exportLegacyDocument(c, {
         kinds: ["prefix"],
         statuses: ["draft"],
         query: "entry50",
       });
-      const filtered = await exportDocument(
-        await continueExport(c, filteredJob, () => {}),
-      );
       assert.equal(filtered.records.length, 1);
       assert.equal(
         filtered.records[0].snapshot.detail.senses.find(s=>s.id===id(51)).semantic_domain,
