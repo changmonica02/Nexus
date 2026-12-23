@@ -15,7 +15,7 @@ const {
 const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
-const {database,client:catalogClient}=require("../fixtures/morphemeDatabase.cjs");
+const {v3Database,v3Client,v3Baselines,client:catalogClient}=require("../fixtures/morphemeDatabase.cjs");
 test(
   "real SQL + actual admin/import/review components: desktop/tablet/mobile, V3 preview, cancel and atomic publication",
   { timeout: 150000 },
@@ -68,11 +68,7 @@ test(
           let raw = "";
           for await (const part of req) raw += part;
           const { name, args } = JSON.parse(raw);
-          const result = name === 'dictionary_v3_baselines'
-            ? {data:await sql(pg,'select dictionary_v3_baselines($1::uuid[]) v',[args.entry_ids]),error:null}
-            : name === 'confirm_dictionary_exchange_v3'
-            ? {data:await sql(pg,'select confirm_dictionary_exchange_v3($1::jsonb,$2::jsonb,$3::uuid) v',[JSON.stringify(args.operations),args.expected_changes==null?null:JSON.stringify(args.expected_changes),args.preview_token??null]),error:null}
-            : await (name === "search_dictionary_catalog" ? catalogClient(pg) : client(pg)).rpc(name, args);
+          const result = await v3Client(pg,name === 'search_dictionary_catalog' ? catalogClient(pg) : client(pg)).rpc(name,args);
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify(result));
         } catch (e) {
@@ -93,11 +89,7 @@ test(
     const errors = [];
     try {
       for (const width of [1280, 820, 390]) {
-        pg = await database();
-        await pg.exec('reset role');
-        for(const file of fs.readdirSync(path.join(root,'supabase/migrations')).filter(f=>/^202611(13|14|15|16|25).*dictionary.*\.sql$/.test(f)).sort()) await pg.exec(fs.readFileSync(path.join(root,'supabase/migrations',file),'utf8'));
-        for(const file of ['20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql']) await pg.exec(fs.readFileSync(path.join(root,'supabase/migrations',file),'utf8'));
-        await pg.exec('set role authenticated');
+        pg = await v3Database();
         const d = draft(100);
         d.headword = "throw";
         await sql(pg, "select apply_dictionary_drafts($1,false,true) v", [
@@ -106,7 +98,7 @@ test(
         await sql(pg, "select publish_dictionary_entry($1,true) v", [
           d.entry_id,
         ]);
-        const baselines=await sql(pg,'select dictionary_v3_baselines($1::uuid[]) v',[[d.entry_id]]);
+        const baselines=await v3Baselines(pg,[d.entry_id]);
         const record=baselines[0];
         record.snapshot.detail.senses.push({
           id: id(103),
