@@ -10,8 +10,8 @@ test('V3 native transaction: preview, create, update, stale rejection, rewire, d
   for(const f of migrations)await pg.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
   await pg.exec(fs.readFileSync('src/features/dictionary/exchangeV3Atomic.sql','utf8'));
   await pg.exec('set role authenticated');
-  const request=(ops,changes=null)=>sql(pg,'select confirm_dictionary_exchange_v3($1::jsonb,$2::jsonb) v',[JSON.stringify(ops),changes===null?null:JSON.stringify(changes)]);
-  const run=async(ops,preview=false)=>{const p=await request(ops);return preview?p:request(ops,p.changes);};
+  const request=(ops,changes=null,token=null)=>sql(pg,'select confirm_dictionary_exchange_v3($1::jsonb,$2::jsonb,$3::uuid) v',[JSON.stringify(ops),changes===null?null:JSON.stringify(changes),token]);
+  const run=async(ops,preview=false)=>{const p=await request(ops);return preview?p:request(ops,p.changes,p.preview_token);};
   await assert.rejects(sql(pg,"select apply_dictionary_exchange_v3_drafts('[]',false) v"),/permission denied/i);
   // Internal snapshot RPC is deliberately not exposed to authenticated clients.
   const snapshot=async e=>{
@@ -36,10 +36,27 @@ test('V3 native transaction: preview, create, update, stale rejection, rewire, d
   assert.ok(preview.changes.some(c=>c.collection==='entry'&&c.operation==='delete'&&c.entry_id===a.entry_id));
   assert.ok(preview.changes.some(c=>c.collection==='relations'&&c.operation==='update'&&c.after.target_entry_id===b.entry_id));
   assert.deepEqual(await snapshot(w.entry_id),before);
-  await assert.rejects(request([del,op],preview.changes.slice(1)),/confirmed changes differ/i);
+  await assert.rejects(request([del,op],preview.changes.slice(1),preview.preview_token),/confirmed changes differ/i);
   assert.deepEqual(await snapshot(w.entry_id),before);
   assert.notEqual(await snapshot(a.entry_id),null);
-  const committed=await request([del,op],preview.changes);
+  await assert.rejects(request([del,op],preview.changes),/token required/i);
+  await assert.rejects(request([del,op],preview.changes,id(9999)),/invalid/i);
+  await pg.exec('reset role');
+  await pg.query("insert into dictionary_admins values($1)",[id(900001)]);
+  await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[id(900001)]);
+  await pg.exec('set role authenticated');
+  await assert.rejects(request([del,op],preview.changes,preview.preview_token),/invalid/i);
+  await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
+  const expired=await request([del,op]);
+  await pg.exec('reset role');
+  await pg.query("update dictionary_v3_preview_receipts set expires_at=now()-interval '1 minute' where id=$1",[expired.preview_token]);
+  await pg.exec('set role authenticated');
+  await assert.rejects(request([del,op],expired.changes,expired.preview_token),/expired/i);
+  const committed=await request([del,op],preview.changes,preview.preview_token);
+  await assert.rejects(request([del,op],preview.changes,preview.preview_token),/consumed/i);
+  await pg.exec('reset role');
+  await pg.query("delete from dictionary_admins where user_id=$1",[id(900001)]);
+  await pg.exec('set role authenticated');
   assert.deepEqual(committed.changes,preview.changes);
   assert.equal(await snapshot(a.entry_id),null);
   assert.equal((await snapshot(w.entry_id)).snapshot.detail.relations[0].target_entry_id,b.entry_id);
