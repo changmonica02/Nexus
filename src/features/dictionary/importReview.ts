@@ -23,7 +23,7 @@ export interface ImportItem {
 export interface ImportSession {ignored_fields?:string[];durable_review?:true;source_name?:string;id:string;owner_id:string;source_type:'csv'|'legacy_csv'|'json'|'md';preview_at:string;items:ImportItem[]}
 export const contentSections=['pronunciations','derivations','public_notes','senses','etymologies','learning_notes','relations','examples'] as const;
 const tables:Record<typeof contentSections[number],string>={derivations:'dictionary_sense_derivations',public_notes:'dictionary_public_notes',pronunciations:'dictionary_pronunciations',senses:'dictionary_senses',etymologies:'dictionary_etymologies',learning_notes:'dictionary_learning_notes',relations:'dictionary_relations',examples:'dictionary_examples'};
-const equal=(a:unknown,b:unknown)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+const equal=(a:unknown,b:unknown)=>JSON.stringify(a??null,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v)===JSON.stringify(b??null,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);
 function storedRows(c:ImportContext,section:typeof contentSections[number]):DraftRow[]{
   if(!c.snapshot)return [];
   const detail=c.snapshot.detail;
@@ -82,6 +82,7 @@ export function classifyImport(draft:DictionaryDraftInput,context:ImportContext,
     }
     compare('entry',undefined,'kind',current.detail.entry.kind,draft.kind);
     compare('entry',undefined,'headword',current.detail.entry.headword,draft.headword);
+    if(draft.morpheme_profile!==undefined)compare('entry',undefined,'morpheme_profile',current.detail.entry.morpheme_profile??null,draft.morpheme_profile);
     if(draft.word_segments!==undefined)compare('entry',undefined,'word_segments',current.detail.entry.word_segments??null,draft.word_segments);
     if(draft.component_order!==undefined)compare('entry',undefined,'component_order',current.metadata?.component_order??[],draft.component_order);
     for(const section of contentSections)for(const row of draft[section]??[]){
@@ -111,7 +112,7 @@ export function resolveImportItem(item:ImportItem):{draft:DictionaryDraftInput;e
   for(const issue of item.issues){
     const t=issue.target;if(!t)continue;
     if(issue.selectedAction==='keep'){
-      if(t.section==='entry'){if(t.field==='kind')d.kind=issue.existing as DictionaryDraftInput['kind'];else if(t.field==='component_order')d.component_order=issue.existing as string[];else if(t.field==='word_segments')d.word_segments=issue.existing as DictionaryDraftInput['word_segments'];else d.headword=String(issue.existing);}
+      if(t.section==='entry'){if(t.field==='kind')d.kind=issue.existing as DictionaryDraftInput['kind'];else if(t.field==='component_order')d.component_order=issue.existing as string[];else if(t.field==='morpheme_profile')d.morpheme_profile=issue.existing as DictionaryDraftInput['morpheme_profile'];else if(t.field==='word_segments')d.word_segments=issue.existing as DictionaryDraftInput['word_segments'];else d.headword=String(issue.existing);}
       else{
         const rows=d[t.section]??[];const row=rows.find(r=>r.id===t.id);
         if(t.field&&row)row[t.field]=issue.existing??null;

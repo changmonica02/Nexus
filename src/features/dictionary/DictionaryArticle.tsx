@@ -5,6 +5,7 @@ import Link from "./DictionaryReadLink";
 import type {PublishedDetail} from "./reader";
 import {DictionaryConnections} from "./DictionaryConnections";
 import {browseHref,entryHref} from "./browseRelations";
+import {sourceLanguages} from './morphemeProfile';
 import {semanticDomains} from './semanticDomains';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
 import {validateWordSegments} from './wordSegments';
@@ -29,6 +30,8 @@ function WordComposition({data,from}:{data:PublishedDetail;from:string}) {
 }
 export function DictionaryArticle({data,from=`/dictionary/${data.entry.id}`,showConnections=true,showHeading=true}:{data:PublishedDetail;from?:string;showConnections?:boolean;showHeading?:boolean}){
   const tr=useDictionaryText();const {language}=usePaginationLanguage();
+  const profile=data.entry.morpheme_profile,profileDomain=semanticDomains.find(d=>d.code===profile?.semantic_domain),profileSubdomain=profileDomain?.children.find(c=>c[0]===profile?.semantic_subdomain);
+  const profileLabels=[sourceLanguages.find(l=>l[0]===profile?.source_language)?.[language==='en'?2:1],profileDomain?.[language==='en'?'en':'zh'],profileSubdomain?.[language==='en'?2:1]].filter(Boolean).join(' · ');
   const sections=[...[...data.senses].sort((a,b)=>a.id.localeCompare(b.id)).map((s,i)=>({id:s.id,title:s.gloss_zh_tw,pos:data.entry.kind==='word'?s.part_of_speech:null,label:`義項 ${i+1}`})),{id:null,title:null,pos:null,label:null}];
   const section=(title:string,children:ReactNode)=><section className="space-y-2"><h3 className="font-semibold">{title}</h3>{children}</section>;
   const orderedExamples=[...(data.examples??[])].sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id));
@@ -39,6 +42,8 @@ export function DictionaryArticle({data,from=`/dictionary/${data.entry.id}`,show
   }
   return <article className="min-w-0 space-y-7 leading-relaxed [overflow-wrap:anywhere]">
     {showHeading&&<header><p className="text-sm opacity-60">{tr(kinds[data.entry.kind])}</p><h1 className="text-3xl font-semibold break-words">{data.entry.headword}</h1></header>}
+    {data.entry.kind!=='word'&&profile&&<div className="space-y-1"><p className="text-lg font-medium">{profile.gloss_zh_tw}</p><p className="text-sm opacity-70">{profileLabels}</p></div>}
+    {data.entry.kind!=='word'&&data.senses.length>0&&<h2 className="text-lg font-semibold">{language==='en'?'Derived forms':'衍生構詞'}</h2>}
     {data.entry.kind==='word'&&data.entry.word_segments&&!validateWordSegments(data.entry.word_segments,data.entry.headword,'word',data.relations)&&<WordComposition data={data} from={from}/>}
     {data.entry.kind==='word'&&!!data.learning_notes.some(n=>n.body.trim())&&<DetailSection title={tr('記憶法')}>{data.learning_notes.filter(n=>n.body.trim()).map(n=><p key={n.id} className="whitespace-pre-wrap">{n.body}</p>)}</DetailSection>}
     {sections.map(scope=>{
@@ -52,9 +57,10 @@ export function DictionaryArticle({data,from=`/dictionary/${data.entry.id}`,show
       if(scope.id===null&&!relations.length&&!(data.entry.kind==='word'&&examples.length))return null;
       return <div key={scope.id??'shared'} id={scope.id?`sense-${scope.id}`:undefined}><DetailSection title={scope.id?<>{scope.pos&&<span>({scope.pos}) </span>}<span>{scope.title||tr('尚無中文意思')}</span></>:scope.title}>
         <div className="min-w-0 space-y-4">
-        {data.entry.kind!=='word'&&domain&&<p className="text-sm opacity-70">{language==='en'?domain.en:domain.zh}{subdomain?' · '+subdomain[language==='en'?2:1]:''}</p>}
+        {data.entry.kind!=='word'&&!data.entry.morpheme_profile&&domain&&<p className="text-sm opacity-70">{language==='en'?domain.en:domain.zh}{subdomain?' · '+subdomain[language==='en'?2:1]:''}</p>}
         {data.entry.kind!=='word'&&data.learning_notes.filter(n=>belongs(n)&&n.body.trim()).map(n=><p key={n.id} className="whitespace-pre-wrap">{n.body}</p>)}
         {data.entry.kind!=='word'&&!!sense?.variants?.length&&<dl className="space-y-1">{sense.variants.map(v=><div key={v.id} className="min-w-0"><dt className="inline font-medium">{v.form}</dt>{v.condition&&<dd className="ml-2 inline whitespace-pre-wrap">{v.condition}</dd>}</div>)}</dl>}
+        {data.entry.kind!=='word'&&profile&&data.etymologies.filter(h=>belongs(h)&&h.body.trim()).map(h=><div key={h.id}><p className="whitespace-pre-wrap">{h.body}</p>{h.data_source&&<p className="text-sm whitespace-pre-wrap">{tr("資料來源：")}<SourceText text={h.data_source}/></p>}</div>)}
         {data.entry.kind==='word'&&scope.id!==null&&!!derivations.length&&section(tr('衍生意思'),<ul className="ml-5 list-disc space-y-3">{derivations.map(d=><li key={d.id} data-derivation-id={d.id}><p>{d.gloss_zh_tw}</p>{examples.filter(x=>x.derivation_id===d.id).map(renderExample)}</li>)}</ul>)}
         {data.entry.kind==='word'&&!!examples.filter(x=>!x.derivation_id).length&&section(tr('例句'),examples.filter(x=>!x.derivation_id).map(renderExample))}
         {!!relations.length&&section(tr('構詞'),relations.map(r=>{const target=data.related.find(t=>t.sense_id===r.target_sense_id);return <div key={r.id}>{target?<><Link className="underline" href={entryHref(target.id,from,target.sense_id)}>{target.headword} · {tr(kinds[target.kind])} · {target.gloss_zh_tw}</Link><Link className="ml-2 text-sm underline" href={browseHref('word',{component:target.id,sense:target.sense_id},from)}>{tr("查看使用")}{target.headword} {tr("的單字")}</Link></>:<p>{tr("相關詞條尚未提供。")}</p>}</div>;}))}
@@ -63,7 +69,7 @@ export function DictionaryArticle({data,from=`/dictionary/${data.entry.id}`,show
       </DetailSection></div>;
     })}
     {showHeading&&!!data.pronunciations?.length&&<DetailSection title={tr("讀音")}>{scoped([...data.pronunciations].sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id)),p=><p key={p.id}>{p.ipa}</p>,true)}</DetailSection>}
-    {!!data.etymologies.some(n=>n.body.trim())&&<DetailSection title={tr("歷史詞源")}>{(data.entry.kind==='word'?data.etymologies.filter(n=>n.body.trim()).map(h=><div key={h.id}><p className="whitespace-pre-wrap">{h.body}</p>{h.data_source&&<p className="text-sm whitespace-pre-wrap">{tr("資料來源：")}<SourceText text={h.data_source}/></p>}</div>):scoped(data.etymologies.filter(n=>n.body.trim()),h=><div key={h.id}><p className="whitespace-pre-wrap">{h.body}</p>{h.data_source&&<p className="text-sm whitespace-pre-wrap">{tr("資料來源：")}<SourceText text={h.data_source}/></p>}</div>))}</DetailSection>}
+    {!!data.etymologies.some(n=>n.body.trim()&&(!profile||data.entry.kind==='word'||n.sense_id===null))&&<DetailSection title={tr("歷史詞源")}>{(data.entry.kind==='word'?data.etymologies.filter(n=>n.body.trim()).map(h=><div key={h.id}><p className="whitespace-pre-wrap">{h.body}</p>{h.data_source&&<p className="text-sm whitespace-pre-wrap">{tr("資料來源：")}<SourceText text={h.data_source}/></p>}</div>):scoped(data.etymologies.filter(n=>n.body.trim()&&(!profile||n.sense_id===null)),h=><div key={h.id}><p className="whitespace-pre-wrap">{h.body}</p>{h.data_source&&<p className="text-sm whitespace-pre-wrap">{tr("資料來源：")}<SourceText text={h.data_source}/></p>}</div>))}</DetailSection>}
     {!!data.public_notes?.some(n=>n.body.trim())&&data.entry.kind==='word'&&<DetailSection title={tr('公共補充筆記')}>{data.public_notes.filter(n=>n.body.trim()).map(n=><SafeMarkdown key={n.id} source={n.body}/>) }</DetailSection>}
     {data.entry.kind!=='word'&&!!orderedExamples.length&&<DetailSection title={tr('例句')}>{scoped(orderedExamples,renderExample,true)}</DetailSection>}
     {showConnections&&<DictionaryConnections key={data.entry.id} data={data} from={from}/>}

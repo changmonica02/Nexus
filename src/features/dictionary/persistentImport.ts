@@ -893,7 +893,7 @@ export async function applyPersistentRecords(...args:Parameters<typeof applyReco
  * context/version and enforces its original CAS and validation on every write. */
 export function comparableImportPreview(context:ImportContext|undefined){
  if(!context)return canonical(context);const c=structuredClone(context);
- const entry=(r:Record<string,unknown>)=>{if(r.word_segments===null)delete r.word_segments;return r;};
+ const entry=(r:Record<string,unknown>)=>{if(r.word_segments===null)delete r.word_segments;if(r.morpheme_profile===null)delete r.morpheme_profile;return r;};
  const snapshot=(s:AISnapshot|null|undefined)=>{if(s){entry(s.detail.entry as unknown as Record<string,unknown>);s.detail.pronunciations=s.detail.pronunciations?.map(cleanPronunciation);}return s;};
  snapshot(c.snapshot);
  const identities=c.identities as Record<string,Record<string,unknown>[]>;

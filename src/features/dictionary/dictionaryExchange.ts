@@ -143,7 +143,7 @@ export function draftFromExchange(
   if(record.entry_id&&record.snapshot&&record.entry_id!==record.snapshot.detail.entry.id)throw Error("Record identity mismatch");
   if(record.import_candidate&&record.snapshot)draftFromExchange({...record,import_candidate:undefined},row);
   if(record.import_candidate){
-    keys(record.import_candidate,["entry_id","kind","headword","revision","word_segments","component_order","row","senses","relations","etymologies","learning_notes","examples","pronunciations","inflections","derivations","public_notes","proposed_ids"],"import_candidate");
+    keys(record.import_candidate,["entry_id","kind","headword","revision","word_segments","morpheme_profile","component_order","row","senses","relations","etymologies","learning_notes","examples","pronunciations","inflections","derivations","public_notes","proposed_ids"],"import_candidate");
     const draft=structuredClone(record.import_candidate);
     if(Object.hasOwn(draft,"inflections"))throw Error("Retired inflections are not supported");
     for(const section of ["senses","relations","etymologies","learning_notes","examples","pronunciations","derivations","public_notes"] as const){
@@ -181,6 +181,7 @@ export function draftFromExchange(
       "kind",
       "headword",
       "word_segments",
+      "morpheme_profile",
       "status",
       "published_at",
       "revision",
