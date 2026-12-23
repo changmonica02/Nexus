@@ -759,7 +759,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
       {totals.income > BigInt(0) && <p className="text-sm">所選月份儲蓄率 {hide ? "••••" :
         displayDecimal(roundRatio((totals.income - totals.expense) * BigInt(10000), totals.income), 2) + "%"}</p>}
       </>,
-      recent: <section className="min-w-0 space-y-2 border-t border-[var(--color-border)] pt-3"><header className="flex items-center justify-between gap-2"><h3 className="font-semibold">近期交易</h3><button type="button" className={financeLink} onClick={()=>navigate("transaction")}>查看全部</button></header>
+      recent: <section className="finance-overview-recent min-w-0 space-y-2 p-2"><header className="flex items-center justify-between gap-2"><h3 className="font-semibold">近期交易</h3><button type="button" className={financeLink} onClick={()=>navigate("transaction")}>查看全部</button></header>
         {recentRows.length ? <ul className="divide-y divide-[var(--color-border)]">{recentRows.slice(0,5).map(row=><li key={row.id}><p className="pt-2 text-xs opacity-70">{row.payload.date}</p>{transactionLine(row)}</li>)}</ul> : empty("交易")}
       </section>,
       budget: shown("budget") && <section aria-label="預算進度" className="min-w-0 space-y-1.5 px-2 pb-2">
@@ -776,7 +776,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
           <select aria-label="收入或支出" className="min-h-10 max-w-full bg-transparent font-semibold" value={overviewDirection} onChange={e=>setOverviewDirection(e.target.value==="income"?"income":"expense")}><option value="expense">{isCurrentMonth?"本月支出":"所選月份支出"}</option><option value="income">{isCurrentMonth?"本月收入":"所選月份收入"}</option></select>
           <select aria-label="統計層級" className="min-h-10 shrink-0 bg-transparent text-sm" value={categoryLevel} onChange={e=>setCategoryLevel(Number(e.target.value))}>{[1,2,3].map(level=><option key={level} value={level}>第 {level} 層</option>)}</select>
         </header>
-        <div className="grid min-w-0 items-center gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="finance-overview-chart grid min-w-0 items-center gap-2">
           <svg viewBox="0 0 200 200" className="mx-auto w-full max-w-[13rem]" role="img" aria-label={overviewDirection==="expense"?"支出分類比例圖":"收入分類比例圖"}>
             <circle cx="100" cy="100" r="73" fill="none" stroke="currentColor" strokeOpacity=".08" strokeWidth="24"/>
             {!hide&&spendingTotal>BigInt(0)&&spending.map((item,index)=>{const size=Number(item.value*BigInt(100000)/spendingTotal)/1000,offset=Number(spending.slice(0,index).reduce((sum,x)=>sum+x.value,BigInt(0))*BigInt(100000)/spendingTotal)/1000;return <circle key={item.id} cx="100" cy="100" r="73" fill="none" stroke={item.color} strokeWidth="24" pathLength="100" strokeDasharray={size+" "+(100-size)} strokeDashoffset={-offset} transform="rotate(-90 100 100)" className="cursor-pointer" onClick={()=>selectStructure(item.id,item.label,overviewDirection,month)}/>})}
@@ -816,9 +816,11 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
         {enabled.includes("net") && panels.net}
         {panels.cashFlow}
         {enabled.includes("budget")&&panels.budget}
-        {enabled.includes("categories") && <div className="border-t border-[var(--color-border)] pt-4">{panels.categories}</div>}
         {hasPending && pendingAndGoals}
-        {panels.recent}
+        <div className={"finance-overview-activity grid gap-4 border-t border-[var(--color-border)] pt-3 "+(enabled.includes("categories")?"finance-overview-activity--two":"")}>
+          {enabled.includes("categories") && panels.categories}
+          {panels.recent}
+        </div>
         {!hasPending && pendingAndGoals}
         <div className="grid gap-3 md:grid-cols-2">
           {enabled.filter(id=>!["net","cashFlow","pending","recent","categories","budget","goals"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
