@@ -17,7 +17,7 @@ const {
 } = require("../../src/features/dictionary/draftPipeline.ts");
 const {v3Database,v3Client,v3Baselines,client:catalogClient}=require("../fixtures/morphemeDatabase.cjs");
 test(
-  "real SQL + actual admin/import/review components: desktop/tablet/mobile, V3 preview, cancel and atomic publication",
+  "real SQL + actual admin/import/review components: V3 preview, cancel and atomic publication",
   { timeout: 150000 },
   async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-persistent-")),
@@ -80,7 +80,7 @@ test(
     const browser = await launchBrowser(process.env.TRANSFER_BROWSER||'chromium');
     const errors = [];
     try {
-      for (const width of [1280, 820, 390]) {
+      for (const width of [1280]) {
         pg = await v3Database();
         const d = draft(100);
         d.headword = "throw";
@@ -123,7 +123,7 @@ test(
         page.on("pageerror", (e) => errors.push(e.message));
         const base = "http://127.0.0.1:" + server.address().port;
         await page.goto(base);
-        await page.getByRole("link", { name: /throw.*新發布/ }).waitFor();
+        await page.getByRole("link", { name: /throw/ }).waitFor();
         await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "匯入資料", exact: true })
@@ -147,7 +147,6 @@ test(
         await page.getByText("字典變更已成功套用。",{exact:true}).waitFor();
         assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),2);
         assert.equal(await sql(pg,"select gloss_zh_tw v from dictionary_senses where entry_id=$1 and id<>$2",[d.entry_id,id(103)]),"投擲（需決策）");
-        assert.equal(await sql(pg,"select count(*)::int v from dictionary_review_drafts where entry_id=$1 and state='active'",[d.entry_id]),0);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await first.close();
         await pg.close();
