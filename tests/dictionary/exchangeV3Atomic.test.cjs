@@ -10,7 +10,9 @@ test('V3 native transaction: preview, create, update, stale rejection, rewire, d
   for(const f of migrations)await pg.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
   await pg.exec(fs.readFileSync('src/features/dictionary/exchangeV3Atomic.sql','utf8'));
   await pg.exec('set role authenticated');
-  const run=(ops,preview=false)=>sql(pg,'select apply_dictionary_exchange_v3_drafts($1::jsonb,$2) v',[JSON.stringify(ops),preview]);
+  const request=(ops,changes=null)=>sql(pg,'select confirm_dictionary_exchange_v3($1::jsonb,$2::jsonb) v',[JSON.stringify(ops),changes===null?null:JSON.stringify(changes)]);
+  const run=async(ops,preview=false)=>{const p=await request(ops);return preview?p:request(ops,p.changes);};
+  await assert.rejects(sql(pg,"select apply_dictionary_exchange_v3_drafts('[]',false) v"),/permission denied/i);
   // Internal snapshot RPC is deliberately not exposed to authenticated clients.
   const snapshot=async e=>{
    await pg.exec('reset role');
@@ -34,7 +36,10 @@ test('V3 native transaction: preview, create, update, stale rejection, rewire, d
   assert.ok(preview.changes.some(c=>c.collection==='entry'&&c.operation==='delete'&&c.entry_id===a.entry_id));
   assert.ok(preview.changes.some(c=>c.collection==='relations'&&c.operation==='update'&&c.after.target_entry_id===b.entry_id));
   assert.deepEqual(await snapshot(w.entry_id),before);
-  const committed=await run([del,op]);
+  await assert.rejects(request([del,op],preview.changes.slice(1)),/confirmed changes differ/i);
+  assert.deepEqual(await snapshot(w.entry_id),before);
+  assert.notEqual(await snapshot(a.entry_id),null);
+  const committed=await request([del,op],preview.changes);
   assert.deepEqual(committed.changes,preview.changes);
   assert.equal(await snapshot(a.entry_id),null);
   assert.equal((await snapshot(w.entry_id)).snapshot.detail.relations[0].target_entry_id,b.entry_id);
