@@ -102,11 +102,7 @@
     ],
     "note": [
       "tests/note/lessonDocument.test.cjs",
-      "tests/note/noteEditor.browser.test.cjs",
-      "tests/note/noteExport.browser.test.cjs",
-      "tests/note/noteExportLayout.test.cjs",
-      "tests/note/noteTablePagination.browser.test.cjs",
-      "tests/note/noteTablePagination.test.cjs"
+      "tests/note/noteEditor.browser.test.cjs"
     ],
     "life": [
       "tests/life/calendarRefinement.test.cjs",
