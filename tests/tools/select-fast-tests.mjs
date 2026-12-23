@@ -3,7 +3,8 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-const inventory=JSON.parse(readFileSync(path.join(root,'tests/config/test-groups.json'),'utf8'));
+import {discoverTests} from './test-groups.mjs';
+const inventory=discoverTests();
 const groups=inventory.groups;
 const owners=new Map(Object.entries(groups).flatMap(([g,files])=>files.map(f=>[f,g])));
 const smoke={
