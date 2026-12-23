@@ -112,3 +112,14 @@ test('inventory plus explicit security test retains required workspace coverage'
  assert.deepEqual(plan.groups,['workspace']);assert.equal(plan.expanded,false);
  assert.ok(plan.node.includes('tests/workspace/credentialVaultIsolation.test.cjs'));
 });
+
+import {discoverTests,testMode} from './test-groups.mjs';
+test('automatic discovery classifies existing suites without a manual inventory',()=>{
+ const {groups,tooling}=discoverTests();
+ assert.ok(groups.dictionary.includes('tests/dictionary/exchangeV3Atomic.test.cjs'));
+ assert.ok(tooling.includes('tests/tools/select-fast-tests.test.mjs'));
+ assert.equal(testMode('tests/dictionary/dictionaryExchange.browser.test.cjs'),'browser');
+ assert.equal(testMode('tests/study/studyStartup.performance.test.cjs'),'performance');
+ assert.equal(testMode('tests/dictionary/dictionaryExchangeScale.test.cjs'),'performance');
+ assert.equal(testMode('tests/dictionary/exchangeV3Atomic.test.cjs'),'node');
+});
