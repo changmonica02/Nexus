@@ -2,7 +2,7 @@
 -- Existing published content remains subject to the Review workflow.
 create or replace function public.apply_dictionary_exchange_v3_drafts(operations jsonb, preview boolean default true)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare op jsonb; eid uuid; current_record jsonb; draft jsonb; drafts jsonb := '[]'; ids uuid[] := '{}'; result jsonb;
+declare op jsonb; eid uuid; current_record jsonb; draft jsonb; drafts jsonb := '[]'; ids uuid[] := '{}'; result jsonb; tbl text;
 begin
  if auth.uid() is null or not public.is_dictionary_admin() then raise exception 'Dictionary admin required'; end if;
  if jsonb_typeof(operations) is distinct from 'array' or jsonb_array_length(operations) not between 1 and 50000 then raise exception 'Invalid V3 batch'; end if;
@@ -20,16 +20,36 @@ begin
   if (current_record->>'version') is distinct from (op->>'version') then raise exception 'V3 version conflict'; end if;
   if exists(select 1 from public.dictionary_entries where id=eid and status<>'draft') then raise exception 'Published content requires Review'; end if;
   if exists(select 1 from public.dictionary_review_drafts where entry_id=eid and state='active') then raise exception 'Active Review blocks V3 write'; end if;
-  if op->>'operation' not in ('create','update') or op->>'operation' is null then raise exception 'Unsupported operation in draft executor'; end if;
+  if op->>'operation' not in ('create','update','delete') or op->>'operation' is null then raise exception 'Unsupported operation in draft executor'; end if;
   if (op->>'operation'='create') is distinct from (current_record is null) then raise exception 'V3 identity conflict'; end if;
+  if op->>'operation'='delete' then
+   if current_record is null then raise exception 'Missing deletion target'; end if;
+   if exists(select 1 from public.study_card_dictionary_links where dictionary_entry_id=eid) or exists(select 1 from public.official_study_pack_entries where dictionary_entry_id=eid) or exists(select 1 from public.dictionary_ai_metadata where published_entry_id=eid and entry_id<>eid) then raise exception 'Protected entry reference'; end if;
+   continue;
+  end if;
   draft := op->'draft';
   if jsonb_typeof(draft) is distinct from 'object' or draft ? 'ai' or draft ? 'replace_editor_children' then raise exception 'Unsupported draft payload'; end if;
   if jsonb_array_length(draft->'bundle'->'dictionary_entries') is distinct from 1 or (draft->'bundle'->'dictionary_entries'->0->>'id')::uuid is distinct from eid then raise exception 'Draft identity mismatch'; end if;
+  if op->>'operation'='update' then draft:=draft||jsonb_build_object('replace_editor_children',true); end if;
   drafts := drafts || jsonb_build_array(draft);
  end loop;
  -- Existing draft writer raises on any failure, and preview rolls back its subtransaction.
- result := public.apply_dictionary_drafts(drafts,preview,true);
- return result;
+ begin
+  -- Remove outgoing relations of explicitly deleted entries before target removal.
+  delete from public.dictionary_relations where entry_id in (select (value->>'entry_id')::uuid from jsonb_array_elements(operations) where value->>'operation'='delete');
+  if jsonb_array_length(drafts)>0 then result := public.apply_dictionary_drafts(drafts,false,true); else result:='{}'; end if;
+  for op in select value from jsonb_array_elements(operations) where value->>'operation'='delete' loop
+   eid:=(op->>'entry_id')::uuid;
+   if exists(select 1 from public.dictionary_relations where target_entry_id=eid) then raise exception 'Remaining composition reference'; end if;
+   foreach tbl in array array['dictionary_examples','dictionary_sense_derivations','dictionary_pronunciations','dictionary_etymologies','dictionary_learning_notes','dictionary_public_notes','dictionary_senses','dictionary_ai_metadata'] loop
+    execute format('delete from public.%I where entry_id=$1',tbl) using eid;
+   end loop;
+   delete from public.dictionary_entries where id=eid;
+  end loop;
+  if preview then raise exception using errcode='ZX714',detail=result::text; end if;
+  return result;
+ exception when sqlstate 'ZX714' then get stacked diagnostics tbl=pg_exception_detail; return tbl::jsonb;
+ end;
 end $$;
 revoke all on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) from public, anon;
 grant execute on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) to authenticated;
