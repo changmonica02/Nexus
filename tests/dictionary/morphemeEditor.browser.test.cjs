@@ -1,12 +1,13 @@
 require('../loadStudy.cjs');const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
 const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+const {applyMigrations,migrationFiles}=require('../fixtures/workspaceDatabase.cjs');
 const {database,client,executeQuery,sql,id,draft}=require('../fixtures/morphemeDatabase.cjs');const {saveDictionaryDraft}=require('../../src/features/dictionary/draftPipeline.ts');
 test('actual morpheme editor and SQL Reviews: stable senses/variants, autosave, reclassification, histories, links, bilingual responsive catalog',{timeout:180000},async()=>{
  const pg=await database(),c=client(pg),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'nexus-morpheme-editor-')),root=path.resolve(__dirname,'../..');let server,browser;const errors=[];
  try{
  await pg.exec('reset role');
- for(const name of fs.readdirSync('supabase/migrations').sort().filter(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[2346]0000_dictionary/.test(n)))await pg.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'));
- for(const name of ['20261218170000_dictionary_browse_page.sql','20261219023633_dictionary_publication_progress.sql','20261223040534_dictionary_morpheme_profile.sql'])await pg.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'));
+ await applyMigrations(pg,migrationFiles(n=>/^202611(13|14|25113000|25160000).*dictionary|^202612181[2346]0000_dictionary/.test(n)));
+ await applyMigrations(pg,['20261218170000_dictionary_browse_page.sql','20261219023633_dictionary_publication_progress.sql','20261223040534_dictionary_morpheme_profile.sql']);
  await pg.exec('set role authenticated');
  // Seed historical duplicate notes by the old SQL contract, then exercise the migration.
  const legacy={...draft(6000),kind:'root',headword:'legacy-note-fixture',senses:[{id:id(6001),part_of_speech:null,gloss_zh_tw:'legacy'}]};
@@ -17,7 +18,7 @@ test('actual morpheme editor and SQL Reviews: stable senses/variants, autosave, 
  const word={...draft(6100),headword:'word-source-fixture',etymologies:[{id:id(6102),sense_id:null,body:'word history',data_source:'keep word source'}]};
  await saveDictionaryDraft(c,[word],false,true);
  await sql(pg,'select publish_dictionary_entry($1,true) v',[id(6100)]);
- await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/20261223054645_dictionary_morpheme_notes.sql','utf8'));await pg.exec('set role authenticated');
+ await pg.exec('reset role');await applyMigrations(pg,['20261223054645_dictionary_morpheme_notes.sql']);await pg.exec('set role authenticated');
  const migrated=await sql(pg,'select get_published_dictionary_entry($1) v',[id(6000)]);
  assert.deepEqual(migrated.etymologies,[{id:id(6002),entry_id:id(6000),sense_id:id(6001),body:'first\nsecond'}]);
  assert.equal((await sql(pg,'select get_published_dictionary_entry($1) v',[id(6100)])).etymologies[0].data_source,'keep word source');
