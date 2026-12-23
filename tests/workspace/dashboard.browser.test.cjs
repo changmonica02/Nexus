@@ -4,16 +4,15 @@ const test = require("node:test"),
   path = require("node:path"),
   os = require("node:os"),
   http = require("node:http");
-const { build } = require("esbuild"),
-  { chromium } = require("playwright");
+const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+
 test(
   "actual Dashboard at 320/mobile/iPad portrait/landscape/desktop: compact controls, collapsed grouping, selection, search, sort persistence and English",
   { timeout: 120000 },
   async () => {
     const root = path.resolve(__dirname, "../.."),
       tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-dashboard-"));
-    await build({
-      entryPoints: ["tests/fixtures/dashboard.jsx"],
+    await buildFixture('tests/fixtures/dashboard.jsx',{
       outfile: path.join(tmp, "fixture.js"),
       bundle: true,
       format: "esm",
@@ -43,13 +42,7 @@ test(
         },
       ],
     });
-    const css = (
-      await require("postcss")([
-        require("@tailwindcss/postcss")({ base: root }),
-      ]).process(fs.readFileSync("src/app/globals.css", "utf8"), {
-        from: path.join(root, "src/app/globals.css"),
-      })
-    ).css;
+    const css = await fixtureCss();
     const server = http.createServer((req, res) => {
       if (req.url === "/fixture.js") {
         res.setHeader("content-type", "text/javascript");
@@ -60,11 +53,8 @@ test(
           '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>',
         );
     });
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
-    const browser = await chromium.launch({
-      executablePath: process.env.BROWSER_EXECUTABLE || "/usr/bin/chromium",
-      args: ["--no-sandbox"],
-    });
+    await listenFixture(server);
+    const browser = await launchBrowser();
     const errors = [];
     try {
       for (const width of [320, 820, 1440]) {
@@ -253,7 +243,7 @@ test(
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
-      await new Promise((r) => server.close(r));
+      await closeFixture(server);
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   },
