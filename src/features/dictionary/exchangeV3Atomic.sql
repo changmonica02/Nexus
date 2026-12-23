@@ -67,9 +67,6 @@ begin
  begin
   insert into public.dictionary_v3_write_capability(transaction_id,actor_id,entry_id)
    select txid_current(),auth.uid(),x from unnest(ids) x;
-  -- Compatibility for other existing child guards, limited to existing entries.
-  insert into public.dictionary_approval_capability
-   select txid_current(),id from public.dictionary_entries where id=any(ids);
   update public.dictionary_entries set status='draft' where id=any(ids);
   -- Remove outgoing relations of explicitly deleted entries before target removal.
   delete from public.dictionary_relations where entry_id in (select (value->>'entry_id')::uuid from jsonb_array_elements(operations) where value->>'operation'='delete');
@@ -120,7 +117,6 @@ begin
   for eid in select id from public.dictionary_entries where id=any(ids) loop
    perform public.dictionary_assert_segment_links(eid);
   end loop;
-  delete from public.dictionary_approval_capability where transaction_id=txid_current() and entry_id=any(ids);
   delete from public.dictionary_v3_write_capability where transaction_id=txid_current() and actor_id=auth.uid() and entry_id=any(ids);
   result:=result||jsonb_build_object('preview',preview,'deleted',(select count(*) from jsonb_array_elements(operations) where value->>'operation'='delete'));
   if preview then raise exception using errcode='ZX714',detail=result::text; end if;
