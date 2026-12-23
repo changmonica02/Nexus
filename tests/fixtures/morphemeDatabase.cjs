@@ -1,8 +1,8 @@
 require('../loadStudy.cjs');
-const base=require('./dictionaryTransferDatabase.cjs'),fs=require('node:fs');
+const base=require('./dictionaryTransferDatabase.cjs');
 const {applyMigrations,migrationFiles}=require('./workspaceDatabase.cjs');
 const migration='20261112012042_dictionary_morpheme_senses.sql';
-async function database(){const pg=await base.database();await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/'+migration,'utf8'));await pg.exec(fs.readFileSync('supabase/migrations/20261112120627_dictionary_catalog_query_plan.sql','utf8'));await pg.exec('set role authenticated');return pg;}
+async function database(){const pg=await base.database();await pg.exec('reset role');await applyMigrations(pg,[migration,'20261112120627_dictionary_catalog_query_plan.sql']);await pg.exec('set role authenticated');return pg;}
 // Current V3 profile. Historical tests retain the original database() profile.
 async function v3Database(){
  const pg=await database();
