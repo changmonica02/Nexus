@@ -15,7 +15,7 @@ const {
 const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
-const {database,client:catalogClient}=require("../fixtures/morphemeRetirementDatabase.cjs");
+const {database,client:catalogClient}=require("../fixtures/morphemeDatabase.cjs");
 test(
   "real SQL + actual admin/import/review components: desktop/tablet/mobile, V3 preview, cancel and atomic publication",
   { timeout: 150000 },
@@ -95,6 +95,7 @@ test(
       for (const width of [1280, 820, 390]) {
         pg = await database();
         await pg.exec('reset role');
+        for(const file of fs.readdirSync(path.join(root,'supabase/migrations')).filter(f=>/^202611(13|14|15|16|25).*dictionary.*\.sql$/.test(f)).sort()) await pg.exec(fs.readFileSync(path.join(root,'supabase/migrations',file),'utf8'));
         for(const file of ['20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql']) await pg.exec(fs.readFileSync(path.join(root,'supabase/migrations',file),'utf8'));
         await pg.exec('set role authenticated');
         const d = draft(100);
@@ -105,11 +106,8 @@ test(
         await sql(pg, "select publish_dictionary_entry($1,true) v", [
           d.entry_id,
         ]);
-        const exported = await sql(
-          pg,
-          "select export_dictionary_exchange_page('{}','{}','',null,null) v",
-        );
-        const record = exported.records[0];
+        const baselines=await sql(pg,'select dictionary_v3_baselines($1::uuid[]) v',[[d.entry_id]]);
+        const record=baselines[0];
         record.snapshot.detail.senses.push({
           id: id(103),
           entry_id: d.entry_id,
@@ -120,7 +118,7 @@ test(
         });
         record.snapshot.detail.senses[0].gloss_zh_tw = "投擲（需決策）";
         // The isolated legacy SQL RPC may include retired fields. Build the
-        // current v2 import fixture explicitly; the public import remains strict.
+        // current V3 import fixture explicitly; the public import remains strict.
         const {currentMorphemeFields}=require("../../src/features/dictionary/retiredMorphemeFields.ts");
         const {cleanIpaRecord}=require("../../src/features/dictionary/retiredPronunciation.ts");
         const current=cleanIpaRecord(currentMorphemeFields(record));
