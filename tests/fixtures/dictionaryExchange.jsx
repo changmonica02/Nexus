@@ -127,6 +127,7 @@ window.dictionaryClient = {
       for(const op of args.operations){
         const index=next.findIndex(r=>r.snapshot.detail.entry.id===op.entry_id),old=next[index];
         if(op.operation==="create"?!!old:!old||old.version!==op.version)return failure("V3 entry version conflict");
+        if(old&&old.snapshot.detail.entry.status!=="published")return failure("V3 requires formal dictionary baseline");
         if(op.operation==="delete"){next.splice(index,1);changes.push({entry_id:op.entry_id,collection:"entry",id:op.entry_id,operation:"delete",before:old.snapshot.detail.entry,after:null});continue;}
         const b=op.draft.bundle,entry=b.dictionary_entries[0],now=new Date().toISOString();
         const rows=(items=[])=>items.map(x=>({...x,revision:(x.revision??0)+1,updated_at:now}));
