@@ -4,16 +4,15 @@ const test = require("node:test"),
   path = require("node:path"),
   os = require("node:os"),
   http = require("node:http");
-const { build } = require("esbuild"),
-  { chromium } = require("playwright");
+const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+
 const root = path.resolve(__dirname, "../..");
 test(
   "desktop exchange checkpoint, V3 atomic import and bulk publication; mobile import/export entry points",
   { timeout: 120000 },
   async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus44-browser-"));
-    await build({
-      entryPoints: [path.join(root, "tests/fixtures/dictionaryExchange.jsx")],
+    await buildFixture('tests/fixtures/dictionaryExchange.jsx',{
       outfile: path.join(tmp, "fixture.js"),
       bundle: true,
       jsx: "automatic",
@@ -43,14 +42,7 @@ test(
         },
       ],
     });
-    const css = (
-      await require("postcss")([
-        require("@tailwindcss/postcss")({ base: root }),
-      ]).process(
-        fs.readFileSync(path.join(root, "src/app/globals.css"), "utf8"),
-        { from: path.join(root, "src/app/globals.css") },
-      )
-    ).css;
+    const css = await fixtureCss();
     const server = http.createServer((req, res) => {
       if (req.url === "/fixture.js")
         res.end(fs.readFileSync(path.join(tmp, "fixture.js")));
@@ -60,12 +52,9 @@ test(
           '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>',
         );
     });
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    await listenFixture(server);
     const url = "http://127.0.0.1:" + server.address().port,
-      browser = await chromium.launch({
-        executablePath: process.env.BROWSER_EXECUTABLE || "/usr/bin/chromium",
-        args: ["--no-sandbox"],
-      });
+      browser = await launchBrowser();
     const errors = [];
     let activePage;
     try {
@@ -341,7 +330,7 @@ test(
       throw error;
     } finally {
       await browser.close();
-      await new Promise((r) => server.close(r));
+      await closeFixture(server);
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   },
