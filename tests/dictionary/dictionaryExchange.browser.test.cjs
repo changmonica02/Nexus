@@ -8,7 +8,7 @@ const { build } = require("esbuild"),
   { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../..");
 test(
-  "desktop exchange checkpoint, safe import and bulk publication; mobile import/export entry points",
+  "desktop exchange checkpoint, V3 atomic import and bulk publication; mobile import/export entry points",
   { timeout: 120000 },
   async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus44-browser-"));
@@ -128,7 +128,7 @@ test(
         const doc = JSON.parse(
           fs.readFileSync(await downloaded.path(), "utf8"),
         );
-        assert.equal(doc.schema_version, 2);
+        assert.equal(doc.schema_version, 3);
         assert.equal(doc.records.length, 3);
         assert.equal(doc.scope.query, "");
         await page.getByRole("checkbox",{name:"全部類型",exact:true}).uncheck();
@@ -156,142 +156,36 @@ test(
             mimeType: "application/json",
             buffer: Buffer.from(buffer),
           });
-        const analyze = page.getByRole("button", { name: "分析", exact: true });
-        const analysis = page.getByRole("dialog", { name: "匯入分析", exact: true });
-        const safe = analysis.getByRole("button", { name: "匯入安全詞條", exact: true });
-        const importSafe = async () => {
-          await safe.click();
-          await page.getByRole("dialog", { name: "匯入安全詞條", exact: true })
-            .getByRole("button", { name: "匯入安全詞條", exact: true }).click();
-        };
-        await upload("exchange.json", raw);
-        await analyze.waitFor();
-        // A preview that cannot be checkpointed must never stage or apply proposals.
-        await page.evaluate(() => {
-          const put = IDBObjectStore.prototype.put;
-          IDBObjectStore.prototype.put = function (...args) {
-            if (this.name === "items") {
-              IDBObjectStore.prototype.put = put;
-              throw new DOMException("fixture quota exceeded", "QuotaExceededError");
-            }
-            return put.apply(this, args);
-          };
-        });
-        await analyze.click();
-        const uncertain = "請求結果尚未確認。請保留草稿，先查詢正式狀態再重試。";
-        await page.getByRole("alert").filter({
-          hasText: "無法在此裝置儲存匯入進度，請保留來源檔案並重試。",
-        }).waitFor();
-        assert.deepEqual(await page.evaluate(() => window.fixtureState().imports), []);
-        await analyze.click();
-        await analysis.getByText(/新增詞條 52.*安全詞條 52/).waitFor();
-        const probeCalls = await page.evaluate(() => window.calls.map(({ name }) => name));
-        assert.ok(probeCalls.includes("dictionary_import_review_capabilities"));
-        assert.ok(probeCalls.includes("inspect_dictionary_exchange"));
-        await page.evaluate(() => { window.holdImportBatch = true; });
-        await importSafe();
-        await page.waitForFunction(() => typeof window.finishImportBatch === "function");
-        await analysis.getByRole("button", { name: "停止未開始的批次", exact: true }).click();
-        await page.evaluate(() => window.finishImportBatch());
-        await analysis.getByText(/成功 25 ·/).waitFor();
-        await analysis.getByRole("button", { name: "關閉", exact: true }).click();
-        await page.getByRole("button", { name: "關閉", exact: true }).click();
-        await reload();
-        await page.getByRole("button", { name: "更多操作", exact: true }).click();
-        await page.getByRole("button", { name: "匯入資料", exact: true }).click();
-        await page.getByRole("button", { name: "恢復匯入分析", exact: true }).click();
-        assert.equal(await page.evaluate(() => window.fixtureState().records.length), 28);
-
-        // Commit the first resumed batch and lose its reply. Re-stage using the
-        // same proposal keys and apply only the two entries without a receipt.
-        await page.evaluate(() => { window.loseResponse = true; });
-        await importSafe();
-        await analysis.getByRole("alert").filter({ hasText: uncertain }).waitFor();
-        await importSafe();
-        await analysis.getByText(/成功 27 ·/).waitFor();
-        const reportPromise = page.waitForEvent("download");
-        await analysis.getByRole("button", { name: "下載作業結果清單", exact: true }).click();
-        const report = JSON.parse(fs.readFileSync(await (await reportPromise).path(), "utf8"));
-        assert.equal(report.format, "nexus-persistent-import-results");
-        assert.equal(report.records.filter((r) => r.result?.status === "applied").length, 27);
-        const saved = await page.evaluate(() => ({
-          ...window.fixtureState(),
-          staged: window.calls.filter(({ name }) => name === "stage_dictionary_import_reviews")
-            .map(({ proposals }) => proposals.map(({ key }) => key)),
-          batches: window.calls.filter(({ name }) => name === "apply_dictionary_safe_import_reviews")
-            .map(({ operations }) => operations.length),
-        }));
-        assert.deepEqual(saved.staged.slice(0, 2), saved.staged.slice(2));
-        assert.equal(new Set(saved.imports.map((r) => r.source.session_id)).size, 1);
-        assert.deepEqual(saved.batches, [25, 2]);
-        assert.equal(saved.imports.length, 52);
-        assert.equal(new Set(saved.imports.map((r) => r.entry_id)).size, 52);
-        assert.ok(saved.imports.every((r) => r.revision === 2 && r.item.status === "applied"));
-        assert.equal(saved.records.length, 55);
-        for (const { snapshot: { detail } } of JSON.parse(raw).records) {
-          const actual = saved.records.find((r) => r.snapshot.detail.entry.id === detail.entry.id).snapshot.detail;
-          assert.equal(actual.entry.headword, detail.entry.headword);
-          assert.equal(actual.senses[0].gloss_zh_tw, detail.senses[0].gloss_zh_tw);
+        const preview=page.getByRole("button",{name:"預覽 V3 變更",exact:true});
+        const confirmation=page.getByRole("dialog",{name:"確認字典變更",exact:true});
+        await upload("exchange.json",raw);
+        await preview.click();
+        await confirmation.waitFor();
+        assert.equal(await page.evaluate(()=>window.fixtureState().records.length),3);
+        await confirmation.getByRole("button",{name:"取消",exact:true}).click();
+        assert.equal(await page.evaluate(()=>window.fixtureState().records.length),3);
+        await preview.click();
+        await confirmation.waitFor();
+        await confirmation.getByLabel("搜尋變更").fill("item100000");
+        await page.evaluate(()=>{window.failV3Commit=true;});
+        await confirmation.getByRole("button",{name:"確認全部變更",exact:true}).click();
+        await confirmation.getByRole("alert").waitFor();
+        assert.equal(await page.evaluate(()=>window.fixtureState().records.length),3);
+        await page.evaluate(()=>{window.failV3Commit=false;});
+        await confirmation.getByRole("button",{name:"確認全部變更",exact:true}).click();
+        await page.getByText("字典變更已成功套用。",{exact:true}).waitFor();
+        const saved=await page.evaluate(()=>({records:window.fixtureState().records,imports:window.fixtureState().imports,commits:window.calls.filter(c=>c.name==="confirm_dictionary_exchange_v3"&&c.expected_changes!=null)}));
+        assert.equal(saved.records.length,55);
+        assert.equal(saved.imports.length,0);
+        assert.deepEqual(saved.commits.map(c=>c.operations.length),[52,52]);
+        for(const {snapshot:{detail}} of JSON.parse(raw).records){
+          const actual=saved.records.find(r=>r.snapshot.detail.entry.id===detail.entry.id).snapshot.detail;
+          assert.equal(actual.entry.headword,detail.entry.headword);
+          assert.equal(actual.senses[0].gloss_zh_tw,detail.senses[0].gloss_zh_tw);
+          assert.equal(actual.entry.status,"published");
         }
-
-        await analysis.getByRole("button", { name: "關閉", exact: true }).click();
-        const importedIDs = new Set(saved.imports.map((r) => r.entry_id));
-        await upload("repeat.json", JSON.stringify({
-          ...JSON.parse(raw),
-          records: saved.records.filter((r) => importedIDs.has(r.snapshot.detail.entry.id)),
-        }));
-        await analyze.click();
-        await analysis.getByText(/未變更 52/).waitFor();
-        await analysis.getByRole("button", { name: "關閉", exact: true }).click();
-        await page.getByText("保留的本機匯入封存", { exact: true }).click();
-        assert.equal(await page.getByLabel("保留的本機匯入封存", { exact: true })
-          .locator("option").filter({ hasText: "exchange.json" }).count(), 1);
-        const importDialog = page.getByRole("dialog", { name: "匯入資料", exact: true });
-        await importDialog.getByRole("button", { name: "關閉", exact: true }).click();
-        const discardInput = page.getByRole("dialog", { name: "確認操作", exact: true });
-        await discardInput.getByText("有尚未匯入的內容，確定關閉？", { exact: true }).waitFor();
-        await discardInput.getByRole("button", { name: "確認", exact: true }).click();
-        await importDialog.waitFor({ state: "detached" });
-        const modified = structuredClone(doc.records.find((r) => r.snapshot.detail.entry.headword === "item2"));
-        modified.snapshot.detail.senses[0].gloss_zh_tw = "待審核的新義項";
-        await page.getByRole("button", { name: "更多操作", exact: true }).click();
-        await page.getByRole("button", { name: "匯入資料", exact: true }).click();
-        await upload("review.json", JSON.stringify({ ...doc, records: [modified] }));
-        await analyze.click();
-        const importAll = analysis.getByRole("button", { name: "匯入全部", exact: true });
-        await importAll.click();
-        await page.getByRole("dialog", { name: "匯入全部", exact: true })
-          .getByRole("button", { name: "匯入全部", exact: true }).click();
-        await analysis.getByText(/待審核 1 ·/).waitFor();
-        await analysis.getByRole("link", { name: "開啟未審核詞條", exact: true }).click();
-        const leaveImport = page.getByRole("dialog", { name: "離開編輯", exact: true });
-        await leaveImport.getByRole("button", { name: "捨棄並離開", exact: true }).click();
-        await page.waitForURL(url + "/dictionary/admin/reviews");
-        const review = page.getByRole("article").filter({ has: page.getByRole("heading", { name: /^item2 ·/ }) });
-        const decision = review.getByLabel("處理操作 gloss_zh_tw", { exact: true });
-        await decision.selectOption("keep");
-        await review.getByText("已決策，尚未套用", { exact: true }).waitFor();
-        assert.equal(await page.evaluate(() => window.calls.filter(({ name, decision }) =>
-          name === "decide_dictionary_import_review" && decision === "keep").length), 1);
         await reload();
-        await decision.waitFor();
-        assert.equal(await decision.inputValue(), "keep");
-        await review.getByRole("button", { name: "套用已決策項目", exact: true }).click();
-        await page.getByRole("dialog", { name: "套用已決策項目", exact: true })
-          .getByRole("button", { name: "套用已決策項目", exact: true }).click();
-        await page.getByText("保留現有／拒絕", { exact: true }).waitFor();
-        await review.waitFor({ state: "detached" });
-        const decided = await page.evaluate(() => {
-          const state = window.fixtureState();
-          return {
-            keep: state.imports.find((row) => row.source.name === "review.json"),
-            gloss: state.records.find((r) => r.snapshot.detail.entry.headword === "item2")
-              .snapshot.detail.senses[0].gloss_zh_tw,
-          };
-        });
-        assert.equal(decided.keep.pending_count, 0);
-        assert.equal(decided.gloss, "中文2");
-        await page.goto(url);
+        assert.equal(await page.evaluate(()=>window.fixtureState().records.length),55);
         // Filters can even hide every row; global publication is independent of them.
         await page
           .getByLabel("搜尋單字或構詞", { exact: true })
