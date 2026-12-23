@@ -803,23 +803,26 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
           <button type="button" className="min-h-11 w-full text-left" onClick={() => edit(row)}>{localDateInput(new Date(event.date))} ・{event.title}</button>
         </li>)}</ul>
       </section>,
-      goals: shown("goal") && <section className={surface}><h3 className="font-semibold">財務目標</h3>
+      goals: shown("goal") && <section className="min-w-0 space-y-2 p-2"><h3 className="font-semibold">財務目標</h3>
         {rowList(overviewGoals.slice(0, 3), row => row.kind === "goal" ? write(goalProgress(records, row, today, current.balances), row.payload.currency) + " / " + write(BigInt(row.payload.amount), row.payload.currency) : null, "財務目標")}
-        {button("查看財務目標", () => navigate("goal"))}
+        <button type="button" className={financeLink} onClick={()=>navigate("goal")}>查看財務目標</button>
       </section>,
       };
       const enabled = orderedOverview(prefs).filter(item=>!item.hidden).map(item=>item.id);
+      const hasPending = pending.length > 0 || (!hidden.includes("subscription") && pendingPeriods.some(item=>item.date<=today));
       return <div className="space-y-3">
         {enabled.includes("net") && panels.net}
         {panels.cashFlow}
         {enabled.includes("budget")&&panels.budget}
         <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 divide-y divide-[var(--color-border)]">
           {enabled.includes("categories") && panels.categories}
-          <div className="pt-4">{panels.pending}</div>
+          {hasPending && <div className="pt-4">{panels.pending}</div>}
         </div>
         {panels.recent}
+        {!hasPending && <div className="border-t border-[var(--color-border)] pt-4">{panels.pending}</div>}
+        {enabled.includes("goals") && panels.goals && <div className="border-t border-[var(--color-border)] pt-4">{panels.goals}</div>}
         <div className="grid gap-3 md:grid-cols-2">
-          {enabled.filter(id=>!["net","cashFlow","pending","recent","categories","budget"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
+          {enabled.filter(id=>!["net","cashFlow","pending","recent","categories","budget","goals"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
         </div>
       </div>;
     })()}
