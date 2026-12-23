@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {getSupabase} from '../../infrastructure/supabase/client';
 import {DictionaryModal} from './DictionaryModal';
 import {DictionaryV3Confirmation,type V3ServerChange} from './DictionaryV3Confirmation';
+import {v3ErrorText} from './v3ErrorText';
 import {mapDictionaryDraft} from './draftPipeline';
 import type {V3PlanItem} from './exchangeV3Plan';
 
@@ -16,19 +17,19 @@ export function DictionaryV3Transaction({plan,onClose,onCommitted}:{plan:readonl
    if(!operations.length){if(active)setChanges([]);return;}
    const client=getSupabase();if(!client)throw Error('無法連線至字典資料庫');
    const {data,error}=await client.rpc('confirm_dictionary_exchange_v3',{operations,expected_changes:null});
-   if(error)throw Error(error.message);
+   if(error)throw Error(v3ErrorText(error.message));
    if(!Array.isArray(data?.changes))throw Error('伺服器未回傳有效的變更預覽');
    if(data.changes.length&&typeof data.preview_token!=='string')throw Error('伺服器未簽發預覽憑證');
    if(active){token.current=data.preview_token??null;setChanges(data.changes);}
   }
-  void preview().catch(e=>{if(active)setError(e instanceof Error?e.message:String(e));});
+  void preview().catch(e=>{if(active)setError(v3ErrorText(e));});
   return()=>{active=false;};
  },[operations]);
  async function confirm(){
   if(committed.current||!changes?.length)return;
   const client=getSupabase();if(!client)throw Error('無法連線至字典資料庫');
   const {error}=await client.rpc('confirm_dictionary_exchange_v3',{operations,expected_changes:changes,preview_token:token.current});
-  if(error)throw Error(error.message);
+  if(error)throw Error(v3ErrorText(error.message));
   committed.current=true;
   onCommitted();
  }
