@@ -604,9 +604,11 @@ export const exchangeV3Collections = [
 ] as const;
 export type ExchangeV3Collection = typeof exchangeV3Collections[number];
 export type ExchangeV3Record =
-  | (ExchangeRecord & { operation: "create" | "update"; replace_collections?: ExchangeV3Collection[] })
+  | (Omit<ExchangeRecord, "entry_id" | "reviews" | "import_reviews" | "import_candidate"> & { entry_id: string; operation: "create" | "update"; replace_collections?: ExchangeV3Collection[] })
   | { operation: "delete"; entry_id: string; version: string };
-export interface ExchangeV3Document extends Omit<ExchangeDocument, "schema_version" | "records"> {
+export interface ExchangeV3Scope { kinds: string[]; query: string; }
+export interface ExchangeV3Document extends Omit<ExchangeDocument, "schema_version" | "records" | "scope"> {
+  scope: ExchangeV3Scope;
   schema_version: 3;
   records: ExchangeV3Record[];
 }
@@ -618,8 +620,11 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
     throw Error("Unsupported dictionary exchange schema version");
   if (!Array.isArray(doc.records) || doc.records.length > 50000)
     throw Error("Expected at most 50,000 records");
-  // Reuse V2 envelope validation without interpreting V3 operations as V2 writes.
-  const base = parseExchange(JSON.stringify({...doc, schema_version: 2, records: []}));
+  // Validate the V3 envelope directly.
+  if (typeof doc.exported_at !== "string" || !Number.isFinite(Date.parse(doc.exported_at))) throw Error("Invalid exported_at");
+  keys(doc.scope, ["kinds", "query"], "V3 scope");
+  if (!Array.isArray(doc.scope.kinds) || doc.scope.kinds.some(k => !["word","prefix","root","suffix"].includes(k)) || typeof doc.scope.query !== "string") throw Error("Invalid V3 scope");
+  const base = {format: exchangeFormat, exported_at: doc.exported_at, scope: doc.scope as unknown as ExchangeV3Scope} as const;
   const seen = new Set<string>();
   const records: ExchangeV3Record[] = doc.records.map((value, index) => {
     if (!object(value)) throw Error("Invalid V3 record");
@@ -647,10 +652,12 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
       throw Error("Invalid V3 replacement collections");
     if (operation === "create" && replace_collections !== undefined)
       throw Error("V3 create cannot replace existing collections");
-    const record = parseExchange(JSON.stringify({...base, records: [payload]})).records[0];
-    if (!record.snapshot || record.import_candidate)
-      throw Error("V3 create/update requires a complete snapshot");
-    const draft = draftFromExchange(record, index + 1);
+    keys(payload, ["entry_id", "version", "snapshot"], "V3 record");
+    if (!object(payload.snapshot)) throw Error("V3 create/update requires a snapshot");
+    const record = payload as unknown as Omit<ExchangeRecord, "reviews" | "import_reviews" | "import_candidate"> & {entry_id:string};
+    const draft = draftFromExchange({...record, reviews: []}, index + 1);
+    const errors = validateDictionaryDraft([draft]);
+    if (errors.length) throw Error(errors.map(e => e.field + ": " + e.error).join("\n"));
     if (draft.entry_id !== id) throw Error("V3 record identity mismatch");
     for (const section of (replace_collections ?? []) as ExchangeV3Collection[]) {
       if (section === "word_segments" && draft.word_segments === null) continue;
@@ -661,8 +668,7 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
   });
   return {...base, schema_version: 3, records};
 }
-/** Version-aware parser for the V3 workflow. The legacy importer remains V2-only. */
-export function parseVersionedExchange(raw: string): ExchangeDocument | ExchangeV3Document {
-  const doc: unknown = JSON.parse(raw.replace(/^\uFEFF/, ""));
-  return object(doc) && doc.schema_version === 3 ? parseExchangeV3(raw) : parseExchange(raw);
+/** Strict V3 parser for the new workflow. */
+export function parseVersionedExchange(raw: string): ExchangeV3Document {
+  return parseExchangeV3(raw);
 }
