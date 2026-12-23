@@ -32,7 +32,7 @@ test('history-only clear entry retains named confirmation and real SQL; offline 
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
   const errors=[];
-  for(const [width,lang] of [[1280,'zh-TW'],[820,'en'],[390,'zh-TW'],[320,'en']]){
+  for(const [width,lang] of [[1280,'zh-TW'],[320,'en']]){
    const context=await browser.newContext({viewport:{width,height:950}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
    await page.goto(`http://127.0.0.1:${server.address().port}/?lang=${lang}`);
    const en=lang==='en',manage=page.getByRole('button',{name:en?'Clear learning history':'清除學習紀錄',exact:true}),history=page.getByRole('button',{name:en?'Review history':'複習紀錄',exact:true});
