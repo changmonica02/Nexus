@@ -1,7 +1,7 @@
-const {installStudyClear,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
+const {installStudySync,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
 require('../loadStudy.cjs');require('fake-indexeddb/auto');
 const {PGlite}=require('@electric-sql/pglite'),{openDB,deleteDB}=require('idb');
-const fs=require('node:fs'),test=require('node:test'),assert=require('node:assert/strict');
+const test=require('node:test'),assert=require('node:assert/strict');
 const {StudyRepository,STUDY_STORES}=require('../../src/features/study/StudyRepository.ts');
 const {syncStudy}=require('../../src/features/study/studySync.ts');
 const {dailyNewUsed}=require('../../src/features/study/scheduledStudy.ts');
@@ -10,9 +10,7 @@ const owner='11111111-1111-4111-8111-111111111111',now=new Date(2026,9,13,12).ge
 test('existing SQL/RPC accepts additive settings and every genuine review; offline replay/lost response and synchronized device share daily allowance; RLS rejects another owner',{timeout:60000},async()=>{
  const pg=new PGlite(),dbs=[];
  try{
- await pg.exec(`create schema auth;create role authenticated;create role anon;create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema public,auth to authenticated,anon;`);
- for(const file of ['20260922_study_fsrs.sql','20261016_study_reliability.sql'])await pg.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
- await installStudyClear(pg);
+ await installStudySync(pg);
  await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
  async function device(id){const name=crypto.randomUUID(),db=await openDB(name,1,{upgrade(db){for(const name of STUDY_STORES){const s=db.createObjectStore(name,{keyPath:'id'});if(['study_cards','study_states','study_events'].includes(name)){s.createIndex('deck','deck_id');if(name==='study_events')s.createIndex('deck_day',['deck_id','local_day']);}}}});dbs.push(db);const repo=new StudyRepository(db,()=>owner,id);await repo.ensureDeck({id:'deck',workspace_owner_id:owner,study_items:[]});return repo;}
  const first=await device('one');await first.addCards('deck',Array.from({length:30},(_,i)=>({front:'word'+i,back:'字'+i})));await first.configure('deck',{study_mode:'endless',review_limit:50,card_order:'mixed',review_order:'due'});
