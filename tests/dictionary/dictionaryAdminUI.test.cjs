@@ -43,7 +43,7 @@ async function withEditorState(props,run){
 function nodes(root){
   if(Array.isArray(root))return root.flatMap(nodes);
   if(!React.isValidElement(root))return [];
-  return [root,...nodes(root.props.children),...nodes(root.props.actions)];
+  return [root,...nodes(root.props.children),...nodes(root.props.actions),...nodes(root.props.kindField),...nodes(root.props.nameField)];
 }
 function pick(root,predicate){const result=nodes(root).find(predicate);assert.ok(result,'expected editor control');return result;}
 const buttonNamed=(root,text)=>pick(root,node=>node.type==='button'&&(node.props.children===text||node.props['aria-label']===text));
@@ -55,9 +55,10 @@ test('morpheme subtype changes retain stable entry and sense variants without sa
  try{await withEditorState({detail:{...detail,entry:{...detail.entry,kind:'root'},senses:detail.senses.map(s=>({...s,part_of_speech:null,variants}))},entries:[],senses:[],initialGrouping:grouping,onSaved:async()=>{}},async render=>{
   let tree=render();const select=pick(tree,n=>n.type==='select'&&n.props['aria-label']==='構詞分類');const target={value:'suffix'};select.props.onChange({currentTarget:target,target});target.value='root';tree=render();
   assert.equal(pick(tree,n=>n.props['aria-label']==='構詞分類').props.value,'suffix');
-  const sense=pick(tree,n=>n.type?.name==='MorphemeSenseEditor');sense.props.onChange({semantic_domain:'action',semantic_subdomain:'movement',gloss_zh_tw:'新概述'});tree=render();
+  const profile=pick(tree,n=>n.type?.name==='MorphemeProfileEditor');profile.props.onChange({...profile.props.profile,semantic_domain:'action',semantic_subdomain:'movement',gloss_zh_tw:'新構詞義項'});tree=render();
+  const sense=pick(tree,n=>n.type?.name==='MorphemeSenseEditor');sense.props.onChange({gloss_zh_tw:'新概述'});tree=render();
   buttonNamed(tree,'儲存／重試').props.onClick();await new Promise(r=>setImmediate(r));
- });const value=calls.find(c=>c.name==='apply_dictionary_drafts').args.drafts[0];assert.equal(value.bundle.dictionary_entries[0].id,detail.entry.id);assert.equal(value.bundle.dictionary_entries[0].kind,'suffix');assert.equal('group_data'in value,false);assert.equal('sense_groups'in value,false);assert.deepEqual(value.bundle.dictionary_senses[0].variants,variants);assert.equal(value.bundle.dictionary_senses[0].id,detail.senses[0].id);assert.equal(value.bundle.dictionary_senses[0].gloss_zh_tw,'新概述');assert.equal(value.bundle.dictionary_senses[0].semantic_domain,'action');
+ });const value=calls.find(c=>c.name==='apply_dictionary_drafts').args.drafts[0];assert.equal(value.bundle.dictionary_entries[0].id,detail.entry.id);assert.equal(value.bundle.dictionary_entries[0].kind,'suffix');assert.equal('group_data'in value,false);assert.equal('sense_groups'in value,false);assert.deepEqual(value.bundle.dictionary_senses[0].variants,variants);assert.equal(value.bundle.dictionary_senses[0].id,detail.senses[0].id);assert.equal(value.bundle.dictionary_senses[0].gloss_zh_tw,'新概述');assert.equal(value.bundle.dictionary_entries[0].morpheme_profile.semantic_domain,'action');assert.equal(value.bundle.dictionary_entries[0].morpheme_profile.gloss_zh_tw,'新構詞義項');
  }finally{supabase.getSupabase=original;}
 });
 

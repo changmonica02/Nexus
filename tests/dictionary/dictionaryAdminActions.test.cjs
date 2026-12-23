@@ -65,19 +65,19 @@ test("entry deletion is present for saved entries, including Published/Review; n
         ...props,
       }),
     );
-  assert.ok(html(detail).includes("刪除詞條"));
+  assert.ok(html(detail).includes('aria-label="更多操作"'));
   assert.ok(
     !html({ ...detail, entry: { ...detail.entry, revision: 0 } }).includes(
-      "刪除詞條",
+      'aria-label="更多操作"',
     ),
   );
   assert.ok(
     html({
       ...detail,
       entry: { ...detail.entry, status: "published" },
-    }).includes("刪除詞條"),
+    }).includes('aria-label="更多操作"'),
   );
-  assert.ok(html(detail, { saveReview: async () => {} }).includes("刪除詞條"));
+  assert.ok(html(detail, { saveReview: async () => {} }).includes('aria-label="更多操作"'));
   const admin = fs.readFileSync(
       "src/features/dictionary/DictionaryAdmin.tsx",
       "utf8",

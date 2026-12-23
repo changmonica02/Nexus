@@ -330,13 +330,14 @@ test(
           .waitFor();
         // Single persisted Draft deletion: cancel/failure preserve dirty input; success reloads list.
         await page.goto(url + "/?entry=00000000-0000-4000-8000-000000000001"+(viewport.width<500?"&embedded":""));
-        await page
-          .getByRole("button", { name: "刪除詞條", exact: true })
-          .waitFor();
+        const entryMenu=page.getByRole("button",{name:"更多操作",exact:true});
+        await entryMenu.waitFor();
+        const openDelete=async()=>{
+          await entryMenu.click();
+          await page.getByRole("button",{name:"刪除詞條",exact:true}).click();
+        };
         await page.getByLabel("英文字形 1", { exact: true }).fill("unsaved item1");
-        await page
-          .getByRole("button", { name: "刪除詞條", exact: true })
-          .click();
+        await openDelete();
         const deletion = page.getByRole("dialog", {
           name: "刪除詞條",
           exact: true,
@@ -358,9 +359,7 @@ test(
           0,
         );
         await page.evaluate(() => (window.failDelete = true));
-        await page
-          .getByRole("button", { name: "刪除詞條", exact: true })
-          .click();
+        await openDelete();
         await deletion
           .getByRole("button", { name: "確認刪除", exact: true })
           .click();
@@ -373,9 +372,7 @@ test(
           "unsaved item1",
         );
         await page.evaluate(() => (window.failDelete = false));
-        await page
-          .getByRole("button", { name: "刪除詞條", exact: true })
-          .click();
+        await openDelete();
         await deletion
           .getByRole("button", { name: "確認刪除", exact: true })
           .click();
@@ -395,7 +392,7 @@ test(
         assert.equal(await page.getByLabel('英文字形 1',{exact:true}).inputValue(),'item3');
         assert.equal(
           await page
-            .getByRole("button", { name: "刪除詞條", exact: true })
+            .getByRole("button", { name: "更多操作", exact: true })
             .count(),
           1,
         );
