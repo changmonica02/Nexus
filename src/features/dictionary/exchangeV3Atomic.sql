@@ -183,3 +183,14 @@ end $$;
 revoke all on function public.confirm_dictionary_exchange_v3(jsonb,jsonb,uuid) from public,anon;
 grant execute on function public.confirm_dictionary_exchange_v3(jsonb,jsonb,uuid) to authenticated;
 revoke execute on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) from authenticated;
+
+-- Fetch authoritative baselines for the V3 planner; never expose private links.
+create or replace function public.dictionary_v3_baselines(entry_ids uuid[])
+returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not public.is_dictionary_admin() then raise exception 'Dictionary admin required'; end if;
+ if entry_ids is null or cardinality(entry_ids)>50000 then raise exception 'Invalid V3 batch'; end if;
+ return coalesce((select jsonb_agg(r) from (select public.dictionary_exchange_record(eid) r from unnest(entry_ids) eid) q where r is not null),'[]');
+end $$;
+revoke all on function public.dictionary_v3_baselines(uuid[]) from public,anon;
+grant execute on function public.dictionary_v3_baselines(uuid[]) to authenticated;
