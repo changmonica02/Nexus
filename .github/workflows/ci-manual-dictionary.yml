@@ -1,0 +1,71 @@
+name: Manual dictionary regression
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: manual-dictionary-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dictionary-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Dictionary admin behavior preflight
+        run: node --test tests/dictionary/dictionaryAdminUI.test.cjs
+      - name: Restore Playwright browser cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
+      - name: Prepare and verify Playwright browsers
+        timeout-minutes: 20
+        run: |
+          bash tests/tools/prepare-playwright.sh chromium webkit
+      - name: Select installed Chromium
+        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
+      - name: Dictionary migration compatibility
+        run: node tests/dictionary/dictionaryWordSegments.test.cjs
+      - name: Dictionary reader, exchange, relationships and approval
+        run: node --test tests/dictionary/dictionaryPronunciations.test.cjs tests/dictionary/dictionaryExchange.test.cjs tests/dictionary/dictionaryConnections.test.cjs tests/dictionary/dictionaryApproval.test.cjs tests/dictionary/dictionaryImportApproval.test.cjs tests/dictionary/dictionaryPersistentImport.test.cjs
+      - name: Persistent dictionary browser
+        run: node tests/dictionary/dictionaryPersistent.browser.test.cjs
+      - name: Dictionary exchange and atomic replacement regression
+        run: |
+          node tests/dictionary/dictionaryTransfer.test.cjs
+          node tests/dictionary/dictionaryExchangeSafety.test.cjs
+          node tests/dictionary/dictionaryExchange.browser.test.cjs
+          node tests/dictionary/dictionaryTransfer.browser.test.cjs
+          TRANSFER_BROWSER=webkit node tests/dictionary/dictionaryTransfer.browser.test.cjs
+      - name: Native isolated PostgreSQL transfer transaction regression
+        run: |
+          docker run -d --name nexus46-transfer-ci --label nexus.test=pr46-local --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          trap 'docker rm -f nexus46-transfer-ci' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec nexus46-transfer-ci pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-transfer-ci node tests/dictionary/dictionaryTransfer.test.cjs
+      - name: Dictionary morphology, admin, reader and autosave
+        run: |
+          node --test tests/dictionary/dictionaryMorphology.test.cjs tests/dictionary/dictionaryReader.test.cjs tests/dictionary/dictionaryRankedComponents.test.cjs
+          node tests/dictionary/dictionaryAutosave.browser.test.cjs
+          node tests/dictionary/dictionaryMorphology.browser.test.cjs
+          STUDY_BROWSER=webkit node tests/dictionary/dictionaryMorphology.browser.test.cjs
+      - name: Dictionary editor and study-linked dictionary panels
+        run: |
+          node tests/dictionary/studyDictionaryPanel.browser.test.cjs
+          node tests/dictionary/studyDictionaryEditor.browser.test.cjs
+          node tests/dictionary/dictionaryEditor.browser.test.cjs
+          STUDY_BROWSER=webkit node tests/dictionary/studyDictionaryPanel.browser.test.cjs
+      - name: Dictionary lint
+        run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/DictionaryArticle.tsx src/features/dictionary/WordSegmentsEditor.tsx src/features/dictionary/RelationTargetPicker.tsx src/features/dictionary/reader.ts src/features/dictionary/studyComposition.ts src/components/DataSourcesAndCopyright.tsx src/features/dictionary/DictionaryAI.tsx src/features/dictionary/aiDictionary.ts
