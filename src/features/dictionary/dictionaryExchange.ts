@@ -1,4 +1,4 @@
-import {currentMorphemeFields} from './retiredMorphemeFields';
+import {currentMorphemeFields,scrubMorphemeSources} from './retiredMorphemeFields';
 import {validateMorphemeSenseFields} from './morphemeContract';
 import {replacementIssueIds,sameImportProposal,type PersistentItem} from "./persistentImport";
 import {cleanIpaRecord} from './retiredPronunciation';
@@ -6,6 +6,7 @@ import {mergeCoreConcepts} from './coreConcept';
 import type { AISnapshot } from "./aiDictionary";
 import type { DictionaryReview } from "./revisionLifecycle";
 import {
+  cleanMorphemeDraft,
   draftsFromBundle,
   validateDictionaryDraft,
   type DictionaryDraftInput,
@@ -99,7 +100,7 @@ export function parseExchange(raw: string): ExchangeDocument {
         throw Error('Exchange v2 Word records require complete derivations and public notes arrays');
     }
   }
-  return {...doc,records:doc.records.map(cleanIpaRecord)} as unknown as ExchangeDocument;
+  return {...doc,records:doc.records.map(r=>scrubMorphemeSources(cleanIpaRecord(r)))} as unknown as ExchangeDocument;
 }
 const rowFields: Record<string, string[]> = {
   senses: ["part_of_speech", "gloss_zh_tw", "semantic_domain", "semantic_subdomain", "variants"],
@@ -128,7 +129,7 @@ export function draftFromExchange(
   rejectRetiredHints(record);
   keys(record, ["snapshot", "reviews", "version", "entry_id", "import_reviews", "import_candidate"], "record");
   if(canonical(currentMorphemeFields(record))!==canonical(record))throw Error('Exchange v2 不接受過時的構詞欄位');
-  record=cleanIpaRecord(record);
+  record=scrubMorphemeSources(cleanIpaRecord(record));
   if (
     record.version !== null &&
     (typeof record.version !== "string" ||
@@ -156,7 +157,7 @@ export function draftFromExchange(
       }
     }
     if(draft.entry_id!==(record.entry_id??record.snapshot?.detail.entry.id)||!record.import_reviews?.length||record.import_reviews.some(r=>r.entry_id!==draft.entry_id||r.item.draft?.kind!==draft.kind)||validateDictionaryDraft([draft]).length)throw Error("Invalid import candidate identity or content");
-    return {...draft,row};
+    return {...cleanMorphemeDraft(draft),row};
   }
   if(!record.snapshot){
     if(record.version!==null||record.reviews.length||!record.entry_id||record.import_reviews?.length!==1)throw Error("Pending-only entry needs one unambiguous original candidate");
@@ -164,7 +165,7 @@ export function draftFromExchange(
     if(Object.hasOwn(draft,"inflections"))throw Error("Retired inflections are not supported");
     if(draft.entry_id!==record.entry_id||record.import_reviews[0].entry_id!==record.entry_id)throw Error("Pending candidate identity mismatch");
     if(validateDictionaryDraft([draft]).length)throw Error("Invalid pending candidate; correct its original draft with stable IDs");
-    return {...draft,row};
+    return {...cleanMorphemeDraft(draft),row};
   }
   const snapshot = record.snapshot;
   keys(

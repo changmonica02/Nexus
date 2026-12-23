@@ -14,7 +14,7 @@ export interface PublishedDetail {
   entry: PublicRow<DictionaryDetail['entry']>;
   senses: PublicRow<DictionaryDetail['senses'][number]>[];
   relations: PublicRow<DictionaryDetail['relations'][number]>[];
-  etymologies: (PublicRow<DictionaryDetail['etymologies'][number]> & {data_source?:string})[];
+  etymologies: (Omit<PublicRow<DictionaryDetail['etymologies'][number]>,'data_source'> & {data_source?:string})[];
   learning_notes: PublicRow<DictionaryDetail['learning_notes'][number]>[];
   related: {id:string;kind:DictionaryKind;headword:string;sense_id:string;gloss_zh_tw:string}[];
 }

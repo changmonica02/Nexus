@@ -133,5 +133,6 @@ export function parseJSONBundleWithIgnored(raw:string):{bundle:Bundle;ignoredFie
   // References may point to existing database rows; the RPC preview validates all FKs.
   if(bundle.dictionary_learning_notes)bundle.dictionary_learning_notes=mergeCoreConcepts(bundle.dictionary_learning_notes as (Record<string,unknown>&{id:string})[]) as typeof bundle.dictionary_learning_notes;
   if(ignored.size)throw new Error('最新版 JSON 不接受過時或未知欄位：'+[...ignored].join('、'));
+  for(const row of bundle.dictionary_etymologies??[])if(bundle.dictionary_entries?.some(e=>e.id===row.entry_id&&e.kind!=='word'))row.data_source='';
   return {bundle,ignoredFields:[]};
 }

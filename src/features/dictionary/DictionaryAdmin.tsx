@@ -79,11 +79,11 @@ export function DictionaryPreview({bundle,technical=true}:{bundle:Bundle;technic
       {<>
         {(technical||table==='dictionary_entries')&&!!row.kind&&<p>{tr("類型：")}{String(row.kind)}</p>}<p>{String(row.headword??row.gloss_zh_tw??row.form??row.ipa??row.body??tr('義項關聯'))}</p>
         {!!row.part_of_speech&&<p>{tr("詞性：")}{String(row.part_of_speech)}</p>}
-        {table==='dictionary_etymologies'&&!!row.data_source&&<p>{tr("資料來源：")}{String(row.data_source)}</p>}
+        {table==='dictionary_etymologies'&&!(bundle.dictionary_entries??[]).some(e=>e.id===row.entry_id&&e.kind!=='word')&&!!row.data_source&&<p>{tr("資料來源：")}{String(row.data_source)}</p>}
         {technical&&!!row.target_sense_id&&<p>{tr("目標義項：")}{String(row.target_sense_id)}</p>}
 
       </>}
-      {technical&&<details><summary>{tr("穩定識別與資料欄位")}</summary><pre className="whitespace-pre-wrap break-words text-xs">{JSON.stringify(row,null,2)}</pre></details>}
+      {technical&&<details><summary>{tr("穩定識別與資料欄位")}</summary><pre className="whitespace-pre-wrap break-words text-xs">{JSON.stringify(table==='dictionary_etymologies'&&(bundle.dictionary_entries??[]).some(e=>e.id===row.entry_id&&e.kind!=='word')?Object.fromEntries(Object.entries(row).filter(([key])=>key!=='data_source')):row,null,2)}</pre></details>}
       {!!row.translation_zh_tw&&<p>{String(row.translation_zh_tw)}</p>}
     </article>)}
   </fieldset>)}</div>;
@@ -263,7 +263,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
                 </select>
               </OutlinedField>
             </>}
-            {table==='dictionary_etymologies'&&<Field label={tr('資料來源')} multiline value={row.data_source} onChange={v=>change(table,i,'data_source',v)}/>}
+            {table==='dictionary_etymologies'&&detail.entry.kind==='word'&&<Field label={tr('資料來源')} multiline value={row.data_source} onChange={v=>change(table,i,'data_source',v)}/>}
           </div>
           <button type="button" aria-label={t('ui.delete')+' '+title} className={addButton+' mt-5 shrink-0'} onClick={()=>void removeContent(table,row,title)}><FeatureIcon feature="delete" size={16}/></button>
         </div>)}
@@ -303,7 +303,12 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
         {fixedSection('dictionary_learning_notes','記憶法','body',true)}
       </>:null}
       <EditorSection title={tr(detail.entry.kind==='word'? "義項":"衍生構詞")} collapsible={false} count={bundle.dictionary_senses.length} actions={<button type="button" className={addButton} onClick={()=>void addSense()} aria-label={detail.entry.kind==='word'?tr('＋新增義項'):tr('＋新增衍生構詞')}>{tr(detail.entry.kind==='word'?'＋新增義項':'＋新增衍生構詞')}</button>}>
-      {bundle.dictionary_senses.map((row,i)=>detail.entry.kind!=='word'?<MorphemeSenseEditor key={String(row.id)} sense={row as unknown as {id:string;gloss_zh_tw:string}&MorphemeSenseFields} histories={bundle.dictionary_etymologies.filter(h=>h.sense_id===row.id) as unknown as {id:string;body:unknown;data_source?:unknown}[]} onChange={patch=>setBundle(b=>({...b,dictionary_senses:b.dictionary_senses.map(s=>s.id===row.id?{...s,...patch}:s)}))} onVariants={update=>setBundle(b=>({...b,dictionary_senses:b.dictionary_senses.map(s=>s.id===row.id?{...s,variants:update((s.variants??[]) as MorphemeVariant[])}:s)}))} onHistory={(id,patch)=>setBundle(b=>({...b,dictionary_etymologies:b.dictionary_etymologies.map(h=>h.id===id?{...h,...patch}:h)}))} onAddHistory={body=>add('dictionary_etymologies',{sense_id:row.id,body:body??'',data_source:''})} onRemoveHistory={id=>{const h=bundle.dictionary_etymologies.find(h=>h.id===id);if(h)void removeContent('dictionary_etymologies',h,tr('歷史詞源'));}} onRemove={()=>void removeSense(row)}>{bundle.dictionary_learning_notes.filter(n=>n.sense_id===row.id).map(n=><div key={String(n.id)} className="flex items-start gap-2"><div className="min-w-0 flex-1"><Field label={tr('概念')} value={n.body} multiline onChange={v=>setBundle(b=>({...b,dictionary_learning_notes:b.dictionary_learning_notes.map(x=>x.id===n.id?{...x,body:v}:x)}))}/></div><button type="button" className={addButton} onClick={()=>void removeContent('dictionary_learning_notes',n,tr('概念'))}>{tr('刪除')}</button></div>)}<MorphemeWordLinks entryId={detail.entry.id} senseId={String(row.id)} beforeWrite={async()=>{if(linkOwner.current)return false;linkOwner.current=String(row.id);setLinkBusy(true);return save();}} afterWrite={()=>{if(linkOwner.current===String(row.id)){linkOwner.current=null;setLinkBusy(false);}}}/></MorphemeSenseEditor>:<div key={String(row.id)} data-sense-row={String(row.id)} className="flex min-w-0 items-start gap-2">
+      {bundle.dictionary_senses.map((row,i)=>detail.entry.kind!=='word'?<MorphemeSenseEditor key={String(row.id)} sense={row as unknown as {id:string;gloss_zh_tw:string}&MorphemeSenseFields} histories={bundle.dictionary_etymologies.filter(h=>h.sense_id===row.id) as unknown as {id:string;body:unknown;data_source?:unknown}[]} onChange={patch=>setBundle(b=>({...b,dictionary_senses:b.dictionary_senses.map(s=>s.id===row.id?{...s,...patch}:s)}))} onVariants={update=>setBundle(b=>({...b,dictionary_senses:b.dictionary_senses.map(s=>s.id===row.id?{...s,variants:update((s.variants??[]) as MorphemeVariant[])}:s)}))} onNote={body=>setBundle(b=>{
+        const histories=b.dictionary_etymologies.filter(h=>h.sense_id===row.id);
+        const existing=[...histories].sort((a,c)=>String(a.id).localeCompare(String(c.id)))[0];
+        const other=b.dictionary_etymologies.filter(h=>h.sense_id!==row.id);
+        return {...b,dictionary_etymologies:body.trim()?[...other,{...(existing??{id:crypto.randomUUID(),entry_id:detail.entry.id,sense_id:row.id}),body,data_source:''}]:other};
+      })} onRemove={()=>void removeSense(row)}>{bundle.dictionary_learning_notes.filter(n=>n.sense_id===row.id).map(n=><div key={String(n.id)} className="flex items-start gap-2"><div className="min-w-0 flex-1"><Field label={tr('概念')} value={n.body} multiline onChange={v=>setBundle(b=>({...b,dictionary_learning_notes:b.dictionary_learning_notes.map(x=>x.id===n.id?{...x,body:v}:x)}))}/></div><button type="button" className={addButton} onClick={()=>void removeContent('dictionary_learning_notes',n,tr('概念'))}>{tr('刪除')}</button></div>)}<MorphemeWordLinks entryId={detail.entry.id} senseId={String(row.id)} beforeWrite={async()=>{if(linkOwner.current)return false;linkOwner.current=String(row.id);setLinkBusy(true);return save();}} afterWrite={()=>{if(linkOwner.current===String(row.id)){linkOwner.current=null;setLinkBusy(false);}}}/></MorphemeSenseEditor>:<div key={String(row.id)} data-sense-row={String(row.id)} className="flex min-w-0 items-start gap-2">
         {bundle.dictionary_senses.length>1&&<span className="pt-7 text-xs opacity-50">{i+1}</span>}
         <div data-word-sense-row={detail.entry.kind==='word'?String(row.id):undefined} className={"grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_44px] items-end gap-2 "+"sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_44px]"}>
         {detail.entry.kind==='word'&&<Field label={tr("詞性")} placeholder={tr("未設定")} value={row.part_of_speech} onChange={v=>change('dictionary_senses',i,'part_of_speech',v||null)}/>}

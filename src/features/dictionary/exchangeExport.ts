@@ -1,6 +1,6 @@
 import { downloadBlobFile } from "../../lib/fileDownload";
 import {cleanIpaRecord} from './retiredPronunciation';
-import {currentMorphemeFields} from './retiredMorphemeFields';
+import {currentMorphemeFields,scrubMorphemeSources} from './retiredMorphemeFields';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   dictionaryJobDatabase,
@@ -139,7 +139,7 @@ function withoutRetiredHints<T>(value:T):T {
 }
 /** Export exactly the current v2 shape; never include retired content sections. */
 function currentExportRecord(record:ExchangeRecord):ExchangeRecord {
-  record=withoutRetiredHints(record);
+  record=scrubMorphemeSources(withoutRetiredHints(record));
   const detail=record.snapshot?.detail;
   if(!detail)return cleanIpaRecord(record);
   const retired=(detail as unknown as Record<string,unknown>).inflections;

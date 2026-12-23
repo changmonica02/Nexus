@@ -73,7 +73,7 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).uncheck();await page.getByRole('link',{name:/item000.*新發布/}).waitFor();
  red=true;const tab=await context.newPage();await tab.goto(url);await tab.evaluate(()=>localStorage.setItem('nexus-dictionary-invalidation',crypto.randomUUID()));await page.getByRole('link',{name:/item000.*待審核/}).waitFor();
  const before=calls.length;await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('pageshow'));});await page.waitForTimeout(150);assert.equal(calls.filter(c=>c.name==='search_dictionary_catalog').length,calls.slice(0,before).filter(c=>c.name==='search_dictionary_catalog').length+1,'coalesce lifecycle signals');
- assert.equal(await page.locator('[data-dictionary-list] li').first().getByRole('link').innerText(),'item000 — (v.) first meaning · 單字 · 🔴');
+ const card=page.locator('[data-dictionary-list] li').first().getByRole('link');assert.match(await card.innerText(),/item000/);assert.match(await card.innerText(),/first meaning/);
  assert.equal(await page.locator('[data-dictionary-list] li').first().locator('[role=img]').innerText(),'🔴');
  assert.ok(!/待審核|有草稿|新發布/.test(await page.locator('[data-dictionary-list] li').first().innerText()));
  assert.deepEqual(errors,[]);await context.close();

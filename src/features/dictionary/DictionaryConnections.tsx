@@ -15,28 +15,8 @@ export function DictionaryConnections({data,from,senseId}:{data:PublishedDetail;
   void(async()=>{
    const client=getSupabase();if(!client)throw Error('Dictionary unavailable');
    const found=new Map<string,RelatedSense>();let expected:number|undefined;
-   if(senseId){
-    // The existing aggregate RPC is entry-scoped. Scope the published reverse FK
-    // before pagination, and keep only the source senses covered by each relation.
-    type RelationRow={id:string;sense_id:string|null;word:{id:string;headword:string;senses:Omit<RelatedSense,'headword'|'sense_id'>[]}};
-    const size=100;
-    for(let page=0;active;page++){
-     const {data:result,error,count}=await client.from('dictionary_relations').select('id,sense_id,word:dictionary_entries!dictionary_relations_source_entry_fkey!inner(id,headword,senses:dictionary_senses!dictionary_senses_entry_id_fkey(id,part_of_speech,gloss_zh_tw))',{count:'exact'}).eq('target_entry_id',id).eq('target_sense_id',senseId).eq('word.status','published').eq('word.kind','word').order('id').range(page*size,(page+1)*size-1);
-     if(!active)return;
-     if(error||!result||typeof count!=='number')throw Error('Related words unavailable');
-     if(expected!==undefined&&count!==expected)throw Error('Related words changed');
-     expected=count;
-     for(const relation of result as unknown as RelationRow[]){
-      for(const sense of relation.word.senses??[])if(relation.sense_id===null||relation.sense_id===sense.id)found.set(relation.word.id+':'+sense.id,{id:relation.word.id,headword:relation.word.headword,sense_id:sense.id,part_of_speech:sense.part_of_speech,gloss_zh_tw:sense.gloss_zh_tw});
-     }
-     if((page+1)*size>=count)break;
-     if(!result.length||page>=100000)throw Error('Invalid related word page');
-    }
-    if(active)setRows([...found.values()].sort((a,b)=>a.headword.localeCompare(b.headword)||a.sense_id.localeCompare(b.sense_id)));
-    return;
-   }
    for(let page=0;active;page++){
-    const {data:result,error}=await client.rpc('dictionary_related_word_senses',{component_uuid:id,page_number:page});
+    const {data:result,error}=await client.rpc('dictionary_related_word_senses',{component_uuid:id,page_number:page,...(senseId?{sense_uuid:senseId}:{})});
     if(!active)return;
     if(error||!result||!Array.isArray(result.items)||typeof result.total!=='number')throw Error('Related words unavailable');
     if(expected!==undefined&&expected!==result.total)throw Error('Related words changed');

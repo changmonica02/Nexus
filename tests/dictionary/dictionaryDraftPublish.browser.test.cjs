@@ -169,7 +169,7 @@ test(
           });
           assert.equal(await publish.isDisabled(), true);
           const label = kind === "word" ? "英文字形 1" : "構詞名稱",
-            glossLabel = kind === "word" ? "中文意思" : "概述",
+            glossLabel = kind === "word" ? "中文意思" : "義項",
             headword =
               kind === "prefix"
                 ? width === 1280
@@ -180,7 +180,7 @@ test(
           await page.getByLabel(glossLabel, { exact: true }).fill("測試義項");
           await page
             .getByRole("button", {
-              name: kind === "word" ? "＋新增義項" : "＋新增中文義項",
+              name: kind === "word" ? "＋新增義項" : "＋新增衍生構詞",
               exact: true,
             })
             .click();
@@ -204,7 +204,7 @@ test(
             .inputValue();
           // Immediate child deletion advances the editor baseline revision without remounting the parent.
           await page
-            .locator(kind === "word" ? '[data-word-sense-row]' : '[data-morpheme-sense]').nth(1).getByRole("button", { name: kind === "word" ? "刪除義項 2" : "刪除義項", exact: true })
+            .locator(kind === "word" ? '[data-word-sense-row]' : '[data-morpheme-sense]').nth(1).getByRole("button", { name: kind === "word" ? "刪除義項 2" : "刪除衍生構詞", exact: true })
             .click();
           await page
             .getByRole("dialog")

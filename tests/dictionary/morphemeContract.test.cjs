@@ -37,3 +37,14 @@ test('known retired JSON fields are ignored without rebuilding current variants 
  const original={detail:{entry:{id:id(1)},senses:[{id:id(2),variants:[]}]},grouping:{variant_group:'in- / im-'},sense_groups:{[id(2)]:'old'}};
  const before=structuredClone(original),clean=currentMorphemeFields(original);assert.deepEqual(original,before);assert.deepEqual(clean,{detail:original.detail});assert.deepEqual(clean.detail.senses[0].variants,[]);
 });
+
+test('morpheme note contract retires sources without changing Word attribution, and rejects multiple scoped notes',()=>{
+ const {mapDictionaryDraft,validateDictionaryDraft}=require('../../src/features/dictionary/draftPipeline.ts');
+ const sense=id(21),note={id:id(22),sense_id:sense,body:'note',data_source:'old source'};
+ const d={kind:'root',entry_id:id(20),headword:'canere',senses:[{id:sense,part_of_speech:null,gloss_zh_tw:'唱'}],etymologies:[note],learning_notes:[],relations:[],examples:[]};
+ assert.deepEqual(validateDictionaryDraft([d]),[]);
+ assert.equal(mapDictionaryDraft(d).bundle.dictionary_etymologies[0].data_source,'');
+ assert.equal(mapDictionaryDraft({...d,kind:'word',senses:[{...d.senses[0],part_of_speech:'verb'}]}).bundle.dictionary_etymologies[0].data_source,'old source');
+ assert.ok(validateDictionaryDraft([{...d,etymologies:[note,{...note,id:id(23)}]}]).some(i=>i.field==='etymologies'));
+ assert.ok(validateDictionaryDraft([{...d,etymologies:[{...note,body:''}]}]).some(i=>i.field==='etymologies'));
+});

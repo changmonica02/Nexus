@@ -79,7 +79,7 @@ function canonicalAIEntry(input:AIEntry):AIEntry{
 export async function readAI(client:Client,id:string):Promise<AISnapshot>{const {data,error}=await client.rpc('get_dictionary_ai_snapshot',{entry_uuid:id});if(error)throw Error(error.message);if(!data)throw Error('找不到詞條');return data as AISnapshot;}
 export function toAI(s:AISnapshot,targets:Map<string,AISnapshot>):AIEntry{
  const d=s.detail,e=d.entry,order=s.metadata?.component_order??[];
- const content=(kind:string)=> (kind==='etymology'?d.etymologies:mergeCoreConcepts(d.learning_notes).filter(n=>n.kind===kind)).map(r=>({id:r.id,text:r.body,meaning_id:r.sense_id,...(kind==='etymology'?{data_source:'data_source' in r?r.data_source:''}:{})}));
+ const content=(kind:string)=> (kind==='etymology'?d.etymologies:mergeCoreConcepts(d.learning_notes).filter(n=>n.kind===kind)).map(r=>({id:r.id,text:r.body,meaning_id:r.sense_id,...(kind==='etymology'&&e.kind==='word'?{data_source:'data_source' in r?r.data_source:''}:{})}));
  return {id:e.id,revision:e.revision,type:e.kind,headword:e.headword,...(e.morpheme_profile!==undefined?{morpheme_profile:e.morpheme_profile}:{}),...(e.word_segments!==undefined?{word_segments:e.word_segments}:{}),
  ...(e.kind==='word'?{...(d.senses.length===1?{classification:d.senses[0]?.part_of_speech??null}:{})}:{}),
  meanings:d.senses.map(r=>({id:r.id,zh_tw:r.gloss_zh_tw,...Object.fromEntries(['semantic_domain','semantic_subdomain','variants'].filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k as keyof typeof r]])),...(e.kind==='word'?{classification:r.part_of_speech}:{})})),
@@ -94,6 +94,7 @@ export interface AIPlan {input:AIEntry;baseline:AISnapshot|null;bundle:Bundle;co
 const clean=(r:object)=>{const x={...r} as Record<string,unknown>;for(const k of ['updated_at','published_at','status','source_id'])delete x[k];return x;};
 /** No remove operations: omissions are retained in the candidate and reported. */
 export function planAI(input:AIEntry,current:AISnapshot|null,targets:Map<string,AISnapshot>,makeID:()=>string=()=>crypto.randomUUID()):AIPlan{
+ if(input.type!=='word'&&input.etymology)input={...input,etymology:input.etymology.map(({data_source:_source,...row})=>{void _source;return row;})};
  if(input.id&&!current)throw Error('未知 id；新增詞條請省略 id，不可改造識別欄位');
  if(current&&input.type!==current.detail.entry.kind&&(input.type==='word'||current.detail.entry.kind==='word'))throw Error('type 不可修改');
  const published=current?.detail.entry.status==='published',origin:Record<string,string>={};
@@ -134,7 +135,7 @@ export function planAI(input:AIEntry,current:AISnapshot|null,targets:Map<string,
   for(const item of input[field]??[]){const old=item.id?(field==='etymology'?current?.detail.etymologies:current?.detail.learning_notes.filter(n=>n.kind===kind))?.find(r=>r.id===item.id):null;if(item.id&&!old)throw Error(`${field} id 不屬於此內容區`);
    const id=item.id?map(item.id):makeID(),rows=bundle[table],r=rows.find(r=>r.id===id)??{id,entry_id:target,sense_id:ownSense(newScope(item)),...(kind?{kind}:{data_source:''})};
    if(item.text!==undefined&&item.text!==r.body){r.body=item.text;}
-   if(!kind&&item.data_source!==undefined&&item.data_source!==r.data_source){r.data_source=item.data_source;}
+   if(!kind&&input.type==='word'&&item.data_source!==undefined&&item.data_source!==r.data_source){r.data_source=item.data_source;}
    if(item.meaning_id!==undefined)r.sense_id=ownSense(item.meaning_id);if(!rows.includes(r))rows.push(r);
   }
  }

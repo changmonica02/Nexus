@@ -1,7 +1,7 @@
 import {entryKey} from './entryIdentity';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {AISnapshot} from './aiDictionary';
-import {mapDictionaryDraft,validateDictionaryDraft,type DictionaryDraftInput,type DraftIssue,type DraftRow} from './draftPipeline';
+import {cleanMorphemeDraft,mapDictionaryDraft,validateDictionaryDraft,type DictionaryDraftInput,type DraftIssue,type DraftRow} from './draftPipeline';
 
 type Client=Pick<SupabaseClient,'rpc'>;
 export type ImportAction='review'|'keep'|'incoming'|'fill'|'new_sense'|'skip'|'later';
@@ -37,7 +37,7 @@ function addIssue(item:ImportItem,type:string,field:string,existing:unknown,inco
 }
 /** CSV has no content-row IDs. Resolve only unambiguous slots under a stable sense ID, never by headword. */
 export function reconcileProposedContent(draft:DictionaryDraftInput,context:ImportContext){
-  const d=structuredClone(draft),proposed=new Set(d.proposed_ids??[]);
+  const d=structuredClone(cleanMorphemeDraft(draft)),proposed=new Set(d.proposed_ids??[]);
   if(context.snapshot){
     d.revision=context.snapshot.detail.entry.revision;
     for(const section of contentSections){
@@ -60,6 +60,7 @@ export function reconcileProposedContent(draft:DictionaryDraftInput,context:Impo
   d.proposed_ids=[...proposed];return d;
 }
 export function classifyImport(draft:DictionaryDraftInput,context:ImportContext,validation:DraftIssue[]=[]):ImportItem{
+  draft=cleanMorphemeDraft(draft);
   const item:ImportItem={id:crypto.randomUUID(),draft,context,observed:mapDictionaryDraft(draft),bucket:'safe',safeAction:context.snapshot?'unchanged':'new',issues:[],status:'pending'};
   for(const e of validation)addIssue(item,'invalid',e.field,null,null,e.error,['skip','later'],undefined,e.row);
   const current=context.snapshot;
@@ -70,6 +71,7 @@ export function classifyImport(draft:DictionaryDraftInput,context:ImportContext,
   }
   if(context.similar.length&&(!current||current.detail.entry.headword!==draft.headword))addIssue(item,'homograph','headword',context.similar,draft.headword,'同類同拼寫必須共用 Entry；既有 ID 不可自動合併，請開啟既有詞條新增義項。',['skip','later']);
   const compare=(section:Section,id:string|undefined,field:string,old:unknown,incoming:unknown,row?:number)=>{
+    if(draft.kind!=='word'&&section==='etymologies'&&field==='data_source')return;
     if(equal(old,incoming))return;
     const actions:ImportAction[]=current?.detail.entry.status==='published'?['review','keep','skip','later']:['incoming','keep','later'];
     if(section==='senses'&&field==='gloss_zh_tw'&&current?.detail.entry.status==='draft')actions.splice(1,0,'new_sense');
