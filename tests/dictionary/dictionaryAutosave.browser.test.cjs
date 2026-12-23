@@ -37,7 +37,21 @@ test('autosave composition and adjacent editing: IME, newline, serialization, re
   await text().fill('');await page.getByRole('button',{name:'下一筆',exact:true}).click();assert.equal(new URL(page.url()).pathname,'/');assert.equal(await text().inputValue(),'');await text().fill('ab');await page.getByRole('button',{name:'下一筆',exact:true}).click();await page.waitForURL('**/closed?next');assert.equal(await page.evaluate(()=>window.fixture),undefined);
   await context.close();
  }
- for(const kind of ['prefix','root','suffix']){const context=await browser.newContext();const page=await context.newPage();await page.goto(base+'/?kind='+kind+'&lang=en');const meaning=page.getByLabel('Overview',{exact:true});await meaning.fill('stored Chinese unchanged');await meaning.blur();await page.waitForFunction(()=>window.fixture.reviews[0]?.candidate.bundle.dictionary_senses[0].gloss_zh_tw==='stored Chinese unchanged');await page.getByRole('status').filter({hasText:'Draft saved'}).waitFor();assert.equal(await meaning.inputValue(),'stored Chinese unchanged');await context.close();}
+ for(const kind of ['prefix','root','suffix']){
+  const context=await browser.newContext(),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/?kind='+kind+'&lang=en');
+  const overview=page.getByLabel('Root meaning',{exact:true}),row=page.locator('[data-morpheme-sense]'),meaning=row.getByLabel('Meaning',{exact:true});
+  await meaning.waitFor();assert.equal(await meaning.inputValue(),'go');
+  // Overall etymon meaning and its individual derived meaning are independent.
+  await overview.fill('原始字源總義');await overview.blur();
+  await page.waitForFunction(()=>window.fixture.reviews[0]?.candidate.bundle.dictionary_entries[0].morpheme_profile?.gloss_zh_tw==='原始字源總義');
+  assert.equal(await meaning.inputValue(),'go');
+  await meaning.fill('個別衍生義項');await meaning.blur();
+  await page.waitForFunction(()=>{const b=window.fixture.reviews[0]?.candidate.bundle;return b?.dictionary_entries[0].morpheme_profile?.gloss_zh_tw==='原始字源總義'&&b.dictionary_senses[0].gloss_zh_tw==='個別衍生義項';});
+  await page.getByRole('status').filter({hasText:'Draft saved'}).waitFor();
+  assert.equal(await overview.inputValue(),'原始字源總義');assert.equal(await meaning.inputValue(),'個別衍生義項');
+  assert.equal(await page.evaluate(()=>window.fixture.snapshot.detail.senses[0].gloss_zh_tw),'go');
+  await page.reload();await meaning.waitFor();assert.equal(await overview.inputValue(),'原始字源總義');assert.equal(await meaning.inputValue(),'個別衍生義項');await context.close();
+ }
  assert.deepEqual(errors,[]);
  }finally{await browser.close();await new Promise(r=>server.close(r));fs.rmSync(tmp,{recursive:true,force:true});}
 });
