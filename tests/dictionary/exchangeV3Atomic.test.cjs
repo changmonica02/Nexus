@@ -11,7 +11,13 @@ test('V3 native transaction: preview, create, update, stale rejection, rewire, d
   await pg.exec(fs.readFileSync('src/features/dictionary/exchangeV3Atomic.sql','utf8'));
   await pg.exec('set role authenticated');
   const run=(ops,preview=false)=>sql(pg,'select apply_dictionary_exchange_v3_drafts($1::jsonb,$2) v',[JSON.stringify(ops),preview]);
-  const snapshot=e=>sql(pg,'select dictionary_exchange_record($1) v',[e]);
+  // Internal snapshot RPC is deliberately not exposed to authenticated clients.
+  const snapshot=async e=>{
+   await pg.exec('reset role');
+   try{return await sql(pg,'select public.dictionary_exchange_record($1) v',[e]);}
+   finally{await pg.exec('set role authenticated');}
+  };
+  await assert.rejects(sql(pg,'select public.dictionary_exchange_record($1) v',[id(7100)]),/permission denied/i);
   const create=d=>({operation:'create',entry_id:d.entry_id,version:null,draft:mapDictionaryDraft(d)});
   const update=async(d)=>{const s=await snapshot(d.entry_id);return {operation:'update',entry_id:d.entry_id,version:s.version,draft:mapDictionaryDraft({...d,revision:s.snapshot.detail.entry.revision,senses:d.senses.map(x=>({...x,revision:s.snapshot.detail.senses.find(y=>y.id===x.id)?.revision}))})};};
   const remove=async(e)=>({operation:'delete',entry_id:e,version:(await snapshot(e)).version});
