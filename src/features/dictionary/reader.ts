@@ -1,4 +1,5 @@
-import {readCatalog,catalogFilter} from './catalog';
+import {catalogPage} from './catalogMemory';
+import {readCatalog,catalogFilter,type CatalogItem} from './catalog';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {offline,readPublicCache,savePublicCache} from './publicCache';
 import type { DictionaryDetail, DictionaryEntry, DictionaryKind } from './dictionary';
@@ -73,6 +74,20 @@ export async function readPublishedTargets(client:Client,ids:string[],active:()=
 }
 
 export async function readPublishedCatalog(client:Pick<SupabaseClient,'rpc'>,context:string,page:number){
- const filter=catalogFilter(new URL(context,'https://nexus.invalid').searchParams);
- return publicRequest(JSON.stringify(['catalog-current-morphology',filter,page]),()=>readCatalog(client,filter,page),'字典目前無法讀取，請確認新版資料契約已啟用後重試。');
+ const {sourceLanguage,...filter}=catalogFilter(new URL(context,'https://nexus.invalid').searchParams);
+ const read=(p:number)=>publicRequest(JSON.stringify(['catalog-current-morphology',filter,p]),()=>readCatalog(client,filter,p),'字典目前無法讀取，請確認新版資料契約已啟用後重試。');
+ if(!sourceLanguage)return read(page);
+ // The catalog RPC has no exact language parameter. Filter the complete
+ // already-morpheme-scoped catalog (never just the current page), then paginate.
+ // Reuse normal published-page cache; missing offline pages surface as errors.
+ const items=await catalogPage(JSON.stringify(['published-language',offline(),filter,sourceLanguage]),async()=>{
+  const matches:CatalogItem[]=[];
+  for(let p=0;;p++){
+   const result=await read(p);
+   matches.push(...result.items.filter(e=>e.kind!=='word'&&(e.morpheme_profile?.source_language??'unknown')===sourceLanguage));
+   if(!result.has_more)break;
+  }
+  return matches;
+ });
+ return {items:items.slice(page*20,(page+1)*20),total:items.length,has_more:(page+1)*20<items.length,page,stats:null};
 }
