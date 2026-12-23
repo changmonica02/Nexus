@@ -143,3 +143,24 @@ begin
 end $$;
 revoke all on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) from public, anon;
 grant execute on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) to authenticated;
+
+-- Public confirmation boundary: preview and confirmation use the same locked executor.
+-- The inner write is rolled back if the authoritative change set differs.
+create or replace function public.confirm_dictionary_exchange_v3(operations jsonb, expected_changes jsonb default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare result jsonb;
+begin
+ if auth.uid() is null or not public.is_dictionary_admin() then raise exception 'Dictionary admin required'; end if;
+ if expected_changes is null then
+  return public.apply_dictionary_exchange_v3_drafts(operations,true);
+ end if;
+ if jsonb_typeof(expected_changes) is distinct from 'array' or jsonb_array_length(expected_changes)=0 then raise exception 'Explicit nonempty confirmed changes required'; end if;
+ result:=public.apply_dictionary_exchange_v3_drafts(operations,false);
+ if (select jsonb_agg(value order by value::text) from jsonb_array_elements(result->'changes'))
+ is distinct from (select jsonb_agg(value order by value::text) from jsonb_array_elements(expected_changes))
+ then raise exception 'V3 confirmed changes differ; preview again'; end if;
+ return result;
+end $$;
+revoke all on function public.confirm_dictionary_exchange_v3(jsonb,jsonb) from public,anon;
+grant execute on function public.confirm_dictionary_exchange_v3(jsonb,jsonb) to authenticated;
+revoke execute on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) from authenticated;
