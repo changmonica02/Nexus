@@ -30,6 +30,15 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
         await run({page,errors});
       }finally{await page.close();}
     }
+    const financeTab = page => async name => {
+      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
+      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
+      const nav=page.getByRole("navigation",{name:"財務功能"});
+      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
+      await button.click();
+      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
+      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
+    };
     const enterNumber=async(page,value,title=/^(輸入金額|輸入數值)$/)=>{
       const keypad=page.getByRole("dialog",{name:title});
       await keypad.getByRole("button",{name:"清除",exact:true}).click();
@@ -63,15 +72,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(entry==="新增帳戶"||entry==="新增投資商品"){for(let i=0;i<2;i++)await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}
     };
     await t.test("帳戶、交易與分類重新命名",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
@@ -191,15 +192,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       assert.deepEqual(errors,[]);
     }));
     await t.test("預算建立、關閉及重新啟用",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
@@ -249,15 +242,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       assert.deepEqual(errors,[]);
     }));
     await t.test("個人訂閱建立",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
@@ -301,15 +286,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       assert.deepEqual(errors,[]);
     }));
     await t.test("共同分攤、部分收款及撤銷",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
@@ -397,15 +374,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       assert.deepEqual(errors,[]);
     }));
     await t.test("負債、財務目標與投資",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
@@ -467,15 +436,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       assert.deepEqual(errors,[]);
     }));
     await t.test("響應式介面、截圖與金額隱藏",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
@@ -538,15 +499,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       assert.deepEqual(errors,[]);
     }));
     await t.test("訂閱行事曆、付款及重新載入",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
@@ -607,15 +560,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       assert.deepEqual(errors,[]);
     }));
     await t.test("行程單次編輯及計時持久化",{timeout:45000},async()=>withPage(async ({page,errors})=>{
-    const tab = async name => {
-      const parent={記帳:"收支",帳戶:"資產",資產負債:"資產",投資:"資產",分析:"資產",預算:"總覽",財務目標:"總覽"};
-      if(await page.getByRole("navigation",{name:"財務功能"}).count()===0){for(let i=0;i<2;i++){if(await page.getByRole("navigation",{name:"財務功能"}).count())break;await page.getByRole("region",{name:"財務",exact:true}).getByRole("button",{name:"返回",exact:true}).click();}}
-      const nav=page.getByRole("navigation",{name:"財務功能"});
-      const button=nav.getByRole("button",{name:parent[name]??(name==="訂閱"?"週期款項":name),exact:true});
-      await button.click();
-      if(name==="分析")await page.getByRole("button",{name:"分析",exact:true}).click();
-      if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
-    };
+    const tab = financeTab(page);
     const add=()=>page.locator(".finance-quick-add").click();
     const enter=enterFinance(page);
     const choose=(dialog,label,value)=>dialog.getByLabel(label,{exact:true}).selectOption(value);
