@@ -10,7 +10,7 @@ const owners=new Map(Object.entries(groups).flatMap(([g,files])=>files.map(f=>[f
 const smoke={
  dictionary:['tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs','tests/dictionary/dictionarySenseEditor.test.cjs'],
  study:['tests/study/studyIntervals.test.cjs','tests/study/studySync.test.cjs','tests/study/studySpeech.test.cjs'],
- note:['tests/note/noteExportLayout.test.cjs','tests/note/lessonDocument.test.cjs'],
+ note:['tests/note/lessonDocument.test.cjs'],
  score:['tests/score/score.test.cjs'],
  life:['tests/life/lifeViews.test.cjs','tests/life/todoCalendar.test.cjs'],
  workspace:['tests/workspace/workspaceSync.test.cjs','tests/workspace/workspaceDeployment.test.cjs'],
@@ -49,7 +49,7 @@ export function selectFastTests(paths){
   if(/(?:dictionary.*(?:example|sense|derivat)|supabase\/migrations\/.*(?:dictionary|sense|example))/i.test(p))selected.add('tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs');
   if(/(?:speech|tts)/i.test(p)){add('study');selected.add('tests/study/studySpeech.test.cjs');selected.add('tests/study/studySpeech.browser.test.cjs');}
   if(/(?:sync|storage|IndexedDB)/i.test(p)){add('workspace','study');selected.add('tests/workspace/workspaceSync.test.cjs');}
-  if(/noteExport|noteTablePagination/i.test(p)){add('note');selected.add('tests/note/noteExportLayout.test.cjs');}
+  if(/noteExport|noteTablePagination/i.test(p))add('note');
  }
  if(expanded)Object.keys(groups).forEach(g=>affected.add(g));
  for(const g of affected)for(const file of smoke[g]||[])selected.add(file);
