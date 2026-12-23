@@ -3,45 +3,26 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
-  http = require("node:http");
-const { build } = require("esbuild"),
-  { [process.env.LIFE_BROWSER ?? "chromium"]: chromium } = require("playwright");
-const root = path.resolve(__dirname, "../..");
-test("automation editor persists all four write actions and shows stored executions", { timeout: 60000 }, async () => {
+  os = require("node:os");
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require("../fixtures/browserEnvironment.cjs");
+test("automation editor persists all four write actions and shows stored executions", { timeout: 60000 }, async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-automation-"));
   const script = path.join(tmp, "fixture.js");
-  await build({
-    entryPoints: ["tests/fixtures/lifeLists.jsx"],
+  await buildFixture("tests/fixtures/lifeLists.jsx",{
     outfile: script,
     bundle: true,
     format: "esm",
     jsx: "automatic",
     define: { "process.env": JSON.stringify({ NODE_ENV: "development" }) },
   });
-  const cssPath = path.join(root, "src/app/globals.css");
-  const { css } = await require("postcss")([require("@tailwindcss/postcss")({ base: root })])
-    .process(fs.readFileSync(cssPath, "utf8"), { from: cssPath });
-  const server = http.createServer((req, res) => {
-    if (req.url === "/fixture.js") {
-      res.setHeader("content-type", "application/javascript");
-      res.end(fs.readFileSync(script));
-    } else if (req.url === "/fixture.css") {
-      res.setHeader("content-type", "text/css");
-      res.end(css);
-    } else {
-      res.setHeader("content-type", "text/html");
-      res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>');
-    }
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const url=await serveFixture(t,{js:fs.readFileSync(script),css:await fixtureCss()});
   let browser;
   try {
-    browser = await chromium.launch({ executablePath: process.env.LIFE_BROWSER === "webkit" ? undefined : process.env.BROWSER_EXECUTABLE, args: process.env.LIFE_BROWSER === "webkit" ? [] : ["--no-sandbox"] });
+    browser = await launchBrowser(process.env.LIFE_BROWSER ?? "chromium",{executablePath:process.env.LIFE_BROWSER==="webkit"?process.env.WEBKIT_EXECUTABLE:process.env.BROWSER_EXECUTABLE});
     const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.goto(url);
     await page.waitForFunction(()=>!!window.lifeStorage);
     const {task,repeat}=await page.evaluate(async()=>{
       const storage=window.lifeStorage;
@@ -111,7 +92,6 @@ test("automation editor persists all four write actions and shows stored executi
     assert.deepEqual(errors,[]);
   } finally {
     await browser?.close();
-    await new Promise(resolve=>server.close(resolve));
     fs.rmSync(tmp,{recursive:true,force:true});
   }
 });
