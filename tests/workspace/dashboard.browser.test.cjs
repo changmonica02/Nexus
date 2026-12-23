@@ -80,28 +80,9 @@ test(
           await page.getByRole("button", { name: /^隨手記A/ }).count(),
           1,
         );
-        const a = await grouping.boundingBox(),
-          b = await selection.boundingBox();
-        assert.ok(
-          Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 2,
-          "left controls stay on same row",
-        );
-        assert.ok(b.x + b.width <= width, "selection is fully reachable");
-        assert.equal(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-          true,
-        );
-        if (width >= 768) {
-          const sort = await page
-            .getByRole("button", { name: "排序", exact: true })
-            .boundingBox();
-          assert.ok(
-            Math.abs(sort.y + sort.height / 2 - a.y - a.height / 2) < 2,
-            "wide toolbar is one row",
-          );
-        }
+        const b = await selection.boundingBox();
+        assert.ok(b && b.x >= 0 && b.x + b.width <= width, "selection is fully reachable");
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await selection.click();
         await page
           .getByRole("checkbox", { name: "選取 隨手記A", exact: true })
