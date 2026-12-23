@@ -28,7 +28,7 @@ end $patch$;
 -- Candidate only: install after integration and regression validation.
 create or replace function public.apply_dictionary_exchange_v3_drafts(operations jsonb, preview boolean default true)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare op jsonb; eid uuid; current_record jsonb; draft jsonb; drafts jsonb := '[]'; ids uuid[] := '{}'; result jsonb; tbl text; base_bundle jsonb; rows jsonb; phase_draft jsonb; phase_drafts jsonb := '[]'; entry_row jsonb;
+declare op jsonb; eid uuid; current_record jsonb; draft jsonb; drafts jsonb := '[]'; ids uuid[] := '{}'; result jsonb; tbl text; base_bundle jsonb; rows jsonb; phase_draft jsonb; phase_drafts jsonb := '[]'; entry_row jsonb; baseline jsonb := '{}'; changes jsonb := '[]'; before_detail jsonb; after_detail jsonb; old_rows jsonb; new_rows jsonb;
 begin
  if preview is null then raise exception 'Explicit preview flag required'; end if;
  if auth.uid() is null or not public.is_dictionary_admin() then raise exception 'Dictionary admin required'; end if;
@@ -44,6 +44,7 @@ begin
   if eid is null or eid=any(ids) then raise exception 'Invalid or duplicate entry'; end if;
   ids := array_append(ids,eid);
   current_record := public.dictionary_exchange_record(eid);
+  baseline := baseline || jsonb_build_object(eid::text,current_record);
   if (current_record->>'version') is distinct from (op->>'version') then raise exception 'V3 version conflict'; end if;
   if exists(select 1 from public.dictionary_entries where id=eid and status<>'published') then raise exception 'V3 requires formal dictionary baseline'; end if;
   if exists(select 1 from public.dictionary_review_drafts where entry_id=eid and state='active') then raise exception 'Active Review blocks V3 write'; end if;
@@ -117,8 +118,24 @@ begin
   for eid in select id from public.dictionary_entries where id=any(ids) loop
    perform public.dictionary_assert_segment_links(eid);
   end loop;
+  -- Compute actual changes from authoritative snapshots, not client-supplied diffs.
+  for eid in select unnest(ids) loop
+   before_detail := baseline->eid::text->'snapshot'->'detail';
+   after_detail := public.dictionary_exchange_record(eid)->'snapshot'->'detail';
+   foreach tbl in array array['entry','senses','relations','etymologies','learning_notes','examples','pronunciations','derivations','public_notes'] loop
+    old_rows := case when tbl='entry' then case when before_detail->tbl is null then '[]'::jsonb else jsonb_build_array(before_detail->tbl) end else coalesce(before_detail->tbl,'[]') end;
+    new_rows := case when tbl='entry' then case when after_detail->tbl is null then '[]'::jsonb else jsonb_build_array(after_detail->tbl) end else coalesce(after_detail->tbl,'[]') end;
+    changes := changes || coalesce((select jsonb_agg(jsonb_build_object('entry_id',eid,'collection',tbl,'id',coalesce(a->>'id',b->>'id'),'operation',case when a is null then 'create' when b is null then 'delete' else 'update' end,'before',a,'after',b) order by coalesce(a->>'id',b->>'id')) from
+      (select value-'revision'-'updated_at'-'created_at'-'published_at'-'status' a from jsonb_array_elements(old_rows)) x
+      full join (select value-'revision'-'updated_at'-'created_at'-'published_at'-'status' b from jsonb_array_elements(new_rows)) y on a->>'id'=b->>'id'
+      where a is distinct from b),'[]');
+   end loop;
+   old_rows := coalesce(baseline->eid::text->'snapshot'->'metadata'->'component_order','[]');
+   new_rows := coalesce(public.dictionary_exchange_record(eid)->'snapshot'->'metadata'->'component_order','[]');
+   if old_rows is distinct from new_rows then changes:=changes||jsonb_build_array(jsonb_build_object('entry_id',eid,'collection','component_order','id',eid,'operation','update','before',old_rows,'after',new_rows)); end if;
+  end loop;
   delete from public.dictionary_v3_write_capability where transaction_id=txid_current() and actor_id=auth.uid() and entry_id=any(ids);
-  result:=result||jsonb_build_object('preview',preview,'deleted',(select count(*) from jsonb_array_elements(operations) where value->>'operation'='delete'));
+  result:=result||jsonb_build_object('changes',changes,'preview',preview,'deleted',(select count(*) from jsonb_array_elements(operations) where value->>'operation'='delete'));
   if preview then raise exception using errcode='ZX714',detail=result::text; end if;
   return result;
  exception when sqlstate 'ZX714' then get stacked diagnostics tbl=pg_exception_detail; return tbl::jsonb;
