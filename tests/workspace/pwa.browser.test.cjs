@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
-const { chromium } = require('playwright');
+const {listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 const { waitForAsync, setNetwork } = require('../helpers/pwaBrowser.cjs');
 
 test('PWA shell: anonymous complete releases, offline restart, exclusions and durable data', { timeout: 90000 }, async t => {
@@ -22,10 +22,9 @@ test('PWA shell: anonymous complete releases, offline restart, exclusions and du
     }
     res.end('NETWORK_ONLY');
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => { server.closeAllConnections(); server.close(r); }));
-  const origin = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE || undefined });
+  const origin=await listenFixture(server);
+  t.after(()=>closeFixture(server));
+  const browser = await launchBrowser('chromium',{executablePath:process.env.BROWSER_EXECUTABLE||undefined,args:[]});
   t.after(() => browser.close());
   const context = await browser.newContext();
   const responses = [];
