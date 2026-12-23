@@ -42,7 +42,7 @@ export function DictionaryArticle({data,from=`/dictionary/${data.entry.id}`,show
   }
   return <article className={`min-w-0 leading-relaxed [overflow-wrap:anywhere] ${data.entry.kind==='word'?'space-y-7':'space-y-3'}`}>
     {showHeading&&<header><p className="text-sm opacity-60">{tr(kinds[data.entry.kind])}{data.entry.kind!=='word'&&profile&&' · '+(sourceLanguages.find(l=>l[0]===profile.source_language)?.[language==='en'?2:1]??'')}</p><h1 className="text-3xl font-semibold break-words">{data.entry.headword}</h1></header>}
-    {data.entry.kind!=='word'&&profile&&<div className="space-y-1"><p className="text-lg font-medium">{profile.gloss_zh_tw}</p>{profileLabels&&<p className="text-sm opacity-70">{profileLabels}</p>}</div>}
+    {data.entry.kind!=='word'&&profile&&<div className="space-y-1">{(data.entry.morpheme_profile||data.senses.length!==1)&&profile.gloss_zh_tw&&<p className="text-lg font-medium">{profile.gloss_zh_tw}</p>}{profileLabels&&<p className="text-sm opacity-70">{profileLabels}</p>}</div>}
     {data.entry.kind!=='word'&&data.senses.length>0&&<h2 className="text-lg font-semibold">{language==='en'?'Derived forms':'衍生構詞'}</h2>}
     {data.entry.kind==='word'&&data.entry.word_segments&&!validateWordSegments(data.entry.word_segments,data.entry.headword,'word',data.relations)&&<WordComposition data={data} from={from}/>}
     {data.entry.kind==='word'&&!!data.learning_notes.some(n=>n.body.trim())&&<DetailSection title={tr('記憶法')}>{data.learning_notes.filter(n=>n.body.trim()).map(n=><p key={n.id} className="whitespace-pre-wrap">{n.body}</p>)}</DetailSection>}
