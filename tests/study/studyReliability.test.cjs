@@ -1,4 +1,4 @@
-const {installStudyClear,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
+const {installStudySync,bootstrapStudyAuth,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
 require('../loadStudy.cjs');
 const {recordLegacyEvent}=require('../fixtures/legacyStudyEvents.cjs');require('fake-indexeddb/auto');
 const {openDB,deleteDB}=require('idb');
@@ -12,7 +12,7 @@ const owner='11111111-1111-4111-8111-111111111111',now=1800000000000;
 let policy='latest';global.localStorage={getItem:()=>policy,setItem:(_k,v)=>policy=v};
 test('existing-event migration backfill uses the real FK column; paginated pull, recorded candidate, relearn and retries retain history',async()=>{
  const pg=new PGlite();try{
-  await pg.exec(`create schema auth;create role authenticated;create role anon;create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema public,auth to authenticated,anon;`);
+  await bootstrapStudyAuth(pg);
   await pg.exec(fs.readFileSync('supabase/migrations/20260922_study_fsrs.sql','utf8'));
   await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
   const column=(await pg.query("select data_type,is_nullable from information_schema.columns where table_schema='public' and table_name='study_review_events' and column_name='card_id'")).rows;
@@ -57,9 +57,7 @@ test('existing-event migration backfill uses the real FK column; paginated pull,
 });
 async function fixture(){
  const pg=new PGlite(),dbs=[];
- await pg.exec(`create schema auth;create role authenticated;create role anon;create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema public,auth to authenticated,anon;`);
- for(const file of ['20260922_study_fsrs.sql','20261016_study_reliability.sql'])await pg.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
- await installStudyClear(pg);
+ await installStudySync(pg);
  await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
  const stats={pulls:[],lose:null};
  const client={rpc:async(name,args)=>{
