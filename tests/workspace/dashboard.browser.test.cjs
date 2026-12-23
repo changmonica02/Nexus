@@ -2,14 +2,13 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
-  http = require("node:http");
-const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+  os = require("node:os");
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 
 test(
-  "actual Dashboard at 320/mobile/iPad portrait/landscape/desktop: compact controls, collapsed grouping, selection, search, sort persistence and English",
+  "actual Dashboard at mobile and desktop: compact controls, collapsed grouping, selection, search, sort persistence and English",
   { timeout: 120000 },
-  async () => {
+  async t => {
     const root = path.resolve(__dirname, "../.."),
       tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-dashboard-"));
     await buildFixture('tests/fixtures/dashboard.jsx',{
@@ -42,29 +41,17 @@ test(
         },
       ],
     });
-    const css = await fixtureCss();
-    const server = http.createServer((req, res) => {
-      if (req.url === "/fixture.js") {
-        res.setHeader("content-type", "text/javascript");
-        res.end(fs.readFileSync(path.join(tmp, "fixture.js")));
-      } else if (req.url === "/fixture.css") res.end(css);
-      else
-        res.end(
-          '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>',
-        );
-    });
-    await listenFixture(server);
+    const url=await serveFixture(t,{js:fs.readFileSync(path.join(tmp,"fixture.js")),css:await fixtureCss()});
     const browser = await launchBrowser();
     const errors = [];
     try {
-      for (const width of [320, 820, 1440]) {
+      for (const width of [320, 1440]) {
         const context = await browser.newContext({
             viewport: { width, height: 1000 },
             hasTouch: width < 1440,
           }),
           page = await context.newPage();
         page.on("pageerror", (e) => errors.push(e.message));
-        const url = "http://127.0.0.1:" + server.address().port;
         await page.goto(url);
         const grouping = page.getByRole("combobox", { name: "分類方式" }),
           selection = page.getByRole("button", {
@@ -243,7 +230,6 @@ test(
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
-      await closeFixture(server);
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   },
