@@ -1,9 +1,8 @@
-const {installStudyClear,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
+const {installStudySync,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
 require("../loadStudy.cjs");
 require("fake-indexeddb/auto");
 const test = require("node:test"),
-  assert = require("node:assert/strict"),
-  fs = require("node:fs");
+  assert = require("node:assert/strict");
 const { PGlite } = require("@electric-sql/pglite");
 const { fixture, grade } = require("../fixtures/studyStyleRepository.cjs");
 const { syncStudy } = require("../../src/features/study/studySync.ts");
@@ -18,15 +17,7 @@ test("original Supabase SQL: style JSON, two-response events and interval edits 
     two = await fixture(0, owner),
     restored = await fixture(0, owner);
   try {
-    await pg.exec(
-      "create schema auth;create role authenticated;create role anon;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,public to authenticated,anon;",
-    );
-    for (const file of [
-      "20260922_study_fsrs.sql",
-      "20261016_study_reliability.sql",
-    ])
-      await pg.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
-    await installStudyClear(pg);
+    await installStudySync(pg);
     await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [
       owner,
     ]);
