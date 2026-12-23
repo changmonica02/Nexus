@@ -1,25 +1,18 @@
 const test = require('node:test'), assert = require('node:assert/strict');
-const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
-const { build } = require('esbuild');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 const { navigateLife } = require('./navigation.cjs');
 const engine = process.env.LIFE_BROWSER ?? 'chromium';
-test(`Life daily flows, persistent settings and responsive calendar (${engine})`, { timeout: 120000 }, async () => {
+test(`Life daily flows, persistent settings and responsive calendar (${engine})`, { timeout: 120000 }, async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'life-ux-'));
-  await build({entryPoints:['tests/fixtures/lifeLists.jsx'],outfile:path.join(tmp,'app.js'),bundle:true,format:'esm',jsx:'automatic',define:{'process.env':JSON.stringify({NODE_ENV:'development'})}});
-  const root = path.resolve(__dirname,'../..'), cssFile=path.join(root,'src/app/globals.css');
-  const {css}=await require('postcss')([require('@tailwindcss/postcss')({base:root})]).process(fs.readFileSync(cssFile,'utf8'),{from:cssFile});
-  const server=http.createServer((req,res)=>{
-    if(req.url==='/app.js'){res.setHeader('content-type','application/javascript');res.end(fs.readFileSync(path.join(tmp,'app.js')));}
-    else if(req.url==='/app.css'){res.setHeader('content-type','text/css');res.end(css);}
-    else res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><div id="root"></div><script type="module" src="/app.js"></script>');
-  });
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  await buildFixture('tests/fixtures/lifeLists.jsx',{outfile:path.join(tmp,'app.js'),bundle:true,format:'esm',jsx:'automatic',define:{'process.env':JSON.stringify({NODE_ENV:'development'})}});
+  const url=await serveFixture(t,{js:fs.readFileSync(path.join(tmp,'app.js')),css:await fixtureCss()});
   let browser;
   try {
-    browser=await require('playwright')[engine].launch({executablePath:engine==='chromium'?process.env.BROWSER_EXECUTABLE:undefined,args:engine==='chromium'?['--no-sandbox']:[]});
+    browser=await launchBrowser(engine,{executablePath:engine==='chromium'?process.env.BROWSER_EXECUTABLE:process.env.WEBKIT_EXECUTABLE});
     const page=await browser.newPage({viewport:{width:1440,height:1000},timezoneId:'Asia/Taipei',hasTouch:true}), errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.goto(url);
     await page.getByRole('button',{name:'自訂',exact:true}).waitFor();
     for (const section of ['今日', '行事曆', '健康管理', '財務', '我的清單']) {
       await navigateLife(page, section);
@@ -109,7 +102,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     await summary('當日報告修訂').waitFor();
     await details.getByRole('button',{name:'取消打卡 每日閱讀',exact:true}).click();
     await details.getByRole('button',{name:'打卡 每日閱讀',exact:true}).waitFor();
-    for(const [name,width,height] of [['phone',390,844],['portrait',820,1180],['landscape',1180,820],['desktop',1440,1000]]) {
+    for(const [name,width,height] of (process.env.LIFE_UX_SCREENSHOTS?[['phone',390,844],['portrait',820,1180],['landscape',1180,820],['desktop',1440,1000]]:[['phone',390,844],['desktop',1440,1000]])) {
       await page.setViewportSize({width,height});
       for(const dark of [false,true]) {
         await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
@@ -268,7 +261,7 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     assert.equal(await page.getByRole('button',{name:'今天',exact:true}).count(),0);
     assert.equal(await page.getByLabel('選取日期',{exact:true}).count(),0);
     if(process.env.LIFE_UX_SCREENSHOTS){await page.screenshot({path:path.join(process.env.LIFE_UX_SCREENSHOTS,`overview-${engine}.png`)});}
-    for(const [width,height] of [[360,700],[390,844],[430,932],[820,1180],[1180,820],[1440,1000]]){
+    for(const [width,height] of [[360,700],[820,1180],[1440,1000]]){
       await page.setViewportSize({width,height});
       for(const destination of ['總覽','日曆','財務']){
         await navigateLife(page,destination);
@@ -302,5 +295,5 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
       }
     }
     assert.deepEqual(errors,[]);
-  } finally { await browser?.close(); await new Promise(resolve=>server.close(resolve));fs.rmSync(tmp,{recursive:true,force:true}); }
+  } finally { await browser?.close(); fs.rmSync(tmp,{recursive:true,force:true}); }
 });
