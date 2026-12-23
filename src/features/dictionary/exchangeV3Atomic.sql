@@ -144,23 +144,42 @@ end $$;
 revoke all on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) from public, anon;
 grant execute on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) to authenticated;
 
--- Public confirmation boundary: preview and confirmation use the same locked executor.
--- The inner write is rolled back if the authoritative change set differs.
-create or replace function public.confirm_dictionary_exchange_v3(operations jsonb, expected_changes jsonb default null)
+-- Short-lived, single-use server-issued preview receipts. No pending dictionary state.
+create table if not exists public.dictionary_v3_preview_receipts(
+ id uuid primary key default gen_random_uuid(),
+ actor_id uuid not null,
+ operations jsonb not null,
+ changes jsonb not null,
+ expires_at timestamptz not null
+);
+alter table public.dictionary_v3_preview_receipts enable row level security;
+revoke all on public.dictionary_v3_preview_receipts from public,anon,authenticated;
+drop function if exists public.confirm_dictionary_exchange_v3(jsonb,jsonb);
+create or replace function public.confirm_dictionary_exchange_v3(operations jsonb, expected_changes jsonb default null, preview_token uuid default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare result jsonb;
+declare result jsonb; receipt public.dictionary_v3_preview_receipts%rowtype; token uuid;
 begin
  if auth.uid() is null or not public.is_dictionary_admin() then raise exception 'Dictionary admin required'; end if;
- if expected_changes is null then
-  return public.apply_dictionary_exchange_v3_drafts(operations,true);
+ perform pg_advisory_xact_lock(710,1);
+ if expected_changes is null and preview_token is null then
+  result:=public.apply_dictionary_exchange_v3_drafts(operations,true);
+  delete from public.dictionary_v3_preview_receipts where expires_at<=clock_timestamp();
+  if jsonb_array_length(result->'changes')=0 then return result; end if;
+  insert into public.dictionary_v3_preview_receipts(actor_id,operations,changes,expires_at)
+   values(auth.uid(),operations,result->'changes',clock_timestamp()+interval '30 minutes') returning id into token;
+  return result||jsonb_build_object('preview_token',token);
  end if;
- if jsonb_typeof(expected_changes) is distinct from 'array' or jsonb_array_length(expected_changes)=0 then raise exception 'Explicit nonempty confirmed changes required'; end if;
+ if preview_token is null or jsonb_typeof(expected_changes) is distinct from 'array' or jsonb_array_length(expected_changes)=0 then raise exception 'Explicit confirmed preview token required'; end if;
+ select * into receipt from public.dictionary_v3_preview_receipts where id=preview_token and actor_id=auth.uid() and expires_at>clock_timestamp() for update;
+ if not found then raise exception 'V3 preview expired, consumed or invalid; preview again'; end if;
+ if receipt.operations is distinct from operations or receipt.changes is distinct from expected_changes then raise exception 'V3 confirmed changes differ; preview again'; end if;
  result:=public.apply_dictionary_exchange_v3_drafts(operations,false);
  if (select jsonb_agg(value order by value::text) from jsonb_array_elements(result->'changes'))
- is distinct from (select jsonb_agg(value order by value::text) from jsonb_array_elements(expected_changes))
+ is distinct from (select jsonb_agg(value order by value::text) from jsonb_array_elements(receipt.changes))
  then raise exception 'V3 confirmed changes differ; preview again'; end if;
+ delete from public.dictionary_v3_preview_receipts where id=receipt.id;
  return result;
 end $$;
-revoke all on function public.confirm_dictionary_exchange_v3(jsonb,jsonb) from public,anon;
-grant execute on function public.confirm_dictionary_exchange_v3(jsonb,jsonb) to authenticated;
+revoke all on function public.confirm_dictionary_exchange_v3(jsonb,jsonb,uuid) from public,anon;
+grant execute on function public.confirm_dictionary_exchange_v3(jsonb,jsonb,uuid) to authenticated;
 revoke execute on function public.apply_dictionary_exchange_v3_drafts(jsonb,boolean) from authenticated;
