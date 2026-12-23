@@ -22,27 +22,23 @@ function reconcileForms(current:MorphemeVariant[],original:MorphemeVariant[],tex
   return {id:crypto.randomUUID(),form,condition:''};
  });
 }
-export default function MorphemeSenseEditor({sense,histories,onChange,onVariants,onHistory,onAddHistory,onRemoveHistory,onRemove,children}:{sense:{id:string;gloss_zh_tw:string}&MorphemeSenseFields;histories:History[];onChange:(patch:Record<string,unknown>)=>void;onVariants:(change:(rows:MorphemeVariant[])=>MorphemeVariant[])=>void;onHistory:(id:string,patch:Record<string,unknown>)=>void;onAddHistory:(body?:string)=>void;onRemoveHistory:(id:string)=>void;onRemove:()=>void;children?:ReactNode}){
+export default function MorphemeSenseEditor({sense,histories,onChange,onVariants,onHistory,onAddHistory,onRemove,children}:{sense:{id:string;gloss_zh_tw:string}&MorphemeSenseFields;histories:History[];onChange:(patch:Record<string,unknown>)=>void;onVariants:(change:(rows:MorphemeVariant[])=>MorphemeVariant[])=>void;onHistory:(id:string,patch:Record<string,unknown>)=>void;onAddHistory:(body?:string)=>void;onRemoveHistory:(id:string)=>void;onRemove:()=>void;children?:ReactNode}){
  const {language}=usePaginationLanguage(),en=language==='en',label=(zh:string,english:string)=>en?english:zh;
  const variants=sense.variants??[];
  const snapshot=useRef<MorphemeVariant[]>([]);
  const [input,setInput]=useState<string|null>(null);
  const update=(id:string,patch:Partial<MorphemeVariant>)=>onVariants(rows=>rows.map(v=>v.id===id?{...v,...patch}:v));
- const notes: (History|null)[]=histories.length?histories:[null];
+ const note=histories.map(h=>String(h.body??'')).filter(Boolean).join('\n');
  return <section data-morpheme-sense={sense.id} className="@container min-w-0 space-y-2 rounded-lg border border-[var(--color-border)] p-3">
   <div className="flex min-w-0 items-start gap-1">
-   <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-2 gap-y-1 @min-[480px]:grid-cols-2">
+   <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-2 gap-y-1 @min-[560px]:grid-cols-2 @min-[1000px]:grid-cols-[minmax(0,2fr)_minmax(0,3.5fr)_minmax(0,4.5fr)]">
     <OutlinedField className="min-w-0 text-sm" label={label('字形','Form')}><input aria-label={label('字形','Form')} className={control} value={input??variants.map(v=>v.form).join(' / ')} placeholder={label('字形一 / 字形二','Form 1 / Form 2')} onFocus={()=>{snapshot.current=variants.map(v=>({...v}));setInput(variants.map(v=>v.form).join(' / '));}} onChange={e=>{const value=e.target.value;setInput(value);const next=reconcileForms(variants,snapshot.current,value);onVariants(()=>next);}} onBlur={()=>setInput(null)}/></OutlinedField>
     <OutlinedField className="min-w-0 text-sm" label={label('義項','Meaning')}><input aria-label={label('義項','Meaning')} className={control} value={sense.gloss_zh_tw} onChange={e=>onChange({gloss_zh_tw:e.target.value})}/></OutlinedField>
+    <OutlinedField className="min-w-0 @min-[560px]:col-span-2 @min-[1000px]:col-span-1" label={label('筆記（選填）','Note (optional)')}><AutoTextarea aria-label={label('筆記','Note')} placeholder=" " className={control} value={note} onChange={e=>{if(!histories.length){onAddHistory(e.target.value);return;}onHistory(histories[0].id,{body:e.target.value});histories.slice(1).filter(h=>h.body).forEach(h=>onHistory(h.id,{body:''}));}}/></OutlinedField>
    </div>
    <button type="button" className={button+' mt-2'} aria-label={label('刪除衍生構詞','Delete derived form')} onClick={onRemove}><FeatureIcon feature="delete" size={16}/></button>
   </div>
   {variants.some(v=>v.condition)&&<details className="text-sm"><summary className="cursor-pointer text-xs opacity-70">{label('既有字形筆記','Existing form notes')}</summary>{variants.filter(v=>v.condition).map(v=><OutlinedField key={v.id} label={v.form+' · '+label('字形筆記','Form note')}><input className={control} value={v.condition} onChange={e=>update(v.id,{condition:e.target.value})}/></OutlinedField>)}</details>}
-  {notes.map((h,i)=><div key={i===0?'primary':h!.id} className="flex min-w-0 items-start gap-1"><div className="min-w-0 flex-1 space-y-1">
-   <OutlinedField label={label('筆記（選填）','Note (optional)')}><AutoTextarea aria-label={label('筆記','Note')} placeholder=" " className={control} value={String(h?.body??'')} onChange={e=>h?onHistory(h.id,{body:e.target.value}):onAddHistory(e.target.value)}/></OutlinedField>
-   {h&&<details><summary className="cursor-pointer text-xs opacity-70">{label('資料來源','Data source')}</summary><OutlinedField label={label('資料來源','Data source')}><AutoTextarea placeholder=" " aria-label={label('資料來源','Data source')} className={control} value={String(h.data_source??'')} onChange={e=>onHistory(h.id,{data_source:e.target.value})}/></OutlinedField></details>}
-  </div>{h&&<button type="button" className={button+' mt-2'} aria-label={label('刪除筆記','Delete note')} onClick={()=>onRemoveHistory(h.id)}><FeatureIcon feature="delete" size={16}/></button>}</div>)}
-  {histories.length>0&&<button type="button" className="rounded px-2 py-1 text-xs hover:bg-zinc-500/10" onClick={()=>onAddHistory()}>{label('＋新增筆記','＋ Add note')}</button>}
   {children}
  </section>;
 }
