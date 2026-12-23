@@ -4,7 +4,7 @@
 
 ## 測試結構
 
-- `tests/config/test-groups.json` 是正式測試清冊，每個測試檔案只歸屬一個群組。
+- `tests/tools/test-groups.mjs` 依功能目錄自動探索測試；舊 JSON 清冊僅供歷史參考。
 - 測試按功能放在 `tests/dictionary/`、`tests/study/`、`tests/note/`、`tests/score/`、`tests/life/`、`tests/workspace/`、`tests/shared/`。
 - `tests/fixtures/` 為測試資料，`tests/helpers/` 為共用輔助程式，`tests/tools/` 為執行與清冊工具。
 
@@ -67,7 +67,7 @@ node tests/tools/run-full-extras.mjs --group dictionary --mode browser
 
 ## 維護原則
 
-1. 新增、移動、刪除測試時，同步更新 `tests/config/test-groups.json`，再執行 `--check`。
+1. 新增、移動、刪除測試時，放入對應功能目錄，再執行 `node tests/tools/test-groups.mjs --check`；不必更新清冊。
 2. 測試負責驗證現行產品契約、資料完整性、帳號權限與實際操作；避免對固定 CSS、介面排列及內部程式碼文字建立不必要的依賴。
 3. 修改 CI 工作分配時，檢查 `run-full-extras.mjs --audit`，避免重複執行或漏跑必要測試。
 4. 以最新提交的 GitHub Actions 實際結果判定是否通過；本機或舊提交的成功不代表最新 PR 已驗證。
