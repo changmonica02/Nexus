@@ -24,6 +24,7 @@
       "tests/dictionary/dictionaryEntryDeletion.browser.test.cjs",
       "tests/dictionary/dictionaryEntryDeletion.test.cjs",
       "tests/dictionary/dictionaryExamplesAtomicDraft.test.cjs",
+      "tests/dictionary/exchangeV3Atomic.test.cjs",
       "tests/dictionary/dictionaryExchange.browser.test.cjs",
       "tests/dictionary/dictionaryExchange.test.cjs",
       "tests/dictionary/dictionaryExchangeB2Scope.test.cjs",
