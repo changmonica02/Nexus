@@ -1,3 +1,28 @@
+-- Dedicated V3 authorization, scoped to transaction, actor and validated entry IDs.
+create table if not exists public.dictionary_v3_write_capability (
+ transaction_id bigint not null, actor_id uuid not null, entry_id uuid not null,
+ primary key(transaction_id,actor_id,entry_id)
+);
+alter table public.dictionary_v3_write_capability enable row level security;
+revoke all on public.dictionary_v3_write_capability from public,anon,authenticated;
+create or replace function public.dictionary_v3_can_write(eid uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.dictionary_v3_write_capability
+ where transaction_id=txid_current() and actor_id=auth.uid() and entry_id=eid)
+$$;
+revoke all on function public.dictionary_v3_can_write(uuid) from public,anon,authenticated;
+-- Preserve every existing guard condition except the authorization alternatives.
+do $patch$
+declare f text:=pg_get_functiondef('public.dictionary_guard_change()'::regprocedure);
+ a text:='exists(select 1 from public.dictionary_approval_capability where transaction_id=txid_current() and entry_id=new.id)';
+ b text:='exists(select 1 from public.dictionary_publication_confirmation where transaction_id=txid_current() and actor_id=auth.uid())';
+begin
+ if strpos(f,'public.dictionary_v3_can_write(new.id)')>0 then return; end if;
+ if strpos(f,a)=0 or strpos(f,b)=0 then raise exception 'Unexpected dictionary guard authorization contract'; end if;
+ f:=replace(f,a,'('||a||' or public.dictionary_v3_can_write(new.id))');
+ f:=replace(f,b,'('||b||' or public.dictionary_v3_can_write(new.id))');
+ execute f;
+end $patch$;
 -- Integration candidate; not installed in production.
 -- V3 uses transaction-scoped publication capability, without creating review records.
 -- Candidate only: install after integration and regression validation.
@@ -40,6 +65,9 @@ begin
  end loop;
  -- Existing draft writer raises on any failure, and preview rolls back its subtransaction.
  begin
+  insert into public.dictionary_v3_write_capability(transaction_id,actor_id,entry_id)
+   select txid_current(),auth.uid(),x from unnest(ids) x;
+  -- Compatibility for other existing child guards, limited to existing entries.
   insert into public.dictionary_approval_capability
    select txid_current(),id from public.dictionary_entries where id=any(ids);
   update public.dictionary_entries set status='draft' where id=any(ids);
@@ -86,18 +114,14 @@ begin
    end loop;
    delete from public.dictionary_entries where id=eid;
   end loop;
-  -- Grant the same entry-scoped transaction capability to newly created entries.
-  -- No review record or legacy content-confirmation RPC is required.
-  insert into public.dictionary_approval_capability
-   select txid_current(),id from public.dictionary_entries where id=any(ids)
-   on conflict do nothing;
   -- Publish components before words so the existing integrity guard sees formal targets.
   update public.dictionary_entries set status='published' where id=any(ids) and kind<>'word';
   update public.dictionary_entries set status='published' where id=any(ids) and kind='word';
   for eid in select id from public.dictionary_entries where id=any(ids) loop
    perform public.dictionary_assert_segment_links(eid);
   end loop;
-  delete from public.dictionary_approval_capability where transaction_id=txid_current();
+  delete from public.dictionary_approval_capability where transaction_id=txid_current() and entry_id=any(ids);
+  delete from public.dictionary_v3_write_capability where transaction_id=txid_current() and actor_id=auth.uid() and entry_id=any(ids);
   result:=result||jsonb_build_object('preview',preview,'deleted',(select count(*) from jsonb_array_elements(operations) where value->>'operation'='delete'));
   if preview then raise exception using errcode='ZX714',detail=result::text; end if;
   return result;
