@@ -5,7 +5,7 @@ on:
     branches: [develop]
     paths:
       - '.github/workflows/dictionary-v3-transaction.yml'
-      - 'src/features/dictionary/exchangeV3Atomic.sql'
+      - 'supabase/migrations/**'
       - 'tests/dictionary/exchangeV3Atomic.test.cjs'
 permissions:
   contents: read
