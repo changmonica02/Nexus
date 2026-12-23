@@ -6,7 +6,8 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-const inv=JSON.parse(readFileSync(path.join(root,'tests/config/test-groups.json'),'utf8'));
+import {discoverTests,testMode} from './test-groups.mjs';
+const inv=discoverTests();
 const baseline=['ci-full.yml']
  .map(n=>readFileSync(path.join(root,'.github/workflows',n),'utf8')).join('\n');
 // Recognize the plain run syntax used by our workflows, including list entries
@@ -40,11 +41,7 @@ export function workflowTestPaths(commands) {
 const commands=workflowNodeCommands(baseline);
 const explicit=workflowTestPaths(commands);
 // Heavy, independently runnable performance / large-dataset suites are not PR gates.
-const deferred=new Set([
- 'tests/dictionary/dictionaryExchangeScale.test.cjs',
- 'tests/dictionary/dictionaryPersistentScale.test.cjs',
- 'tests/study/studyStartup.performance.test.cjs'
-]);
+const deferred=new Set(Object.values(inv.groups).flat().filter(p=>testMode(p)==='performance'));
 export function coverage(){
  const all=Object.values(inv.groups).flat();
  const extra=all.filter(p=>!explicit.has(p)&&!deferred.has(p));
