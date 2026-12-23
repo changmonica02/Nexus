@@ -11,7 +11,7 @@ export function DictionaryV3Transaction({plan,onClose,onCommitted}:{plan:readonl
  const [operations]=useState(()=>plan.filter(p=>p.changes.length>0).map(p=>({entry_id:p.entry_id,operation:p.operation,version:p.version,...(p.after?{draft:mapDictionaryDraft(p.after)}:{})})));
  const [names]=useState(()=>Object.fromEntries(plan.map(p=>[p.entry_id,p.after?.headword??p.before?.headword??p.entry_id])));
  const [changes,setChanges]=useState<V3ServerChange[]|null>(null),[error,setError]=useState('');
- const committed=useRef(false),token=useRef<string|null>(null);
+ const committed=useRef(false),submitting=useRef(false),token=useRef<string|null>(null);
  useEffect(()=>{let active=true;
   async function preview(){
    if(!operations.length){if(active)setChanges([]);return;}
@@ -26,13 +26,17 @@ export function DictionaryV3Transaction({plan,onClose,onCommitted}:{plan:readonl
   return()=>{active=false;};
  },[operations]);
  async function confirmTransaction(){
-  if(committed.current||!changes?.length)return;
+  if(committed.current||submitting.current||!changes?.length)return;
+  if(!token.current)throw Error('缺少預覽憑證，請重新預覽');
   const client=getSupabase();if(!client)throw Error('無法連線至字典資料庫');
-  const {error}=await client.rpc('confirm_dictionary_exchange_v3',{operations,expected_changes:changes,preview_token:token.current});
-  if(error)throw Error(v3ErrorText(error.message));
-  committed.current=true;
-  onCommitted();
+  submitting.current=true;
+  try{
+   const {error}=await client.rpc('confirm_dictionary_exchange_v3',{operations,expected_changes:changes,preview_token:token.current});
+   if(error)throw Error(v3ErrorText(error.message));
+   committed.current=true;
+   onCommitted();
+  }finally{submitting.current=false;}
  }
  if(changes===null)return <DictionaryModal title="字典變更預覽" onClose={onClose}>{error?<p role="alert">{error}</p>:<p role="status">正在驗證整批變更…</p>}</DictionaryModal>;
- return <DictionaryV3Confirmation changes={changes} entryNames={names} onConfirm={confirmTransaction} onClose={onClose}/>;
+ return <DictionaryV3Confirmation changes={changes} entryNames={names} onConfirm={confirmTransaction} onClose={()=>{if(!submitting.current)onClose();}}/>;
 }
