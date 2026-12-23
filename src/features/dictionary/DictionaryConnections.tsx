@@ -6,7 +6,7 @@ import type {PublishedDetail} from './reader';
 import {getSupabase} from '../../infrastructure/supabase/client';
 import {useDictionaryText} from './useDictionaryText';
 type RelatedSense={id:string;headword:string;sense_id:string;part_of_speech:string|null;gloss_zh_tw:string};
-export function DictionaryConnections({data,from}:{data:PublishedDetail;from:string}){
+export function DictionaryConnections({data,from,senseId}:{data:PublishedDetail;from:string;senseId?:string}){
  const tr=useDictionaryText(),[rows,setRows]=useState<RelatedSense[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0);
  const id=data.entry.id,kind=data.entry.kind;const [open,setOpen]=useState(false);
  useEffect(()=>{
@@ -15,6 +15,26 @@ export function DictionaryConnections({data,from}:{data:PublishedDetail;from:str
   void(async()=>{
    const client=getSupabase();if(!client)throw Error('Dictionary unavailable');
    const found=new Map<string,RelatedSense>();let expected:number|undefined;
+   if(senseId){
+    // The existing aggregate RPC is entry-scoped. Scope the published reverse FK
+    // before pagination, and keep only the source senses covered by each relation.
+    type RelationRow={id:string;sense_id:string|null;word:{id:string;headword:string;senses:Omit<RelatedSense,'headword'|'sense_id'>[]}};
+    const size=100;
+    for(let page=0;active;page++){
+     const {data:result,error,count}=await client.from('dictionary_relations').select('id,sense_id,word:dictionary_entries!dictionary_relations_source_entry_fkey!inner(id,headword,senses:dictionary_senses!dictionary_senses_entry_id_fkey(id,part_of_speech,gloss_zh_tw))',{count:'exact'}).eq('target_entry_id',id).eq('target_sense_id',senseId).eq('word.status','published').eq('word.kind','word').order('id').range(page*size,(page+1)*size-1);
+     if(!active)return;
+     if(error||!result||typeof count!=='number')throw Error('Related words unavailable');
+     if(expected!==undefined&&count!==expected)throw Error('Related words changed');
+     expected=count;
+     for(const relation of result as unknown as RelationRow[]){
+      for(const sense of relation.word.senses??[])if(relation.sense_id===null||relation.sense_id===sense.id)found.set(relation.word.id+':'+sense.id,{id:relation.word.id,headword:relation.word.headword,sense_id:sense.id,part_of_speech:sense.part_of_speech,gloss_zh_tw:sense.gloss_zh_tw});
+     }
+     if((page+1)*size>=count)break;
+     if(!result.length||page>=100000)throw Error('Invalid related word page');
+    }
+    if(active)setRows([...found.values()].sort((a,b)=>a.headword.localeCompare(b.headword)||a.sense_id.localeCompare(b.sense_id)));
+    return;
+   }
    for(let page=0;active;page++){
     const {data:result,error}=await client.rpc('dictionary_related_word_senses',{component_uuid:id,page_number:page});
     if(!active)return;
@@ -28,12 +48,12 @@ export function DictionaryConnections({data,from}:{data:PublishedDetail;from:str
    }
   })().catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
- },[id,kind,retry,open]);
+ },[id,kind,retry,open,senseId]);
  if(kind==='word')return null;
  const groups=new Map<string,RelatedSense[]>();
  for(const row of rows){const group=groups.get(row.id)??[];group.push(row);groups.set(row.id,group);}
- return <details className="min-w-0 space-y-3" onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary className="cursor-pointer text-lg font-semibold">{tr('連結單字')}</summary>
+ return <details className="min-w-0 space-y-2" onToggle={e=>setOpen(e.currentTarget.open)}>
+  <summary className="cursor-pointer text-sm font-medium">{tr('連結單字')}</summary>
   {open&&<>
   {!!groups.size&&<ul className="space-y-2">{[...groups.values()].map(group=><li key={group[0].id} className="min-w-0 rounded-lg border border-[var(--color-border)] p-3">
    <Link className="font-medium underline" href={entryHref(group[0].id,from)}>{group[0].headword}</Link>

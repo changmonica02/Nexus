@@ -7,6 +7,7 @@ import {Pagination} from '../../components/pagination/Pagination';
 import {usePagedList} from '../../components/pagination/usePagedList';
 
 import Link from 'next/link';
+import {ChevronLeft,ChevronRight,Pencil} from 'lucide-react';
 import {usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {offline} from './publicCache';
 import {useEffect,useRef,useState} from 'react';
@@ -77,7 +78,7 @@ function Content({path,admin,owner}:{path:string[];admin:boolean;owner:string}){
     </>}
   </>;
 }
-export function ReaderEditButton({admin,onClick}:{admin:boolean;onClick:()=>void}){return admin?<button className="rounded border px-3 py-2" onClick={onClick}>編輯</button>:null;}
+export function ReaderEditButton({admin,onClick}:{admin:boolean;onClick:()=>void}){return admin?<button className="flex size-10 items-center justify-center rounded hover:bg-[var(--color-panel-bg)]" aria-label="編輯" onClick={onClick}><Pencil size={18}/></button>:null;}
 function ReaderEntry({id,data,from,admin}:{id:string;data:PublishedDetail|null;from:string;admin:boolean}){
  const router=useRouter(),params=useSearchParams();const editing=params.get('edit')==='1'&&admin;
  const [neighbours,setNeighbours]=useState<{previous:string|null;next:string|null}>({previous:null,next:null}),[error,setError]=useState('');
@@ -86,17 +87,17 @@ function ReaderEntry({id,data,from,admin}:{id:string;data:PublishedDetail|null;f
  const move=(href:string)=>{setActiveSense(new URL(href,'https://nexus.invalid').hash.replace('#sense-','')||undefined);if(offline())window.history.pushState(null,'',href);else router.push(href);};
  const start=useRef<{x:number;y:number;time:number}|null>(null);
  useEffect(()=>{let active=true;setNeighbours({previous:null,next:null});setError('');if(data&&!editing)void readerNeighbours(getSupabase()!,id,data.entry.headword,params.get('from'),activeSense).then(n=>{if(active)setNeighbours(n);}).catch(()=>{if(active)setError('相鄰詞條暫時無法讀取，仍可返回搜尋結果。');});return()=>{active=false;};},[id,data,editing,params,activeSense]);
- if(editing)return <><Link className="mb-4 inline-block underline" href={from.replace(/([?&])edit=1(&|$)/,(_,a,b)=>b?a:'').replace(/[?&]$/,'')}>結束編輯，返回詞條</Link><DictionaryWorkspace key={id} entryId={id} embedded/></>;
+ if(editing)return <DictionaryWorkspace key={id} entryId={id} embedded returnHref={from.replace(/([?&])edit=1(&|$)/,(_,a,b)=>b?a:'').replace(/[?&]$/,'')}/>;
  return <div data-no-drawer style={{touchAction:'pan-y'}} onTouchStart={e=>{const t=e.touches[0];if(e.touches.length!==1||(e.target instanceof Element&&e.target.closest('button,a,input,textarea,select,summary')))start.current=null;else start.current={x:t.clientX,y:t.clientY,time:Date.now()};}} onTouchMove={e=>{if(e.touches.length!==1)start.current=null;}} onTouchCancel={()=>{start.current=null;}} onTouchEnd={e=>{const s=start.current;start.current=null;if(!s)return;const t=e.changedTouches[0],direction=swipeDirection(t.clientX-s.x,t.clientY-s.y,Date.now()-s.time,editing);if(direction&&neighbours[direction])move(neighbours[direction]!);}}>
- <div className="mb-4 flex justify-end"><ReaderEditButton admin={admin} onClick={()=>{const p=new URLSearchParams(params);p.set('edit','1');router.push(`/dictionary/${id}?${p}`);}}/></div>
- {data?<><nav aria-label="相鄰詞條" className="mb-4 flex justify-between gap-3">{neighbours.previous?<Link href={neighbours.previous} onClick={()=>setActiveSense(new URL(neighbours.previous!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}>← Previous</Link>:<span className="opacity-40">← Previous</span>}{neighbours.next?<Link href={neighbours.next} onClick={()=>setActiveSense(new URL(neighbours.next!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}>Next →</Link>:<span className="opacity-40">Next →</span>}</nav>{error&&<p role="status">{error}</p>}<DictionaryArticle data={data} from={from}/></>:<p>此詞條尚未收錄或尚未發布。</p>}
+ {data?<><nav aria-label="相鄰詞條" className="mb-2 flex items-center justify-between gap-2">{neighbours.previous?<Link className="flex size-10 items-center justify-center rounded hover:bg-[var(--color-panel-bg)]" aria-label="上一筆" href={neighbours.previous} onClick={()=>setActiveSense(new URL(neighbours.previous!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}><ChevronLeft size={18}/></Link>:<span aria-hidden className="flex size-10 items-center justify-center opacity-40"><ChevronLeft size={18}/></span>}<div className="ml-auto"><ReaderEditButton admin={admin} onClick={()=>{const p=new URLSearchParams(params);p.set('edit','1');router.push(`/dictionary/${id}?${p}`);}}/></div>{neighbours.next?<Link className="flex size-10 items-center justify-center rounded hover:bg-[var(--color-panel-bg)]" aria-label="下一筆" href={neighbours.next} onClick={()=>setActiveSense(new URL(neighbours.next!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}><ChevronRight size={18}/></Link>:<span aria-hidden className="flex size-10 items-center justify-center opacity-40"><ChevronRight size={18}/></span>}</nav>{error&&<p role="status">{error}</p>}<DictionaryArticle data={data} from={from}/></>:<p>此詞條尚未收錄或尚未發布。</p>}
  </div>;
 }
 export default function DictionaryBrowser({path}:{path:string[]}){
   const params=useSearchParams(),pathname=usePathname();
   path=pathname?.startsWith('/dictionary')?pathname.slice('/dictionary'.length).split('/').filter(Boolean):path;
   const from=params.get('from');
-  const back=dictionaryReturn(from,path.length?'/dictionary':'/study');
+  const readingParams=new URLSearchParams(params);readingParams.delete('edit');
+  const back=path.length&&params.get('edit')==='1'?`/dictionary/${path[0]}${readingParams.size?'?'+readingParams.toString():''}`:dictionaryReturn(from,path.length?'/dictionary':'/study');
   const [client]=useState(getSupabase),[owner,setOwner]=useState<string|null|undefined>(undefined);
   const [admin,setAdmin]=useState<{owner:string;allowed:boolean}|null>(null);
   useEffect(()=>{if(!client)return;const {data}=client.auth.onAuthStateChange((_event,session)=>setOwner(session?.user.id??null));return()=>data.subscription.unsubscribe();},[client]);
