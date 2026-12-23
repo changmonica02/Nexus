@@ -1,4 +1,14 @@
-const fs = require("node:fs");
+const fs = require("node:fs"),path=require("node:path");
+const migrationDir=path.resolve(__dirname,"../../supabase/migrations");
+async function applyMigrations(pg,files){
+ for(const file of files){
+  if(path.basename(file)!==file||!file.endsWith(".sql"))throw Error("Invalid migration filename: "+file);
+  try{await pg.exec(fs.readFileSync(path.join(migrationDir,file),"utf8"));}
+  catch(error){throw new Error("Test migration "+file+": "+error.message,{cause:error});}
+ }
+}
+function migrationFiles(predicate){return fs.readdirSync(migrationDir).filter(f=>f.endsWith(".sql")&&predicate(f)).sort();}
+
 // Bootstrap the original workspace columns (not supplied by a versioned initial
 // schema), then execute the actual owner/creative/chapter/RPC migrations.
 // No production dump, endpoint, data or credentials are used.
@@ -13,12 +23,11 @@ async function workspaceDatabase(pg) {
  grant select,insert,update,delete on pages,attachments,binaries to authenticated;
  create publication supabase_realtime;
  `);
-  for (const file of [
+  await applyMigrations(pg,[
     "20260913_account_isolation.sql",
     "20260914_creative_sync_fields.sql",
     "20260916_novel_chapters.sql",
     "20261008_workspace_delete_protection.sql",
-  ])
-    await pg.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
+  ]);
 }
-module.exports = { workspaceDatabase };
+module.exports = { workspaceDatabase,applyMigrations,migrationFiles };
