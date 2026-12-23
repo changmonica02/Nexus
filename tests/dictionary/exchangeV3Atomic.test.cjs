@@ -1,17 +1,11 @@
 require('../loadStudy.cjs');
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {database,id,owner,sql,draft}=require('../fixtures/morphemeDatabase.cjs');
+const test=require('node:test'),assert=require('node:assert/strict');
+const {v3Database,v3Request,id,owner,sql,draft}=require('../fixtures/morphemeDatabase.cjs');
 const {mapDictionaryDraft}=require('../../src/features/dictionary/draftPipeline.ts');
 test('V3 native transaction: preview, create, update, stale rejection, rewire, delete and rollback',async()=>{
- const pg=await database();
+ const pg=await v3Database();
  try{
-  await pg.exec('reset role');
-  const migrations=fs.readdirSync('supabase/migrations').filter(f=>/^202611(13|14|15|16|25).*dictionary.*\.sql$/.test(f)).sort();
-  for(const f of migrations)await pg.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
-  for(const f of ['20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql']) await pg.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
-  await pg.query("select 1 from public.dictionary_v3_preview_receipts limit 1");
-  await pg.exec('set role authenticated');
-  const request=(ops,changes=null,token=null)=>sql(pg,'select confirm_dictionary_exchange_v3($1::jsonb,$2::jsonb,$3::uuid) v',[JSON.stringify(ops),changes===null?null:JSON.stringify(changes),token]);
+  const request=(ops,changes=null,token=null)=>v3Request(pg,ops,changes,token);
   const run=async(ops,preview=false)=>{const p=await request(ops);return preview?p:request(ops,p.changes,p.preview_token);};
   await assert.rejects(sql(pg,"select apply_dictionary_exchange_v3_drafts('[]',false) v"),/permission denied/i);
   // Internal snapshot RPC is deliberately not exposed to authenticated clients.
