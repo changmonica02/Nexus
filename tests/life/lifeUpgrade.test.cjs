@@ -1,15 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {PGlite}=require('@electric-sql/pglite');
-const {workspaceDatabase}=require('../fixtures/workspaceDatabase.cjs');
+const {workspaceDatabase,applyMigrations,migrationFiles}=require('../fixtures/workspaceDatabase.cjs');
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 const dir='supabase/migrations/';
-const pending=fs.readdirSync(dir).filter(f=>/^20261128.*life_/.test(f)).sort();
-const baseline=fs.readdirSync(dir).filter(f=>/life_/.test(f)&&f<'20261128').sort();
+const pending=migrationFiles(f=>/^20261128.*life_/.test(f));
+const baseline=migrationFiles(f=>/life_/.test(f)&&f<'20261128');
 test('fresh main Life baseline upgrades through all nine original migrations, preserves rows and old RPC writes',async()=>{
  const db=new PGlite();
  try{
   await workspaceDatabase(db);
-  for(const f of baseline)await db.exec(fs.readFileSync(dir+f,'utf8'));
+  await applyMigrations(db,baseline);
   await db.query('insert into auth.users values($1),($2)',[owner,other]);
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
   const op=async(entity,value,expected=0)=> (await db.query('select public.apply_workspace_operations($1) result',[JSON.stringify([{id:crypto.randomUUID(),entity_type:entity,entity_id:value.id,kind:'save',expected_revision:expected,value}])])).rows[0].result;
@@ -26,7 +26,7 @@ test('fresh main Life baseline upgrades through all nine original migrations, pr
   await db.exec(fs.readFileSync("tests/fixtures/life-upgrade/00-preflight.sql","utf8"));
   await db.exec(fs.readFileSync("tests/fixtures/life-upgrade/02-data-conflicts.sql","utf8"));
   assert.equal(pending.length,9);
-  for(const [i,f] of pending.entries()){await db.exec(fs.readFileSync(dir+f,'utf8'));await db.exec(fs.readFileSync(`tests/fixtures/life-upgrade/${String(i+3).padStart(2,'0')}-after-${f.slice(0,14)}.sql`,'utf8'));await db.exec(fs.readFileSync('tests/fixtures/life-upgrade/02-data-conflicts.sql','utf8'));for(const t of tables)assert.deepEqual((await db.query(`select ${snapshot[t].cols} from public.${t} order by 1,2`)).rows,snapshot[t].rows,f+': '+t);}
+  for(const [i,f] of pending.entries()){await applyMigrations(db,[f]);await db.exec(fs.readFileSync(`tests/fixtures/life-upgrade/${String(i+3).padStart(2,'0')}-after-${f.slice(0,14)}.sql`,'utf8'));await db.exec(fs.readFileSync('tests/fixtures/life-upgrade/02-data-conflicts.sql','utf8'));for(const t of tables)assert.deepEqual((await db.query(`select ${snapshot[t].cols} from public.${t} order by 1,2`)).rows,snapshot[t].rows,f+': '+t);}
   await db.exec(fs.readFileSync("tests/fixtures/life-upgrade/12-final-integrity.sql","utf8"));
   // Same main-era payloads remain writable after upgrade, without new keys.
   await op('pages',{id:'legacy-task',title:'舊版更新',kind:'todo',device_id:'old',content_json:{},content_text:'原文',task_repeat:'daily',task_repeat_day:1},1);
@@ -62,7 +62,7 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
  try {
   await workspaceDatabase(db);
   for(const f of [...baseline,...pending,...fs.readdirSync(dir).filter(f=>/^202612.*life_finance/.test(f)&&f<'20261214').sort()]) {
-   await db.exec(fs.readFileSync(dir+f,'utf8'));
+   await applyMigrations(db,[f]);
   }
   await db.query('insert into auth.users values($1),($2)',[owner,other]);
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
@@ -71,7 +71,7 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
     operation(entity('legacy','subscription',legacy)),operation(legacyPayment));
   const before=(await db.query("select id,payload,revision from public.life_finance_records order by id")).rows;
   await db.exec('reset role');
-  for(const f of fs.readdirSync(dir).filter(f=>/^20261214.*life_finance/.test(f)).sort())await db.exec(fs.readFileSync(dir+f,'utf8'));
+  for(const f of fs.readdirSync(dir).filter(f=>/^20261214.*life_finance/.test(f)).sort())await applyMigrations(db,[f]);
   await db.exec('set role authenticated');
   assert.deepEqual((await db.query("select id,payload,revision from public.life_finance_records order by id")).rows,before);
   const historical={legacySettlement:legacy,legacyAccrualThrough:'2025-01-01'};
@@ -92,7 +92,7 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
   await assert.rejects(post(operation(cash('legacy|2025-02-01','expense','99','2025-02-01'))),/Duplicate recurring charge/);
   await assert.rejects(post(operation({...actual,payload:{...actual.payload,amount:'36'}},1)),/immutable/i);
   await db.exec('reset role');
-  for(const f of fs.readdirSync(dir).filter(f=>/life_finance_shared_collection|finance_recurring_posting_edits/.test(f)).sort()) await db.exec(fs.readFileSync(dir+f,'utf8'));
+  for(const f of fs.readdirSync(dir).filter(f=>/life_finance_shared_collection|finance_recurring_posting_edits/.test(f)).sort()) await applyMigrations(db,[f]);
   await db.exec('set role authenticated');
   await post(operation({...actual,payload:{...actual.payload,amount:'36',cashOverride:true}},1));
   const edited=(await db.query("select payload from public.life_finance_records where id=$1",[actual.id])).rows[0].payload;
