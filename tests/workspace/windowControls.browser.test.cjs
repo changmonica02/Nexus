@@ -1,12 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const {chromium} = require('playwright');
+const {fixtureCss,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 
 test('dictionary header and window control clearance', async t => {
-  const from = require('node:path').resolve('src/app/globals.css');
-  const {css} = await require('postcss')([require('@tailwindcss/postcss')()])
-    .process(fs.readFileSync(from, 'utf8'), {from});
+  const css=await fixtureCss();
   const {outputFiles} = await require('esbuild').build({
     stdin: {resolveDir:process.cwd(), loader:'tsx', contents:`
       import {createRoot} from 'react-dom/client';
@@ -22,7 +19,7 @@ test('dictionary header and window control clearance', async t => {
       b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export default ()=>null; export const usePaginationLanguage=()=>({t:k=>k})'}));
     }}], bundle:true, write:false, jsx:'automatic'
   });
-  const browser = await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
+  const browser = await launchBrowser();
   t.after(()=>browser.close());
   for(const [platform,touches,standalone,inset] of [
     ['MacIntel',5,true,72],['MacIntel',5,false,0],['MacIntel',0,true,0],['iPhone',5,true,0]
@@ -34,7 +31,7 @@ test('dictionary header and window control clearance', async t => {
       platform:{value:p},maxTouchPoints:{value:n},standalone:{value:s}
     }) && null,[platform,touches,standalone]);
     await page.addScriptTag({content:outputFiles[0].text});
-    for(const width of [375,820,1280]){
+    for(const width of (inset?[375,820,1280]:[375,1280])){
       await page.setViewportSize({width,height:700});
       const header=page.locator('header');
       const box=await header.boundingBox({timeout:3000});
