@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');const {build}=require('esbuild'),{chromium,webkit}=require('playwright');
 function installDictionary(){
  const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
- const make=(n,headword,kind,meaning)=>({entry:{id:id(n),headword,kind,status:'published'},senses:[{id:id(n+1),entry_id:id(n),part_of_speech:kind==='word'?'verb':null,gloss_zh_tw:meaning}],relations:[],related:[],learning_notes:[],etymologies:[],examples:[],lexical_annotations:[],inflections:[],pronunciations:[]});
+ const make=(n,headword,kind,meaning)=>({entry:{id:id(n),headword,kind,status:'published'},senses:[{id:id(n+1),entry_id:id(n),part_of_speech:kind==='word'?'verb':null,gloss_zh_tw:meaning}],relations:[],related:[],learning_notes:[],etymologies:[],examples:[],derivations:[],public_notes:[],pronunciations:[]});
  const word=make(1,'preview','word','預覽'),prefix=make(10,'pre-','prefix','預先'),root=make(20,'view','root','觀看'),empty=make(30,'empty','word','');
  word.senses.push({id:id(3),entry_id:id(1),part_of_speech:'noun',gloss_zh_tw:'預演的另一義項'});
  word.relations=[{id:id(40),sense_id:null,target_entry_id:id(10),target_sense_id:id(11)},{id:id(41),sense_id:null,target_entry_id:id(20),target_sense_id:id(21)}];
