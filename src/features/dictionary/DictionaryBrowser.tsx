@@ -83,10 +83,10 @@ function Content({path,admin,owner}:{path:string[];admin:boolean;owner:string}){
     </>}
     {!id&&browse.error&&<p role="alert" className="py-2 text-sm">{browse.error}<button className="ml-2 underline" onClick={browse.retry}>重試</button></p>}
     {!current?(!id&&browse.error?null:<p role="status" className="py-3 text-sm">讀取中…</p>):current.error?<div role="alert"><p>{current.error}</p><button onClick={()=>setRetry(n=>n+1)}>重試</button></div>:id?<ReaderEntry key={id} id={id} data={current.detail??null} from={from} admin={admin}/>:current.list&&<>
-      <div className="space-y-3">
-       <Pagination label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/>
+      <div className="space-y-2">
+       <Pagination compact label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/>
        {!current.list.items.length?<p className="py-6 text-center text-sm opacity-70">沒有符合的已發布詞條。</p>:<div className="@container"><ul ref={listRef} className="grid min-w-0 grid-cols-1 gap-2 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3">{current.list.items.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><DictionaryResultCard entry={e} detail={current.candidates?.find(c=>c.detail.entry.id===e.id)?.detail} href={entryHref(e.id,browseFrom.pathname+browseFrom.search,e.sense_id)}/></li>)}</ul></div>}
-       <Pagination label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/>
+       <Pagination compact label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/>
       </div>
 
     </>}
