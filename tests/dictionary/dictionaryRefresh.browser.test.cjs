@@ -41,8 +41,8 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  await page.keyboard.press('Escape')
  assert.equal(await more.getAttribute('aria-expanded'),'false')
  await more.tap()
- await header.getByRole('button',{name:'重新分析與同步',exact:true}).tap()
- const sync=page.getByRole('dialog',{name:'重新分析與同步'})
+ await header.getByRole('button',{name:'重新分析待審核',exact:true}).tap()
+ const sync=page.getByRole('dialog',{name:'重新分析待審核'})
  await sync.getByRole('button',{name:'關閉'}).click()
  assert.equal(await more.getAttribute('aria-expanded'),'false')
  await page.getByRole("button", { name: "更多操作", exact: true }).click();
