@@ -20,13 +20,11 @@ const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
 const {
-  classifyPersistent,
   partialImportPlan,
   stagePersistentSession,
   applyPersistentRecords,
   recheckPersistent,
   reviewRPC,
-  persistentImportAvailable,
 } = require("../../src/features/dictionary/persistentImport.ts");
 const save = (pg, d) =>
   sql(pg, "select apply_dictionary_drafts($1,false,true) v", [
@@ -44,19 +42,6 @@ const stage = async (c, d) => {
   );
   return { s, rows: await stagePersistentSession(c, s, "regression.json") };
 };
-const list = (c, work = "", query = "") =>
-  reviewRPC(c, "list_dictionary_admin_work", {
-    kind_filters: [],
-    status_filters: [],
-    query_text: query,
-    work_filter: work,
-    page_number: 0,
-  });
-const queue = (c) =>
-  reviewRPC(c, "get_dictionary_import_reviews", {
-    entry_key: null,
-    page_number: 0,
-  });
 const decide = (c, r, i, a) =>
   reviewRPC(c, "decide_dictionary_import_review", {
     review_item_id: r.id,
