@@ -1,22 +1,20 @@
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
-const { build } = require('esbuild'), { chromium } = require('playwright');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 const root = path.resolve(__dirname, '../..');
-test('learning home: actual IDB and study session, responsive layout, preview quota, account deck preferences and offline use on the unified home', { timeout: 120000 }, async () => {
+test('learning home: actual IDB and study session, responsive layout, preview quota, account deck preferences and offline use on the unified home', { timeout: 120000 }, async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-learning-home-'));
-  await build({ entryPoints: ['tests/fixtures/learningHome.jsx'], outfile: path.join(tmp, 'fixture.js'), format: 'esm', bundle: true, jsx: 'automatic', define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }) }, plugins: [{ name: 'isolated', setup(b) {
+  await buildFixture('tests/fixtures/learningHome.jsx',{ outfile: path.join(tmp, 'fixture.js'), format: 'esm', bundle: true, jsx: 'automatic', define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }) }, plugins: [{ name: 'isolated', setup(b) {
     b.onLoad({ filter: /infrastructure[\\/]supabase[\\/]client\.ts$/ }, () => ({ contents: 'export const getSupabase=()=>null;export const isSupabaseConfigured=()=>false;', loader: 'js' }));
     b.onResolve({ filter: /^next\/link$/ }, () => ({ path: 'link', namespace: 'fixture' }));
     b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: `import React from ${JSON.stringify(path.join(root, 'node_modules/react/index.js'))};export default function Link(p){return React.createElement('a',p)}`, loader: 'js', resolveDir: root }));
   } }] });
-  const css = (await require('postcss')([require('@tailwindcss/postcss')({ base: root })]).process(fs.readFileSync('src/app/globals.css', 'utf8'), { from: path.join(root, 'src/app/globals.css') })).css;
-  const server = http.createServer((req, res) => { if (req.url === '/fixture.js') { res.setHeader('content-type', 'application/javascript'); res.end(fs.readFileSync(path.join(tmp, 'fixture.js'))); } else if (req.url === '/fixture.css') res.end(css); else res.end('<html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script></html>'); });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE, args: ['--no-sandbox'] }), errors = [];
+  const url=await serveFixture(t,{js:fs.readFileSync(path.join(tmp,'fixture.js')),css:await fixtureCss()});
+  const browser=await launchBrowser('chromium',{executablePath:process.env.BROWSER_EXECUTABLE}), errors=[];
   try {
     for (const width of [1280,320]) {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, isMobile: width < 500, hasTouch: width < 900 }), page = await context.newPage();
-      page.on('pageerror', e => errors.push(e.message)); await page.goto('http://127.0.0.1:' + server.address().port);
+      page.on('pageerror', e => errors.push(e.message)); await page.goto(url);
       const home=page.locator('[data-learning-home]');
       await home.waitFor();
       assert.equal(await page.getByLabel('切換首頁', { exact: true }).count(),0);
@@ -28,7 +26,7 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
       try{await safeArea.send('Emulation.setSafeAreaInsets',{insets:{bottom:24}});inset=24;}catch{console.log('SAFE_AREA: browser override unavailable; real-device check remains required');}
       for(const height of [1000,320]){
         await page.setViewportSize({width,height});
-        const geometry=await page.evaluate(()=>{const section=document.querySelector('[data-learning-home]'),main=section.closest('main'),row=section.querySelector('div.flex'),buttons=Array.from(row.children).map(e=>e.getBoundingClientRect()),box=main.getBoundingClientRect(),style=getComputedStyle(main);return{gap:box.bottom-buttons[1].bottom,padding:parseFloat(style.paddingBottom),y:buttons.map(b=>b.y+b.height/2),overflow:document.documentElement.scrollWidth>innerWidth,scroll:main.scrollHeight>main.clientHeight};});
+        const geometry=await page.evaluate(()=>{const main=document.querySelector('[data-learning-home]').closest('main');return {overflow:document.documentElement.scrollWidth>innerWidth,scroll:main.scrollHeight>main.clientHeight};});
         assert.equal(geometry.overflow,false);assert.equal(geometry.scroll,false);
       }
       if(inset)await safeArea.send('Emulation.setSafeAreaInsets',{insets:{bottom:0}});await safeArea.detach();
@@ -68,5 +66,5 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
       await context.setOffline(false); await context.close();
     }
     assert.deepEqual(errors, []);
-  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
