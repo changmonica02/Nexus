@@ -2,7 +2,6 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {PGlite}=require('@electric-sql/pglite');
 const {workspaceDatabase,applyMigrations,migrationFiles}=require('../fixtures/workspaceDatabase.cjs');
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
-const dir='supabase/migrations/';
 const pending=migrationFiles(f=>/^20261128.*life_/.test(f));
 const baseline=migrationFiles(f=>/life_/.test(f)&&f<'20261128');
 test('fresh main Life baseline upgrades through all nine original migrations, preserves rows and old RPC writes',async()=>{
@@ -61,7 +60,7 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
  const post=async(...ops)=>(await db.query('select public.apply_workspace_operations($1) result',[JSON.stringify(ops)])).rows[0].result;
  try {
   await workspaceDatabase(db);
-  for(const f of [...baseline,...pending,...fs.readdirSync(dir).filter(f=>/^202612.*life_finance/.test(f)&&f<'20261214').sort()]) {
+  for(const f of [...baseline,...pending,...migrationFiles(f=>/^202612.*life_finance/.test(f)&&f<'20261214')]) {
    await applyMigrations(db,[f]);
   }
   await db.query('insert into auth.users values($1),($2)',[owner,other]);
@@ -71,7 +70,7 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
     operation(entity('legacy','subscription',legacy)),operation(legacyPayment));
   const before=(await db.query("select id,payload,revision from public.life_finance_records order by id")).rows;
   await db.exec('reset role');
-  for(const f of fs.readdirSync(dir).filter(f=>/^20261214.*life_finance/.test(f)).sort())await applyMigrations(db,[f]);
+  for(const f of migrationFiles(f=>/^20261214.*life_finance/.test(f)))await applyMigrations(db,[f]);
   await db.exec('set role authenticated');
   assert.deepEqual((await db.query("select id,payload,revision from public.life_finance_records order by id")).rows,before);
   const historical={legacySettlement:legacy,legacyAccrualThrough:'2025-01-01'};
@@ -92,7 +91,7 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
   await assert.rejects(post(operation(cash('legacy|2025-02-01','expense','99','2025-02-01'))),/Duplicate recurring charge/);
   await assert.rejects(post(operation({...actual,payload:{...actual.payload,amount:'36'}},1)),/immutable/i);
   await db.exec('reset role');
-  for(const f of fs.readdirSync(dir).filter(f=>/life_finance_shared_collection|finance_recurring_posting_edits/.test(f)).sort()) await applyMigrations(db,[f]);
+  for(const f of migrationFiles(f=>/life_finance_shared_collection|finance_recurring_posting_edits/.test(f))) await applyMigrations(db,[f]);
   await db.exec('set role authenticated');
   await post(operation({...actual,payload:{...actual.payload,amount:'36',cashOverride:true}},1));
   const edited=(await db.query("select payload from public.life_finance_records where id=$1",[actual.id])).rows[0].payload;
