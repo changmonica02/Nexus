@@ -2,7 +2,7 @@ require('../loadStudy.cjs');
 require('fake-indexeddb/auto');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
+const {applyMigrations}=require('../fixtures/workspaceDatabase.cjs');
 const { PGlite } = require('@electric-sql/pglite');
 const { openDB, deleteDB } = require('idb');
 const { clearAccountCache } = require('../../src/infrastructure/storage/clearAccountCache.ts');
@@ -19,9 +19,7 @@ test('account deletion: confirmation, permissions, cascades, rollback and stale 
       create table pages(id text primary key,owner_id uuid);
       create table attachments(id text primary key,owner_id uuid);
       create table binaries(id text primary key,owner_id uuid);`);
-    for (const file of ['20260922_study_fsrs.sql','20260925_study_quiz_persistence.sql','20260928_etymology_catalog.sql','20260929_account_deletion.sql']) {
-      await pg.exec(fs.readFileSync(`supabase/migrations/${file}`,'utf8'));
-    }
+    await applyMigrations(pg,['20260922_study_fsrs.sql','20260925_study_quiz_persistence.sql','20260928_etymology_catalog.sql','20260929_account_deletion.sql']);
     for (const id of [owner,other]) {
       await pg.query('insert into auth.users values($1,$2)',[id,`${id}@example.com`]);
       for(const table of ['pages','attachments','binaries']) await pg.query(`insert into ${table} values($1,$2)`,[id,id]);
