@@ -9,8 +9,8 @@ import {
 } from "./importSessionStore";
 import {
   exchangeFormat,
-  exchangeSchemaVersion,
-  type ExchangeDocument,
+  parseExchangeV3,
+  type ExchangeV3Document,
   type ExchangeRecord,
   type ExchangeScope,
 } from "./dictionaryExchange";
@@ -153,7 +153,7 @@ function currentExportRecord(record:ExchangeRecord):ExchangeRecord {
 }
 export async function exportDocument(
   job: ExportJob,
-): Promise<ExchangeDocument> {
+): Promise<ExchangeV3Document> {
   if (!job.complete) throw Error("Export is incomplete");
   const db = await dictionaryJobDatabase();
   let records: ExchangeRecord[];
@@ -176,13 +176,18 @@ export async function exportDocument(
       records.length
   )
     throw Error("Export checkpoint is incomplete or contains duplicate IDs");
-  return {
+  return parseExchangeV3(JSON.stringify({
     format: exchangeFormat,
-    schema_version: exchangeSchemaVersion(records),
+    schema_version: 3,
     exported_at: job.exported_at,
-    scope: job.scope,
-    records:records.map(currentExportRecord),
-  };
+    scope: {kinds: job.scope.kinds, query: job.scope.query},
+    records: records.map(raw => {
+      const record = currentExportRecord(raw);
+      if (!record.snapshot || !record.version || record.reviews?.length || record.import_reviews?.length)
+        throw Error("V3 export requires a formal entry without pending reviews");
+      return {operation:"update", entry_id:record.snapshot.detail.entry.id, version:record.version, snapshot:record.snapshot};
+    }),
+  }));
 }
 export function downloadDictionaryJSON(value: unknown, name: string) {
   downloadBlobFile(name, new Blob([JSON.stringify(value, null, 2)], {
