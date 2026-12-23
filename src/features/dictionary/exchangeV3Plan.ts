@@ -22,7 +22,7 @@ export interface V3PlanItem {
  * No writes, no implicit cross-entry transfers and no cascading deletion. */
 export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string,ExchangeRecord>):V3PlanItem[]{
   const plans:V3PlanItem[]=doc.records.map((record,index)=>{
-    const id=record.entry_id??record.snapshot.detail.entry.id;
+    const id=record.entry_id;
     const stored=current.get(id);
     if(record.operation==="create" ? !!stored : !stored||stored.version!==record.version)
       throw Error("V3 entry version conflict: "+id);
@@ -36,7 +36,7 @@ export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string
       return {entry_id:id,version:record.version,operation:record.operation,before,after:null,changes};
     }
     const {operation,replace_collections,...payload}=record;
-    const incoming=draftFromExchange(payload,index+1);
+    const incoming=draftFromExchange({...payload,reviews:[]},index+1);
     const replace=new Set(replace_collections??[]);
     const after=structuredClone(incoming);
     if(before){
