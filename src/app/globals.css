@@ -754,7 +754,8 @@ dialog.life-finance-editor[data-keyboard-viewport] {
   gap: .25rem;
   margin-inline-start: auto;
 }
-.workspace-title-item { flex: 1 1 0%; }
+/* Breadcrumbs use their intrinsic width and shrink only when space is limited. */
+.workspace-title-item { flex: 0 1 auto; }
 .workspace-title-item > .truncate { display: block; }
 .workspace-title-item:has(> span) { overflow: hidden; }
 .workspace-title-item > :is(span, div) { min-width: 0; max-width: 100%; }
