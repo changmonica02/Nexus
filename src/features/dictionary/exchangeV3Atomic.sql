@@ -86,7 +86,14 @@ begin
    end loop;
    delete from public.dictionary_entries where id=eid;
   end loop;
-  update public.dictionary_entries set status='published' where id=any(ids);
+  -- Grant the same entry-scoped transaction capability to newly created entries.
+  -- No review record or legacy content-confirmation RPC is required.
+  insert into public.dictionary_approval_capability
+   select txid_current(),id from public.dictionary_entries where id=any(ids)
+   on conflict do nothing;
+  -- Publish components before words so the existing integrity guard sees formal targets.
+  update public.dictionary_entries set status='published' where id=any(ids) and kind<>'word';
+  update public.dictionary_entries set status='published' where id=any(ids) and kind='word';
   for eid in select id from public.dictionary_entries where id=any(ids) loop
    perform public.dictionary_assert_segment_links(eid);
   end loop;
