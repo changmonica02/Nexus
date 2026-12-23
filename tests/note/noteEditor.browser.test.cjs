@@ -1,12 +1,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-const {build}=require('esbuild'),{chromium}=require('playwright');
+const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+
 test('freeform legacy note, per-note width and math edit/delete/undo preserve source',{timeout:90000},async t=>{
  // Match the browser build environment for framework imports (including shared navigation).
- const bundle=await build({define:{'process.env':JSON.stringify({NODE_ENV:'development'})},entryPoints:['tests/fixtures/noteEditor.jsx'],outfile:'fixture.js',bundle:true,format:'esm',jsx:'automatic',write:false,loader:{'.woff2':'dataurl','.woff':'dataurl','.ttf':'dataurl'}});
- const css=(await require('postcss')([require('@tailwindcss/postcss')({base:process.cwd()})]).process(fs.readFileSync('src/app/globals.css','utf8'),{from:path.resolve('src/app/globals.css')})).css;
+ const bundle=await buildFixture('tests/fixtures/noteEditor.jsx',{define:{'process.env':JSON.stringify({NODE_ENV:'development'})},outfile:'fixture.js',bundle:true,format:'esm',jsx:'automatic',write:false,loader:{'.woff2':'dataurl','.woff':'dataurl','.ttf':'dataurl'}});
+ const css=await fixtureCss();
  const server=http.createServer((req,res)=>{res.setHeader('content-type','text/html');if(req.url==='/fixture.js'){res.setHeader('content-type','text/javascript');res.end(bundle.outputFiles.find(f=>f.path.endsWith('.js')).text);}else if(req.url==='/fixture.css'){res.setHeader('content-type','text/css');res.end(css+'\n'+bundle.outputFiles.find(f=>f.path.endsWith('.css')).text);}else res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>');});
- await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
- const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||undefined});t.after(()=>browser.close());
+ await listenFixture(server);t.after(()=>closeFixture(server));
+ const browser=await launchBrowser('chromium',{executablePath:process.env.BROWSER_EXECUTABLE||undefined});t.after(()=>browser.close());
  for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>{errors.push(e.message);t.diagnostic(e.message);});
   page.setDefaultTimeout(5000);page.on('console',m=>{if(m.type()==='error')t.diagnostic(m.text());});
