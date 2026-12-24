@@ -454,7 +454,6 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const [kinds,setKinds]=useState<string[]>(source?.kinds??[]),[query,setQuery]=useState(source?.query??'');
   const [scope,setScope]=useState<CatalogFilter['scope']>(source?.scope??catalogScope(source?.kinds??[])),[domain,setDomain]=useState<string|null>(source?.domain??null),[subdomain,setSubdomain]=useState<string|null>(source?.subdomain??null);
   const {t}=usePaginationLanguage();
-  const [format,setFormat]=useState<'json'|'ai'>('json');
   const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState('');
   const [importSuccess,setImportSuccess]=useState(false);
 
@@ -537,9 +536,9 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     {loading&&!listing.data&&<p role="status" className="py-6 text-center">{t('common.loading')}</p>}
     <div className="@container"><ul ref={listRef} data-dictionary-list className="grid min-w-0 grid-cols-1 gap-2 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3">{visible.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><DictionaryResultCard entry={{...e,summary:e.summary??listing.data?.summaries[e.id]}} prefetch={false} href={adminWorkHref(e,{kinds,statuses,query,work,page:listing.data?.page??page,catalog:true,scope,domain,subdomain})} status={<span className="shrink-0 text-xs" role="img" aria-label={e.work_status?t('persistent.'+(e.work_status==='red'?'yellow':e.work_status)):e.status==='draft'?'草稿':'已發布'} title={e.work_status?t('persistent.'+(e.work_status==='red'?'yellow':e.work_status)):e.status==='draft'?'草稿':'已發布'}>{e.work_status==='red'||e.work_status==='yellow'||!e.work_status&&e.status==='draft'?'🟡':'🟢'}</span>}/></li>)}</ul></div>
     <Pagination compact label={t("ui.dictionaryPagination")} page={listing.data?.page??0} total={listing.data?.total} pageSize={adminPageSize} loading={loading} disabled={busy||!listing.data} onPageChange={p=>{setPage(p);}}/>
-    {modal==='import'&&<DictionaryImportDialog raw={fileText} sourceName={sourceName} format={format} busy={busy}
-      onInput={(raw,name,nextFormat)=>{setFileText(raw);setSourceName(name);setFormat(nextFormat);}} onBusy={setBusy} onClose={closeModal}
-      onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
+    {modal==='import'&&<DictionaryImportDialog raw={fileText} sourceName={sourceName} busy={busy}
+      onInput={(raw,name)=>{setFileText(raw);setSourceName(name);}} onBusy={setBusy} onClose={closeModal}
+      onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
     {modal!=='import'&&message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}
   </div>;
 }
