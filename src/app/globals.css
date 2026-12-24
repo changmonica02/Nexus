@@ -806,7 +806,7 @@ dialog[data-workspace-drawer]::backdrop {
   z-index: -1;
 }
 .sidebar-floating-header::before {
-  inset-block: 0 -36px;
+  inset-block: 0 -12px;
   background: linear-gradient(to bottom, var(--color-sidebar-bg) 0%, color-mix(in srgb, var(--color-sidebar-bg) 90%, transparent) 52%, transparent 100%);
 }
 .sidebar-floating-footer::before {
