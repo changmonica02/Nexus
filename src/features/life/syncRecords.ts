@@ -35,7 +35,7 @@ export interface ScheduleEvent extends LifeSyncBase {
   category: string;
   notes: string;
   repeat_rule?: ScheduleRule | null;
-  milestone?: { yearly: boolean; mode: "remaining" | "elapsed"; style: "green" | "sand" | "plain"; color?: string; marker?: "dot" | "heart" | "star" | "cake" | "flag" | "calendar" | "none"; image: string | null } | null;
+  milestone?: { yearly: boolean; mode: "remaining" | "elapsed"; style: "green" | "sand" | "plain"; color?: string; marker?: "dot" | "calendar" | "heart" | "star" | "sparkles" | "cake" | "gift" | "flower" | "gem" | "camera" | "music" | "sun" | "moon" | "coffee" | "cat" | "plane" | "house" | "graduation" | "book" | "trophy" | "target" | "flag" | "clock" | "briefcase" | "bookmark" | "ticket" | "wallet" | "rocket" | "none"; image: string | null } | null;
 }
 
 export interface TimerResult extends LifeSyncBase {
@@ -123,7 +123,7 @@ export function validateLifeSyncRecord(type: LifeSyncStore, value: LifeSyncBase)
     || typeof milestone.yearly !== "boolean" || !["remaining", "elapsed"].includes(milestone.mode)
     || !["green", "sand", "plain"].includes(milestone.style)
     || (milestone.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(milestone.color))
-    || (milestone.marker !== undefined && !["dot", "heart", "star", "cake", "flag", "calendar", "none"].includes(milestone.marker))
+    || (milestone.marker !== undefined && !["dot","calendar","heart","star","sparkles","cake","gift","flower","gem","camera","music","sun","moon","coffee","cat","plane","house","graduation","book","trophy","target","flag","clock","briefcase","bookmark","ticket","wallet","rocket","none"].includes(milestone.marker))
     || milestone.image !== null && (typeof milestone.image !== "string" || milestone.image.length > 180000
       || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(milestone.image)))) throw Error("重要日期設定格式無效");
 }
