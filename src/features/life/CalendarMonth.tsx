@@ -1,3 +1,4 @@
+import { calendarDayLabel } from "./calendarHolidays";
 import { calendarDaysForMonth, localDateKey } from "../../lib/todoCalendar";
 import { calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from "./calendarSources";
 import { CalendarItem } from "./CalendarPeriod";
@@ -15,6 +16,8 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
       {days.map(date => {
         const key = localDateKey(date);
         const items = sortCalendarEvents(events.get(key) ?? []);
+        const marker=calendarDayLabel(date,items);
+        const ordinary=items.filter(item=>item.source!=="milestones");
         return <div key={key} className="life-month-cell" data-outside={date.getMonth() !== month.getMonth()}
           data-selected={key === selectedKey} onClick={() => select(date)}>
           <button data-calendar-day type="button" className="life-month-date"
@@ -22,9 +25,10 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
             aria-pressed={key === selectedKey} aria-current={key === todayKey ? "date" : undefined}>
             <span>{date.getDate()}</span>
           </button>
-          {items.slice(0, 2).map(item =>
+          {marker&&<span title={marker} className="truncate px-1 text-[10px] opacity-80">{marker}</span>}
+          {ordinary.slice(0, 2).map(item =>
             <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} showTime compact/>)}
-          {items.length > 2 && <button type="button" className="life-month-more">＋{items.length - 2} 筆</button>}
+          {ordinary.length > 2 && <button type="button" className="life-month-more">＋{ordinary.length - 2} 筆</button>}
         </div>;
       })}
     </div>
@@ -52,13 +56,14 @@ export function CalendarYear({ months, events, selected, today, locale, select }
           {days.map(date => {
             const key = localDateKey(date);
             if (date.getMonth() !== month.getMonth()) return <span key={key} />;
-            const count = events.get(key)?.length ?? 0;
-            return <button key={key} type="button" aria-label={`${date.toLocaleDateString(locale)} · ${count} 筆事項`}
+            const items=events.get(key)??[],count=items.length;
+            const marker=calendarDayLabel(date,items);
+            return <button key={key} type="button" aria-label={`${date.toLocaleDateString(locale)} · ${count} 筆事項${marker?" · "+marker:""}`} title={marker}
               aria-current={key === todayKey ? "date" : undefined} aria-pressed={key === selectedKey}
               className="relative min-h-9 rounded tabular-nums aria-pressed:bg-[var(--color-sidebar-bg)] aria-pressed:ring-1 aria-pressed:ring-current"
               onClick={() => select(date)}>
               {date.getDate()}
-              {count > 0 && <span aria-hidden="true" className="absolute inset-x-0 bottom-0.5 mx-auto size-1 rounded-full bg-current" />}
+              {(count > 0 || marker) && <span aria-hidden="true" className="absolute inset-x-0 bottom-0.5 mx-auto size-1 rounded-full bg-current" />}
             </button>;
           })}
         </div>
