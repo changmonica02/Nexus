@@ -59,20 +59,20 @@ export default function AccountSettingsRow({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-1.5 px-2.5 py-2.5 border-t shrink-0 select-none" style={{ borderColor: "var(--color-border)" }}>
+      <div className="flex items-center justify-between gap-2 px-3 py-3 shrink-0 select-none" style={{ borderColor: "var(--color-border)" }}>
         {/* 左側帳號按鈕（登入／登出與同步狀態） */}
         <button
           type="button"
           aria-label={t("ui.account")}
           onClick={() => setIsAccountOpen(true)}
-          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors truncate max-w-[170px]"
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-zinc-500/10 transition-colors min-w-0 flex-1"
           style={{ color: "var(--color-text)" }}
           title={accountEmail ? `${t("ui.account")}: ${accountEmail}` : t("ui.account")}
         >
-          <FeatureIcon feature="account"/>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-500/15 text-sm font-semibold">{accountEmail ? accountEmail.charAt(0).toUpperCase() : <FeatureIcon feature="account"/>}</span>
           <div className="flex flex-col items-start min-w-0 text-left">
             <span className="truncate w-full font-semibold">{accountEmail ? accountEmail.split("@")[0] : t("auth.signIn")}</span>
-            <span className="text-[10px] opacity-60 leading-none">{syncLabel}</span>
+            <span className="text-xs opacity-60 leading-normal">{syncLabel}</span>
           </div>
         </button>
 
