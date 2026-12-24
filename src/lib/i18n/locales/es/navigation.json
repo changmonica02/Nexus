@@ -1,0 +1,14 @@
+{
+  "sidebar.nav.home": "Inicio",
+  "sidebar.nav.trash": "Papelera",
+  "sidebar.nav.quickNote": "Notas rápidas",
+  "sidebar.nav.todoList": "Vida",
+  "sidebar.nav.items": "Elementos",
+  "sidebar.nav.notes": "Elementos",
+  "sidebar.nav.projects": "Elementos",
+  "sidebar.exportBackup": "Exportar copia",
+  "sidebar.importBackup": "Importar copia",
+  "dashboard.home": "Inicio",
+  "dashboard.done": "Listo",
+  "dashboard.search": "Buscar elementos"
+}
