@@ -1258,3 +1258,156 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 [data-sidebar-nav] > button { border-radius: var(--radius-control); }
 [data-sidebar-nav] > button:hover { background: var(--surface-hover); }
 [data-sidebar-nav] > button[aria-current="page"] { background: var(--theme-selected); color: var(--theme-selected-fg); }
+
+/* Preset visual identities: geometry and material only; palette stays in appTheme.ts. */
+:root[data-theme="light"] {
+  --radius-card: 12px;
+  --radius-overlay: 12px;
+  --radius-control: 12px;
+  --radius-field: 8px;
+  --shadow-card: none;
+  --shadow-overlay: 0 8px 24px #0002;
+  --shadow-control: none;
+}
+:root[data-theme="mist"] {
+  --radius-card: 18px;
+  --radius-overlay: 20px;
+  --radius-control: 12px;
+  --radius-field: 10px;
+  --shadow-card: 0 4px 16px #557B9614;
+  --shadow-overlay: 0 12px 32px #30465726;
+  --shadow-control: 0 2px 6px #557B961a;
+}
+:root[data-theme="parchment"] {
+  --radius-card: 3px;
+  --radius-overlay: 5px;
+  --radius-control: 4px;
+  --radius-field: 3px;
+  --shadow-card: 0 2px 0 #8B68471a;
+  --shadow-overlay: 0 8px 24px #4D403433;
+  --shadow-control: none;
+}
+:root[data-theme="candyland"] {
+  --radius-card: 24px;
+  --radius-overlay: 24px;
+  --radius-control: 18px;
+  --radius-field: 14px;
+  --shadow-card: 0 4px 0 #DCD2FF80;
+  --shadow-overlay: 0 12px 28px #695B7826;
+  --shadow-control: none;
+}
+:root[data-theme="dark"] {
+  --radius-card: 8px;
+  --radius-overlay: 10px;
+  --radius-control: 6px;
+  --radius-field: 6px;
+  --shadow-card: none;
+  --shadow-overlay: 0 12px 32px #0006;
+  --shadow-control: none;
+}
+:root[data-theme="midnight"],:root[data-theme="dark-colorful"] {
+  --radius-card: 14px;
+  --radius-overlay: 16px;
+  --radius-control: 10px;
+  --radius-field: 8px;
+  --shadow-card: 0 0 0 1px #B4CBE71a,0 6px 18px #0003;
+  --shadow-overlay: 0 12px 36px #0007;
+  --shadow-control: none;
+}
+:root[data-theme="dusk"] {
+  --radius-card: 18px;
+  --radius-overlay: 20px;
+  --radius-control: 14px;
+  --radius-field: 10px;
+  --shadow-card: 0 6px 18px #180F2240;
+  --shadow-overlay: 0 12px 32px #180F2266;
+  --shadow-control: none;
+}
+:root[data-theme="terracotta"] {
+  --radius-card: 10px;
+  --radius-overlay: 12px;
+  --radius-control: 8px;
+  --radius-field: 6px;
+  --shadow-card: 0 3px 0 #A16D5333;
+  --shadow-overlay: 0 10px 28px #392E2740;
+  --shadow-control: none;
+}
+:root[data-theme="peach-soda"] {
+  --radius-card: 22px;
+  --radius-overlay: 24px;
+  --radius-control: 999px;
+  --radius-field: 14px;
+  --shadow-card: 0 4px 12px #EE969A22;
+  --shadow-overlay: 0 12px 30px #472D3526;
+  --shadow-control: none;
+}
+:root[data-theme="gold-eclipse"] {
+  --radius-card: 2px;
+  --radius-overlay: 2px;
+  --radius-control: 2px;
+  --radius-field: 2px;
+  --shadow-card: inset 0 0 0 3px #26231D,inset 0 0 0 4px #92713E;
+  --shadow-overlay: 0 12px 32px #0008;
+  --shadow-control: none;
+}
+:root[data-theme="showa"] {
+  --radius-card: 3px;
+  --radius-overlay: 4px;
+  --radius-control: 3px;
+  --radius-field: 2px;
+  --shadow-card: 3px 3px 0 #73856C40;
+  --shadow-overlay: 4px 5px 0 #73856C66;
+  --shadow-control: none;
+}
+:root[data-theme="acid"] {
+  --radius-card: 0;
+  --radius-overlay: 0;
+  --radius-control: 0;
+  --radius-field: 0;
+  --shadow-card: 3px 3px 0 #859B50;
+  --shadow-overlay: 5px 5px 0 #859B50;
+  --shadow-control: none;
+}
+:root[data-theme="orange-day"] {
+  --radius-card: 16px;
+  --radius-overlay: 18px;
+  --radius-control: 12px;
+  --radius-field: 8px;
+  --shadow-card: 0 4px 0 #F49B3226;
+  --shadow-overlay: 0 12px 28px #174C8326;
+  --shadow-control: none;
+}
+:root[data-theme="reverberation"] {
+  --radius-card: 4px 18px 4px 18px;
+  --radius-overlay: 6px 20px 6px 20px;
+  --radius-control: 4px 14px 4px 14px;
+  --radius-field: 4px;
+  --shadow-card: 0 4px 16px #E51D651a;
+  --shadow-overlay: 0 12px 32px #0008;
+  --shadow-control: none;
+}
+
+/* Decorations are confined to app chrome and explicitly opted-in UI cards. */
+:root[data-theme="mist"] .workspace-topbar { background-image: linear-gradient(110deg,#fff5,transparent 70%); }
+:root[data-theme="parchment"] .workspace-topbar { border-bottom: 1px double var(--color-border); }
+:root[data-theme="parchment"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; }
+:root[data-theme="candyland"] .workspace-topbar { background-image: linear-gradient(100deg,#DCD2FF66,#FFCEE366 55%,#C9F1DD66); }
+:root[data-theme="dark"] .workspace-topbar { border-bottom: 1px solid var(--color-border); }
+:root:is([data-theme="midnight"],[data-theme="dark-colorful"]) .workspace-topbar { background-image: radial-gradient(ellipse at 85% 0%,#B4CBE71a,transparent 65%); }
+:root[data-theme="dusk"] .workspace-topbar { background-image: linear-gradient(110deg,#80617D55,#E5B5B322 75%); }
+:root[data-theme="terracotta"] .workspace-topbar { box-shadow: inset 0 -3px #A16D53; }
+:root[data-theme="peach-soda"] .workspace-topbar { background-image: radial-gradient(circle at 92% 20%,#fff5 0 6px,transparent 7px),radial-gradient(circle at 86% 70%,#fff4 0 4px,transparent 5px); }
+:root[data-theme="gold-eclipse"] .workspace-topbar { box-shadow: inset 0 -1px #D2AD65,inset 0 -4px #141411,inset 0 -5px #92713E; }
+:root[data-theme="gold-eclipse"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; letter-spacing: .035em; }
+:root[data-theme="showa"] .workspace-topbar { box-shadow: inset 0 -3px #8E3D32; }
+:root[data-theme="showa"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; }
+:root[data-theme="acid"] .workspace-topbar { background-image: repeating-linear-gradient(135deg,transparent 0 9px,#C5EF4914 9px 12px); border-bottom: 2px solid #C5EF49; }
+:root[data-theme="orange-day"] .workspace-topbar { background-image: radial-gradient(circle at 96% 0%,#F49B3255 0 22px,transparent 23px),radial-gradient(circle at 96% 0%,#FFD18B22 0 30px,transparent 31px); }
+:root[data-theme="reverberation"] .workspace-topbar { background-image: repeating-radial-gradient(ellipse at 95% 100%,transparent 0 12px,#E51D651c 13px 14px,transparent 15px 24px); }
+:root[data-theme="gold-eclipse"] .nexus-surface-card { border-style: solid; border-width: 1px; }
+:root[data-theme="acid"] .nexus-surface-card { border-style: solid; border-width: 1px; }
+:root:not([data-theme="light"]) .theme-primary { box-shadow: var(--shadow-control); }
+@media (forced-colors: active) {
+  .workspace-topbar { background-image: none !important; box-shadow: none !important; }
+  .nexus-surface-card,.nexus-surface-overlay,.nexus-surface-control { box-shadow: none !important; }
+}
