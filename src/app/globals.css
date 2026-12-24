@@ -488,8 +488,8 @@ html, body { overscroll-behavior: none; }
 .life-mobile-nav button > span > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .life-mobile-nav button[aria-current="page"] { color:#315ba0; font-weight:600; }
 .life-mobile-nav button[aria-current="page"] .life-mobile-nav-icon { background:#e7edfa; }
-.dark .life-mobile-nav button[aria-current="page"] { color:#b8cef4; }
-.dark .life-mobile-nav button[aria-current="page"] .life-mobile-nav-icon { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); }
+.dark .life-mobile-nav button[aria-current="page"] { color:var(--color-text); }
+.dark .life-mobile-nav button[aria-current="page"] .life-mobile-nav-icon { background:color-mix(in srgb,var(--theme-accent,#7292c4) 24%,var(--color-editor-bg)); }
 [data-life-workspace] #life-content { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .life-header-options { position: absolute; z-index: 50; top: 100%; right: 0; min-width: 10rem; padding: 4px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-panel-bg); box-shadow: 0 8px 24px #0002; }
 .life-layout { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; }
@@ -557,8 +557,8 @@ html, body { overscroll-behavior: none; }
 .life-month-cell[data-outside="true"] .life-month-date { opacity:.65; }
 .life-month-cell[data-selected="true"] { background:#e7edfa; border-radius:8px; }
 .life-month-cell[data-selected="true"] .life-month-date { color:#315ba0; font-weight:600; }
-.dark .life-month-cell[data-selected="true"] { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); }
-.dark .life-month-cell[data-selected="true"] .life-month-date { color:#b8cef4; }
+.dark .life-month-cell[data-selected="true"] { background:color-mix(in srgb,var(--theme-accent,#7292c4) 24%,var(--color-editor-bg)); }
+.dark .life-month-cell[data-selected="true"] .life-month-date { color:var(--color-text); }
 .life-month-date, .life-month-more { font-size:.8rem; }
 .life-month-date { min-height:28px; }
 .life-month-date span { display:inline-grid; place-items:center; min-width:1.65rem; min-height:1.65rem; }
@@ -570,14 +570,14 @@ html, body { overscroll-behavior: none; }
 .life-timeline-heading { min-width:0; border-inline-start:1px solid var(--color-border); }
 .life-timeline-heading > button { width:100%; font-size:.8rem; }
 .life-timeline-heading > button[aria-pressed="true"] { background:#e7edfa; color:#315ba0; font-weight:600; }
-.dark .life-timeline-heading > button[aria-pressed="true"] { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); color:#b8cef4; }
+.dark .life-timeline-heading > button[aria-pressed="true"] { background:color-mix(in srgb,var(--theme-accent,#7292c4) 24%,var(--color-editor-bg)); color:var(--color-text); }
 .life-timeline-heading > button[aria-current="date"] { font-weight:700; text-decoration:underline; }
 .life-timeline-gutter { position:sticky; inset-inline-start:0; z-index:4; background:var(--color-editor-bg); border-inline-end:1px solid var(--color-border); font-size:.72rem; font-variant-numeric:tabular-nums; text-align:center; padding-block-start:2px; }
 .life-timeline-header .life-timeline-gutter { z-index:6; background:var(--color-sidebar-bg); }
 .life-all-day { display:grid; align-content:start; gap:2px; min-height:22px; max-height:96px; overflow:auto; padding:2px; }
 .life-timeline-day { position:relative; height:calc(24 * var(--calendar-hour)); border-inline-start:1px solid var(--color-border); background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--calendar-hour) - 1px),var(--color-border) calc(var(--calendar-hour) - 1px) var(--calendar-hour)),repeating-linear-gradient(to bottom,transparent 0 calc(var(--calendar-hour) / 2 - 1px),color-mix(in srgb,var(--color-border) 45%,transparent) calc(var(--calendar-hour) / 2 - 1px) calc(var(--calendar-hour) / 2)); }
 [data-life-workspace] .life-timeline-slot { display:block; width:100%; height:var(--calendar-hour); }
-.life-planning-timeline .life-timeline-day[data-selected="true"] { background-color:color-mix(in srgb,#7292c4 4%,transparent); }
+.life-planning-timeline .life-timeline-day[data-selected="true"] { background-color:color-mix(in srgb,var(--theme-accent,#7292c4) 4%,transparent); }
 .life-timeline-slot:hover, .life-timeline-slot:focus-visible { background:color-mix(in srgb,var(--life-accent) 12%,transparent); }
 .life-timeline-event { position:absolute; z-index:1; padding-inline-end:2px; }
 .life-timeline-event .life-calendar-item { height:100%; align-items:start; overflow:hidden; }
@@ -981,13 +981,13 @@ dialog.life-finance-editor.finance-keypad {
 /* Shared calendar and planning date-navigation states. */
 .life-date-panel { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .24s ease,opacity .2s ease; }
 .life-date-panel[data-open="true"] { grid-template-rows:1fr; opacity:1; }
-.life-nav-choice:hover { background:color-mix(in srgb,#7292c4 12%,transparent); }
+.life-nav-choice:hover { background:color-mix(in srgb,var(--theme-accent,#7292c4) 12%,transparent); }
 .life-nav-choice[data-outside="true"] { opacity:.55; }
 .life-nav-choice[aria-pressed="true"] { background:#e7edfa; color:#315ba0; opacity:1; }
-.dark .life-nav-choice[aria-pressed="true"] { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); color:#b8cef4; }
+.dark .life-nav-choice[aria-pressed="true"] { background:color-mix(in srgb,var(--theme-accent,#7292c4) 24%,var(--color-editor-bg)); color:var(--color-text); }
 .life-nav-day { display:grid; place-items:center; min-width:1.65rem; min-height:1.65rem; }
 .life-nav-choice[aria-current="date"] .life-nav-day { border-radius:50%; background:#315ba0; color:#fff; }
-.life-nav-choice[aria-current="date"]:not(:has(.life-nav-day)) { box-shadow:inset 0 0 0 1px #7292c4; }
+.life-nav-choice[aria-current="date"]:not(:has(.life-nav-day)) { box-shadow:inset 0 0 0 1px var(--theme-accent,#7292c4); }
 @media (prefers-reduced-motion:reduce) { .life-date-panel { transition:none; } }
 
 /* The full planning page has one bounded content area; its date and action
@@ -1000,17 +1000,17 @@ dialog.life-finance-editor.finance-keypad {
 .life-planning-dates .life-calendar-date-controls h2 button { padding-inline:0; }
 .life-planning-dates .life-calendar-date-controls > button { width:2.25rem; }
 .life-planning-dates .life-nav-choice[aria-current="date"] .life-nav-day { background:transparent; color:#315ba0; font-weight:700; }
-.dark .life-planning-dates .life-nav-choice[aria-current="date"] .life-nav-day { color:#b8cef4; }
-.life-planning-dates .life-nav-choice[aria-current="date"]:not([aria-pressed="true"]) .life-nav-day { box-shadow:inset 0 0 0 1px #7292c4; border-radius:50%; }
+.dark .life-planning-dates .life-nav-choice[aria-current="date"] .life-nav-day { color:var(--color-text); }
+.life-planning-dates .life-nav-choice[aria-current="date"]:not([aria-pressed="true"]) .life-nav-day { box-shadow:inset 0 0 0 1px var(--theme-accent,#7292c4); border-radius:50%; }
 .life-planning-dates .life-date-panel .life-nav-choice { padding-block:6px; }
 .life-planning-dates .life-nav-day { font-size:1.05rem; }
 .life-planning-toolbar { display:flex; flex:none; align-items:center; gap:4px; min-width:0; padding-block:4px; }
 .life-planning-segments { display:flex; flex:none; padding:2px; border:0; border-radius:9px; white-space:nowrap; background:color-mix(in srgb,var(--color-border) 22%,transparent); }
 .life-planning-segments button { padding-inline:clamp(6px,1.7vw,14px); min-height:32px; font-size:.875rem; border-radius:7px; }
 .life-planning-segments button[aria-pressed="true"] { background:#e7edfa; color:#315ba0; }
-.dark .life-planning-segments button[aria-pressed="true"] { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); color:#b8cef4; }
+.dark .life-planning-segments button[aria-pressed="true"] { background:color-mix(in srgb,var(--theme-accent,#7292c4) 24%,var(--color-editor-bg)); color:var(--color-text); }
 .life-planning-toolbar > .relative > button { min-width:36px; min-height:36px; background:#e7edfa; color:#315ba0; }
-.dark .life-planning-toolbar > .relative > button { background:color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); color:#b8cef4; }
+.dark .life-planning-toolbar > .relative > button { background:color-mix(in srgb,var(--theme-accent,#7292c4) 24%,var(--color-editor-bg)); color:var(--color-text); }
 .life-planning-items { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
 .life-planning-timeline { display:flex; flex:1; min-height:0; min-width:0; }
 .life-planning-timeline .life-timeline { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; border:0; border-radius:0; }
@@ -1018,7 +1018,7 @@ dialog.life-finance-editor.finance-keypad {
 .life-planning-timeline .life-timeline-heading { border-inline-start:0; }
 .life-planning-timeline .life-timeline-heading > button { min-height:28px; font-size:.75rem; color:color-mix(in srgb,var(--color-text) 72%,transparent); }
 .life-planning-timeline .life-timeline-heading > button[aria-pressed="true"] { background:transparent; color:#315ba0; }
-.dark .life-planning-timeline .life-timeline-heading > button[aria-pressed="true"] { color:#b8cef4; }
+.dark .life-planning-timeline .life-timeline-heading > button[aria-pressed="true"] { color:var(--color-text); }
 .life-planning-timeline .life-timeline-heading > button[aria-current="date"] { text-decoration:none; }
 .life-planning-timeline .life-timeline-gutter { border-inline-end:0; color:color-mix(in srgb,var(--color-text) 65%,transparent); }
 .life-planning-timeline .life-timeline-header .life-timeline-gutter { background:var(--color-editor-bg); }
@@ -1040,15 +1040,15 @@ dialog.life-finance-editor.finance-keypad {
 .life-calendar-empty { padding:14px 10px; border-radius:10px; background:color-mix(in srgb,var(--color-border) 14%,transparent); text-align:center; font-size:.875rem; opacity:.8; }
 .life-day-details { border-radius:12px; }
 .life-planning-list { display:grid; gap:10px; padding-block:4px 12px; }
-.life-planning-progress { display:grid; gap:8px; padding:10px 12px; border-radius:12px; background:color-mix(in srgb,#7292c4 10%,var(--color-panel-bg)); }
-.life-planning-progress-bar { display:block; width:100%; height:6px; border:0; border-radius:9px; overflow:hidden; background:color-mix(in srgb,#7292c4 20%,var(--color-panel-bg)); appearance:none; }
+.life-planning-progress { display:grid; gap:8px; padding:10px 12px; border-radius:12px; background:color-mix(in srgb,var(--theme-accent,#7292c4) 10%,var(--color-panel-bg)); }
+.life-planning-progress-bar { display:block; width:100%; height:6px; border:0; border-radius:9px; overflow:hidden; background:color-mix(in srgb,var(--theme-accent,#7292c4) 20%,var(--color-panel-bg)); appearance:none; }
 .life-planning-progress-bar::-webkit-progress-bar { background:transparent; }
-.life-planning-progress-bar::-webkit-progress-value { background:#7292c4; border-radius:9px; }
-.life-planning-progress-bar::-moz-progress-bar { background:#7292c4; border-radius:9px; }
+.life-planning-progress-bar::-webkit-progress-value { background:var(--theme-accent,#7292c4); border-radius:9px; }
+.life-planning-progress-bar::-moz-progress-bar { background:var(--theme-accent,#7292c4); border-radius:9px; }
 .life-planning-group { display:grid; gap:2px; padding-block:5px; }
 .life-planning-group + .life-planning-group { border-block-start:1px solid var(--color-border); }
 .life-planning-item-row { padding-block:2px; font-size:.9375rem; }
-.life-planning-item-row input[type="checkbox"] { accent-color:#7292c4; width:17px; height:17px; flex-shrink:0; }
+.life-planning-item-row input[type="checkbox"] { accent-color:var(--theme-accent,#7292c4); width:17px; height:17px; flex-shrink:0; }
 .life-planning-quick-add { border-block-start:1px solid color-mix(in srgb,var(--color-border) 65%,transparent); padding-block:3px; }
 .life-planning-timeline .life-timeline-event .life-calendar-item > button { white-space:normal; overflow-wrap:anywhere; align-self:start; line-height:1.3; padding-block:3px; }
 .life-planning-timeline .life-timeline-event time { display:block; font-size:.68rem; opacity:.8; }
@@ -1087,7 +1087,7 @@ dialog.life-finance-editor.finance-keypad {
 .life-month-weekdays { padding-block: 10px; font-weight: 500; }
 .life-month-grid { gap: 3px; }
 .life-month-cell { border-block-start-color: color-mix(in srgb,var(--color-border) 60%,transparent); padding-block: 4px; }
-.life-month-cell[data-selected="true"] { border-radius: 10px; background: color-mix(in srgb,#7292c4 13%,var(--color-panel-bg)); }
+.life-month-cell[data-selected="true"] { border-radius: 10px; background: color-mix(in srgb,var(--theme-accent,#7292c4) 13%,var(--color-panel-bg)); }
 .life-month-cell .life-calendar-item { border-radius: 5px; border-inline-start-width: 2px; background: color-mix(in srgb,var(--event-color) 17%,var(--color-panel-bg)); }
 .life-month-cell .life-calendar-item > button { padding-block: 2px; }
 .life-day-details { padding: 14px; border-radius: 12px; background: var(--color-bg); }
@@ -1095,7 +1095,7 @@ dialog.life-finance-editor.finance-keypad {
 .life-day-event { background: color-mix(in srgb,var(--color-text) 3%,var(--color-bg)); }
 .life-day-event-summary { line-height: 1.55; }
 .life-day-event-summary::marker { color: color-mix(in srgb,var(--color-text) 45%,transparent); }
-.dark .life-month-cell[data-selected="true"] { background: color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); }
+.dark .life-month-cell[data-selected="true"] { background: color-mix(in srgb,var(--theme-accent,#7292c4) 24%,var(--color-editor-bg)); }
 
 /* Pointer-triggered focus (including dialog autofocus) is not a visual state. */
 html[data-input-modality="pointer"] :is(button,a,input,select,textarea,summary,[tabindex],[contenteditable]):focus {
@@ -1120,7 +1120,7 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 .life-month-cell .life-calendar-item { border-inline-start:0; }
 
 :root {
- --theme-progress-bg:#edf2fa;--theme-progress-fg:#324d75;--theme-progress-muted:#59708f;--theme-progress-track:#d6e0ef;--theme-progress-accent:#7292c4;
+ --theme-progress-bg:#edf2fa;--theme-progress-fg:#324d75;--theme-progress-muted:#59708f;--theme-progress-track:#d6e0ef;--theme-progress-accent:var(--theme-accent,#7292c4);
  --theme-gold-bg:#f4efe7;--theme-gold-fg:#69543b;--theme-gold-muted:#8c7962;
 }
 .dark {
@@ -1170,3 +1170,21 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 :root[data-theme="candyland"] :is(.life-calendar-item,.life-day-event-icon){background:var(--event-fill,#FFF0B0);color:#30263F;}
 :root[data-theme="candyland"] .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]{background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
 :root[data-theme="candyland"] .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="green"]{background:var(--theme-green-bg);}
+
+/* Shared theme roles */
+:root[data-theme="light"]{--color-bg:#ffffff;--color-editor-bg:#ffffff;--color-panel-bg:#fafafa;--color-sidebar-bg:#fafafa;--color-border:#e5e5e5;--color-text:#1a1a1a;--color-sidebar-text:#4a4a4a;--theme-progress-bg:#edf2fa;--theme-progress-fg:#324d75;--theme-progress-muted:#324d75;--theme-progress-track:color-mix(in srgb,#324d75 20%,#edf2fa);--theme-progress-accent:#324d75;--theme-gold-bg:#f4efe7;--theme-gold-fg:#69543b;--theme-gold-muted:#69543b;--theme-green-bg:#edf2fa;--theme-green-fg:#324d75;--theme-accent:#447de8;--theme-accent-fg:#ffffff;--theme-selected:#e5edfb;--theme-selected-fg:#1a1a1a;}
+:root[data-theme="mist"]{--color-bg:#E5EAF0;--color-editor-bg:#E5EAF0;--color-panel-bg:#F5F8FB;--color-sidebar-bg:#F5F8FB;--color-border:#CBD5DF;--color-text:#354A60;--color-sidebar-text:#526477;--theme-progress-bg:#BFD3E8;--theme-progress-fg:#304D6C;--theme-progress-muted:#304D6C;--theme-progress-track:color-mix(in srgb,#304D6C 20%,#BFD3E8);--theme-progress-accent:#304D6C;--theme-gold-bg:#D9D1C5;--theme-gold-fg:#51473D;--theme-gold-muted:#51473D;--theme-green-bg:#BFD3E8;--theme-green-fg:#304D6C;--theme-accent:#5279A5;--theme-accent-fg:#ffffff;--theme-selected:#C4D4E6;--theme-selected-fg:#354A60;}
+:root[data-theme="parchment"]{--color-bg:#EEE8DF;--color-editor-bg:#EEE8DF;--color-panel-bg:#FAF6EF;--color-sidebar-bg:#FAF6EF;--color-border:#D5C7B5;--color-text:#514639;--color-sidebar-text:#695b4b;--theme-progress-bg:#DCCBB6;--theme-progress-fg:#59432F;--theme-progress-muted:#59432F;--theme-progress-track:color-mix(in srgb,#59432F 20%,#DCCBB6);--theme-progress-accent:#59432F;--theme-gold-bg:#E8D5AC;--theme-gold-fg:#70512D;--theme-gold-muted:#70512D;--theme-green-bg:#DCCBB6;--theme-green-fg:#59432F;--theme-accent:#8B6847;--theme-accent-fg:#ffffff;--theme-selected:#DCC8AB;--theme-selected-fg:#514639;}
+:root[data-theme="candyland"]{--color-bg:#FFF0F7;--color-editor-bg:#FFF0F7;--color-panel-bg:#FFFFFF;--color-sidebar-bg:#FFFFFF;--color-border:#EADCEB;--color-text:#30263F;--color-sidebar-text:#695B78;--theme-progress-bg:#DCD2FF;--theme-progress-fg:#30263F;--theme-progress-muted:#30263F;--theme-progress-track:color-mix(in srgb,#30263F 20%,#DCD2FF);--theme-progress-accent:#30263F;--theme-gold-bg:#FFCEE3;--theme-gold-fg:#30263F;--theme-gold-muted:#30263F;--theme-green-bg:#DCD2FF;--theme-green-fg:#30263F;--theme-accent:#B8A3F5;--theme-accent-fg:#30263F;--theme-selected:#E0D2F9;--theme-selected-fg:#30263F;}
+:root[data-theme="dark"]{--color-bg:#292929;--color-editor-bg:#292929;--color-panel-bg:#393939;--color-sidebar-bg:#393939;--color-border:#505050;--color-text:#EEEEEE;--color-sidebar-text:#B5B5B5;--theme-progress-bg:#595959;--theme-progress-fg:#FFFFFF;--theme-progress-muted:#FFFFFF;--theme-progress-track:color-mix(in srgb,#FFFFFF 20%,#595959);--theme-progress-accent:#FFFFFF;--theme-gold-bg:#666666;--theme-gold-fg:#FFFFFF;--theme-gold-muted:#FFFFFF;--theme-green-bg:#595959;--theme-green-fg:#FFFFFF;--theme-accent:#707070;--theme-accent-fg:#FFFFFF;--theme-selected:#606060;--theme-selected-fg:#EEEEEE;}
+:root[data-theme="midnight"],:root[data-theme="dark-colorful"]{--color-bg:#2D3036;--color-editor-bg:#2D3036;--color-panel-bg:#393D45;--color-sidebar-bg:#393D45;--color-border:#505661;--color-text:#E4E8EF;--color-sidebar-text:#A6ADBA;--theme-progress-bg:#A5B9D4;--theme-progress-fg:#293E58;--theme-progress-muted:#293E58;--theme-progress-track:color-mix(in srgb,#293E58 20%,#A5B9D4);--theme-progress-accent:#293E58;--theme-gold-bg:#C8CDD9;--theme-gold-fg:#414957;--theme-gold-muted:#414957;--theme-green-bg:#A5B9D4;--theme-green-fg:#293E58;--theme-accent:#A8C7F5;--theme-accent-fg:#26364C;--theme-selected:#454F60;--theme-selected-fg:#E4E8EF;}
+:root[data-theme="dusk"]{--color-bg:#38313f;--color-editor-bg:#38313f;--color-panel-bg:#4b4053;--color-sidebar-bg:#4b4053;--color-border:#5e5067;--color-text:#f0e7f3;--color-sidebar-text:#e5d6eb;--theme-progress-bg:#625576;--theme-progress-fg:#FFFFFF;--theme-progress-muted:#FFFFFF;--theme-progress-track:color-mix(in srgb,#FFFFFF 20%,#625576);--theme-progress-accent:#FFFFFF;--theme-gold-bg:#765a69;--theme-gold-fg:#FFFFFF;--theme-gold-muted:#FFFFFF;--theme-green-bg:#625576;--theme-green-fg:#FFFFFF;--theme-accent:#D0AFEA;--theme-accent-fg:#382B45;--theme-selected:#625576;--theme-selected-fg:#f0e7f3;}
+:root[data-theme="terracotta"]{--color-bg:#423630;--color-editor-bg:#423630;--color-panel-bg:#55463d;--color-sidebar-bg:#55463d;--color-border:#6b574a;--color-text:#f5e9df;--color-sidebar-text:#e8d5c6;--theme-progress-bg:#665e4e;--theme-progress-fg:#FFFFFF;--theme-progress-muted:#FFFFFF;--theme-progress-track:color-mix(in srgb,#FFFFFF 20%,#665e4e);--theme-progress-accent:#FFFFFF;--theme-gold-bg:#805a49;--theme-gold-fg:#FFFFFF;--theme-gold-muted:#FFFFFF;--theme-green-bg:#665e4e;--theme-green-fg:#FFFFFF;--theme-accent:#E6AD8D;--theme-accent-fg:#423630;--theme-selected:#665e4e;--theme-selected-fg:#f5e9df;}
+.theme-primary{background:var(--theme-accent,#447de8);color:var(--theme-accent-fg,#fff);}
+.theme-primary:hover{filter:brightness(.94);}
+.theme-net{background:var(--theme-progress-bg);color:var(--theme-progress-fg);}
+[data-life-workspace],[data-life-overview]{--life-accent:var(--theme-accent);}
+.life-nav-choice[aria-pressed="true"],.dark .life-nav-choice[aria-pressed="true"],.life-month-cell[data-selected="true"],.dark .life-month-cell[data-selected="true"],.finance-bottom-nav button[aria-pressed="true"],.life-planning-segments button[aria-pressed="true"],.dark .life-planning-segments button[aria-pressed="true"]{background:var(--theme-selected);color:var(--theme-selected-fg);}
+.life-nav-choice[aria-current="date"] .life-nav-day{background:var(--theme-accent);color:var(--theme-accent-fg);}
+.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]{background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
+.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="green"]{background:var(--theme-green-bg);color:var(--theme-green-fg);}

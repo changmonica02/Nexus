@@ -431,7 +431,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             <span className="relative inline-flex h-6 w-11 shrink-0">
               <input type="checkbox" role="switch" aria-label="排除" className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
                 checked={!!draft[item.key]} onChange={event => update(event.target.checked ? "1" : "")}/>
-              <span aria-hidden="true" className="absolute inset-0 rounded-full bg-zinc-500/50 peer-checked:bg-[#42685a] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"/>
+              <span aria-hidden="true" className="absolute inset-0 rounded-full bg-zinc-500/50 peer-checked:bg-[var(--theme-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"/>
               <span aria-hidden="true" className="absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"/>
             </span>
           </label>;
