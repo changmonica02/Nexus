@@ -129,8 +129,7 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
     const key=localDateKey(day),count=(monthView?navigationDates:dates).get(key)?.length??0;
     return <button key={key} type="button" data-calendar-day className={`life-nav-choice flex min-w-0 flex-col items-center gap-1 rounded-xl ${compact||monthView?"py-2":"py-3"}`} data-outside={monthView&&day.getMonth()!==cursor.getMonth()} aria-pressed={key===localDateKey(selected)} aria-current={key===localDateKey(today)?"date":undefined} aria-label={`${day.toLocaleDateString(locale)} · ${count} 筆事項`} onClick={()=>select(day)}>
       {!monthView&&<span className="text-xs opacity-75">{day.toLocaleDateString(locale,{weekday:"short"})}</span>}
-      <span className={`life-nav-day tabular-nums font-semibold ${monthView?"text-sm":"text-lg"}`}>{day.getDate()}</span>
-      <span aria-hidden="true" className={`size-1 rounded-full ${count?"life-nav-event-dot bg-current":"bg-transparent"}`}/>
+      <span className="relative mb-2 flex justify-center"><span className={`life-nav-day relative tabular-nums font-semibold ${monthView?"text-sm":"text-lg"}`}>{day.getDate()}<span aria-hidden="true" className={`absolute -bottom-2 left-1/2 size-1 -translate-x-1/2 rounded-full ${count?"bg-current":"bg-transparent"}`}/></span></span>
     </button>;
   };
   const header=<DateNavigationHeader date={level==="week"?selected:cursor} level={level} locale={locale} compact={compact} titleFirst={!compact} onTitle={title} onToday={()=>select(today)} onMove={move}/>;
