@@ -1,6 +1,6 @@
 {
   "quickNote.title": "クイックメモ",
-  "quickNote.placeholder": "メモを書く…",
+  "quickNote.placeholder": "メモを入力…",
   "quickNote.add": "メモを追加",
-  "quickNote.empty": "メモはありません"
+  "quickNote.empty": "クイックメモはまだありません（Google Keepのように使えます）"
 }
