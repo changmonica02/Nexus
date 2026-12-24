@@ -2495,3 +2495,44 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="showa"] .nexus-home-shell .nexus-home-week .life-nav-choice:not(.nexus-theme-preview *){width:min(100%,76px);justify-self:center}
 :root[data-theme="showa"] .nexus-home-shell [data-planning-row]:not(.nexus-theme-preview *){background-image:repeating-linear-gradient(0deg,transparent 0 23px,#b8b19333 23px 24px)}
 @media(min-width:640px){:root[data-theme="showa"] .nexus-home-shell [data-home-ticket] > .nexus-progress-card:not(.nexus-theme-preview *),:root[data-theme="showa"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance):not(.nexus-theme-preview *){min-height:210px}}
+
+/* Full month theme finishes: no home date ornaments or template reassignment. */
+:root[data-theme="light"] .life-month {--month-tint:12%;--month-radius:6px;}
+:root[data-theme="light"] .life-month-weekdays {letter-spacing:.04em;}
+:root[data-theme="mist"] .life-month {--month-tint:17%;--month-radius:8px;}
+:root[data-theme="mist"] .life-month {background:linear-gradient(145deg,color-mix(in srgb,var(--theme-accent) 5%,transparent),transparent 65%);}
+:root[data-theme="parchment"] .life-month {--month-tint:20%;--month-radius:2px;}
+:root[data-theme="parchment"] .life-month {background-image:repeating-linear-gradient(105deg,transparent 0 7px,color-mix(in srgb,var(--color-text) 3%,transparent) 7px 8px);}
+:root[data-theme="candyland"] .life-month {--month-tint:25%;--month-radius:10px;}
+:root[data-theme="candyland"] .life-month-weekdays {color:var(--color-text);font-weight:600;}
+:root[data-theme="terracotta"] .life-month {--month-tint:20%;--month-radius:5px;}
+:root[data-theme="terracotta"] .life-month-weekdays {border-block-end:2px solid color-mix(in srgb,var(--theme-accent) 45%,transparent);}
+:root[data-theme="dark"] .life-month {--month-tint:16%;--month-radius:4px;}
+:root[data-theme="dark"] .life-month-weekdays {letter-spacing:.05em;}
+:root[data-theme="midnight"] .life-month {--month-tint:24%;--month-radius:7px;}
+:root[data-theme="midnight"] .life-month {background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--theme-accent) 7%,transparent),transparent 65%);}
+:root[data-theme="dusk"] .life-month {--month-tint:24%;--month-radius:8px;}
+:root[data-theme="dusk"] .life-month {background:linear-gradient(160deg,color-mix(in srgb,var(--theme-accent) 6%,transparent),transparent 75%);}
+:root[data-theme="peach-soda"] .life-month {--month-tint:23%;--month-radius:9px;}
+:root[data-theme="peach-soda"] .life-month-weekdays {color:var(--color-text);letter-spacing:.03em;}
+:root[data-theme="gold-eclipse"] .life-month {--month-tint:23%;--month-radius:2px;}
+:root[data-theme="gold-eclipse"] .life-month-weekdays {border-block-end-color:color-mix(in srgb,var(--theme-accent) 60%,transparent);}
+:root[data-theme="showa"] .life-month {--month-tint:20%;--month-radius:3px;}
+:root[data-theme="showa"] .life-month-weekdays {letter-spacing:.08em;border-block-end:2px solid var(--color-border);}
+:root[data-theme="acid"] .life-month {--month-tint:32%;--month-radius:0px;}
+:root[data-theme="acid"] .life-month {background-image:repeating-linear-gradient(135deg,transparent 0 12px,#88888812 12px 13px);}
+:root[data-theme="orange-day"] .life-month {--month-tint:24%;--month-radius:6px;}
+:root[data-theme="orange-day"] .life-month-weekdays {border-block-end:2px solid color-mix(in srgb,var(--theme-accent) 55%,transparent);}
+:root[data-theme="reverberation"] .life-month {--month-tint:28%;--month-radius:5px;}
+:root[data-theme="reverberation"] .life-month {background:linear-gradient(125deg,color-mix(in srgb,var(--theme-accent) 8%,transparent),transparent 60%);}
+:root[data-theme="dark-colorful"] .life-month {--month-tint:22%;--month-radius:7px;}
+:root[data-theme="dark-colorful"] .life-month-weekdays {letter-spacing:.03em;}
+:root[data-theme] .life-month .life-month-cell[data-selected="true"]:not(.nexus-theme-preview *) { background:color-mix(in srgb,var(--theme-accent) var(--month-tint,20%),var(--color-panel-bg)); color:var(--color-text); border-radius:var(--month-radius,6px); }
+:root[data-theme] .life-month .life-month-cell[data-selected="true"] .life-month-date:not(.nexus-theme-preview *) { color:var(--color-text); }
+:root[data-theme] .life-month .life-month-cell[data-selected="true"] .life-month-date[aria-current="date"] span:not(.nexus-theme-preview *) { color:inherit; box-shadow:inset 0 0 0 1px currentColor; }
+:root[data-theme="acid"] .life-month .life-month-cell[data-selected="true"]:not(.nexus-theme-preview *) { background:var(--theme-accent);color:var(--theme-accent-fg); }
+:root[data-theme="acid"] .life-month .life-month-cell[data-selected="true"] .life-month-date:not(.nexus-theme-preview *) {color:var(--theme-accent-fg);}
+:root[data-theme="acid"] .life-month .life-calendar-item:not(.nexus-theme-preview *) {background:color-mix(in srgb,var(--color-text) 10%,var(--color-panel-bg));color:var(--color-text);}
+:root[data-theme="gold-eclipse"] .life-month-cell {border-block-end-color:color-mix(in srgb,var(--theme-accent) 35%,transparent);}
+:root[data-theme="showa"] .life-month-cell {border-block-end-color:color-mix(in srgb,var(--color-text) 28%,transparent);}
+:root[data-theme="reverberation"] .life-calendar-layout:has(.life-month) {background-image:linear-gradient(125deg,color-mix(in srgb,var(--theme-accent) 7%,transparent),transparent 45%);}
