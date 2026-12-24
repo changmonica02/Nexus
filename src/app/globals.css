@@ -2108,13 +2108,11 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="midnight"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="midnight"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border:1px solid #B4CBE733; background-image:radial-gradient(ellipse at 100% 0%,#B4CBE722,transparent 70%); }
 :root[data-theme="midnight"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-block-start:1px solid #B4CBE733; padding-block-start:12px; }
 :root[data-theme="midnight"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { box-shadow:inset 0 1px 0 #B4CBE722; }
-:root[data-theme="midnight"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:linear-gradient(0deg,#29394E66,transparent); }
 :root[data-theme="dusk"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
 :root[data-theme="dusk"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { background-image:linear-gradient(125deg,#80617D 0%,#A17BAA 55%,#C9A5D5 100%); border-radius:var(--radius-card); }
 :root[data-theme="dusk"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="dusk"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { background-image:linear-gradient(115deg,#80617D33,transparent); border-radius:var(--radius-card); }
 :root[data-theme="dusk"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { background:linear-gradient(150deg,#49364F55,transparent 80%); border-radius:20px; padding:12px; }
 :root[data-theme="dusk"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { background-image:linear-gradient(100deg,transparent,#E5B5B31a); }
-:root[data-theme="dusk"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:linear-gradient(0deg,#49364F66,transparent); }
 :root[data-theme="peach-soda"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
 :root[data-theme="peach-soda"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { background-image:radial-gradient(circle at 90% 15%,#fff8 0 5px,transparent 6px),radial-gradient(circle at 100% 0%,#F5C5B988 0 22%,transparent 23%),linear-gradient(145deg,#fff5,transparent 65%); border:1px solid #fff8; border-radius:32px; }
 :root[data-theme="peach-soda"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="peach-soda"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border:1px solid #fff9; border-radius:32px; box-shadow:0 6px 16px #EE969A22,inset 0 1px 0 #fff9; }
@@ -2138,7 +2136,6 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="reverberation"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="reverberation"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border-radius:28px 8px 28px 8px; transform:none; }
 :root[data-theme="reverberation"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-inline-start:2px solid #702344; padding-inline-start:12px; background:linear-gradient(90deg,#70234422,transparent 65%); }
 :root[data-theme="reverberation"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-radius:8px 24px 8px 24px; }
-:root[data-theme="reverberation"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:linear-gradient(0deg,#70234433,transparent); }
 @media (max-width: 360px) {
  :root .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
@@ -2178,3 +2175,9 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root:is([data-theme="reverberation"],[data-theme="orange-day"],[data-theme="candyland"]) .life-month { color:inherit; }
 :root:is([data-theme="reverberation"],[data-theme="orange-day"],[data-theme="candyland"]) .life-calendar-layout:has(.life-month) .life-day-details { color:inherit; }
 :root .life-mobile-nav { box-shadow:none; }
+
+/* Keep the learning footer on the same canvas; retain individual button surfaces. */
+:root[data-theme] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:transparent; box-shadow:none; }
+/* Fixed navigation needs an opaque surface to keep scrolling content legible. */
+:root[data-theme] .life-mobile-nav { background:var(--surface-page,var(--color-panel-bg)); color:var(--color-text); }
+:root[data-theme] .life-mobile-nav button[aria-current="page"] { color:var(--color-text); }
