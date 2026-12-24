@@ -136,3 +136,13 @@ test('unified runner discovers each ordinary suite exactly once and separates pe
  assert.throws(()=>selectTests({group:'unknown'}),/Unknown group/);
  assert.throws(()=>selectTests({mode:'unknown'}),/Unknown mode/);
 });
+
+test('fast routing preserves native V3 and finance safety while deferring production and performance',()=>{
+ assert.equal(selectFastTests(['supabase/migrations/new.sql']).nativeV3,true);
+ assert.equal(selectFastTests(['src/features/dictionary/DictionaryV3Transaction.tsx']).nativeV3,true);
+ const finance=selectFastTests(['src/features/life/finance/index.ts']);
+ assert.ok(finance.browser.includes('tests/life/lifeFinance.browser.test.cjs'));
+ assert.ok(finance.node.includes('tests/life/lifeFinance.test.cjs'));
+ assert.ok(!selectFastTests(['tests/workspace/pwa.production.browser.test.cjs']).browser.length);
+ assert.ok(!selectFastTests(['tests/dictionary/dictionaryExchangeScale.test.cjs']).node.includes('tests/dictionary/dictionaryExchangeScale.test.cjs'));
+});
