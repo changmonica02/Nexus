@@ -2548,3 +2548,40 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 
 /* Breadcrumb separators follow the actual topbar foreground in every theme. */
 .workspace-topbar :is(.border-l,.border-s) { border-inline-start-color:color-mix(in srgb,currentColor 42%,transparent); }
+
+/* Home task completion: theme-specific controls and progress feedback. */
+:root[data-theme="light"] .nexus-home-shell {--home-task-done:#4279BE;--home-task-radius:5px;--home-task-check:#ffffff;}
+:root[data-theme="light"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#4279BE!important;--theme-progress-track:#DCE5F0!important;}
+:root[data-theme="mist"] .nexus-home-shell {--home-task-done:#479EAB;--home-task-radius:7px;--home-task-check:#202020;}
+:root[data-theme="mist"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#479EAB!important;--theme-progress-track:#CDE3E6!important;}
+:root[data-theme="parchment"] .nexus-home-shell {--home-task-done:#967342;--home-task-radius:2px;--home-task-check:#ffffff;}
+:root[data-theme="parchment"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#967342!important;--theme-progress-track:#D9C9AB!important;}
+:root[data-theme="candyland"] .nexus-home-shell {--home-task-done:#A68AE8;--home-task-radius:7px;--home-task-check:#202020;}
+:root[data-theme="candyland"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#A68AE8!important;--theme-progress-track:#F5EDFF!important;}
+:root[data-theme="terracotta"] .nexus-home-shell {--home-task-done:#D9621D;--home-task-radius:4px;--home-task-check:#ffffff;}
+:root[data-theme="terracotta"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#D9621D!important;--theme-progress-track:#EAD9C3!important;}
+:root[data-theme="dark"] .nexus-home-shell {--home-task-done:#BBBBBB;--home-task-radius:3px;--home-task-check:#202020;}
+:root[data-theme="dark"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#BBBBBB!important;--theme-progress-track:#4B4B4B!important;}
+:root[data-theme="midnight"] .nexus-home-shell {--home-task-done:#A9C9EF;--home-task-radius:5px;--home-task-check:#202020;}
+:root[data-theme="midnight"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#A9C9EF!important;--theme-progress-track:#425873!important;}
+:root[data-theme="dusk"] .nexus-home-shell {--home-task-done:#B99AD2;--home-task-radius:6px;--home-task-check:#202020;}
+:root[data-theme="dusk"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#B99AD2!important;--theme-progress-track:#66546E!important;}
+:root[data-theme="peach-soda"] .nexus-home-shell {--home-task-done:#65AA94;--home-task-radius:7px;--home-task-check:#202020;}
+:root[data-theme="peach-soda"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#65AA94!important;--theme-progress-track:#EAC4B6!important;}
+:root[data-theme="gold-eclipse"] .nexus-home-shell {--home-task-done:#D2AA60;--home-task-radius:2px;--home-task-check:#202020;}
+:root[data-theme="gold-eclipse"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#D2AA60!important;--theme-progress-track:#51432C!important;}
+:root[data-theme="showa"] .nexus-home-shell {--home-task-done:#963F32;--home-task-radius:2px;--home-task-check:#ffffff;}
+:root[data-theme="showa"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#963F32!important;--theme-progress-track:#C9BFA3!important;}
+:root[data-theme="acid"] .nexus-home-shell {--home-task-done:#B4FF00;--home-task-radius:0px;--home-task-check:#202020;}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#B4FF00!important;--theme-progress-track:#424C39!important;}
+:root[data-theme="orange-day"] .nexus-home-shell {--home-task-done:#F59B18;--home-task-radius:5px;--home-task-check:#202020;}
+:root[data-theme="orange-day"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#F59B18!important;--theme-progress-track:#F1D7AF!important;}
+:root[data-theme="reverberation"] .nexus-home-shell {--home-task-done:#ff92c1;--home-task-radius:5px;--home-task-check:#202020;}
+
+:root .nexus-home-shell [data-planning-day] input[type="checkbox"] {appearance:none; -webkit-appearance:none; display:inline-grid; place-content:center; width:17px;height:17px;flex:none; border:1.5px solid color-mix(in srgb,currentColor 65%,transparent);border-radius:var(--home-task-radius,5px);background:transparent;cursor:pointer;}
+:root .nexus-home-shell [data-planning-day] input[type="checkbox"]:checked {background:var(--home-task-done,var(--theme-accent));border-color:transparent;}
+:root .nexus-home-shell [data-planning-day] input[type="checkbox"]:checked::after {content:"";width:5px;height:9px;border:solid var(--home-task-check,#fff);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px);}
+:root .nexus-home-shell [data-planning-day] input[type="checkbox"]:focus-visible {outline:2px solid var(--home-task-done,var(--theme-accent));outline-offset:3px;}
+:root .nexus-home-shell [data-planning-row]:has(input[type="checkbox"]:checked):not(.nexus-theme-preview *) {background-image:linear-gradient(color-mix(in srgb,var(--home-task-done,var(--theme-accent)) 12%,transparent),color-mix(in srgb,var(--home-task-done,var(--theme-accent)) 12%,transparent));}
+:root[data-theme="reverberation"] .nexus-home-shell [data-home-progress-check] {stroke:#ffc0dd;}
+@media(forced-colors:active){:root .nexus-home-shell [data-planning-day] input[type="checkbox"]{appearance:auto;-webkit-appearance:auto;}:root .nexus-home-shell [data-planning-day] input[type="checkbox"]::after{display:none;}}
