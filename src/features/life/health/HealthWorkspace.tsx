@@ -140,7 +140,7 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
   }catch(error){report(error);}finally{saving.current=false;setBusy(false);}
  };
  return <ModalDialog dismissOnBackdrop aria-label={label} busy={busy} onDismiss={()=>void dismiss()}
-  className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+  className="m-auto max-h-[90dvh] w-[min(94vw,42rem)] overflow-hidden nexus-surface-overlay border">
   <form className="flex max-h-[90dvh] flex-col" onSubmit={event=>{event.preventDefault();void run();}}>
    <h2 className="px-4 pt-4 text-xl font-semibold">{label}</h2>
    <div className="min-h-0 space-y-3 overflow-y-auto px-4 py-3">
@@ -593,7 +593,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
    <button type="button" className={control+" ml-auto"} aria-label="隱私與資料" aria-pressed={active==="privacy"}
     onClick={()=>active==="privacy"?setTab(settingsReturn):manage("privacy")}><Settings size={17}/></button>
   </header>
-  <nav ref={navigation} aria-label="健康功能" className="flex gap-1 overflow-x-auto rounded-xl bg-[var(--color-panel-bg)] p-1">
+  <nav ref={navigation} aria-label="健康功能" className="flex gap-1 overflow-x-auto nexus-surface-card p-1">
    {(["overview","diet","records","analysis"] as const).map(key=>{
     const target=key==="records"?availableRecords.find(section=>section===lastRecord)??availableRecords[0]:key;
     if(!target||sectionGroups[target]&&!sectionGroups[target].some(enabled))return null;
