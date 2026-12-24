@@ -2542,3 +2542,6 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="acid"] .study-start.theme-primary:not(.nexus-theme-preview *){background:#b0fa00;color:#10110f;}
 
 :root[data-theme="gold-eclipse"] .study-start.theme-primary:not(.nexus-theme-preview *){background:linear-gradient(115deg,#e8d19a,#bd9652 48%,#e0c58b);color:#241e13;}
+
+/* Orange Day: study surfaces use light ink against the navy background. */
+:root[data-theme="orange-day"] :is([data-study-card],[data-study-answer-footer]):not(.nexus-theme-preview *) { color:#FFF4DF; }
