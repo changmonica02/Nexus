@@ -23,7 +23,7 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
             <span>{date.getDate()}</span>
           </button>
           {items.slice(0, 2).map(item =>
-            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} showTime/>)}
+            <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} showTime compact/>)}
           {items.length > 2 && <button type="button" className="life-month-more">＋{items.length - 2} 筆</button>}
         </div>;
       })}
