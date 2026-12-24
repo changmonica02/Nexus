@@ -85,6 +85,35 @@ export function MilestoneAppearance({details,placement,children}:{details:Milest
  {details.image&&<><div aria-hidden="true" className="absolute inset-0 -z-20" style={{backgroundImage:`url("${details.image}")`,backgroundSize:"cover",backgroundPosition:`${crop.x}% ${crop.y}%`,transform:`scale(${crop.zoom})`,transformOrigin:`${crop.x}% ${crop.y}%`}}/><div aria-hidden="true" className="absolute inset-0 -z-10" style={{background:darkText?"linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.22))":"linear-gradient(90deg,rgba(255,255,255,.76),rgba(255,255,255,.22))"}}/></>}
  {children}</div>;
 }
+function CropGesture({crop,change,image,children}:{crop:MilestoneCrop;change:(crop:MilestoneCrop)=>void;image:string;children:React.ReactNode}){
+ const points=useRef(new Map<number,{x:number;y:number}>());
+ const current=useRef(crop);current.current=crop;
+ const natural=useRef({w:0,h:0});
+ useEffect(()=>{natural.current={w:0,h:0};const img=new Image();img.onload=()=>{natural.current={w:img.naturalWidth,h:img.naturalHeight};};img.src=image;return()=>{img.onload=null;};},[image]);
+ const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+ const move=(dx:number,dy:number,factor:number,el:HTMLDivElement,cx:number,cy:number)=>{
+  const old=current.current,w=el.clientWidth,h=el.clientHeight;
+  const {w:iw,h:ih}=natural.current;if(!iw||!ih||!w||!h)return;
+  const base=Math.max(w/iw,h/ih),zoom=clamp(old.zoom*factor,1,3),ratio=zoom/old.zoom;
+  const axis=(size:number,original:number,percent:number,delta:number,center:number)=>{
+   const before=original*base*old.zoom,after=original*base*zoom;
+   const offset=(size-before)*percent/100,next=center-(center-offset)*ratio+delta;
+   return after-size>.01?clamp(next/(size-after)*100,0,100):percent;
+  };
+  const next={x:axis(w,iw,old.x,dx,cx),y:axis(h,ih,old.y,dy,cy),zoom};
+  current.current=next;change(next);
+ };
+ return <div role="group" aria-label="拖曳封面或雙指縮放" tabIndex={0} className="relative cursor-grab select-none active:cursor-grabbing" style={{touchAction:"none"}}
+ onPointerDown={e=>{if(e.pointerType==="mouse"&&e.button!==0)return;if(points.current.size>=2)return;e.currentTarget.setPointerCapture(e.pointerId);points.current.set(e.pointerId,{x:e.clientX,y:e.clientY});}}
+ onPointerMove={e=>{const map=points.current,prev=map.get(e.pointerId);if(!prev)return;const before=[...map.values()];map.set(e.pointerId,{x:e.clientX,y:e.clientY});const after=[...map.values()],rect=e.currentTarget.getBoundingClientRect();
+ if(after.length===2){const distance=(a:typeof after)=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);const mid=(a:typeof after)=>({x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2});const a=mid(before),b=mid(after);move(b.x-a.x,b.y-a.y,distance(after)/Math.max(1,distance(before)),e.currentTarget,a.x-rect.left,a.y-rect.top);}
+ else move(e.clientX-prev.x,e.clientY-prev.y,1,e.currentTarget,0,0);
+ }}
+ onPointerUp={e=>{points.current.delete(e.pointerId);}} onPointerCancel={e=>{points.current.delete(e.pointerId);}} onLostPointerCapture={e=>{points.current.delete(e.pointerId);}}
+ onKeyDown={e=>{const d=10,keys:Record<string,[number,number,number]>={ArrowLeft:[-d,0,1],ArrowRight:[d,0,1],ArrowUp:[0,-d,1],ArrowDown:[0,d,1],"+":[0,0,1.1],"=":[0,0,1.1],"-":[0,0,1/1.1]};const k=keys[e.key];if(!k)return;e.preventDefault();move(...k,e.currentTarget,e.currentTarget.clientWidth/2,e.currentTarget.clientHeight/2);}}>
+ {children}
+ </div>;
+}
 export function MilestoneRow({event,anchor,open}:{event:ScheduleEvent;anchor:Date;open:()=>void}){
  const details=event.milestone??defaultDetails;
  return <MilestoneAppearance details={details} placement="list"><button type="button" className="flex min-h-16 w-full min-w-0 items-center gap-3 p-3 text-left" onClick={open}>
@@ -128,6 +157,8 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [cropTarget,setCropTarget]=useState<"crop"|"homeCrop"|"listCrop">("crop");
   const crop=details[cropTarget]??details.crop??defaultCrop;
+  const changeCrop=(value:MilestoneCrop)=>setDetails(current=>({...current,[cropTarget]:value}));
+  const previewDetails=cropTarget==="crop"?{...details,homeCrop:undefined,listCrop:undefined}:details;
   const SelectedMarker = markers[markerKey(details.marker)].Icon;
   const [error, setError] = useState("");
   const dirty = name !== initial.title || date !== initialDate || JSON.stringify(details) !== JSON.stringify(initial.milestone) || JSON.stringify(repeat) !== JSON.stringify(initial.repeat_rule);
@@ -196,10 +227,10 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
       {details.image&&<div className="space-y-3 rounded-xl border border-[var(--color-border)] p-3">
        <label className="flex justify-between">封面位置<select value={cropTarget} onChange={e=>setCropTarget(e.target.value as typeof cropTarget)}><option value="crop">共用設定</option><option value="homeCrop">首頁卡片</option><option value="listCrop">重要日期清單</option></select></label>
        {cropTarget!=="crop"&&<button type="button" className={control} onClick={()=>setDetails(current=>({...current,[cropTarget]:undefined}))}>沿用共用設定</button>}
-       {(["x","y","zoom"] as const).map(key=><label key={key} className="grid gap-1 text-sm">{key==="x"?"水平位置":key==="y"?"垂直位置":"縮放"}<input type="range" min={key==="zoom"?1:0} max={key==="zoom"?3:100} step={key==="zoom"?.05:1} value={crop[key]} onChange={e=>setDetails(current=>({...current,[cropTarget]:{...crop,[key]:Number(e.target.value)}}))}/></label>)}
+       <p className="text-xs opacity-70">直接拖曳預覽調整位置，雙指開合縮放；鍵盤可使用方向鍵及 +／−。</p>
        <button type="button" className={control} onClick={()=>setDetails(current=>({...current,[cropTarget]:defaultCrop}))}>重設位置</button>
-       <p className="text-xs opacity-70">首頁預覽</p><div className="max-w-64"><MilestoneAppearance details={details} placement="home"><div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name}</p></div></MilestoneAppearance></div>
-       <p className="text-xs opacity-70">清單預覽</p><MilestoneAppearance details={details} placement="list"><div className="flex items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div></MilestoneAppearance>
+       <p className="text-xs opacity-70">首頁預覽</p><div className="max-w-64">{cropTarget!=="listCrop"?<CropGesture key={cropTarget+"home"} crop={crop} change={changeCrop} image={details.image}><MilestoneAppearance details={previewDetails} placement="home"><div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name}</p></div></MilestoneAppearance></CropGesture>:<MilestoneAppearance details={details} placement="home"><div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name}</p></div></MilestoneAppearance>}</div>
+       <p className="text-xs opacity-70">清單預覽</p>{cropTarget!=="homeCrop"?<CropGesture key={cropTarget+"list"} crop={crop} change={changeCrop} image={details.image}><MilestoneAppearance details={previewDetails} placement="list"><div className="flex items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div></MilestoneAppearance></CropGesture>:<MilestoneAppearance details={details} placement="list"><div className="flex items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div></MilestoneAppearance>}
       </div>}
       {details.image && <button type="button" className={control} disabled={busy} onClick={() => setDetails({ ...details, image: null })}>移除圖片</button>}
       {error && <p role="alert">{error}</p>}
