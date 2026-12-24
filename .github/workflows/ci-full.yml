@@ -22,154 +22,9 @@ jobs:
       - run: node tests/tools/test-groups.mjs --check
       - run: node --test tests/tools/select-fast-tests.test.mjs
       - run: node tests/tools/run-full-extras.mjs --audit
-
-  note:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Restore Playwright browser cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Prepare and verify Playwright browsers
-        timeout-minutes: 8
-        run: |
-          bash tests/tools/prepare-playwright.sh chromium
-      - name: Select installed Chromium
-        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
-      - run: node --test tests/note/lessonDocument.test.cjs
-      - name: Note editor browser regression
-        run: node tests/note/noteEditor.browser.test.cjs
-
-  dictionary-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Dictionary admin behavior preflight
-        run: node --test tests/dictionary/dictionaryAdminUI.test.cjs
-      - name: Restore Playwright browser cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Prepare and verify Playwright browsers
-        timeout-minutes: 20
-        run: |
-          bash tests/tools/prepare-playwright.sh chromium webkit
-      - name: Select installed Chromium
-        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
-      - name: Dictionary migration compatibility
-        run: node tests/dictionary/dictionaryWordSegments.test.cjs
-      - name: Dictionary reader, exchange, relationships and approval
-        run: node --test tests/dictionary/dictionaryPronunciations.test.cjs tests/dictionary/dictionaryExchange.test.cjs tests/dictionary/dictionaryConnections.test.cjs tests/dictionary/dictionaryApproval.test.cjs tests/dictionary/dictionaryImportApproval.test.cjs tests/dictionary/dictionaryPersistentImport.test.cjs
-      - name: Persistent dictionary browser
-        run: node tests/dictionary/dictionaryPersistent.browser.test.cjs
-      - name: Dictionary exchange and atomic replacement regression
-        run: |
-          node tests/dictionary/dictionaryTransfer.test.cjs
-          node tests/dictionary/dictionaryExchangeSafety.test.cjs
-          node tests/dictionary/dictionaryExchange.browser.test.cjs
-          node tests/dictionary/dictionaryTransfer.browser.test.cjs
-          TRANSFER_BROWSER=webkit node tests/dictionary/dictionaryTransfer.browser.test.cjs
-      - name: Native isolated PostgreSQL transfer transaction regression
-        run: |
-          docker run -d --name nexus46-transfer-ci --label nexus.test=pr46-local --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
-          trap 'docker rm -f nexus46-transfer-ci' EXIT
-          for attempt in $(seq 1 30); do
-            if docker exec nexus46-transfer-ci pg_isready -h 127.0.0.1 -U postgres; then break; fi
-            sleep 1
-          done
-          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-transfer-ci node tests/dictionary/dictionaryTransfer.test.cjs
-      - name: Dictionary morphology, admin, reader and autosave
-        run: |
-          node --test tests/dictionary/dictionaryMorphology.test.cjs tests/dictionary/dictionaryReader.test.cjs tests/dictionary/dictionaryRankedComponents.test.cjs
-          node tests/dictionary/dictionaryAutosave.browser.test.cjs
-          node tests/dictionary/dictionaryMorphology.browser.test.cjs
-          STUDY_BROWSER=webkit node tests/dictionary/dictionaryMorphology.browser.test.cjs
-      - name: Dictionary editor and study-linked dictionary panels
-        run: |
-          node tests/dictionary/studyDictionaryPanel.browser.test.cjs
-          node tests/dictionary/studyDictionaryEditor.browser.test.cjs
-          node tests/dictionary/dictionaryEditor.browser.test.cjs
-          STUDY_BROWSER=webkit node tests/dictionary/studyDictionaryPanel.browser.test.cjs
-      - name: Native isolated V3 and morphology transaction regression
-        run: |
-          docker run -d --name nexus46-v3-ci --label nexus.test=pr46-local --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
-          trap 'docker rm -f nexus46-v3-ci' EXIT
-          for attempt in $(seq 1 30); do docker exec nexus46-v3-ci pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
-          docker exec nexus46-v3-ci pg_isready -h 127.0.0.1 -U postgres
-          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-v3-ci node --test tests/dictionary/exchangeV3Atomic.test.cjs
-          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-v3-ci node --test tests/dictionary/morphemeDatabase.test.cjs
-      - name: Morpheme editor cross-browser regression
-        run: |
-          node tests/dictionary/morphemeEditor.browser.test.cjs
-          STUDY_BROWSER=webkit node tests/dictionary/morphemeEditor.browser.test.cjs
-      - name: Dictionary lint
-        run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/DictionaryArticle.tsx src/features/dictionary/WordSegmentsEditor.tsx src/features/dictionary/RelationTargetPicker.tsx src/features/dictionary/reader.ts src/features/dictionary/studyComposition.ts src/components/DataSourcesAndCopyright.tsx src/features/dictionary/DictionaryAI.tsx src/features/dictionary/aiDictionary.ts
-
-  study-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Restore Playwright browser cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Prepare and verify Playwright browsers
-        timeout-minutes: 20
-        run: |
-          bash tests/tools/prepare-playwright.sh chromium webkit
-      - name: Select installed Chromium
-        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV, "BROWSER_EXECUTABLE=" + require("playwright").chromium.executablePath() + "\n")'
-      - name: Official content, records and review contracts
-        run: node --test tests/study/officialLinkedContent.test.cjs tests/study/studyRepository.test.cjs tests/study/studySessions.test.cjs tests/study/studyClear.test.cjs tests/study/officialPrivateIdentity.test.cjs
-      - name: Speech, reading and official content browser
-        run: |
-          node --test tests/study/studySpeech.test.cjs tests/study/studyReading.test.cjs
-          node tests/study/officialLinkedContent.browser.test.cjs
-          node tests/study/studySpeech.browser.test.cjs
-          SPEECH_BROWSER=webkit node tests/study/studySpeech.browser.test.cjs
-          node tests/study/studyReading.browser.test.cjs
-      - name: Study startup, intervals, styles, synchronization and interface
-        run: |
-          node --test tests/study/studyStyles.test.cjs tests/study/studyIntervals.test.cjs tests/study/studySync.test.cjs
-          node tests/study/studyStartup.browser.test.cjs
-          STUDY_BROWSER=webkit STUDY_STARTUP_PROFILE=webkit-smoke node tests/study/studyStartup.browser.test.cjs
-          node tests/study/unifiedStudy.browser.test.cjs
-      - name: Study lint
-        run: npx eslint src/features/study/StudyRepository.ts src/features/study/officialContent.ts src/features/study/useOfficialContent.ts src/features/study/components/StudySetView.tsx src/features/study/components/ScheduledStudySession.tsx src/features/study/components/StudyCompositionSummary.tsx
+      - run: npx tsc --noEmit
+      - run: npm run lint
 
   production-fixture-build:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -200,110 +55,18 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  shared-regression:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Shared lint and typing
-        run: |
-          npx tsc --noEmit
-          npm run lint
-
-  study-b:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Restore Playwright browser cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Prepare and verify Playwright browsers
-        timeout-minutes: 20
-        run: |
-          bash tests/tools/prepare-playwright.sh chromium webkit
-      - name: Session and visibility regression
-        run: node --test tests/study/studySessionExit.test.cjs tests/study/studyCardVisibility.test.cjs tests/study/studyCardVisibilityDatabase.test.cjs
-      - name: Native isolated PostgreSQL visibility transaction
-        run: |
-          docker run -d --name nexus46-visibility-ci --label nexus.test=pr46-local --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
-          trap 'docker rm -f nexus46-visibility-ci' EXIT
-          for attempt in $(seq 1 30); do
-            if docker exec nexus46-visibility-ci pg_isready -h 127.0.0.1 -U postgres; then break; fi
-            sleep 1
-          done
-          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-visibility-ci node tests/study/studyCardVisibilityDatabase.test.cjs
-      - name: Chromium and WebKit offline visibility and backup
-        run: |
-          export BROWSER_EXECUTABLE=$(node -p 'require("playwright").chromium.executablePath()')
-          node tests/study/studyVisibility.browser.test.cjs
-          STUDY_BROWSER=webkit node tests/study/studyVisibility.browser.test.cjs
-
-  dictionary-c:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Restore Playwright browser cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-webkit-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Prepare and verify Playwright browsers
-        timeout-minutes: 20
-        run: |
-          bash tests/tools/prepare-playwright.sh chromium webkit
-      - name: Dictionary list identity and pending work regression
-        run: node --test tests/dictionary/dictionaryDefects.test.cjs tests/dictionary/dictionaryEntryDeletion.test.cjs
-      - name: Isolated PostgreSQL and rollback
-        run: |
-          docker run -d --name nexus46-dictionary-c --label nexus.test=pr46-local --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
-          trap 'docker rm -f nexus46-dictionary-c' EXIT
-          for attempt in $(seq 1 30); do
-            if docker exec nexus46-dictionary-c pg_isready -h 127.0.0.1 -U postgres; then break; fi
-            sleep 1
-          done
-          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-dictionary-c node tests/dictionary/dictionaryDefects.test.cjs
-      - name: Chromium and WebKit protected deletion
-        run: |
-          export BROWSER_EXECUTABLE=$(node -p 'require("playwright").chromium.executablePath()')
-          node tests/dictionary/dictionaryEntryDeletion.browser.test.cjs
-          STUDY_BROWSER=webkit node tests/dictionary/dictionaryEntryDeletion.browser.test.cjs
-      - run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/adminNavigation.ts src/features/dictionary/adminQueries.ts src/features/dictionary/deleteEntry.ts src/features/dictionary/morphemeContract.ts src/features/dictionary/readerNavigation.ts src/lib/i18n.ts
-
-  additional-regression:
+  regression:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     needs: [inventory, production-fixture-build]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        group: [dictionary, study, life, workspace, shared]
+        group: [dictionary, study, note, life, workspace, shared]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     env:
+      GROUP: ${{ matrix.group }}
+      MODE: all
       NEXT_TELEMETRY_DISABLED: '1'
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       NEXT_PUBLIC_SUPABASE_URL: https://pwa-fixture.supabase.co
@@ -311,82 +74,74 @@ jobs:
       NEXUS_PWA_URL: http://127.0.0.1:32142
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Additional non-browser tests
-        run: node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode node
-      - name: Restore shared production assets for PWA browser suites
+      - name: Validate and list selected tests
+        run: |
+          node tests/tools/test-groups.mjs --check
+          node tests/tools/run-tests.mjs --group "$GROUP" --mode "$MODE" --list
+      - name: Prepare browsers
+        run: |
+          bash tests/tools/prepare-playwright.sh chromium webkit
+          node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
+      - name: Restore shared production fixture
         if: matrix.group == 'dictionary' || matrix.group == 'workspace'
         uses: actions/download-artifact@v4
         with:
           name: nexus-production-fixture
           path: .next
-      - name: Verify restored production build
+      - name: Verify production fixture
         if: matrix.group == 'dictionary' || matrix.group == 'workspace'
         run: test -s .next/BUILD_ID
-      - name: Determine browser requirements
-        id: browser-plan
+      - name: Start isolated production fixture
+        if: (matrix.group == 'dictionary' || matrix.group == 'workspace')
         run: |
-          if node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode browser --has-tests || [ "${{ matrix.group }}" = "life" ]; then
-            echo "required=true" >> "$GITHUB_OUTPUT"
-            if [ "${{ matrix.group }}" = "life" ]; then
-              echo "engines=chromium webkit" >> "$GITHUB_OUTPUT"
-              echo "cache-id=chromium-webkit" >> "$GITHUB_OUTPUT"
-            else
-              echo "engines=chromium" >> "$GITHUB_OUTPUT"
-              echo "cache-id=chromium" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "required=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Restore Playwright browser cache
-        if: steps.browser-plan.outputs.required == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.browser-plan.outputs.cache-id }}-1.62.1-${{ hashFiles('package-lock.json') }}
-      - name: Prepare and verify Playwright browsers
-        if: steps.browser-plan.outputs.required == 'true'
-        timeout-minutes: 20
-        env:
-          BROWSER_ENGINES: ${{ steps.browser-plan.outputs.engines }}
-        run: |
-          bash tests/tools/prepare-playwright.sh $BROWSER_ENGINES
-          node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
-      - name: Life Chromium and WebKit responsive regression
-        if: matrix.group == 'life'
-        env:
-          LIFE_UX_SCREENSHOTS: test-results/life-ux
-        run: |
-          node tests/life/lifeUx.browser.test.cjs
-          LIFE_BROWSER=webkit node tests/life/lifeUx.browser.test.cjs
-          LIFE_BROWSER=webkit node tests/tools/run-full-extras.mjs --group life --mode browser
-      - name: Start isolated production fixture for dictionary PWA
-        if: matrix.group == 'dictionary' || matrix.group == 'workspace'
-        run: |
-          npx next start --hostname 127.0.0.1 --port 32142 > /tmp/nexus-full-dictionary-pwa.log 2>&1 &
-          echo $! > /tmp/nexus-full-dictionary-pwa.pid
-          for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:32142 >/dev/null; then exit 0; fi
-            sleep 1
-          done
-          cat /tmp/nexus-full-dictionary-pwa.log
+          npx next start --hostname 127.0.0.1 --port 32142 >/tmp/nexus-targeted.log 2>&1 &
+          echo $! >/tmp/nexus-targeted.pid
+          for attempt in $(seq 1 60); do curl -fsS "$NEXUS_PWA_URL" >/dev/null && exit 0; sleep 1; done
+          cat /tmp/nexus-targeted.log
           exit 1
-      - name: Additional browser tests
-        run: node tests/tools/run-full-extras.mjs --group '${{ matrix.group }}' --mode browser
-      - name: Stop isolated production fixture
-        if: always() && (matrix.group == 'dictionary' || matrix.group == 'workspace')
+      - name: Start isolated PostgreSQL
+        if: (matrix.group == 'dictionary' || matrix.group == 'study')
         run: |
-          if test -f /tmp/nexus-full-dictionary-pwa.pid; then kill "$(cat /tmp/nexus-full-dictionary-pwa.pid)" || true; fi
+          docker run -d --name nexus46-targeted --network none --label nexus.test=pr46-local -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          for attempt in $(seq 1 30); do docker exec nexus46-targeted pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker exec nexus46-targeted pg_isready -h 127.0.0.1 -U postgres
+          echo NEXUS_TEST_POSTGRES_CONTAINER=nexus46-targeted >> "$GITHUB_ENV"
+      - name: Run selected group
+        run: node tests/tools/run-tests.mjs --group "$GROUP" --mode "$MODE"
+      - name: Cross-browser safety checks
+        if: "!cancelled()"
+        run: |
+          case "$GROUP" in
+            dictionary)
+              TRANSFER_BROWSER=webkit node tests/dictionary/dictionaryTransfer.browser.test.cjs
+              for file in dictionaryMorphology morphemeEditor studyDictionaryPanel dictionaryEntryDeletion; do
+                STUDY_BROWSER=webkit node "tests/dictionary/$file.browser.test.cjs"
+              done ;;
+            study)
+              SPEECH_BROWSER=webkit node tests/study/studySpeech.browser.test.cjs
+              STUDY_BROWSER=webkit STUDY_STARTUP_PROFILE=webkit-smoke node tests/study/studyStartup.browser.test.cjs
+              STUDY_BROWSER=webkit node tests/study/studyVisibility.browser.test.cjs ;;
+            life)
+              LIFE_BROWSER=webkit node tests/tools/run-tests.mjs --group life --mode browser ;;
+            workspace)
+              NEXUS_STAGE_A=1 NEXUS_VIEWPORT_PROFILE=stage-a node tests/workspace/unifiedWorkspace.browser.test.cjs
+              STUDY_BROWSER=webkit NEXUS_STAGE_A=1 NEXUS_VIEWPORT_PROFILE=stage-a-webkit node tests/workspace/unifiedWorkspace.browser.test.cjs
+              NEXUS_PWA_AUTH_FIXTURE=1 node tests/workspace/pwa.production.browser.test.cjs ;;
+          esac
+      - name: Clean isolated resources
+        if: always()
+        run: |
+          docker rm -f nexus46-targeted || true
+          if test -f /tmp/nexus-targeted.pid; then kill "$(cat /tmp/nexus-targeted.pid)" || true; fi
       - uses: actions/upload-artifact@v4
-        if: failure() || github.event_name == 'workflow_dispatch'
+        if: failure()
         with:
-          name: full-extra-${{ matrix.group }}-evidence
-          retention-days: 1
+          name: targeted-${{ matrix.group }}-evidence
           path: test-results/
+          retention-days: 1
           if-no-files-found: ignore
