@@ -15,7 +15,7 @@ test('shared infrastructure and unknown paths expand conservatively',()=>{
  for(const file of ['src/infrastructure/storage/IndexedDBAdapter.ts','supabase/migrations/new.sql','src/lib/i18n.ts','unknown/feature.ts']){
   const plan=selectFastTests([file]);
   assert.equal(plan.expanded,true,file);
-  assert.equal(plan.groups.length,7,file);
+  assert.equal(plan.groups.length,6,file);
  }
 });
 test('explicit test changes are included once',()=>{
@@ -54,15 +54,14 @@ test('known CI routing files rely on unconditional tooling checks, not product s
 test('deployment settings select workspace checks and mixed changes keep safety expansion',()=>{
  assert.deepEqual(selectFastTests(['vercel.json']).groups,['workspace']);
  const plan=selectFastTests(['.github/workflows/ci-fast.yml','supabase/migrations/new.sql']);
- assert.equal(plan.expanded,true);assert.equal(plan.groups.length,7);
+ assert.equal(plan.expanded,true);assert.equal(plan.groups.length,6);
 });
 
-test('score edits and moved score tests select only the score group',()=>{
- for(const file of ['src/features/score/score.ts','tests/score/score.test.cjs']){
+test('retired editor changes select workspace cleanup coverage',()=>{
+ for(const file of ['src/features/score/score.ts','tests/workspace/retiredEditors.test.cjs']){
   const plan=selectFastTests([file]);
-  assert.deepEqual(plan.groups,['score']);
-  assert.deepEqual(plan.node,['tests/score/score.test.cjs']);
-  assert.deepEqual(plan.browser,[]);
+  assert.deepEqual(plan.groups,['workspace']);
+  assert.ok(plan.node.includes('tests/workspace/retiredEditors.test.cjs'));
  }
 });
 
