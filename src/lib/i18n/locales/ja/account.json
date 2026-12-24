@@ -1,12 +1,23 @@
 {
+  "account.guestName": "ゲスト",
+  "account.comingSoon": "アカウントへのログインはまだ利用できません。",
   "auth.signIn": "ログイン",
-  "auth.signUp": "登録",
-  "auth.signOut": "ログアウト",
+  "auth.signUp": "新規登録",
+  "auth.signInSubtitle": "ログインして端末間で同期",
+  "auth.signUpSubtitle": "アカウントを作成して始める",
   "auth.emailPlaceholder": "メールアドレス",
   "auth.passwordPlaceholder": "パスワード（6文字以上）",
+  "auth.noAccount": "アカウントをお持ちでない方は新規登録",
+  "auth.hasAccount": "アカウントをお持ちの方はログイン",
+  "auth.checkEmail": "メールでアカウントを確認してからログインしてください。",
+  "auth.offlineNote": "アカウントなしでもNexusを利用できますが、端末間の同期はできません。",
   "auth.useOffline": "同期せずに続ける",
-  "sync.synced": "同期済み",
+  "auth.signOut": "ログアウト",
   "sync.syncing": "同期中…",
+  "sync.synced": "同期済み",
   "sync.error": "同期エラー",
-  "sync.offline": "オフライン"
+  "sync.offline": "オフラインモード",
+  "storage.unavailable": "ローカルワークスペースを開けませんでした",
+  "storage.keepData": "他のNexusタブを閉じ、最新版を開き直してください。未同期の変更は保持されているため、サイトデータを消去しないでください。",
+  "storage.reload": "Nexusを再読み込み"
 }
