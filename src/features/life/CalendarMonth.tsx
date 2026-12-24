@@ -1,11 +1,11 @@
-import { calendarDayLabel } from "./calendarHolidays";
+import { calendarDayLabel, type HolidayFilters } from "./calendarHolidays";
 import { calendarDaysForMonth, localDateKey } from "../../lib/todoCalendar";
 import { calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from "./calendarSources";
 import { CalendarItem } from "./CalendarPeriod";
 
-export default function CalendarMonth({ days, events, selected, today, month, locale, select }: {
+export default function CalendarMonth({ days, events, selected, today, month, locale, select, holidayFilters }: {
   days: Date[]; events: Map<string, LifeCalendarEvent[]>; selected: Date; today: Date; month: Date; locale: string;
-  select: (date: Date) => void;
+  select: (date: Date) => void; holidayFilters?:HolidayFilters;
 }) {
   const selectedKey = localDateKey(selected), todayKey = localDateKey(today);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
@@ -16,7 +16,7 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
       {days.map(date => {
         const key = localDateKey(date);
         const items = sortCalendarEvents(events.get(key) ?? []);
-        const marker=calendarDayLabel(date,items);
+        const marker=calendarDayLabel(date,items,holidayFilters);
         const ordinary=items.filter(item=>item.source!=="milestones");
         return <div key={key} className="life-month-cell" data-outside={date.getMonth() !== month.getMonth()}
           data-selected={key === selectedKey} onClick={() => select(date)}>
@@ -35,13 +35,13 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
   </div>;
 }
 
-export function CalendarYear({ months, events, selected, today, locale, select }: {
+export function CalendarYear({ months, events, selected, today, locale, select, holidayFilters }: {
   months: Date[];
   events: Map<string, LifeCalendarEvent[]>;
   selected: Date;
   today: Date;
   locale: string;
-  select: (date: Date) => void;
+  select: (date: Date) => void; holidayFilters?:HolidayFilters;
 }) {
   const selectedKey = localDateKey(selected), todayKey = localDateKey(today);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
@@ -57,7 +57,7 @@ export function CalendarYear({ months, events, selected, today, locale, select }
             const key = localDateKey(date);
             if (date.getMonth() !== month.getMonth()) return <span key={key} />;
             const items=events.get(key)??[],count=items.length;
-            const marker=calendarDayLabel(date,items);
+            const marker=calendarDayLabel(date,items,holidayFilters);
             return <button key={key} type="button" aria-label={`${date.toLocaleDateString(locale)} · ${count} 筆事項${marker?" · "+marker:""}`} title={marker}
               aria-current={key === todayKey ? "date" : undefined} aria-pressed={key === selectedKey}
               className="relative min-h-9 rounded tabular-nums aria-pressed:bg-[var(--color-sidebar-bg)] aria-pressed:ring-1 aria-pressed:ring-current"
