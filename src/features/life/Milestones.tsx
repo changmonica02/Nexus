@@ -182,18 +182,18 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
     } finally { setBusy(false); }
   };
   return <ModalDialog dismissOnBackdrop aria-label="重要日期編輯" onDismiss={() => void dismiss()} busy={busy}
-    className="m-auto max-h-[90dvh] w-[min(94vw,58rem)] overflow-hidden rounded-2xl border bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+    className="m-auto max-h-[90dvh] w-[min(94vw,58rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] shadow-2xl bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
     <header className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3"><h2 className="text-xl font-semibold">{initial.revision ? "編輯重要日期" : "新增重要日期"}</h2><button type="button" aria-label="關閉" disabled={busy} onClick={()=>void dismiss()} className="grid size-10 place-items-center"><X size={20}/></button></header>
     <form className="flex max-h-[calc(90dvh-65px)] min-h-0 flex-col" onSubmit={event => { event.preventDefault(); if (!busy) void submit(); }}>
-      <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-4 md:grid-cols-2 md:items-start"><div className="space-y-3">
-      {scopeOptions}
+      <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-5 md:grid-cols-2 md:items-start"><div className="space-y-5">
+      <section aria-label="基本資訊"><h3 className="mb-2 text-sm font-semibold"><span className="mr-2 text-[var(--color-primary)]">01</span>基本資訊</h3><div className="space-y-2 rounded-xl bg-[var(--color-sidebar-bg)] p-3">{scopeOptions}
       <OutlinedField className="grid gap-1" label={"名稱"}><input required className={control} maxLength={160} value={name} onChange={event => setName(event.target.value)}/></OutlinedField>
-      <div className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] px-3">
+      <div className="divide-y divide-[var(--color-border)] px-1">
         <label className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span>日期</span><input required className="min-w-0 max-w-full bg-transparent text-right text-sm" type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
-        {!single&&<label className="flex min-h-12 items-center justify-between gap-3 py-2"><span>每年重複</span><input type="checkbox" role="switch" className="relative h-6 w-11 shrink-0 appearance-none rounded-full bg-gray-400/40 transition-colors checked:bg-[#7292c4] before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-white before:shadow-sm before:transition-transform checked:before:translate-x-5" checked={details.yearly} onChange={event=>toggleYearly(event.target.checked)}/></label>}
+        {!single&&<label className="flex min-h-12 items-center justify-between gap-3 py-2"><span>每年重複</span><input type="checkbox" role="switch" className="relative h-6 w-11 shrink-0 appearance-none rounded-full bg-gray-400/40 transition-colors checked:bg-[var(--color-primary)] before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-white before:shadow-sm before:transition-transform checked:before:translate-x-5" checked={details.yearly} onChange={event=>toggleYearly(event.target.checked)}/></label>}
 
-      </div>
-      <div className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] px-3">
+      </div></div></section>
+      <section aria-label="顯示與外觀"><h3 className="mb-2 text-sm font-semibold"><span className="mr-2 text-[var(--color-primary)]">02</span>顯示與外觀</h3><div className="divide-y divide-[var(--color-border)] rounded-xl bg-[var(--color-sidebar-bg)] px-3">
         <label className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span>天數顯示</span><select className="min-w-0 bg-transparent text-right text-sm" value={details.mode} onChange={event=>setDetails({...details,mode:event.target.value as Milestone["mode"]})}>
           <option value="remaining">倒數至下次日期</option><option value="elapsed">自上次日期累計</option>
         </select></label>
@@ -203,8 +203,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
           {(Object.keys(markers) as (keyof typeof markers)[]).map(marker=>{const {Icon,label}=markers[marker];return <button key={marker} type="button" title={label} aria-label={label} aria-pressed={markerKey(details.marker)===marker} className={`flex aspect-square items-center justify-center rounded-lg hover:bg-[var(--color-sidebar-bg)] ${markerKey(details.marker)===marker?"bg-[var(--color-sidebar-bg)] ring-1 ring-current":""}`} onClick={()=>{setDetails(current=>({...current,marker}));setPickerOpen(false);}}><Icon size={24} strokeWidth={1.75}/></button>;})}
           </div></>}
         </div>
-      </div>
-      <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] p-3"><ImagePlus size={20}/><span className="text-sm">{details.image?"更換封面圖片":"新增封面圖片"}</span><span className="text-xs opacity-60">PNG、JPEG、WebP · 自動最佳化</span><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
+      <label className="flex cursor-pointer flex-wrap items-center gap-2 py-3"><ImagePlus size={20}/><span className="text-sm">{details.image?"更換封面圖片":"新增封面圖片"}</span><span className="text-xs opacity-60">PNG、JPEG、WebP · 自動最佳化</span><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
         disabled={busy} onChange={async event => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -215,17 +214,17 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
           catch (error) { setError(error instanceof Error ? error.message : "圖片處理失敗"); }
           finally { setBusy(false); }
         }}/></label>
-      <label className="flex items-center justify-between gap-2">文字與圖示顏色<select value={details.foreground?"custom":"auto"} onChange={e=>setDetails(current=>({...current,foreground:e.target.value==="custom"?"#ffffff":undefined}))}><option value="auto">自動</option><option value="custom">自訂</option></select>{details.foreground&&<input type="color" aria-label="自訂文字與圖示顏色" value={details.foreground} onChange={e=>setDetails(current=>({...current,foreground:e.target.value}))}/>}</label>
+      <label className="flex min-h-12 items-center justify-between gap-2 py-2">文字與圖示顏色<select value={details.foreground?"custom":"auto"} onChange={e=>setDetails(current=>({...current,foreground:e.target.value==="custom"?"#ffffff":undefined}))}><option value="auto">自動</option><option value="custom">自訂</option></select>{details.foreground&&<input type="color" aria-label="自訂文字與圖示顏色" value={details.foreground} onChange={e=>setDetails(current=>({...current,foreground:e.target.value}))}/>}</label>
       {details.image && <button type="button" className={control} disabled={busy} onClick={() => setDetails(current=>({ ...current, image: null }))}>移除圖片</button>}
-      </div>
-      <section className="space-y-3 md:sticky md:top-0" aria-label="即時預覽">
+      </div></section></div>
+      <section className="space-y-3 rounded-xl bg-[var(--color-sidebar-bg)] p-3 md:sticky md:top-0" aria-label="即時預覽">
         <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">即時預覽</h3><div className="flex gap-1">
-          <button type="button" aria-label="首頁預覽" aria-pressed={preview==="home"} className={control} onClick={()=>{setPreview("home");if(cropTarget==="listCrop")setCropTarget("homeCrop");}}><RectangleHorizontal size={19}/></button>
-          <button type="button" aria-label="清單預覽" aria-pressed={preview==="list"} className={control} onClick={()=>{setPreview("list");if(cropTarget==="homeCrop")setCropTarget("listCrop");}}><List size={19}/></button>
+          <button type="button" aria-label="首頁預覽" aria-pressed={preview==="home"} className={`${control} ${preview==="home"?"theme-primary":""}`} onClick={()=>{setPreview("home");if(cropTarget==="listCrop")setCropTarget("homeCrop");}}><RectangleHorizontal size={19}/></button>
+          <button type="button" aria-label="清單預覽" aria-pressed={preview==="list"} className={`${control} ${preview==="list"?"theme-primary":""}`} onClick={()=>{setPreview("list");if(cropTarget==="homeCrop")setCropTarget("listCrop");}}><List size={19}/></button>
         </div></div>
-        <div className={preview==="home"?"mx-auto w-full max-w-64":"w-full"}>
+        <div className="grid min-h-52 place-items-center rounded-lg bg-[var(--color-bg)] p-4"><div className={preview==="home"?"mx-auto w-full max-w-64":"w-full"}>
           {(()=>{const card=<MilestoneAppearance details={previewDetails} placement={preview}>{preview==="home"?<div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name||"重要日期"}</p></div>:<div className="flex min-h-16 items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name||"重要日期"}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div>}</MilestoneAppearance>;return details.image?<CropGesture key={cropTarget+preview} crop={crop} change={changeCrop} image={details.image}>{card}</CropGesture>:card;})()}
-        </div>
+        </div></div>
         {details.image&&<details open className="space-y-2 rounded-xl border border-[var(--color-border)] p-3"><summary className="cursor-pointer font-medium">封面位置</summary>
           <label className="flex justify-between gap-2">調整範圍<select value={cropTarget} onChange={e=>{const target=e.target.value as typeof cropTarget;setCropTarget(target);if(target==="homeCrop")setPreview("home");if(target==="listCrop")setPreview("list");}}><option value="crop">共用設定</option><option value="homeCrop">首頁卡片</option><option value="listCrop">重要日期清單</option></select></label>
           <p className="text-xs opacity-70">直接拖曳預覽，雙指開合縮放。</p>
@@ -233,10 +232,10 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
         </details>}
       </section></div>
       {error && <p role="alert">{error}</p>}
-      <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3">
-        <button className="theme-primary min-h-11 rounded-xl px-4 py-2 font-medium disabled:opacity-50" disabled={busy}>儲存重要日期</button>
-        <button type="button" className={control} disabled={busy} onClick={() => void dismiss()}>取消</button>
-        {!!initial.revision && <button type="button" className={control} disabled={busy} onClick={async () => {
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border)] px-5 py-3">
+        <button className="theme-primary order-3 min-h-11 rounded-xl px-4 py-2 font-medium disabled:opacity-50" disabled={busy}>儲存重要日期</button>
+        <button type="button" className={`${control} order-2`} disabled={busy} onClick={() => void dismiss()}>取消</button>
+        {!!initial.revision && <button type="button" className="order-1 mr-auto min-h-11 px-2 text-sm text-[var(--color-text)] opacity-75 hover:text-red-500 hover:opacity-100" disabled={busy} onClick={async () => {
           if (await confirmDialog({ title: "刪除重要日期", message: `確定刪除「${initial.title}」？`, danger: true })) await submit(true);
         }}>刪除重要日期</button>}
       </div>
