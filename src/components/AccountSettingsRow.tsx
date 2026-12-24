@@ -17,8 +17,8 @@ export default function AccountSettingsRow({
   syncState,
   accountEmail,onSignOut,
 }: {
-  theme: "light" | "dark";
-  onThemeChange: (theme: "light" | "dark") => void;
+  theme: "light" | "dark" | "dark-colorful" | "system";
+  onThemeChange: (theme: "light" | "dark" | "dark-colorful" | "system") => void;
   onExportBackup: () => void;
   onImportBackup: () => void;
   syncState?: SyncState;

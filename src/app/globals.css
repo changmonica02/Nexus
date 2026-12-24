@@ -16,13 +16,13 @@
 }
 
 .dark {
-  --color-bg: #18181b;
+  --color-bg: #333335;
   --color-text: #e4e4e7;
-  --color-border: #3f3f46;
-  --color-sidebar-bg: #1e1e22;
-  --color-sidebar-text: #a1a1aa;
-  --color-editor-bg: #18181b;
-  --color-panel-bg: #1e1e22;
+  --color-border: #505053;
+  --color-sidebar-bg: #38383a;
+  --color-sidebar-text: #b4b4b9;
+  --color-editor-bg: #333335;
+  --color-panel-bg: #414143;
 }
 
 /* Tailwind supplies the reset.  Do not reset margin/padding here: this file is
@@ -1118,3 +1118,29 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 .life-day-event-actions > div { display:contents; }
 .life-day-event-actions button { min-height:32px; padding:4px 9px; font-size:.75rem; }
 .life-month-cell .life-calendar-item { border-inline-start:0; }
+
+:root {
+ --theme-progress-bg:#edf2fa;--theme-progress-fg:#324d75;--theme-progress-muted:#59708f;--theme-progress-track:#d6e0ef;--theme-progress-accent:#7292c4;
+ --theme-gold-bg:#f4efe7;--theme-gold-fg:#69543b;--theme-gold-muted:#8c7962;
+}
+.dark {
+ color-scheme:dark;
+ --theme-progress-bg:#505052;--theme-progress-fg:#f5f5f5;--theme-progress-muted:#d0d0d3;--theme-progress-track:#62666e;--theme-progress-accent:#91baff;
+ --theme-gold-bg:#505052;--theme-gold-fg:#f5f5f5;--theme-gold-muted:#d0d0d3;
+ --theme-green-bg:#505052;--theme-green-fg:#f5f5f5;
+}
+.dark[data-theme="dark-colorful"] {
+ --theme-progress-bg:#829fc8;--theme-progress-fg:#192d49;--theme-progress-muted:#304866;--theme-progress-track:#a9c3e9;--theme-progress-accent:#355c94;
+ --theme-gold-bg:#c4ae89;--theme-gold-fg:#45351f;--theme-gold-muted:#635034;
+ --theme-green-bg:#8dbba4;--theme-green-fg:#234c37;
+}
+.dark .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] {background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
+.dark .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="green"] {background:var(--theme-green-bg);color:var(--theme-green-fg);}
+.dark .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="plain"] {background:#505052;color:#f5f5f5;}
+.dark .life-calendar-schedule {--event-color:#64d9a0;--event-fill:#8dbba4;--event-ink:#234c37;}
+.dark .life-calendar-milestones {--event-color:#c5a5ff;--event-fill:#b4a0d1;--event-ink:#42305e;}
+.dark .life-calendar-tasks {--event-color:#91baff;--event-fill:#829fc8;--event-ink:#192d49;}
+.dark .life-calendar-finance {--event-color:#f1c47d;--event-fill:#c4ae89;--event-ink:#59401e;}
+.dark .life-calendar-health {--event-color:#77d6df;--event-fill:#8dbfc4;--event-ink:#204e56;}
+.dark .life-calendar-item,.dark .life-day-event-icon {background:#505052;color:var(--event-color);}
+.dark[data-theme="dark-colorful"] .life-calendar-item,.dark[data-theme="dark-colorful"] .life-day-event-icon {background:var(--event-fill,#505052);color:var(--event-ink,#f5f5f5);}

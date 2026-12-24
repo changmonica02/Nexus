@@ -75,7 +75,7 @@ function getWorkspaceEntryPage(pages: Page[], preferredId?: string | null): Page
 
 export default function NexusApp({initialFeature="home",externalContent,onLeaveExternal,onOpenDictionary,trashRoute=false,onOpenTrash,onLeaveTrash}:{initialFeature?:"home"|"study";externalContent?:React.ReactNode;onLeaveExternal?:()=>void;onOpenDictionary?:()=>void;trashRoute?:boolean;onOpenTrash?:()=>void;onLeaveTrash?:()=>void}={}) {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark" | "dark-colorful" | "system">("light");
   const storageRef = useRef<StorageAdapter | null>(null);
 
   const handleLanguageChange = useCallback((lang: Language) => {
@@ -84,10 +84,13 @@ export default function NexusApp({initialFeature="home",externalContent,onLeaveE
   }, []);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    const media=window.matchMedia("(prefers-color-scheme: dark)");
+    const apply=()=>{const dark=theme==="dark"||theme==="dark-colorful"||(theme==="system"&&media.matches);document.documentElement.classList.toggle("dark",dark);document.documentElement.dataset.theme=dark?(theme==="dark-colorful"||(theme==="system"&&localStorage.getItem("nexus-dark-variant")==="dark-colorful")?"dark-colorful":"dark"):"light";};
+    apply();media.addEventListener("change",apply);return()=>media.removeEventListener("change",apply);
   }, [theme]);
 
-  const handleThemeChange = useCallback((newTheme: "light" | "dark") => {
+  const handleThemeChange = useCallback((newTheme: "light" | "dark" | "dark-colorful" | "system") => {
+    if(newTheme==="dark"||newTheme==="dark-colorful")localStorage.setItem("nexus-dark-variant",newTheme);
     setTheme(newTheme);
     void storageRef.current?.setThemePreference(newTheme);
   }, []);
@@ -120,8 +123,8 @@ function NexusAppInner({
   initialFeature: "home"|"study";
   storageRef: MutableRefObject<StorageAdapter | null>;
   onLanguageLoaded: (lang: Language) => void;
-  theme: "light" | "dark";
-  onThemeChange: (t: "light" | "dark") => void;
+  theme: "light" | "dark" | "dark-colorful" | "system";
+  onThemeChange: (t: "light" | "dark" | "dark-colorful" | "system") => void;
 }) {
   const { t } = useLanguage();
 
@@ -281,7 +284,7 @@ function NexusAppInner({
       if (savedLanguage === "en" || savedLanguage === "zh-TW") onLanguageLoaded(savedLanguage);
       else onLanguageLoaded(detectDefaultLanguage());
 
-      if (savedTheme === "dark" || savedTheme === "light") onThemeChange(savedTheme);
+      if (savedTheme === "dark" || savedTheme === "light" || savedTheme === "dark-colorful" || savedTheme === "system") onThemeChange(savedTheme);
 
       if (savedNightAdapt === true) setIsPageNightAdapt(true);
 
