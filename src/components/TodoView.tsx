@@ -669,14 +669,15 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
           {items.map(item=>{
            const habit=item.source==='habits'?habits.find(row=>row.id===item.sourceId):undefined;
            if(habit)return tracked(habit);
+           const financeLabel=item.source==='finance'? /^(預計扣款|預計收入|預計轉帳|待確認|待結算|已跳過|已入帳|貸款到期|信用卡繳款|負債到期|目標日期) · (.+)$/.exec(item.title):null;
            const fromModule=item.source==='finance'||item.source==='health';
            const schedule=item.source==='schedule'||item.source==='milestones'?events.find(row=>row.id===item.sourceId):undefined;
            const notes=schedule&&(item.occurrence?scheduleOccurrence(schedule,item.occurrence)?.event.notes:schedule.notes);
            const isTask=item.source==='tasks'||item.source==='taskStart';
-           return <details key={calendarEventKey(item)} className="rounded-md border-l-[3px] px-3 py-2 text-sm" style={{borderLeftColor:({schedule:"#a48bbd",milestones:"#c1a67f",tasks:"#7292c4",taskStart:"#7292c4",habits:"#7292c4",health:"#82a995",finance:"#b0a18b"} as const)[item.source]}}>
-            <summary className="cursor-pointer break-words">
+           return <details key={calendarEventKey(item)} className="life-day-event rounded-lg border-l-[3px] px-3 py-2 text-sm" style={{borderLeftColor:({schedule:"#a48bbd",milestones:"#c1a67f",tasks:"#7292c4",taskStart:"#7292c4",habits:"#7292c4",health:"#82a995",finance:"#b0a18b"} as const)[item.source]}}>
+            <summary className="life-day-event-summary cursor-pointer break-words">
              {!item.allDay&&item.startsAt!=null&&<time className="mr-2 tabular-nums opacity-70">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}{item.endsAt!=null&&item.endsAt>item.startsAt&&` – ${new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.endsAt)}`}</time>}
-             {item.title}{item.taskSlot&&<span> · {statusLabels[item.taskSlot.status]}</span>}
+             {financeLabel?<span className="inline-flex min-w-0 flex-col align-middle"><span className="font-medium">{financeLabel[2]}</span><span className="text-xs opacity-65">財務 · {financeLabel[1]}</span></span>:item.title}{item.taskSlot&&<span> · {statusLabels[item.taskSlot.status]}</span>}
             </summary>
             {notes&&<p className="my-2 whitespace-pre-wrap break-words">{notes}</p>}
             <div className="mt-2 flex flex-wrap gap-1">
