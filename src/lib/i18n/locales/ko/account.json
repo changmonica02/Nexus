@@ -1,0 +1,12 @@
+{
+  "auth.signIn": "로그인",
+  "auth.signUp": "가입",
+  "auth.signOut": "로그아웃",
+  "auth.emailPlaceholder": "이메일",
+  "auth.passwordPlaceholder": "비밀번호(6자 이상)",
+  "auth.useOffline": "동기화 없이 계속",
+  "sync.synced": "동기화됨",
+  "sync.syncing": "동기화 중…",
+  "sync.error": "동기화 오류",
+  "sync.offline": "오프라인"
+}
