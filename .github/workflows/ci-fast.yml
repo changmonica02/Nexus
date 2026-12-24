@@ -6,11 +6,6 @@ on:
   push:
     branches: [develop]
   workflow_dispatch:
-    inputs:
-      repair_only:
-        description: Run only the six release regression repair suites
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -37,19 +32,6 @@ jobs:
         run: |
           node tests/tools/test-groups.mjs --check
           node --test tests/tools/select-fast-tests.test.mjs
-      - name: Run release repair suites
-        if: inputs.repair_only || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'ci: run isolated release repair suites'))
-        run: |
-          bash tests/tools/prepare-playwright.sh chromium webkit
-          export BROWSER_EXECUTABLE="$(node -e 'console.log(require("playwright").chromium.executablePath())')"
-          failed=0
-          check() { "$@" || failed=1; }
-          check node --test tests/dictionary/dictionaryExchangeSafety.test.cjs tests/dictionary/dictionarySenseExchange.test.cjs tests/dictionary/dictionaryTransfer.test.cjs
-          check node tests/dictionary/studyDictionaryPanel.browser.test.cjs
-          check env STUDY_BROWSER=webkit node tests/dictionary/studyDictionaryPanel.browser.test.cjs
-          check node tests/note/noteEditor.browser.test.cjs
-          check env STUDY_BROWSER=webkit node tests/workspace/unifiedWorkspace.browser.test.cjs
-          exit "$failed"
       - name: Determine all changes against PR base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
