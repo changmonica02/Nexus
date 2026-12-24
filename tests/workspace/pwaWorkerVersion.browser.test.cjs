@@ -22,7 +22,7 @@ test('PWA cached Worker bootstrap uses the new request fragment after reload',{t
   worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();resolve(data);};
   worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('Worker failed'));};
  }),version);
- const old=await run('old');
+ await run('old');
  await page.waitForFunction(async()=>!!await(await caches.open('nexus-shell-v2')).match('/_next/static/worker.js'));
  await page.reload();const updated=await run('natural-v4');
  assert.equal(updated.hash,'#params='+encodeURIComponent(JSON.stringify({version:'natural-v4'})),'a cached response must not restore the previous Worker URL fragment');
