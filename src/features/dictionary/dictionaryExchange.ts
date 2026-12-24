@@ -6,7 +6,6 @@ import {mergeCoreConcepts} from './coreConcept';
 import type { AISnapshot } from "./aiDictionary";
 import type { DictionaryReview } from "./revisionLifecycle";
 import {
-  cleanMorphemeDraft,
   draftsFromBundle,
   validateDictionaryDraft,
   type DictionaryDraftInput,
@@ -35,13 +34,6 @@ export interface ExchangeRecord {
   import_reviews?: {id:string;entry_id:string;revision:number;version:string;item:import("./importReview").ImportItem}[];
   reviews: DictionaryReview[];
   version: string | null;
-}
-export interface ExchangeDocument {
-  format: "nexus-dictionary-exchange";
-  schema_version: 2;
-  exported_at: string;
-  scope: ExchangeScope;
-  records: ExchangeRecord[];
 }
 export const exchangeFormat = "nexus-dictionary-exchange";
 export function canonical(value: unknown): string {
@@ -317,7 +309,7 @@ function retainOmittedRelationOrder(
 export async function previewExchange(
   client: Pick<SupabaseClient, "rpc">,
   owner: string,
-  doc: ExchangeDocument,
+  doc: { records: ExchangeRecord[] },
   onProgress?: (done: number, total: number) => void,
 ): Promise<ImportSession> {
   const errors: DraftIssue[] = [],
@@ -547,7 +539,9 @@ export type ExchangeV3Record =
   | (Omit<ExchangeRecord, "entry_id" | "reviews" | "import_reviews" | "import_candidate"> & { entry_id: string; operation: "create" | "update"; replace_collections?: ExchangeV3Collection[] })
   | { operation: "delete"; entry_id: string; version: string };
 export interface ExchangeV3Scope { kinds: string[]; query: string; }
-export interface ExchangeV3Document extends Omit<ExchangeDocument, "schema_version" | "records" | "scope"> {
+export interface ExchangeV3Document {
+  format: typeof exchangeFormat;
+  exported_at: string;
   scope: ExchangeV3Scope;
   schema_version: 3;
   records: ExchangeV3Record[];
