@@ -1,0 +1,23 @@
+{
+  "account.guestName": "Guest",
+  "account.comingSoon": "Account sign-in is not available yet.",
+  "auth.signIn": "Sign In",
+  "auth.signUp": "Sign Up",
+  "auth.signInSubtitle": "Sign in to sync across devices",
+  "auth.signUpSubtitle": "Create an account to get started",
+  "auth.emailPlaceholder": "Email",
+  "auth.passwordPlaceholder": "Password (min 6 characters)",
+  "auth.noAccount": "Don't have an account? Sign up",
+  "auth.hasAccount": "Already have an account? Sign in",
+  "auth.checkEmail": "Check your email to confirm your account, then sign in.",
+  "auth.offlineNote": "You can use Nexus without an account, but data won't sync across devices.",
+  "auth.useOffline": "Continue without sync",
+  "auth.signOut": "Sign out",
+  "sync.syncing": "Syncing...",
+  "sync.synced": "Synced",
+  "sync.error": "Sync error",
+  "sync.offline": "Offline mode",
+  "storage.unavailable": "Local workspace could not open",
+  "storage.keepData": "Close other Nexus tabs and reopen the latest version. Do not clear site data: unsynced changes are retained.",
+  "storage.reload": "Reload Nexus"
+}
