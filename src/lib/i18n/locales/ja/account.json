@@ -1,0 +1,12 @@
+{
+  "auth.signIn": "ログイン",
+  "auth.signUp": "登録",
+  "auth.signOut": "ログアウト",
+  "auth.emailPlaceholder": "メールアドレス",
+  "auth.passwordPlaceholder": "パスワード（6文字以上）",
+  "auth.useOffline": "同期せずに続ける",
+  "sync.synced": "同期済み",
+  "sync.syncing": "同期中…",
+  "sync.error": "同期エラー",
+  "sync.offline": "オフライン"
+}
