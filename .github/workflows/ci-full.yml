@@ -113,6 +113,18 @@ jobs:
           node tests/dictionary/studyDictionaryEditor.browser.test.cjs
           node tests/dictionary/dictionaryEditor.browser.test.cjs
           STUDY_BROWSER=webkit node tests/dictionary/studyDictionaryPanel.browser.test.cjs
+      - name: Native isolated V3 and morphology transaction regression
+        run: |
+          docker run -d --name nexus46-v3-ci --label nexus.test=pr46-local --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          trap 'docker rm -f nexus46-v3-ci' EXIT
+          for attempt in $(seq 1 30); do docker exec nexus46-v3-ci pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker exec nexus46-v3-ci pg_isready -h 127.0.0.1 -U postgres
+          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-v3-ci node --test tests/dictionary/exchangeV3Atomic.test.cjs
+          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-v3-ci node --test tests/dictionary/morphemeDatabase.test.cjs
+      - name: Morpheme editor cross-browser regression
+        run: |
+          node tests/dictionary/morphemeEditor.browser.test.cjs
+          STUDY_BROWSER=webkit node tests/dictionary/morphemeEditor.browser.test.cjs
       - name: Dictionary lint
         run: npx eslint src/features/dictionary/DictionaryAdmin.tsx src/features/dictionary/DictionaryArticle.tsx src/features/dictionary/WordSegmentsEditor.tsx src/features/dictionary/RelationTargetPicker.tsx src/features/dictionary/reader.ts src/features/dictionary/studyComposition.ts src/components/DataSourcesAndCopyright.tsx src/features/dictionary/DictionaryAI.tsx src/features/dictionary/aiDictionary.ts
 
