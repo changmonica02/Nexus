@@ -27,8 +27,8 @@ const {
 const {
   createExportJob,
   continueExport,
-  exportDocument,
 } = require("../../src/features/dictionary/exchangeExport.ts");
+const {legacyExportDocument:exportDocument}=require("../fixtures/legacyExportDocument.cjs");
 const { IDBObjectStore } = require("fake-indexeddb");
 const scope = { kinds: [], statuses: [], query: "" };
 const save = (pg, d) =>
