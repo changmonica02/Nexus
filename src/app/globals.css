@@ -1130,9 +1130,6 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
  --theme-gold-bg:#505052;--theme-gold-fg:#f5f5f5;--theme-gold-muted:#d0d0d3;
  --theme-green-bg:#505052;--theme-green-fg:#f5f5f5;
 }
-.dark .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] {background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
-.dark .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="green"] {background:var(--theme-green-bg);color:var(--theme-green-fg);}
-.dark .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="plain"] {background:#505052;color:#f5f5f5;}
 .dark .life-calendar-schedule {--event-color:#64d9a0;--event-fill:#8dbba4;--event-ink:#234c37;}
 .dark .life-calendar-milestones {--event-color:#c5a5ff;--event-fill:#b4a0d1;--event-ink:#42305e;}
 .dark .life-calendar-tasks {--event-color:#91baff;--event-fill:#829fc8;--event-ink:#192d49;}
@@ -1158,8 +1155,6 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 :root[data-theme="candyland"] .life-calendar-finance:not(.nexus-theme-preview *){--event-fill:#FFCEE3;--event-color:#A94E79;}
 :root[data-theme="candyland"] .life-calendar-health:not(.nexus-theme-preview *){--event-fill:#CDEEFF;--event-color:#39778E;}
 :root[data-theme="candyland"] :is(.life-calendar-item,.life-day-event-icon){background:var(--event-fill,#FFF0B0);color:#30263F;}
-:root[data-theme="candyland"] .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *){background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
-:root[data-theme="candyland"] .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="green"]:not(.nexus-theme-preview *){background:var(--theme-green-bg);}
 
 /* Shared theme roles */
 .theme-primary{background:var(--theme-accent,#447de8);color:var(--theme-accent-fg,#fff);}
@@ -1168,8 +1163,6 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 [data-life-workspace],[data-life-overview]{--life-accent:var(--theme-accent);}
 .life-nav-choice[aria-pressed="true"],.dark .life-nav-choice[aria-pressed="true"],.life-month-cell[data-selected="true"],.dark .life-month-cell[data-selected="true"],.finance-bottom-nav button[aria-pressed="true"],.life-planning-segments button[aria-pressed="true"],.dark .life-planning-segments button[aria-pressed="true"]{background:var(--theme-selected);color:var(--theme-selected-fg);}
 .life-nav-choice[aria-current="date"] .life-nav-day{background:var(--theme-accent);color:var(--theme-accent-fg);}
-.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]{background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
-.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="green"]{background:var(--theme-green-bg);color:var(--theme-green-fg);}
 
 /* Expressive palettes: shared semantic roles, independent visual identity. */
 
@@ -1507,7 +1500,6 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="mist"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { padding-bottom: 6px; }
 .nexus-progress-card { background-color: var(--theme-progress-bg); color: var(--theme-progress-fg); }
 .nexus-date-card { background-color: var(--theme-gold-bg); color: var(--theme-gold-fg); }
-.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] { background-color: var(--theme-gold-bg); }
 :root[data-theme="orange-day"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { padding: 6px; color: #104574; }
 :root[data-theme="orange-day"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { color: #103E60; }
 :root[data-theme="orange-day"] .nexus-home-shell [data-planning-day] input::placeholder { color: #103E60; opacity: .75; }
@@ -1986,7 +1978,6 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   --theme-green-fg: #F6BBD4 !important;
   --progress-decoration: repeating-radial-gradient(circle at 100% 50%,transparent 0 10px,#E51D6555 11px 12px,transparent 13px 20px),linear-gradient(125deg,#702344,#A32662) !important;
 }
-:is(:root,.nexus-theme-preview):is([data-theme="parchment"],[data-theme="candyland"],[data-theme="dark"],[data-theme="midnight"],[data-theme="dusk"],[data-theme="peach-soda"],[data-theme="gold-eclipse"],[data-theme="showa"],[data-theme="acid"],[data-theme="reverberation"]) .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] { background-color:var(--theme-gold-bg); color:var(--theme-gold-fg) !important; }
 :is(:root,.nexus-theme-preview):is([data-theme="parchment"],[data-theme="candyland"],[data-theme="dark"],[data-theme="midnight"],[data-theme="dusk"],[data-theme="peach-soda"],[data-theme="gold-eclipse"],[data-theme="showa"],[data-theme="acid"],[data-theme="reverberation"]) .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] :where(span,p,svg,time) { color:inherit; }
 :is(:root,.nexus-theme-preview)[data-theme="dark"] .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"], :is(:root,.nexus-theme-preview)[data-theme="dark"] .nexus-date-card { border:1px solid var(--color-border); }
 :is(:root,.nexus-theme-preview)[data-theme="acid"] .nexus-progress-card { border:1px solid #859B50; }
@@ -2712,3 +2703,11 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   position:static; transform:none; white-space:normal;
 }
 .nexus-transaction-editor .transaction-info-group .nexus-outlined-field > :is(input,select,textarea) {clear:both;}
+
+/* Shared milestone surface: legacy per-record styles no longer select colors. */
+.milestone-appearance[data-milestone-cover="false"] {
+  background-color:var(--surface-card);
+  color:var(--surface-card-ink);
+  border:1px solid var(--surface-card-border);
+  border-radius:var(--radius-card,.75rem);
+}
