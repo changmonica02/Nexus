@@ -2673,3 +2673,42 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="gold-eclipse"] .nexus-transaction-editor .transaction-amount-number {font-family:"Noto Serif Display",Georgia,serif;font-weight:500;}
 :root[data-theme="acid"] .nexus-transaction-editor .transaction-amount-number {font-family:"Nexus Acid Race",sans-serif;font-weight:400;}
 .nexus-transaction-editor .transaction-attachment {background:var(--surface-card);border-radius:var(--radius-card);padding:12px;}
+
+/* Native fieldset notch: no painted label background in any theme. */
+.nexus-outlined-field {
+  border:1px solid var(--surface-field-border,var(--color-border));
+  border-radius:var(--radius-field,.5rem);
+  background:var(--surface-field,var(--color-bg));
+  padding:0;
+  min-inline-size:0;
+}
+.nexus-outlined-field > .nexus-outlined-legend {
+  position:static; transform:none; margin-inline-start:.65rem;
+  max-inline-size:calc(100% - 1.3rem); background:transparent;
+  pointer-events:auto; padding-inline:.3rem;
+}
+.nexus-outlined-group > .nexus-outlined-legend {background:transparent;}
+.nexus-outlined-field > :is(input,select,textarea) {
+  border:0; background:transparent; border-radius:inherit;
+}
+.nexus-outlined-field:focus-within {border-color:var(--surface-focus,var(--color-text));}
+.nexus-outlined-field > :is(input,select,textarea):focus-visible {outline:none;}
+.nexus-outlined-field:has(> :is(input,textarea):placeholder-shown):not(:focus-within) > .nexus-outlined-legend {
+  inline-size:0; block-size:0; padding:0; margin:0; font-size:.875rem; opacity:.72;
+}
+.nexus-outlined-field:has(> :is(input,textarea):placeholder-shown):not(:focus-within) > .nexus-outlined-legend > label {
+  position:absolute; inset-inline-start:.8rem; inset-block-start:1.5rem;
+  transform:translateY(-50%); white-space:nowrap; max-inline-size:calc(100% - 1.6rem);
+  overflow:hidden; text-overflow:ellipsis;
+}
+.nexus-outlined-field > .nexus-outlined-legend > label {cursor:text;}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-field {
+  border:0; background:transparent; border-radius:0;
+}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-field > .nexus-outlined-legend {
+  float:left; inline-size:100%; block-size:auto; margin:0; padding:0;
+}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-field > .nexus-outlined-legend > label {
+  position:static; transform:none; white-space:normal;
+}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-field > :is(input,select,textarea) {clear:both;}
