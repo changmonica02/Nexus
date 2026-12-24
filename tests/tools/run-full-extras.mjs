@@ -2,7 +2,7 @@
 // Run test files not invoked explicitly by the consolidated full CI.
 // Every inventory test is either in the baseline or selected here.
 import {readFileSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
+import {runTests} from './run-tests.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
@@ -75,11 +75,7 @@ if(args.length===1&&args[0]==='--audit'){
  if(!Object.hasOwn(inv.groups,group)||!['node','browser'].includes(mode))throw Error('Invalid group/mode');
  const selected=c.extra.filter(p=>inv.groups[group].includes(p)&&
   (mode==='browser'?p.includes('.browser.'):!p.includes('.browser.')));
- for(const p of selected){
-  console.log('FULL EXTRA TEST:',p);
-  const result=spawnSync(process.execPath,mode==='node'?['--test',p]:[p],{cwd:root,env:process.env,stdio:'inherit',timeout:660000});
-  if(result.status!==0){console.error('FAILED:',p,result.error?.message||result.signal||result.status);process.exitCode=1;}
- }
+ process.exitCode=runTests(selected);
  console.log('Completed additional',group,mode,selected.length);
 }else throw Error('Usage: node tests/tools/run-full-extras.mjs --audit | --group <name> --mode node|browser');
 }
