@@ -80,7 +80,7 @@ export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPa
       {date.getDate()}{taskDates.has(localDateKey(date)) && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 text-center leading-none">·</span>}
     </button>)}
   </div>;
-  return <div className="flex min-h-0 min-w-0 flex-1 flex-col nexus-surface-content text-[var(--color-text)]">
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col nexus-home-content nexus-surface-content text-[var(--color-text)]">
       {preferenceError && <p role="status" className="w-full text-right text-xs">{t('home.preferenceError')}</p>}
     <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <h1 className="sr-only">{t('home.learning')}</h1>
