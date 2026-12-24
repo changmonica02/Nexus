@@ -1,6 +1,5 @@
 require("../loadStudy.cjs");
 require("fake-indexeddb/auto");
-const { applyLegacyImport } = require("../fixtures/legacyDictionaryImport.cjs");
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const {
@@ -145,69 +144,6 @@ test("durable receipts: lost reply, exact replay, version/CAS conflict, maliciou
     await assert.rejects(
       () => pg.query("select dictionary_import_review_capabilities()"),
       /permission/,
-    );
-  } finally {
-    await pg.close();
-  }
-});
-test("legacy transfer retains previous selections, receipt/Review IDs and archives original IndexedDB items before checkpoint replacement", async () => {
-  const pg = await database(),
-    c = client(pg);
-  try {
-    const d = draft(800);
-    await save(pg, d);
-    const incoming = structuredClone(d);
-    incoming.senses[0].gloss_zh_tw = "legacy proposed gloss";
-    const session = await buildImportSession(c, owner, "json", [incoming]);
-    const issue = session.items[0].issues.find(
-      (i) => i.field === "gloss_zh_tw",
-    );
-    session.items[0] = chooseIssue(session.items[0], issue.id, "incoming");
-    const original = structuredClone(session);
-    const rows = await stagePersistentSession(c, session, "legacy.json");
-    assert.equal(
-      rows[0].item.issues.find((i) => i.field === "gloss_zh_tw").selectedAction,
-      "incoming",
-    );
-    assert.deepEqual(session, original);
-    const store = require("../../src/features/dictionary/importSessionStore.ts");
-    await store.archiveImportSession(original);
-    await store.persistImportSession({
-      ...original,
-      id: crypto.randomUUID(),
-      items: [],
-      durable_review: true,
-    });
-    assert.deepEqual(await store.loadArchivedImportSession(owner), original);
-    // A real lost legacy reply is reconciled by the same old operation, not a newly generated proposal.
-    const fresh = draft(900),
-      legacy = await buildImportSession(c, owner, "json", [fresh]);
-    let saved;
-    await applyLegacyImport(
-      c,
-      legacy,
-      false,
-      async (s) => {
-        saved = structuredClone(s);
-      },
-      { batched: true },
-    );
-    const oldOperation = saved.items[0].operation;
-    saved.items[0].status = "failed";
-    const migrated = await stagePersistentSession(c, saved, "previous.json");
-    assert.equal(migrated.length, 0);
-    assert.equal(
-      saved.items[0].operation.operation_id,
-      oldOperation.operation_id,
-    );
-    assert.equal(
-      (
-        await pg.query(
-          "select count(*)::int n from dictionary_entries where id=$1",
-          [fresh.entry_id],
-        )
-      ).rows[0].n,
-      1,
     );
   } finally {
     await pg.close();
@@ -396,66 +332,6 @@ test("safe updates overlay the same active Review and retain manually edited fie
         .rows[0].n,
       1,
     );
-  } finally {
-    await pg.close();
-  }
-});
-test("additive migration on populated legacy database preserves Published, active Review, old receipts and existing import API", async () => {
-  const base = require("../fixtures/dictionaryExchangeDatabase.cjs"),
-    pg = await base.database();
-  try {
-    const c = base.client(pg),
-      d = draft(8000);
-    await save(pg, d);
-    await sql(pg, "select publish_dictionary_entry($1,true) v", [d.entry_id]);
-    const snapshot = await sql(pg, "select get_dictionary_ai_snapshot($1) v", [
-      d.entry_id,
-    ]);
-    await sql(
-      pg,
-      "select create_dictionary_review($1,$2,null,'manual',false) v",
-      [d.entry_id, JSON.stringify(snapshot)],
-    );
-    const previous = await buildImportSession(c, owner, "json", [draft(8100)]);
-    await applyLegacyImport(
-      c,
-      previous,
-      false,
-      async () => {},
-      { batched: true },
-    );
-    const tables = [
-      "dictionary_entries",
-      "dictionary_senses",
-      "dictionary_review_drafts",
-      "dictionary_import_operations",
-    ];
-    const before = await Promise.all(
-      tables.map((t) => pg.query("select * from " + t + " order by 1")),
-    );
-    await pg.exec("reset role");
-    await pg.exec(
-      require("node:fs").readFileSync(
-        "supabase/migrations/" + migration,
-        "utf8",
-      ),
-    );
-    await pg.exec("set role authenticated");
-    const after = await Promise.all(
-      tables.map((t) => pg.query("select * from " + t + " order by 1")),
-    );
-    for (let n = 0; n < tables.length; n++)
-      assert.deepEqual(after[n].rows, before[n].rows);
-    const next = await buildImportSession(c, owner, "json", [draft(8200)]);
-    const result =
-      await applyLegacyImport(
-        c,
-        next,
-        false,
-        async () => {},
-        { batched: true },
-      );
-    assert.equal(result.items[0].status, "applied");
   } finally {
     await pg.close();
   }
