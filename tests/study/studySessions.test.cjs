@@ -30,9 +30,9 @@ for(const mode of ['daily','free'])test(`an unfinished ${mode} session converts 
 });
 
 test('A–Z is live and independent of custom order; blank New state has no edit warning',async()=>{
- const f=await fixture();try{
+ const f=await fixture(0);try{
+ await f.repo.addCards('deck',['zebra','apple','pear'].map((front,i)=>({front,back:String(i)})));
  let snapshot=await f.repo.readDeck('deck',true);assert.equal(hasLearningData(snapshot.states[0]),false);
- for(const [i,front] of ['zebra','apple','pear'].entries())await f.repo.updateCard(snapshot.cards[i].id,{front,back:String(i)});
  await f.repo.configure('deck',{sort_mode:'az'});await f.repo.addCards('deck',[{front:'banana',back:'蕉'}]);snapshot=await f.repo.readDeck('deck',true);
  assert.deepEqual(displayStudyCards(snapshot.cards,'az').map(c=>c.front),['apple','banana','pear','zebra']);
  assert.deepEqual(displayStudyCards(snapshot.cards,'custom').map(c=>c.front),['zebra','apple','pear','banana']);
