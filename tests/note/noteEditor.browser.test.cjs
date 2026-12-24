@@ -1,17 +1,16 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 
 test('supported quick note: editing, math, columns, folding and undo preserve source',{timeout:90000},async t=>{
  // Match the browser build environment for framework imports (including shared navigation).
  const bundle=await buildFixture('tests/fixtures/noteEditor.jsx',{define:{'process.env':JSON.stringify({NODE_ENV:'development'})},outfile:'fixture.js',bundle:true,format:'esm',jsx:'automatic',write:false,loader:{'.woff2':'dataurl','.woff':'dataurl','.ttf':'dataurl'}});
  const css=await fixtureCss();
- const server=http.createServer((req,res)=>{res.setHeader('content-type','text/html');if(req.url==='/fixture.js'){res.setHeader('content-type','text/javascript');res.end(bundle.outputFiles.find(f=>f.path.endsWith('.js')).text);}else if(req.url==='/fixture.css'){res.setHeader('content-type','text/css');res.end(css+'\n'+bundle.outputFiles.find(f=>f.path.endsWith('.css')).text);}else res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>');});
- await listenFixture(server);t.after(()=>closeFixture(server));
+ const url=await serveFixture(t,{js:bundle.outputFiles.find(f=>f.path.endsWith('.js')).text,css:css+'\n'+bundle.outputFiles.find(f=>f.path.endsWith('.css')).text});
  const browser=await launchBrowser('chromium',{executablePath:process.env.BROWSER_EXECUTABLE||undefined});t.after(()=>browser.close());
  for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>{errors.push(e.message);t.diagnostic(e.message);});
   page.setDefaultTimeout(5000);page.on('console',m=>{if(m.type()==='error')t.diagnostic(m.text());});
-  await page.goto('http://127.0.0.1:'+server.address().port);const editor=page.locator('.ProseMirror');
+  await page.goto(url);const editor=page.locator('.ProseMirror');
   try { await editor.waitFor({timeout:5000}); } catch(e) { t.diagnostic((await page.content()).slice(-2500)); throw e; }
   assert.equal(await editor.count(),1);assert.equal(await page.locator('[data-page]').count(),0);
   assert.match(await editor.innerText(),/Before/);
