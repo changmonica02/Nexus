@@ -89,7 +89,7 @@ test('full coverage recognizes YAML list run, named run and literal script comma
 test('actual full workflow covers every inventory test or explicit performance deferral',()=>{
  const c=coverage();
  assert.equal(c.explicit.length+c.extra.length+c.deferred.length,c.all.length);
- assert.ok(c.explicit.includes('tests/note/lessonDocument.test.cjs'));
+ assert.ok(c.extra.includes('tests/note/lessonDocument.test.cjs'));
  assert.ok(c.extra.includes('tests/life/lifeUpgrade.test.cjs'));
  assert.ok(c.extra.includes('tests/workspace/dashboard.browser.test.cjs'));
 });
