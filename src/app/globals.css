@@ -2545,3 +2545,6 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 
 /* Orange Day: study surfaces use light ink against the navy background. */
 :root[data-theme="orange-day"] :is([data-study-card],[data-study-answer-footer]):not(.nexus-theme-preview *) { color:#FFF4DF; }
+
+/* Breadcrumb separators follow the actual topbar foreground in every theme. */
+.workspace-topbar :is(.border-l,.border-s) { border-inline-start-color:color-mix(in srgb,currentColor 42%,transparent); }
