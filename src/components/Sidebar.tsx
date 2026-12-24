@@ -20,7 +20,7 @@ function readDestinations(): Destination[] {
   return ["home", "trash", "calendar", ...features];
 }
 
-export default function Sidebar({ active, onToggleCollapse, onOpen, ...account }: ComponentProps<typeof AccountSettingsRow> & {
+export default function Sidebar({ active, onOpen, ...account }: ComponentProps<typeof AccountSettingsRow> & {
   active: Destination | null;
   onToggleCollapse: () => void;
   onOpen: (id: Destination) => void;
@@ -41,20 +41,16 @@ export default function Sidebar({ active, onToggleCollapse, onOpen, ...account }
   }
   return (
     <aside className="flex min-h-0 flex-1 flex-col select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--color-sidebar-bg)", borderColor: "var(--color-border)" }}>
-      <div data-sidebar-header className="flex h-14 shrink-0 items-center justify-between px-3 border-b" style={{ borderColor: "var(--color-border)" }}>
-        <button data-window-leading onClick={onToggleCollapse} autoFocus aria-label={t("ui.closeNavigation")} className="flex items-center justify-center w-11 h-11 hover:bg-zinc-500/10 text-lg" style={{color:"var(--color-text)"}} title={t("ui.closeNavigation")}><FeatureIcon feature="closeSidebar"/></button>
-        <button onClick={() => open("home")} className="flex items-center gap-2 rounded-md px-1 py-1 -mr-1 transition-all hover:bg-zinc-200" title={t("sidebar.logoGoHome")}>
-          <div className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
-          <span className="text-base font-semibold tracking-wide" style={{ color: "var(--color-text)" }}>Nexus</span>
-        </button>
+      <div data-sidebar-header className="flex shrink-0 items-center px-6 pb-5 pt-7">
+        <button onClick={() => open("home")} className="rounded-lg text-left text-2xl font-semibold tracking-tight" title={t("sidebar.logoGoHome")}>Nexus</button>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto p-2" aria-label="功能導覽">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-1 space-y-1" aria-label="功能導覽">
         {items.map(id => (
           <button key={id} type="button" aria-current={active === id ? "page" : undefined}
-            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-zinc-500/10 aria-[current=page]:bg-blue-500/15"
+            className="flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left text-base font-normal hover:bg-zinc-500/10 aria-[current=page]:bg-zinc-500/10 aria-[current=page]:font-medium"
             onClick={() => open(id)}>
-            <FeatureIcon feature={id}/>
+            <FeatureIcon feature={id} size={22}/>
             <span>{t(id === "home" || id === "trash" ? "sidebar.nav."+id : "ui.feature."+id)}</span>
           </button>
         ))}
