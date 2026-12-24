@@ -1,4 +1,4 @@
-import { calendarDayLabel } from "./calendarHolidays";
+import { calendarDayLabel, type HolidayFilters } from "./calendarHolidays";
 import { ArrowLeft, ArrowRight, RotateCw, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -110,9 +110,9 @@ function NavigationPanel({open, children}: {open:boolean; children:ReactNode}) {
   return <div className="life-date-panel" data-open={open} aria-hidden={!open} inert={!open}><div className="min-h-0 overflow-hidden">{children}</div></div>;
 }
 
-export function PlanningDateNavigation({selected, today, locale, dates, browseMonth, navigationDates, onBrowse, onSelect, compact=false, headerTarget}: {
+export function PlanningDateNavigation({selected, today, locale, dates, browseMonth, navigationDates, onBrowse, onSelect, compact=false, headerTarget, holidayFilters, showMilestoneLabels=true}: {
   selected:Date; today:Date; locale:string; dates:Map<string,LifeCalendarEvent[]>; browseMonth?:Date;
-  navigationDates:Map<string,LifeCalendarEvent[]>; onBrowse:(month:Date|undefined)=>void; onSelect:(date:Date)=>void; compact?:boolean; headerTarget?:HTMLElement|null;
+  navigationDates:Map<string,LifeCalendarEvent[]>; onBrowse:(month:Date|undefined)=>void; onSelect:(date:Date)=>void; compact?:boolean; headerTarget?:HTMLElement|null; holidayFilters?:HolidayFilters; showMilestoneLabels?:boolean;
 }) {
   const [level,setLevel]=useState<"week"|"month">("week");
   const touch=useRef<number|null>(null);
@@ -128,7 +128,7 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
   };
   const dayButton=(day:Date, monthView:boolean)=>{
     const key=localDateKey(day),items=(monthView?navigationDates:dates).get(key)??[],count=items.length;
-    const marker=calendarDayLabel(day,items);
+    const marker=calendarDayLabel(day,showMilestoneLabels?items:[],holidayFilters);
     return <button key={key} type="button" data-calendar-day className={`life-nav-choice flex min-w-0 flex-col items-center gap-1 rounded-xl ${compact||monthView?"py-2":"py-3"}`} data-outside={monthView&&day.getMonth()!==cursor.getMonth()} aria-pressed={key===localDateKey(selected)} aria-current={key===localDateKey(today)?"date":undefined} aria-label={`${day.toLocaleDateString(locale)} · ${count} 筆事項`} onClick={()=>select(day)}>
       {!monthView&&<span className="text-xs opacity-75">{day.toLocaleDateString(locale,{weekday:"short"})}</span>}
       <span className="relative mb-2 flex justify-center"><span className={`life-nav-day relative tabular-nums font-semibold ${monthView?"text-sm":"text-lg"}`}>{day.getDate()}<span aria-hidden="true" className={`absolute -bottom-2 left-1/2 size-1 -translate-x-1/2 rounded-full ${count?"bg-current":"bg-transparent"}`}/></span></span>
