@@ -68,7 +68,7 @@ export default function AccountSettingsRow({
           aria-label={t("ui.account")}
           onClick={() => setIsAccountOpen(true)}
           className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-zinc-500/10 transition-colors min-w-0 flex-1"
-          style={{ color: "var(--color-text)" }}
+          style={{ color: "inherit" }}
           title={accountEmail ? `${t("ui.account")}: ${accountEmail}` : t("ui.account")}
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-500/15 text-sm font-semibold">{accountEmail ? accountEmail.charAt(0).toUpperCase() : <FeatureIcon feature="account"/>}</span>
