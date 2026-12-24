@@ -1,0 +1,14 @@
+{
+  "sidebar.nav.home": "홈",
+  "sidebar.nav.trash": "휴지통",
+  "sidebar.nav.quickNote": "빠른 메모",
+  "sidebar.nav.todoList": "생활",
+  "sidebar.nav.items": "항목",
+  "sidebar.nav.notes": "항목",
+  "sidebar.nav.projects": "항목",
+  "sidebar.exportBackup": "백업 내보내기",
+  "sidebar.importBackup": "백업 가져오기",
+  "dashboard.home": "홈",
+  "dashboard.done": "완료",
+  "dashboard.search": "항목 검색"
+}
