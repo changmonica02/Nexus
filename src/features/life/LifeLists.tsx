@@ -35,7 +35,7 @@ const LifeItemViews = lazy(() => import("./LifeItemViews"));
 const button =
   "min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-zinc-500/10 disabled:opacity-50";
 const input =
-  "min-h-11 w-full min-w-0 rounded border border-[var(--color-border)] bg-[var(--color-editor-bg)] px-2 py-2";
+  "min-h-11 w-full min-w-0 nexus-field border px-2 py-2";
 type Editor = { type: LifeStore; row: LifeRecord } | { type: "field"; row: LifeField; listRevision: number };
 function newListEditor(owner: string | null): Editor {
   return { type: "life_lists", row: { ...lifeBase(owner, ""), fields: [], schema_version: 1 } };
@@ -443,7 +443,7 @@ export default function LifeLists({ storage, startCreating = false, initialListI
           </div>
         </>
       )}
-      {importPreview&&<ModalDialog dismissOnBackdrop onDismiss={()=>setImportPreview(undefined)} aria-label="匯入清單預覽" className="m-auto max-h-[85dvh] w-[min(95vw,36rem)] overflow-auto rounded-xl bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
+      {importPreview&&<ModalDialog dismissOnBackdrop onDismiss={()=>setImportPreview(undefined)} aria-label="匯入清單預覽" className="m-auto max-h-[85dvh] w-[min(95vw,36rem)] overflow-auto nexus-surface-overlay p-4">
         <h2 className="font-semibold">匯入清單預覽</h2>
         <p className="my-2">{importPreview.list.title} · 新增 {importPreview.items.length} 項 · 略過 {importPreview.skipped} 筆同名項目</p>
         {error&&<p role="alert" className="text-red-500">{error}</p>}
@@ -672,7 +672,7 @@ function LifeEditor({
       aria-label={label("清單編輯", "List editor")}
       onDismiss={close}
       busy={busy}
-      className="m-auto max-h-[90dvh] w-[min(36rem,calc(100%_-_1rem))] max-w-full overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40"
+      className="m-auto max-h-[90dvh] w-[min(36rem,calc(100%_-_1rem))] max-w-full overflow-y-auto nexus-surface-overlay border p-4"
     >
       <form
         className="min-w-0 space-y-4"
