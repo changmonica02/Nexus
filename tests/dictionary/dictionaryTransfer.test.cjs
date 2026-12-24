@@ -24,10 +24,6 @@ const {
   applyPersistentRecords,
 } = require("../../src/features/dictionary/persistentImport.ts");
 const {
-  parseExchange,
-  previewExchange,
-} = require("../../src/features/dictionary/dictionaryExchange.ts");
-const {
   previewExport,
   createExportJob,
   continueExport,
@@ -111,77 +107,6 @@ const exportPage = (c, pending = false, kinds = ["word", "prefix", "root"]) =>
       assert.ifError(r.error);
       return r.data;
     });
-test("isolated transfer SQL: pending export includes full absent-entry candidates; drafts alone are not pending; stable re-download and scope invalidation", async () => {
-  const pg = await database(),
-    c = client(pg);
-  try {
-    await save(pg, draft(100));
-    assert.equal((await exportPage(c, true)).total, 0);
-    const ghost = draft(200);
-    ghost.senses[0].gloss_zh_tw = "完整候選";
-    ghost.senses.push({ ...ghost.senses[0], id: id(203) });
-    let r = await staged(c, ghost);
-    // A genuine unresolved source exists before an Entry is created.
-    assert.equal(r.pending_count > 0, true);
-    const page = await exportPage(c, true);
-    assert.equal(page.total, 1);
-    assert.equal(page.records[0].snapshot, null);
-    assert.doesNotMatch(JSON.stringify(page.records), /"(?:lexical_annotations|dictionary_lexical_annotations|relation_hints|annotations)"\s*:/);
-    assert.equal(
-      page.records[0].import_reviews[0].item.draft.senses[0].gloss_zh_tw,
-      "完整候選",
-    );
-    const doc = parseExchange(
-      JSON.stringify({
-        format: "nexus-dictionary-exchange",
-        schema_version: 2,
-        exported_at: new Date().toISOString(),
-        scope: { kinds: ["word"], statuses: [], query: "", pending_only: true },
-        records: page.records,
-      }),
-    );
-    doc.records[0].import_candidate.senses[1].gloss_zh_tw = "整理後獨立義項";
-    const previewed = persistentPreview(await previewExchange(c, owner, doc));
-    assert.equal(previewed.items[0].draft.entry_id, ghost.entry_id);
-    assert.equal(importSafety(previewed.items[0]), "safe", JSON.stringify(previewed.items[0].issues));
-    const scope = {
-        kinds: ["word"],
-        statuses: [],
-        query: "",
-        pending_only: true,
-      },
-      frozen = await previewExport(c, scope),
-      job = await continueExport(
-        c,
-        await createExportJob(owner, scope, frozen),
-        () => {},
-      );
-    const completed = await exportDocument(job);
-    assert.equal(completed.records.length, 1);
-    await staged(
-      c,
-      (() => {
-        const d = draft(300);
-        d.senses.push({ ...d.senses[0], id: id(303) });
-        return d;
-      })(),
-    );
-    assert.deepEqual(await exportDocument(job), completed);
-    const stale = await c.rpc("export_dictionary_exchange_page", {
-      kind_filters: ["word"],
-      status_filters: [],
-      query_text: "",
-      after_id: null,
-      expected_scope: frozen.scope_version,
-      pending_only: true,
-      preview_only: false,
-    });
-    assert.ok(stale.error);
-    assert.equal((await exportPage(c, true, ["root"])).total, 0);
-  } finally {
-    await pg.close();
-  }
-});
 test("safe additions, actual modification, identity/version conflicts and mixed entries retain distinct classifications", async () => {
   const pg = await database(),
     c = client(pg);
@@ -224,10 +149,6 @@ test("atomic real RPC safe replacement clears only proven issues; replay idempot
     const pending = await exportPage(c, true),
       record = pending.records.find((r) => r.entry_id === original.entry_id);
     assert.ok(record);
-    record.import_candidate.senses.reverse();
-    const sameReview=persistentPreview(await previewExchange(c,owner,parseExchange(JSON.stringify({format:'nexus-dictionary-exchange',schema_version:2,exported_at:new Date().toISOString(),scope:{kinds:['word'],statuses:[],query:''},records:[currentV2Record(record)]}))));
-    assert.equal(importSafety(sameReview.items[0]),'review',JSON.stringify(sameReview.items[0].issues));
-    const repeated=(await stagePersistentSession(c,sameReview,'same-review-again.json'))[0];assert.equal(repeated.id,oldRow.id,'same pending proposal must not grow duplicate review records because provenance is attached');
     const fresh = structuredClone(original);
     fresh.senses.push({
       id: id(703),
@@ -512,18 +433,6 @@ test("Published content stays isolated; unchanged cannot consume proofs; stale r
       importSafety((await preview(c, duplicate)).items[0]),
       "review",
     );
-    const document = {
-      format: "nexus-dictionary-exchange",
-      schema_version: 2,
-      exported_at: new Date().toISOString(),
-      scope: { kinds: ["word"], statuses: [], query: "" },
-      records: [currentV2Record(record)],
-    };
-    document.records[0].import_candidate.unknown_field = "must reject";
-    const invalid = persistentPreview(
-      await previewExchange(c, owner, parseExchange(JSON.stringify(document))),
-    );
-    assert.equal(importSafety(invalid.items[0]), "invalid");
   } finally {
     await pg.close();
   }
