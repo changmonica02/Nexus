@@ -1395,14 +1395,14 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :is(:root,.nexus-theme-preview)[data-theme="dark"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="dark"] .workspace-topbar { border-bottom: 1px solid var(--color-border); }
 :is(:root,.nexus-theme-preview):is([data-theme="midnight"],[data-theme="dark-colorful"]) .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview:is([data-theme="midnight"],[data-theme="dark-colorful"]) .workspace-topbar { background-image: radial-gradient(ellipse at 85% 0%,#B4CBE71a,transparent 65%); }
 :is(:root,.nexus-theme-preview)[data-theme="dusk"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="dusk"] .workspace-topbar { background-image: linear-gradient(110deg,#80617D55,#E5B5B322 75%); }
-:is(:root,.nexus-theme-preview)[data-theme="terracotta"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="terracotta"] .workspace-topbar { box-shadow: inset 0 -3px #A16D53; }
+:is(:root,.nexus-theme-preview)[data-theme="terracotta"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="terracotta"] .workspace-topbar { box-shadow: none; }
 :is(:root,.nexus-theme-preview)[data-theme="peach-soda"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="peach-soda"] .workspace-topbar { background-image: radial-gradient(circle at 92% 20%,#fff5 0 6px,transparent 7px),radial-gradient(circle at 86% 70%,#fff4 0 4px,transparent 5px); }
 :is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .workspace-topbar { box-shadow: inset 0 -1px #D2AD65,inset 0 -4px #141411,inset 0 -5px #92713E; }
 :is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .workspace-title:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; letter-spacing: .035em; }
 :is(:root,.nexus-theme-preview)[data-theme="showa"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="showa"] .workspace-topbar { box-shadow: inset 0 -3px #8E3D32; }
 :is(:root,.nexus-theme-preview)[data-theme="showa"] .workspace-title:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="showa"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; }
 :is(:root,.nexus-theme-preview)[data-theme="acid"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="acid"] .workspace-topbar { background-image: repeating-linear-gradient(135deg,transparent 0 9px,#C5EF4914 9px 12px); border-bottom: 2px solid #C5EF49; }
-:is(:root,.nexus-theme-preview)[data-theme="orange-day"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="orange-day"] .workspace-topbar { background-image: radial-gradient(circle at 96% 0%,#F49B3255 0 22px,transparent 23px),radial-gradient(circle at 96% 0%,#FFD18B22 0 30px,transparent 31px); }
+:is(:root,.nexus-theme-preview)[data-theme="orange-day"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="orange-day"] .workspace-topbar { background-image: none; }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="reverberation"] .workspace-topbar { background-image: repeating-radial-gradient(ellipse at 95% 100%,transparent 0 12px,#E51D651c 13px 14px,transparent 15px 24px); }
 :is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-surface-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .nexus-surface-card { border-style: solid; border-width: 1px; }
 :is(:root,.nexus-theme-preview)[data-theme="acid"] .nexus-surface-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="acid"] .nexus-surface-card { border-style: solid; border-width: 1px; }
@@ -1426,12 +1426,12 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] { --progress-decoration: radial-gradient(circle at 100% 0%,#FFCEE3 0 22%,transparent 23%),radial-gradient(circle at 92% 100%,#C9F1DD 0 13%,transparent 14%); }
 :is(:root,.nexus-theme-preview):is([data-theme="midnight"],[data-theme="dark-colorful"]) { --progress-decoration: radial-gradient(circle at 100% 0%,#B4CBE726 0 20%,transparent 21%),radial-gradient(circle at 100% 0%,#B4CBE71a 0 32%,transparent 33%); }
 :is(:root,.nexus-theme-preview)[data-theme="dusk"] { --progress-decoration: linear-gradient(125deg,#80617D44,transparent 70%); }
-:is(:root,.nexus-theme-preview)[data-theme="terracotta"] { --progress-decoration: linear-gradient(115deg,#D4A17D22,transparent 70%); }
+:is(:root,.nexus-theme-preview)[data-theme="terracotta"] { --progress-decoration: linear-gradient(90deg,transparent 89%,#D6601D 89%); }
 :is(:root,.nexus-theme-preview)[data-theme="peach-soda"] { --progress-decoration: radial-gradient(circle at 100% 0%,#F5C5B9 0 22%,transparent 23%),radial-gradient(circle at 85% 92%,#fff6 0 5%,transparent 6%); }
 :is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] { --progress-decoration: linear-gradient(135deg,transparent 76%,#D2AD6533 76% 77%,transparent 77% 82%,#D2AD6533 82% 83%,transparent 83%); }
 :is(:root,.nexus-theme-preview)[data-theme="showa"] { --progress-decoration: linear-gradient(90deg,#73856C55 0 4px,transparent 4px); }
 :is(:root,.nexus-theme-preview)[data-theme="acid"] { --progress-decoration: repeating-linear-gradient(115deg,transparent 0 7px,#C5EF4926 7px 10px,transparent 10px 17px); }
-:is(:root,.nexus-theme-preview)[data-theme="orange-day"] { --progress-decoration: radial-gradient(circle at 100% 0%,#F49B32 0 23%,transparent 24%),radial-gradient(circle at 100% 100%,#367FB5 0 17%,transparent 18%); }
+:is(:root,.nexus-theme-preview)[data-theme="orange-day"] { --progress-decoration: none; }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] { --progress-decoration: repeating-radial-gradient(circle at 100% 50%,transparent 0 10px,#E51D6533 11px 12px,transparent 13px 20px); }
 :is(:root,.nexus-theme-preview)[data-theme="acid"] .nexus-progress-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="acid"] .nexus-progress-card { background-size: 22% 100%; background-position: right; }
 :is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-progress-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .nexus-progress-card { border: 1px solid var(--color-border); }
@@ -1459,3 +1459,34 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 .nexus-theme-preview .preview-task { display:block; margin-top:4px; padding:3px 4px; border-radius:var(--radius-card); background:var(--surface-card); color:var(--surface-card-ink); }
 .nexus-theme-preview .preview-footer { display:block; padding:5px 12px; background:var(--surface-bottom-nav); color:var(--surface-bottom-nav-ink); }
 .nexus-theme-preview .preview-action { display:block; text-align:center; padding:4px 2px; background:var(--theme-accent); color:var(--theme-accent-fg); border-radius:var(--radius-control); }
+
+/* Approved summer and coastal theme refinements. */
+:is(:root,.nexus-theme-preview)[data-theme="terracotta"] {
+  --shadow-card: none;
+  --shadow-overlay: 0 10px 28px #003E5220;
+}
+:is(:root,.nexus-theme-preview)[data-theme="orange-day"] {
+  --summer-gradient: linear-gradient(180deg,#FF7800 0%,#FF9200 37%,#FFB54D 56%,#F9D9B1 65%,#008CB9 78%,#06284F 100%);
+  --shadow-card: none;
+  --radius-card: 18px;
+  --radius-control: 16px;
+}
+:root[data-theme="orange-day"] body {
+  background-image: var(--summer-gradient);
+  background-attachment: fixed;
+  background-size: 100% 100vh;
+}
+:root[data-theme="orange-day"] .nexus-surface-page:not(.nexus-theme-preview *),
+:root[data-theme="orange-day"] .nexus-surface-content:not(.nexus-theme-preview *) {
+  background-color: transparent;
+}
+.nexus-theme-preview[data-theme="orange-day"] { background: var(--summer-gradient); }
+:root[data-theme="orange-day"] [data-home-life] .workspace-topbar { background: transparent; }
+:is(:root[data-theme="orange-day"] .theme-primary:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="orange-day"] .theme-primary) {
+  background-image: linear-gradient(90deg,#FF9A00,#FFB52D);
+}
+:root[data-theme="orange-day"] [data-home-life] [data-planning-row] {
+  background: #FFFDF8EB;
+  color: #104574;
+  border-radius: 13px;
+}
