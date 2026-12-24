@@ -31,12 +31,12 @@ export default function QuickNotesView({
   };
 
   return (
-    <main className="flex flex-col flex-1 overflow-y-auto" style={{ backgroundColor: "var(--color-editor-bg)" }}>
+    <main className="flex flex-col flex-1 overflow-y-auto" style={{ backgroundColor: "var(--surface-reading)" }}>
       <div className="mx-auto w-full max-w-[900px] p-6">
         <h1 className="text-2xl font-semibold mb-2" style={{ color: "var(--color-text)" }}><FeatureIcon feature="quicknotes"/> {t("quickNote.title")}</h1>
         <p className="text-xs opacity-60 mb-6">類似 Google 記事本，快速記錄靈感，獨立於項目</p>
 
-        <div className="mb-6 rounded-xl border shadow-sm p-3 flex gap-2" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}>
+        <div className="mb-6 nexus-surface-card border p-3 flex gap-2">
           <OutlinedField label={t("quickNote.placeholder")}><input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleAdd()} placeholder={t("quickNote.placeholder")} className="flex-1 bg-transparent outline-none text-sm" style={{ color: "var(--color-text)" }} /></OutlinedField>
           <button onClick={handleAdd} className="rounded-md px-4 py-1.5 text-sm theme-primary">新增</button>
         </div>
