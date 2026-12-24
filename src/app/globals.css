@@ -778,8 +778,16 @@ dialog.life-finance-editor[data-keyboard-viewport] {
 }
 
 dialog[data-workspace-drawer] { touch-action:pan-y pinch-zoom; }
+dialog[data-workspace-drawer]:focus { outline:none !important; }
 dialog[data-workspace-drawer]::backdrop {
   background: rgb(0 0 0 / var(--shade, .3));
+}
+[data-sidebar-brand]:focus { outline:none !important; }
+[data-sidebar-brand]:focus-visible { text-decoration:underline; text-underline-offset:4px; }
+[data-sidebar-nav] {
+  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  mask-image:linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  scroll-padding-block:12px;
 }
 
 .study-frame {

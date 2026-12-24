@@ -793,6 +793,7 @@ const en: Dictionary = {
   "settings.資料與備份": "Data and backup",
   "settings.使用建議": "Tips",
   "settings.使用說明": "Help",
+  "settings.feedback": "Feedback",
   "settings.關於 Nexus": "About Nexus",
 
   "pagination.previous": "Previous",
@@ -1963,6 +1964,7 @@ const zhTW: Dictionary = {
   "settings.資料與備份": "資料與備份",
   "settings.使用建議": "使用建議",
   "settings.使用說明": "使用說明",
+  "settings.feedback": "意見回饋",
   "settings.關於 Nexus": "關於 Nexus",
 
   "pagination.previous": "上一頁",
