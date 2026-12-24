@@ -8,19 +8,21 @@ function lunarKey(date:Date) {
   const parts=formatter.formatToParts(date);
   return parts.find(p=>p.type==="month")?.value+"-"+parts.find(p=>p.type==="day")?.value;
 }
-export function holidayLabel(date:Date):string|undefined {
+export const defaultHolidayFilters = {general:true,lunar:true,national:true};
+export type HolidayFilters = typeof defaultHolidayFilters;
+export function holidayLabel(date:Date, filters:HolidayFilters=defaultHolidayFilters):string|undefined {
   const m=date.getMonth()+1,d=date.getDate(),key=m+"-"+d;
   // Christmas is the familiar calendar label for the shared December 25 date.
-  if(key==="12-25") return general[key];
-  if(fixed[key]) return fixed[key];
+  if(key==="12-25"&&filters.general) return general[key];
+  if(filters.national&&fixed[key]) return fixed[key];
   const next=new Date(date.getFullYear(),date.getMonth(),d+1,12);
-  if(lunarKey(next)==="1-1") return "除夕";
+  if(filters.lunar&&lunarKey(next)==="1-1") return "除夕";
   const festival=lunar[lunarKey(new Date(date.getFullYear(),date.getMonth(),d,12))];
-  if(festival) return festival;
-  if(m===5&&date.getDay()===0&&d>=8&&d<=14) return "母親節";
-  if(m===11&&date.getDay()===4&&d>=22&&d<=28) return "感恩節";
-  return general[key];
+  if(filters.lunar&&festival) return festival;
+  if(filters.general&&m===5&&date.getDay()===0&&d>=8&&d<=14) return "母親節";
+  if(filters.general&&m===11&&date.getDay()===4&&d>=22&&d<=28) return "感恩節";
+  return filters.general?general[key]:undefined;
 }
-export function calendarDayLabel(date:Date,items:LifeCalendarEvent[]):string|undefined {
-  return items.find(item=>item.source==="milestones")?.title || holidayLabel(date);
+export function calendarDayLabel(date:Date,items:LifeCalendarEvent[],filters:HolidayFilters=defaultHolidayFilters):string|undefined {
+  return items.find(item=>item.source==="milestones")?.title || holidayLabel(date,filters);
 }
