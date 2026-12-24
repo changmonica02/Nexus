@@ -8,8 +8,12 @@ async function v3Database(){
  const pg=await database();
  try{
   await pg.exec('reset role');
+  // Emulate the Supabase JWT session claim; the production admin guard also
+  // checks the session against auth.sessions.
+  await pg.exec(`create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}')$$;`);
+  await pg.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:base.id(900010)})]);
   const files=migrationFiles(f=>/^202611(13|14|15|16|25).*dictionary.*\.sql$/.test(f));
-  files.push('20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql','20261224083000_dictionary_legacy_exchange_rpc_retirement.sql','20261224090000_dictionary_legacy_exchange_rpc_retirement_phase2.sql');
+  files.push('20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql','20261224083000_dictionary_legacy_exchange_rpc_retirement.sql','20261224090000_dictionary_legacy_exchange_rpc_retirement_phase2.sql','20261224100000_dictionary_v3_bulk_import.sql');
   await applyMigrations(pg,files);
   await pg.query('select 1 from public.dictionary_v3_preview_receipts limit 1');
   await pg.exec('set role authenticated');
@@ -24,12 +28,19 @@ function v3Client(pg,fallback=client(pg)){
  return { ...fallback,async rpc(name,args={}){
   try{
    if(name==='dictionary_v3_baselines')return {data:await v3Baselines(pg,args.entry_ids),error:null};
+   if(name==='dictionary_v3_job_status'){
+    // No pg_cron in the isolated fixture. Exercise the same private worker
+    // as the schema owner, not the authenticated client.
+    await pg.exec('reset role');
+    try{await pg.exec('select public.dictionary_v3_run_job()');}
+    finally{await pg.exec('set role authenticated');}
+   }
    if(name==='confirm_dictionary_exchange_v3')return {data:await v3Request(pg,args.operations,args.expected_changes??null,args.preview_token??null),error:null};
    return await fallback.rpc(name,args);
   }catch(error){return {data:null,error:{message:error.message,code:error.code}};}
  }};
 }
-const identifier=value=>{if(!/^[a-z_]+$/.test(value))throw Error('Invalid test identifier');return '"'+value+'"';};
+const identifier=value=>{if(!/^[a-z_][a-z0-9_]*$/.test(value))throw Error('Invalid test identifier');return '"'+value+'"';};
 function client(pg){return {rpc:async(name,args={})=>{try{identifier(name);const entries=Object.entries(args);const v=await base.sql(pg,`select public.${name}(${entries.map(([key],i)=>`${identifier(key)}=>$${i+1}`).join(',')}) v`,entries.map(([key,v])=>v!==null&&typeof v==='object'&&(!Array.isArray(v)||['drafts','operations','proposals'].includes(key))?JSON.stringify(v):v));return {data:v,error:null};}catch(error){return {error:{message:error.message,code:error.code}};}},from(table){return query(pg,{table,columns:'*',filters:[],orders:[],limit:100});}};}
 function query(pg,plan){
  const api={select(columns){plan.columns=columns;return api;},eq(key,value){plan.filters.push({key,value,op:'eq'});return api;},in(key,value){plan.filters.push({key,value,op:'in'});return api;},contains(key,value){plan.filters.push({key,value,op:'contains'});return api;},ilike(key,value){plan.filters.push({key,value,op:'ilike'});return api;},order(key,options={}){plan.orders.push({key,ascending:options.ascending!==false});return api;},limit(n){plan.limit=n;return api;},range(a,b){plan.offset=a;plan.limit=b-a+1;return api;},maybeSingle(){plan.single=true;return executeQuery(pg,plan);},then(resolve,reject){return executeQuery(pg,plan).then(resolve,reject);}};return api;

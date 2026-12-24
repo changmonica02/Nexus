@@ -15,14 +15,14 @@ async function docker(args,input){
 }
 const literal=value=>Array.isArray(value)?(value.length?'ARRAY['+value.map(literal).join(',')+']':"'{}'"):value===null||value===undefined?'NULL':typeof value==='number'?String(value):typeof value==='boolean'?String(value):"'"+String(value).replaceAll("'","''")+"'";
 class PGlite {
- constructor(){this.database='nexus46_'+randomUUID().replaceAll('-','');this.role=null;this.jwt=null;this.ready=this.initialize();}
+ constructor(){this.database='nexus46_'+randomUUID().replaceAll('-','');this.role=null;this.jwt=null;this.claims=null;this.ready=this.initialize();}
  async initialize(){
   const guard=(await docker(['inspect','--format','{{index .Config.Labels "nexus.test"}} {{.HostConfig.NetworkMode}}',container])).trim();
   if(guard!=='pr46-local none')throw Error('Refusing a database without the local isolation label / network=none');
   await this.psql('postgres',`CREATE DATABASE ${this.database};`);
  }
  async psql(database,sql){return docker(['exec','-i',container,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-U','postgres','-d',database],sql);}
- prefix(){return `${this.role?`SET ROLE ${this.role};`:''}${this.jwt!==null?`SET request.jwt.claim.sub = ${literal(this.jwt)};`:''}`;}
+ prefix(){return `${this.role?`SET ROLE ${this.role};`:''}${this.jwt!==null?`SET request.jwt.claim.sub = ${literal(this.jwt)};`:''}${this.claims!==null?`SET request.jwt.claims = ${literal(this.claims)};`:''}`;}
  async exec(sql){
   await this.ready;const output=await this.psql(this.database,this.prefix()+sql);
   for(const match of sql.matchAll(/\b(reset role|set role (authenticated|anon))\b/gi))this.role=match[2]?.toLowerCase()??null;
@@ -31,6 +31,7 @@ class PGlite {
  async query(sql,values=[]){
   await this.ready;
   if(sql.includes("set_config('request.jwt.claim.sub'"))this.jwt=values[0];
+  if(sql.includes("set_config('request.jwt.claims'"))this.claims=values[0];
   const statement=sql.replace(/\$(\d+)/g,(_,n)=>literal(values[Number(n)-1]));
   if(/^\s*select\b/i.test(statement)){
    const output=await this.psql(this.database,this.prefix()+`SELECT coalesce(json_agg(result),'[]'::json)::text FROM (${statement}) result;`);

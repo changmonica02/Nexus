@@ -1,35 +1,31 @@
 "use client";
 import {useState,useRef} from 'react';
 import {getSupabase} from '../../infrastructure/supabase/client';
-import {parseExchangeV3,type ExchangeRecord} from './dictionaryExchange';
-import {planExchangeV3,type V3PlanItem} from './exchangeV3Plan';
+import {prepareV3Bulk,type V3BulkPreview,type V3Progress} from './exchangeV3Bulk';
 import {DictionaryV3Transaction} from './DictionaryV3Transaction';
 import {v3ErrorText} from './v3ErrorText';
 
 export function DictionaryImportReview({raw,format,onBusy,onSaved}:{sourceName:string;raw:string;format:string;onBusy:(busy:boolean)=>void;onSaved:()=>void|Promise<void>}){
- const [plan,setPlan]=useState<V3PlanItem[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [preview,setPreview]=useState<V3BulkPreview|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [progress,setProgress]=useState<V3Progress|null>(null);
  const running=useRef(false);
  async function prepare(){
   if(running.current)return;
-  running.current=true;setBusy(true);onBusy(true);setError('');
+  running.current=true;setBusy(true);onBusy(true);setError('');setProgress(null);
   try{
    if(format!=='json')throw Error('僅接受 V3 JSON 交換檔');
-   const doc=parseExchangeV3(raw),client=getSupabase();
+   const client=getSupabase();
    if(!client)throw Error('無法連線至字典資料庫');
-   const current=new Map<string,ExchangeRecord>();
-   const ids=doc.records.map(r=>r.entry_id);
-   for(let i=0;i<ids.length;i+=200){
-    const {data,error}=await client.rpc('dictionary_v3_baselines',{entry_ids:ids.slice(i,i+200)});
-    if(error)throw Error(error.message);
-    if(!Array.isArray(data))throw Error('無效的伺服器詞條資料');
-    for(const r of data as ExchangeRecord[])current.set(r.snapshot.detail.entry.id,r);
-   }
-   setPlan(planExchangeV3(doc,current));
+   setPreview(await prepareV3Bulk(client,raw,setProgress));
   }catch(e){setError(v3ErrorText(e));}finally{running.current=false;setBusy(false);onBusy(false);}
  }
  return <section className="space-y-2">
- <button type="button" disabled={busy||!raw.trim()||!!plan} onClick={()=>void prepare()} className="rounded border px-3 py-2 disabled:opacity-40">{busy?'正在讀取正式字典…':'預覽 V3 變更'}</button>
+ <button type="button" disabled={busy||!raw.trim()||!!preview} onClick={()=>void prepare()} className="rounded border px-3 py-2 disabled:opacity-40">{busy?'正在準備預覽…':'預覽 V3 變更'}</button>
+ {busy&&<div role="status" className="space-y-1 text-sm">
+  <p>{!progress?'正在解析 JSON…':progress.phase==='validate'?`正在驗證整批 ${progress.total.toLocaleString()} 個詞條（尚未寫入正式字典）…`:progress.phase==='upload'?`已處理 ${progress.done.toLocaleString()} / ${progress.total.toLocaleString()} 個詞條`:`讀取變更預覽 ${progress.done.toLocaleString()} / ${progress.total.toLocaleString()}`}</p>
+  {progress&&progress.phase!=='validate'?<progress className="w-full" value={progress.done} max={progress.total||1}/>:<progress className="w-full"/>}
+ </div>}
  {error&&<p role="alert">{error}</p>}
- {plan&&<DictionaryV3Transaction plan={plan} onBusy={onBusy} onClose={()=>setPlan(null)} onCommitted={()=>{setPlan(null);void onSaved();}}/>}
+ {preview&&<DictionaryV3Transaction preview={preview} onBusy={onBusy} onClose={()=>setPreview(null)} onCommitted={()=>{setPreview(null);void onSaved();}}/>}
  </section>;
 }

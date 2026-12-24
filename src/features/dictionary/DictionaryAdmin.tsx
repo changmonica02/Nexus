@@ -458,12 +458,12 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const [scope,setScope]=useState<CatalogFilter['scope']>(source?.scope??catalogScope(source?.kinds??[])),[domain,setDomain]=useState<string|null>(source?.domain??null),[subdomain,setSubdomain]=useState<string|null>(source?.subdomain??null);
   const {t}=usePaginationLanguage();
   const [format,setFormat]=useState<'json'|'ai'>('json');
-  const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState('');
+  const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState(''),[importRevision,setImportRevision]=useState(0);
   const [importSuccess,setImportSuccess]=useState(false);
 
   const [modal,setModal]=useState<'new'|'import'|'export'|'sync'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
   const [reviewDraft,setReviewDraft]=useState(false);
-  const closeModal=async ()=>{if(!busy&&(!fileText||await confirmDialog('有尚未匯入的內容，確定關閉？'))){setModal(null);setFileText('');}};
+  const closeModal=async ()=>{if(!busy&&(!fileText||await confirmDialog('有尚未匯入的內容，確定關閉？'))){setModal(null);setFileText('');setSourceName('');}};
   async function loadDetail(id:string){const client=getSupabase()!;
     const [d,{data:meta,error}]=await Promise.all([
       getDictionaryEntry(client,id),
@@ -551,10 +551,10 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
       <fieldset disabled={busy} className="space-y-3">
 
       <OutlinedField label={t("exchange.inputFormat")}><select aria-label={t("exchange.inputFormat")} className={control} value={format} onChange={e=>setFormat(e.target.value as 'json'|'ai')}><option value="json">Nexus JSON Exchange v3</option><option value="ai">AI Dictionary JSON（既有 Diff 流程）</option></select></OutlinedField>
-      <input aria-label={t("exchange.file")} type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void action(async()=>{if(file.size>64*1024*1024)throw Error("File exceeds 64 MiB");const text=await file.text();setSourceName(file.name);if(!file.name.toLowerCase().endsWith(".json"))throw Error("只接受新版 JSON 檔案");let nextFormat:typeof format="json";if(nextFormat==="json"){try{if(JSON.parse(text.replace(/^\uFEFF/,'')).format==="nexus-dictionary-ai")nextFormat="ai";}catch{}}setFormat(nextFormat);setFileText(text);});}}/>
-      <OutlinedField className="block space-y-1 text-sm" label={t("exchange.pasteFile")}><textarea aria-label={t("exchange.pasteFile")} className={control+" max-h-64 resize-y font-mono text-xs"} rows={8} value={fileText} onChange={e=>setFileText(e.target.value)}/></OutlinedField>
+      <input aria-label={t("exchange.file")} type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void action(async()=>{if(file.size>64*1024*1024)throw Error("File exceeds 64 MiB");if(!file.name.toLowerCase().endsWith(".json"))throw Error("只接受新版 JSON 檔案");const text=await file.text();setSourceName(file.name);let nextFormat:typeof format="json";if(nextFormat==="json"){try{if(JSON.parse(text.replace(/^\uFEFF/,'')).format==="nexus-dictionary-ai")nextFormat="ai";}catch{}}setFormat(nextFormat);setFileText(text);setImportRevision(n=>n+1);});}}/>
+      {format==='json'&&sourceName&&fileText?<div className="flex items-center justify-between gap-2 rounded border p-3 text-sm"><span className="min-w-0 break-all">{sourceName}</span><button type="button" className={button} onClick={()=>{setFileText('');setSourceName('');setImportRevision(n=>n+1);}}>移除檔案</button></div>:<OutlinedField className="block space-y-1 text-sm" label={t("exchange.pasteFile")}><textarea aria-label={t("exchange.pasteFile")} className={control+" max-h-64 resize-y font-mono text-xs"} rows={8} value={fileText} onChange={e=>{setFileText(e.target.value);setImportRevision(n=>n+1);}}/></OutlinedField>}
       </fieldset>
-      {format==='ai'?<AIImport key={fileText} raw={fileText} onBusy={setBusy} onSaved={()=>refresh()}/>:<DictionaryImportReview key={fileText} sourceName={sourceName} raw={fileText} format={format} onBusy={setBusy} onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
+      {format==='ai'?<AIImport key={fileText} raw={fileText} onBusy={setBusy} onSaved={()=>refresh()}/>:<DictionaryImportReview key={importRevision} sourceName={sourceName} raw={fileText} format={format} onBusy={setBusy} onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
     </section>{message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}</DictionaryModal>}</>
     {modal!=='import'&&message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}
   </div>;
