@@ -41,7 +41,7 @@ export default function QuickNotesView({
           <button onClick={handleAdd} className="rounded-md px-4 py-1.5 text-sm theme-primary">新增</button>
         </div>
 
-        <PageCollection pages={quickNotes} viewStorageKey="nexus-quicknotes-view" onSelectPage={onSelectPage} onRenamePage={onRenamePage} onDuplicatePage={onDuplicatePage} onDeletePage={onDelete}/>)}</div>}/>
+        <PageCollection pages={quickNotes} viewStorageKey="nexus-quicknotes-view" onSelectPage={onSelectPage} onRenamePage={onRenamePage} onDuplicatePage={onDuplicatePage} onDeletePage={onDelete}/>
 
       </div>
     </main>
