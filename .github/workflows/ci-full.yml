@@ -12,6 +12,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   inventory:
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
@@ -83,6 +85,11 @@ jobs:
         run: |
           node tests/tools/test-groups.mjs --check
           node tests/tools/run-tests.mjs --group "$GROUP" --mode "$MODE" --list
+      - name: Restore Playwright cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('package-lock.json') }}
       - name: Prepare browsers
         run: |
           bash tests/tools/prepare-playwright.sh chromium webkit
@@ -110,9 +117,22 @@ jobs:
           docker run -d --name nexus46-targeted --network none --label nexus.test=pr46-local -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
           for attempt in $(seq 1 30); do docker exec nexus46-targeted pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
           docker exec nexus46-targeted pg_isready -h 127.0.0.1 -U postgres
-          echo NEXUS_TEST_POSTGRES_CONTAINER=nexus46-targeted >> "$GITHUB_ENV"
+          echo NEXUS_NATIVE_CONTAINER=nexus46-targeted >> "$GITHUB_ENV"
       - name: Run selected group
         run: node tests/tools/run-tests.mjs --group "$GROUP" --mode "$MODE"
+      - name: Native transaction and migration safety
+        if: "!cancelled() && env.NEXUS_NATIVE_CONTAINER != ''"
+        run: |
+          export NEXUS_TEST_POSTGRES_CONTAINER="$NEXUS_NATIVE_CONTAINER"
+          case "$GROUP" in
+            dictionary)
+              node --test tests/dictionary/exchangeV3Atomic.test.cjs
+              node --test tests/dictionary/morphemeDatabase.test.cjs
+              node --test tests/dictionary/dictionaryTransfer.test.cjs
+              node --test tests/dictionary/dictionaryDefects.test.cjs ;;
+            study)
+              node --test tests/study/studyCardVisibilityDatabase.test.cjs ;;
+          esac
       - name: Cross-browser safety checks
         if: "!cancelled()"
         run: |
