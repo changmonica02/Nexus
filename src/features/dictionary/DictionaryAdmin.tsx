@@ -7,7 +7,7 @@ import {ReviewApproval,reviewFailure,reviewFailureText,type ReviewFailure} from 
 import {useDictionaryText} from './useDictionaryText';
 import {clearCatalogPages} from './catalogMemory';
 import {useCatalogPosition} from './useCatalogPosition';
-import {adminReviewHref,adminReturnPath,adminContext,adminListHref,adminEntryHref,adminNeighbours,adminWorkHref} from './adminNavigation';
+import {adminReturnPath,adminContext,adminListHref,adminEntryHref,adminNeighbours,adminWorkHref} from './adminNavigation';
 import {invalidateDictionary,observeDictionaryInvalidation} from './dictionaryInvalidation';
 import {useDictionaryAdminAccess} from './useDictionaryAdminAccess';
 import AutoTextarea from "./AutoTextarea";
@@ -15,7 +15,6 @@ import EditorSection from "./EditorSection";
 import FeatureIcon from "../../components/FeatureIcon";
 import {ChevronLeft,ChevronRight,MoreVertical,ArrowLeft,AudioLines,Lightbulb,History,NotebookPen} from 'lucide-react';
 import {PageHeader} from "../../components/WorkspaceNavigation";
-import {PersistentReviewPanel} from './PersistentImportReview';
 import {Pagination} from '../../components/pagination/Pagination';
 import {usePagedList} from '../../components/pagination/usePagedList';
 
@@ -25,7 +24,6 @@ import WordSegmentsEditor from './WordSegmentsEditor';
 import {compositionRow} from './composition';
 import {entryKey} from './entryIdentity';
 import {listAdminEntries,listAdminWork,adminSummaries,adminPageSize} from './adminQueries';
-import {DictionaryReviewSync} from "./DictionaryReviewSync";
 import {DictionaryListActions,actionRow} from "./DictionaryListActions";
 import {DictionaryBulkPublish} from './DictionaryBulkPublish';
 import {confirmDialog} from '../../lib/confirmDialog';
@@ -446,7 +444,7 @@ export function PublishedWorkspace({detail,entries,senses,refresh,onCommitted,ne
 export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,owner,returnHref}:{returnHref?:string;owner?:string;onCommitted?:()=>void;entryId?:string;newKind?:DictionaryEntry['kind'];embedded?:boolean}){
   const senses:DictionarySense[]=[];
   const [source]=useState(()=>typeof window==='undefined'?null:adminContext(entryId||newKind?new URLSearchParams(window.location.search).get('from'):window.location.pathname+window.location.search));
-  const [page,setPage]=useState(source?.page??0),[reload,setReload]=useState(0),[work,setWork]=useState<string[]>(Array.isArray(source?.work)?source.work:[]),[reviewTarget,setReviewTarget]=useState<string|null>(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('review')?new URLSearchParams(window.location.search).get('review')==='all'?'*':new URLSearchParams(window.location.search).get('review'):null);
+  const [page,setPage]=useState(source?.page??0),[reload,setReload]=useState(0),[work,setWork]=useState<string[]>(Array.isArray(source?.work)?source.work.filter(v=>v!=='red'):[]);
   const [detail,setDetail]=useState<DictionaryDetail|null>(()=>{
     if(!newKind)return null;
     const id=crypto.randomUUID();
@@ -460,7 +458,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState('');
   const [importSuccess,setImportSuccess]=useState(false);
 
-  const [modal,setModal]=useState<'new'|'import'|'export'|'sync'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
+  const [modal,setModal]=useState<'new'|'import'|'export'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
   const [reviewDraft,setReviewDraft]=useState(false);
   const closeModal=async ()=>{if(!busy&&(!fileText||await confirmDialog('有尚未匯入的內容，確定關閉？'))){setModal(null);setFileText('');setSourceName('');}};
   async function loadDetail(id:string){const client=getSupabase()!;
@@ -497,7 +495,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const neighbourEntry=useRef(detail);useLayoutEffect(()=>{neighbourEntry.current=detail;},[detail]);
   const neighbourId=detail&&detail.entry.revision>0?detail.entry.id:undefined;
   useEffect(()=>{if(embedded||!neighbourId||!neighbourEntry.current)return;let active=true;void adminNeighbours(getSupabase()!,neighbourEntry.current.entry,new URLSearchParams(window.location.search).get('from'),owner).then(value=>{if(active)setNeighbours(value);}).catch(error=>{if(active)setMessage(t(error instanceof Error?error.message:String(error)));});return()=>{active=false;};},[neighbourId,t,embedded,owner]);
-  useEffect(()=>{if(entryId||newKind||embedded)return;const href=new URL(adminListHref({kinds,statuses,query,work,page,catalog:true,scope,domain,subdomain}),window.location.origin),current=new URLSearchParams(window.location.search);for(const key of ['review','deleted'])if(current.has(key))href.searchParams.set(key,current.get(key)!);window.history.replaceState(window.history.state,'',href.pathname+href.search);},[entryId,newKind,embedded,kinds,statuses,query,work,page,scope,domain,subdomain]);
+  useEffect(()=>{if(entryId||newKind||embedded)return;const href=new URL(adminListHref({kinds,statuses,query,work,page,catalog:true,scope,domain,subdomain}),window.location.origin),current=new URLSearchParams(window.location.search);for(const key of ['deleted'])if(current.has(key))href.searchParams.set(key,current.get(key)!);window.history.replaceState(window.history.state,'',href.pathname+href.search);},[entryId,newKind,embedded,kinds,statuses,query,work,page,scope,domain,subdomain]);
   const visible=entries;
 
   const publishDraft=(expectedRevision=detail?.entry.revision)=>action(async()=>{
@@ -510,25 +508,21 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     await refresh(detail.entry.id);
     onCommitted?.();
   });
-  if(detail?.entry.status==='published')return <><PersistentReviewPanel entryId={detail.entry.id} compact/><PublishedWorkspace key={`${detail.entry.id}:${detail.entry.revision}`} detail={detail} entries={entries} senses={senses} refresh={refresh} onCommitted={onCommitted} neighbours={embedded?undefined:neighbours} returnHref={returnHref}/></>;
-  if(detail)return <>{message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}<PersistentReviewPanel entryId={detail.entry.id} compact/><DictionaryEditor key={detail.entry.id} detail={detail} reviewDraft={reviewDraft} neighbours={embedded?undefined:neighbours} returnHref={returnHref} entries={entries} senses={senses} onPublish={reviewDraft?undefined:publishDraft} canPublish={detail.entry.revision>0&&!reviewDraft} publicationBusy={busy} onSaved={async(id,checkpoint)=>{if(!checkpoint){await refresh(id);return;}clearCatalogPages();setDetail(checkpoint);setReload(n=>n+1);if(!embedded)window.history.replaceState(window.history.state,'',source?adminEntryHref(id,source):'/dictionary/admin?entry='+encodeURIComponent(id));}} onDeleted={()=>window.location.assign(adminReturnPath(new URLSearchParams(window.location.search).get('from'),true))}/></>;
+  if(detail?.entry.status==='published')return <><PublishedWorkspace key={`${detail.entry.id}:${detail.entry.revision}`} detail={detail} entries={entries} senses={senses} refresh={refresh} onCommitted={onCommitted} neighbours={embedded?undefined:neighbours} returnHref={returnHref}/></>;
+  if(detail)return <>{message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}<DictionaryEditor key={detail.entry.id} detail={detail} reviewDraft={reviewDraft} neighbours={embedded?undefined:neighbours} returnHref={returnHref} entries={entries} senses={senses} onPublish={reviewDraft?undefined:publishDraft} canPublish={detail.entry.revision>0&&!reviewDraft} publicationBusy={busy} onSaved={async(id,checkpoint)=>{if(!checkpoint){await refresh(id);return;}clearCatalogPages();setDetail(checkpoint);setReload(n=>n+1);if(!embedded)window.history.replaceState(window.history.state,'',source?adminEntryHref(id,source):'/dictionary/admin?entry='+encodeURIComponent(id));}} onDeleted={()=>window.location.assign(adminReturnPath(new URLSearchParams(window.location.search).get('from'),true))}/></>;
   if(entryId)return <div><p role="status">{message||'正在讀取詞條…'}</p></div>;
   return <div className="space-y-2">
-    {reviewTarget&&<DictionaryModal title={t('persistent.queue')} onClose={()=>setReviewTarget(null)}><PersistentReviewPanel entryId={reviewTarget==='*'?undefined:reviewTarget} onChanged={()=>setReload(n=>n+1)}/></DictionaryModal>}
     <DictionaryBulkPublish disabled={busy||loading}>{bulk=>{
       const actions=<DictionaryListActions busy={busy||loading} onNew={()=>setModal('new')}>
         <button className={actionRow} disabled={busy||loading} onClick={()=>{setImportSuccess(false);setMessage('');setModal('import');}}>{t("exchange.import")}</button>
         <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('export')}>{t("exchange.export")}</button>
         <hr className="my-1"/>
-        {listing.data?.workAvailable&&<Link className={actionRow} href={adminReviewHref(undefined,listKey)}>{t('persistent.openQueue')}</Link>}
-        <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('sync')}>{t("dictionary.syncReviews")}</button>
         <button className={actionRow} disabled={bulk.disabled} onClick={bulk.inspect}>{t('exchange.publishAll')}</button>
 
       </DictionaryListActions>;
       return <PageHeader feature="字卡" featureHref="/study" title="字典管理" breadcrumbs={[{label:"字典",onClick:()=>window.location.assign("/dictionary")},{label:"字典管理"}]} backHref="/dictionary" actions={actions}/>;
     }}</DictionaryBulkPublish>
     {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('deleted')==='1'&&<p role="status">{t('dictionary.entryDeleted')}</p>}
-    {modal==='sync'&&<DictionaryReviewSync button={button} onClose={()=>setModal(null)} onRefresh={()=>{setPage(0);setReload(n=>n+1);}}/>}
     {importSuccess&&<div role="status" className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3 text-sm"><span>字典變更已成功套用。</span><button type="button" className={button} onClick={()=>setImportSuccess(false)}>關閉</button></div>}
     {listing.error&&<p role="alert">{listing.error}<button className="ml-2 underline" onClick={listing.retry}>重試</button></p>}
 
@@ -536,13 +530,12 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     {modal==='export'&&<DictionaryModal title={t("exchange.export")} iconClose onClose={closeModal} busy={busy}><DictionaryExchangeExport onBusy={setBusy}/></DictionaryModal>}
     {modal==='new'&&<DictionaryModal title={t('dictionary.text.新增詞條')} onClose={closeModal}><OutlinedField className="block text-sm" label={t('dictionary.text.詞條類別')}><select className={control} value={createKind} onChange={e=>setCreateKind(e.target.value as DictionaryEntry['kind'])}><option value="word">{t('ui.word')}</option><option value="root">{t('ui.morpheme')}</option></select></OutlinedField><Link className={`${button} inline-block`} href={'/dictionary/admin?'+new URLSearchParams({new:createKind,from:listKey})}>{t('dictionary.text.開始新增')}</Link></DictionaryModal>}
     <DictionaryCatalogNavigation filter={{scope,query,kinds:scope==='morpheme'?kinds:['prefix','root','suffix'],domain,subdomain}} onChange={next=>{setScope(next.scope);setKinds(next.scope==='word'?['word']:next.scope==='morpheme'?next.kinds:[]);setQuery(next.query);setDomain(next.domain);setSubdomain(next.subdomain);setPage(0);}}/>
-    {listing.data?.workAvailable&&<div data-dictionary-filters className="min-w-0"><fieldset className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"><legend className="sr-only">{t('persistent.workFilter')}</legend>{(['red','yellow','green'] as const).map(color=><label key={color} className="flex min-h-7 items-center gap-2"><input type="checkbox" checked={work.includes(color)} onChange={e=>{setWork(e.target.checked?[...work,color]:work.filter(v=>v!==color));setPage(0);}}/>{t('persistent.'+color)}</label>)}</fieldset></div>}
+    {listing.data?.workAvailable&&<div data-dictionary-filters className="min-w-0"><fieldset className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"><legend className="sr-only">{t('persistent.workFilter')}</legend>{(['yellow','green'] as const).map(color=><label key={color} className="flex min-h-7 items-center gap-2"><input type="checkbox" checked={work.includes(color)} onChange={e=>{setWork(e.target.checked?[...work,color]:work.filter(v=>v!==color));setPage(0);}}/>{t('persistent.'+color)}</label>)}</fieldset></div>}
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      {listing.data?.workAvailable&&<p role="status" className="text-xs opacity-70">{t('ui.redCount',{n:listing.data.stats!.red})}</p>}
       <div className="ml-auto"><Pagination compact label={t("ui.dictionaryPagination")} page={listing.data?.page??0} total={listing.data?.total} pageSize={adminPageSize} loading={loading} disabled={busy||!listing.data} onPageChange={p=>{setPage(p);}}/></div>
     </div>
     {loading&&!listing.data&&<p role="status" className="py-6 text-center">{t('common.loading')}</p>}
-    <div className="@container"><ul ref={listRef} data-dictionary-list className="grid min-w-0 grid-cols-1 gap-2 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3">{visible.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><DictionaryResultCard entry={{...e,summary:e.summary??listing.data?.summaries[e.id]}} prefetch={false} href={adminWorkHref(e,{kinds,statuses,query,work,page:listing.data?.page??page,catalog:true,scope,domain,subdomain})} status={<span className="shrink-0 text-xs" role="img" aria-label={e.work_status?t('persistent.'+e.work_status):e.status==='draft'?'草稿':'已發布'} title={e.work_status?t('persistent.'+e.work_status):e.status==='draft'?'草稿':'已發布'}>{e.work_status==='red'?'🔴':e.work_status==='yellow'||!e.work_status&&e.status==='draft'?'🟡':'🟢'}</span>}/></li>)}</ul></div>
+    <div className="@container"><ul ref={listRef} data-dictionary-list className="grid min-w-0 grid-cols-1 gap-2 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3">{visible.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><DictionaryResultCard entry={{...e,summary:e.summary??listing.data?.summaries[e.id]}} prefetch={false} href={adminWorkHref(e,{kinds,statuses,query,work,page:listing.data?.page??page,catalog:true,scope,domain,subdomain})} status={<span className="shrink-0 text-xs" role="img" aria-label={e.work_status?t('persistent.'+(e.work_status==='red'?'yellow':e.work_status)):e.status==='draft'?'草稿':'已發布'} title={e.work_status?t('persistent.'+(e.work_status==='red'?'yellow':e.work_status)):e.status==='draft'?'草稿':'已發布'}>{e.work_status==='red'||e.work_status==='yellow'||!e.work_status&&e.status==='draft'?'🟡':'🟢'}</span>}/></li>)}</ul></div>
     <Pagination compact label={t("ui.dictionaryPagination")} page={listing.data?.page??0} total={listing.data?.total} pageSize={adminPageSize} loading={loading} disabled={busy||!listing.data} onPageChange={p=>{setPage(p);}}/>
     {modal==='import'&&<DictionaryImportDialog raw={fileText} sourceName={sourceName} format={format} busy={busy}
       onInput={(raw,name,nextFormat)=>{setFileText(raw);setSourceName(name);setFormat(nextFormat);}} onBusy={setBusy} onClose={closeModal}
