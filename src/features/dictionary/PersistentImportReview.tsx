@@ -26,7 +26,6 @@ import {
   applyPersistentRecords,
   importSafety,
   persistentPreview,
-  exchangeTransferAvailable,
   applyDecidedImportRecord,
   persistentOutcome,
   persistentImportAvailable,
@@ -73,15 +72,14 @@ export function PersistentImportReview({
         const client = getSupabase()!;
         const { data, error } = await client.auth.getUser();
         if (error || !data.user) throw Error(t("transfer.signIn"));
-        const [saved, available, archived] = await Promise.all([
+        const [saved, archived] = await Promise.all([
           loadImportSession(data.user.id),
-          exchangeTransferAvailable(client),
           listArchivedImportSessions(data.user.id),
         ]);
         if (active) {
           if (saved?.durable_review) setSession(saved);
           else setLegacy(saved);
-          setReady(available);
+          setReady(true);
           setArchives(archived);
         }
       } catch (e) {
