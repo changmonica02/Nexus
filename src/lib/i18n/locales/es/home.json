@@ -1,0 +1,18 @@
+{
+  "home.counts": "Nuevas {{fresh}} · Aprendiendo {{learning}} · Repaso {{review}}",
+  "home.previousMonth": "Mes anterior",
+  "home.nextMonth": "Mes siguiente",
+  "home.switch": "Cambiar inicio",
+  "home.classic": "Inicio clásico",
+  "home.learning": "Inicio de estudio",
+  "home.currentDeck": "Conjunto actual",
+  "home.noDeck": "Elegir conjunto",
+  "home.chooseDeck": "Cambiar conjunto",
+  "home.manageCards": "Gestionar tarjetas",
+  "home.due": "Pendientes de repaso: {{n}}",
+  "home.retry": "Reintentar",
+  "home.calendar": "Calendario y tareas",
+  "home.todayTodos": "Tareas de hoy",
+  "home.noTodos": "No hay tareas para este día",
+  "home.close": "Cerrar"
+}
