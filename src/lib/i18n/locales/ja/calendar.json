@@ -1,0 +1,21 @@
+{
+  "life.title": "カレンダー",
+  "life.overview": "概要",
+  "life.calendar": "カレンダー",
+  "life.tasks": "タスク",
+  "life.lists": "マイリスト",
+  "life.date": "選択した日付",
+  "life.newTitle": "新しいタスク名",
+  "life.pendingCount": "未完了のタスク：{{n}}",
+  "life.filter.all": "すべて",
+  "life.filter.today": "今日",
+  "life.filter.upcoming": "今後",
+  "life.filter.completed": "完了",
+  "life.search": "タスクを検索",
+  "todo.title": "カレンダー",
+  "todo.add": "タスクを追加",
+  "todo.empty": "タスクはありません",
+  "todo.today": "今日",
+  "todo.upcoming": "今後",
+  "todo.completed": "完了"
+}
