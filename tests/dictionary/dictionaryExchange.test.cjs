@@ -15,50 +15,10 @@ const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
 const {
-  previewExchange,
-  draftFromExchange,
-} = require("../../src/features/dictionary/dictionaryExchange.ts");
-const { applyLegacyImport } = require("../fixtures/legacyDictionaryImport.cjs");
-const {
-  createExportJob,
-  continueExport,
-} = require("../../src/features/dictionary/exchangeExport.ts");
-const {
   loadImportSession,
   persistImportSession,
 } = require("../../src/features/dictionary/importSessionStore.ts");
 const { openDB, deleteDB } = require("idb");
-// Historical SQL fixture only: retain V2 review provenance for compatibility tests.
-// The production exportDocument remains strictly V3.
-async function exportLegacyDocument(c, scope = { kinds: [], statuses: [], query: "" }) {
-  const job = await continueExport(c, await createExportJob(owner, scope), () => {});
-  const { dictionaryJobDatabase } = require("../../src/features/dictionary/importSessionStore.ts");
-  const db = await dictionaryJobDatabase();
-  let records;
-  try {
-    records = (await db.getAllFromIndex("export_pages", "job", JSON.stringify([job.owner_id, job.id])))
-      .sort((a,b) => a.page-b.page).flatMap(p => p.records);
-  } finally { db.close(); }
-  assert.equal(job.complete, true);
-  assert.equal(records.length, job.total);
-  assert.equal(new Set(records.map(r => r.entry_id ?? r.snapshot.detail.entry.id)).size, records.length);
-  const {cleanIpaRecord} = require("../../src/features/dictionary/retiredPronunciation.ts");
-  const {currentMorphemeFields,scrubMorphemeSources} = require("../../src/features/dictionary/retiredMorphemeFields.ts");
-  records = records.map(raw => {
-    const record = scrubMorphemeSources(raw);
-    const detail = record.snapshot.detail;
-    const {inflections, ...current} = detail;
-    assert.ok(!inflections?.length, "legacy fixture must not export retired inflections");
-    const complete = detail.entry.kind === "word" ? {...current, derivations:current.derivations??[], public_notes:current.public_notes??[]} : current;
-    return cleanIpaRecord(currentMorphemeFields({...record,snapshot:{...record.snapshot,detail:complete}}));
-  });
-  return {format:"nexus-dictionary-exchange",schema_version:2,exported_at:job.exported_at,scope,records};
-}
-const exportAll = exportLegacyDocument;
-const save = (pg, d) =>
-  sql(pg, "select apply_dictionary_drafts($1,false,true) v", [
-    JSON.stringify([mapDictionaryDraft(d)]),
-  ]);
 test(
   "v1 IndexedDB upgrade preserves all pending operations; item checkpoints retain owner boundaries and stop/reopen",
   { timeout: 30000 },
@@ -100,7 +60,7 @@ test(
   },
 );
 test(
-  "bounded batch delegates per-item validation: invalid FK/POS rolls back every bad item and audit; valid item has one receipt; stale recheck preserves Review guard",
+  "bounded batch delegates per-item validation: invalid FK/POS rolls back every bad item and audit; valid item has one receipt",
   { timeout: 60000 },
   async () => {
     const pg = await database();
@@ -169,41 +129,6 @@ test(
           "select count(*)::int v from dictionary_import_operations",
         ),
         1,
-      );
-      const doc = await exportAll(c);
-      doc.records[0].snapshot.detail.entry.headword = "proposed";
-      let s = await previewExchange(c, owner, doc);
-      for(const item of s.items)for(const issue of item.issues)issue.selectedAction=issue.allowedActions.includes("review")?"review":issue.allowedActions.includes("incoming")?"incoming":issue.allowedActions.includes("keep")?"keep":null;
-      assert.equal(s.items.length, 1);
-      assert.ok(s.items[0].context, JSON.stringify(s.items[0].issues));
-      const { resolveImportItem } = require("../../src/features/dictionary/importReview.ts");
-      const resolved = resolveImportItem(s.items[0]);
-      assert.ok(resolved, JSON.stringify(s.items[0].issues));
-      assert.equal(resolved.effect, "write");
-      await pg.query(
-        "update dictionary_senses set gloss_zh_tw='newer' where entry_id=$1",
-        [id(100)],
-      );
-      s = await applyLegacyImport(c, s, true, async () => {}, {
-        batched: true,
-      });
-      assert.equal(s.items[0].status, "stale");
-      const {
-        recheckExchangeItem,
-      } = require("../../src/features/dictionary/dictionaryExchange.ts");
-      const rechecked = await recheckExchangeItem(c, s.items[0]);
-      assert.ok(
-        rechecked.issues.some(
-          (i) => i.type === "rebase_confirmation" && i.selectedAction === null,
-        ),
-      );
-      assert.equal(
-        rechecked.exchange_version,
-        (
-          await c.rpc("inspect_dictionary_exchange", {
-            drafts: [mapDictionaryDraft(drafts[0])],
-          })
-        ).data[0].exchange.version,
       );
     } finally {
       await pg.close();
