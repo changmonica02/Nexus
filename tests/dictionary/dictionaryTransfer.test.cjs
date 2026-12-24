@@ -14,37 +14,10 @@ const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
 const {
-  buildImportSession,
-} = require("../../src/features/dictionary/importReview.ts");
-const {
-  persistentPreview,
-  importSafety,
-  stagePersistentSession,
-  partialImportPlan,
-  applyPersistentRecords,
-} = require("../../src/features/dictionary/persistentImport.ts");
-const {
   previewExport,
   createExportJob,
   continueExport,
 } = require("../../src/features/dictionary/exchangeExport.ts");
-test('proposal identity ignores unordered child rows and omitted empty Word-only sections, but retains segment order',()=>{
-  const {proposalKey}=require('../../src/features/dictionary/persistentImport.ts');
-  const d=draft(810);
-  d.senses.push({id:id(813),part_of_speech:'noun',gloss_zh_tw:'第二義'});
-  const item={draft:d};
-  const equivalent=structuredClone(d);
-  equivalent.senses.reverse();
-  equivalent.derivations=[];
-  equivalent.public_notes=[];
-  assert.equal(proposalKey(item),proposalKey({draft:equivalent}));
-  const changed=structuredClone(equivalent);
-  changed.senses[0].gloss_zh_tw='不同義項';
-  assert.notEqual(proposalKey(item),proposalKey({draft:changed}));
-  const withSegments={...equivalent,word_segments:[{id:id(817),text:'a',hint:'',relation_id:null},{id:id(818),text:'b',hint:'',relation_id:null}]};
-  const reversedSegments={...withSegments,word_segments:[...withSegments.word_segments].reverse()};
-  assert.notEqual(proposalKey({draft:withSegments}),proposalKey({draft:reversedSegments}));
-});
 // This suite verifies the current transfer contract, not the historical DDL.
 async function database(){
  const pg=await historicalDatabase();
@@ -59,56 +32,6 @@ const save = (pg, d) =>
   sql(pg, "select apply_dictionary_drafts($1,false,true) v", [
     JSON.stringify([mapDictionaryDraft(d)]),
   ]);
-const preview = async (c, d) =>
-  persistentPreview(
-    await buildImportSession(c, owner, "json", [d], [], crypto.randomUUID(), {
-      exchange: true,
-    }),
-  );
-async function staged(c, d) {
-  const session = await preview(c, d);
-  return (await stagePersistentSession(c, session, "transfer-test.json"))[0];
-}
-const exportPage = (c, pending = false, kinds = ["word", "prefix", "root"]) =>
-  c
-    .rpc("export_dictionary_exchange_page", {
-      kind_filters: kinds,
-      status_filters: [],
-      query_text: "",
-      after_id: null,
-      expected_scope: null,
-      pending_only: pending,
-      preview_only: false,
-    })
-    .then((r) => {
-      assert.ifError(r.error);
-      return r.data;
-    });
-test("safe additions, actual modification, identity/version conflicts and mixed entries retain distinct classifications", async () => {
-  const pg = await database(),
-    c = client(pg);
-  try {
-    const d = draft(500);
-    await save(pg, d);
-    const changed = structuredClone(d);
-    changed.senses[0].gloss_zh_tw = "修改既有";
-    assert.equal(importSafety((await preview(c, changed)).items[0]), "review");
-    const added = structuredClone(d);
-    added.senses.push({
-      id: id(503),
-      part_of_speech: "noun",
-      gloss_zh_tw: "獨立名詞",
-    });
-    assert.equal(importSafety((await preview(c, added)).items[0]), "safe");
-    added.senses[0].gloss_zh_tw = "有爭議";
-    assert.equal(importSafety((await preview(c, added)).items[0]), "review");
-    const illegal = structuredClone(d);
-    illegal.entry_id = id(550);
-    assert.equal(importSafety((await preview(c, illegal)).items[0]), "invalid");
-  } finally {
-    await pg.close();
-  }
-});
 test("101 entries: bounded pages, type combinations, empty pending, interruption/resume and owner-separated cached downloads", async () => {
   const pg = await database(),
     c = client(pg);
@@ -141,7 +64,7 @@ test("101 entries: bounded pages, type combinations, empty pending, interruption
     assert.equal(pages, 2);
     assert.equal(finished.processed, 101);
     assert.equal(finished.complete, true);
-    const {dictionaryJobDatabase}=require("../../src/features/dictionary/importSessionStore.ts");
+    const {dictionaryJobDatabase}=require("../../src/features/dictionary/dictionaryJobStore.ts");
     const db=await dictionaryJobDatabase();
     try { const records=(await db.getAllFromIndex("export_pages","job",JSON.stringify([owner,finished.id]))).flatMap(p=>p.records); assert.equal(records.length,101); assert.equal(new Set(records.map(r=>r.entry_id??r.snapshot.detail.entry.id)).size,101); } finally { db.close(); }
     assert.equal(
