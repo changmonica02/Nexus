@@ -1,0 +1,14 @@
+{
+  "sidebar.nav.home": "ホーム",
+  "sidebar.nav.trash": "ゴミ箱",
+  "sidebar.nav.quickNote": "クイックメモ",
+  "sidebar.nav.todoList": "生活",
+  "sidebar.nav.items": "項目",
+  "sidebar.nav.notes": "項目",
+  "sidebar.nav.projects": "項目",
+  "sidebar.exportBackup": "バックアップをエクスポート",
+  "sidebar.importBackup": "バックアップをインポート",
+  "dashboard.home": "ホーム",
+  "dashboard.done": "完了",
+  "dashboard.search": "項目を検索"
+}
