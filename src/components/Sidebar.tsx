@@ -40,7 +40,7 @@ export default function Sidebar({ active, onOpen, ...account }: ComponentProps<t
     onOpen(id);
   }
   return (
-    <aside className="relative flex min-h-0 flex-1 flex-col select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--color-sidebar-bg)", borderColor: "var(--color-border)" }}>
+    <aside className="relative flex min-h-0 flex-1 flex-col select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--surface-sidebar)", color: "var(--surface-sidebar-ink)", borderColor: "var(--color-border)" }}>
       <div data-sidebar-header className="sidebar-floating-header flex shrink-0 items-center px-6 pb-5 pt-7">
         <button type="button" data-sidebar-brand onClick={() => open("home")} className="rounded-lg text-left text-2xl font-semibold tracking-tight" title={t("sidebar.logoGoHome")}>Nexus</button>
       </div>
