@@ -126,13 +126,22 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
     if(level==="week"){onBrowse(dateNavigationMonth(selected));setLevel("month");}
     else {setLevel("week");onBrowse(undefined);}
   };
+  const dayMarkers=(day:Date,monthView:boolean)=>{
+    const items=(monthView?navigationDates:dates).get(localDateKey(day))??[];
+    return {items,marker:calendarDayLabel(day,showMilestoneLabels?items:[],holidayFilters),hasDot:items.some(item=>item.source==="tasks"||item.source==="taskStart"||item.source==="schedule")};
+  };
+  const weekDays=dateNavigationWeek(selected);
+  const monthDays=dateNavigationMonthDays(cursor);
+  const needsSecondLine=(days:Date[],monthView:boolean)=>days.some(day=>{const {marker,hasDot}=dayMarkers(day,monthView);return !!marker&&hasDot;});
+  const weekSecondLine=needsSecondLine(weekDays,false),monthSecondLine=needsSecondLine(monthDays,true);
   const dayButton=(day:Date, monthView:boolean)=>{
-    const key=localDateKey(day),items=(monthView?navigationDates:dates).get(key)??[],count=items.length;
-    const marker=calendarDayLabel(day,showMilestoneLabels?items:[],holidayFilters);
-    return <button key={key} type="button" data-calendar-day className={`life-nav-choice flex min-w-0 flex-col items-center gap-1 rounded-xl ${compact||monthView?"py-2":"py-3"}`} data-outside={monthView&&day.getMonth()!==cursor.getMonth()} aria-pressed={key===localDateKey(selected)} aria-current={key===localDateKey(today)?"date":undefined} aria-label={`${day.toLocaleDateString(locale)} · ${count} 筆事項`} onClick={()=>select(day)}>
+    const key=localDateKey(day),{items,marker,hasDot}=dayMarkers(day,monthView),count=items.length;
+    const secondLine=monthView?monthSecondLine:weekSecondLine;
+    return <button key={key} type="button" data-calendar-day className={`life-nav-choice flex min-w-0 flex-col items-center gap-1 rounded-xl ${compact||monthView?"py-2":"py-3"}`} data-outside={monthView&&day.getMonth()!==cursor.getMonth()} aria-pressed={key===localDateKey(selected)} aria-current={key===localDateKey(today)?"date":undefined} aria-label={`${day.toLocaleDateString(locale)} · ${count} 筆事項${marker?" · "+marker:""}`} onClick={()=>select(day)}>
       {!monthView&&<span className="text-xs opacity-75">{day.toLocaleDateString(locale,{weekday:"short"})}</span>}
-      <span className="relative mb-2 flex justify-center"><span className={`life-nav-day relative tabular-nums font-semibold ${monthView?"text-sm":"text-lg"}`}>{day.getDate()}<span aria-hidden="true" className={`absolute -bottom-2 left-1/2 size-1 -translate-x-1/2 rounded-full ${count?"bg-current":"bg-transparent"}`}/></span></span>
-      {marker&&<span title={marker} className="block w-full truncate px-1 text-[10px] leading-tight opacity-80">{marker}</span>}
+      <span className="relative flex justify-center"><span className={`life-nav-day relative tabular-nums font-semibold ${monthView?"text-sm":"text-lg"}`}>{day.getDate()}</span></span>
+      <span className="flex h-3 w-full min-w-0 items-center justify-center">{marker?<span title={marker} className="block w-full truncate px-1 text-center text-[10px] leading-tight opacity-80">{marker}</span>:hasDot?<span aria-hidden="true" className="size-1 rounded-full bg-current"/>:null}</span>
+      {secondLine&&<span className="flex h-2 w-full items-center justify-center">{marker&&hasDot&&<span aria-hidden="true" className="size-1 rounded-full bg-current"/>}</span>}
     </button>;
   };
   const header=<DateNavigationHeader date={level==="week"?selected:cursor} level={level} locale={locale} compact={compact} titleFirst={!compact} onTitle={title} onToday={()=>select(today)} onMove={move}/>;
@@ -140,13 +149,13 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
     {headerTarget?createPortal(header,headerTarget):header}
     <NavigationPanel open={level==="week"}>
       <div data-no-drawer className="nexus-home-week grid grid-cols-7 gap-1 pt-2" onTouchStart={event=>{touch.current=event.touches[0].clientX;}} onTouchCancel={()=>{touch.current=null;}} onTouchEnd={event=>{if(touch.current===null)return;const dx=event.changedTouches[0].clientX-touch.current;touch.current=null;if(Math.abs(dx)>65)move(dx<0?1:-1);}}>
-        {dateNavigationWeek(selected).map(day=>dayButton(day,false))}
+        {weekDays.map(day=>dayButton(day,false))}
       </div>
     </NavigationPanel>
     <NavigationPanel open={level==="month"}>
       <div className="grid grid-cols-7 gap-1 pt-2">
         {dateNavigationWeek(cursor).map(day=><span key={localDateKey(day)} className="text-center text-xs opacity-60">{day.toLocaleDateString(locale,{weekday:"short"})}</span>)}
-        {dateNavigationMonthDays(cursor).map(day=>dayButton(day,true))}
+        {monthDays.map(day=>dayButton(day,true))}
       </div>
     </NavigationPanel>
   </div>;
