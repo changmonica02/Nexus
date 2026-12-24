@@ -9,7 +9,7 @@ async function v3Database(){
  try{
   await pg.exec('reset role');
   const files=migrationFiles(f=>/^202611(13|14|15|16|25).*dictionary.*\.sql$/.test(f));
-  files.push('20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql');
+  files.push('20261223103414_dictionary_v3_preview_only.sql','20261223134642_dictionary_v3_enable_confirmed_transactions.sql','20261224083000_dictionary_legacy_exchange_rpc_retirement.sql','20261224090000_dictionary_legacy_exchange_rpc_retirement_phase2.sql');
   await applyMigrations(pg,files);
   await pg.query('select 1 from public.dictionary_v3_preview_receipts limit 1');
   await pg.exec('set role authenticated');
