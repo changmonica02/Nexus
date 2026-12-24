@@ -1104,3 +1104,17 @@ html[data-input-modality="pointer"] :is(button,a,input,select,textarea,summary,[
  --tw-ring-offset-shadow: 0 0 #0000 !important;
 }
 html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration: none !important; }
+
+/* Compact agenda rows, sharing source colors with the month grid. */
+.life-day-details { border:0; border-radius:0; background:transparent; padding:12px 0; }
+.life-day-event { background:transparent; border-radius:10px; font-size:.875rem; }
+.life-day-event-summary { display:flex; align-items:center; gap:10px; min-height:52px; padding:6px 8px; cursor:pointer; list-style:none; }
+.life-day-event-summary::-webkit-details-marker { display:none; }
+.life-day-event-summary::marker { content:""; }
+.life-day-event-icon { display:grid; place-items:center; flex-shrink:0; width:34px; height:34px; border-radius:9px; color:var(--event-color); background:color-mix(in srgb,var(--event-color) 14%,transparent); }
+.life-day-event[open], .life-day-event-summary:hover { background:color-mix(in srgb,var(--color-text) 4%,transparent); border-radius:10px; }
+.life-day-event-expanded { padding:0 8px 8px 52px; display:grid; gap:6px; }
+.life-day-event-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.life-day-event-actions > div { display:contents; }
+.life-day-event-actions button { min-height:32px; padding:4px 9px; font-size:.75rem; }
+.life-month-cell .life-calendar-item { border-inline-start:0; }

@@ -1,4 +1,6 @@
 "use client";
+import { CalendarSourceIcon } from "../features/life/CalendarPeriod";
+import { Ellipsis } from "lucide-react";
 import PlanningView from '../features/life/PlanningView';
 import { relationPatches, reorderPatches, planningChildren, planningParent, movablePlanningTask, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
 import TaskAchievements from "../features/life/TaskAchievements";
@@ -41,7 +43,7 @@ import PageCollection,{type PageActions} from './PageCollection';
 import type {Page,TaskSchedulingFields} from '../lib/types';
 import {navigateDictionary} from '../features/dictionary/useUnsavedDraft';
 import {useLanguage} from '../lib/LanguageContext';
-import {calendarEventKey,sortCalendarEvents,eventsByLocalDay,habitCalendarEvents,scheduleCalendarEvents,taskCalendarEvents,plannedTaskEvents} from '../features/life/calendarSources';
+import {calendarEventKey, calendarEventClass,sortCalendarEvents,eventsByLocalDay,habitCalendarEvents,scheduleCalendarEvents,taskCalendarEvents,plannedTaskEvents} from '../features/life/calendarSources';
 import LifeNavigation from '../features/life/LifeNavigation';
 import {newScheduleEvent,ScheduleForm,SchedulePanel} from '../features/life/SchedulePanel';
 import {MilestoneForm,MilestonesPanel,newMilestone} from '../features/life/Milestones';
@@ -373,7 +375,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
   const terms=recurringTerms(series.payload,day);
   const due=day===series.payload.next&&day<=todayInput&&!automaticBilling(series.payload);
   const label=(terms.type??'expense')==='expense'||isSharedBilling(series.payload)?'確認扣款':'確認入帳';
-  return <div className="flex flex-wrap gap-1 pl-2">
+  return <div className="flex flex-wrap gap-1">
    {(due?[label,'跳過本期'] as const:['跳過本期'] as const).map(action=><button key={action} type="button" className={button}
     onClick={async()=>{
      if(action===label&&(!isSharedBilling(series.payload)||series.payload.sharedBalance?.payTotal)){
@@ -653,9 +655,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
           ...(!tasksHidden?[{label:'新增任務',action:()=>setNewTask('regular')}]:[]),
          ]}/>
         </div>
-        {(['全天','時間安排'] as const).map(label=>{
+        {(['全天','上午','下午'] as const).map(label=>{
          const allDay=label==='全天';
-         const items=dailyItems.filter(item=>(!!item.allDay||item.startsAt==null)===allDay);
+         const items=dailyItems.filter(item=>allDay?!!item.allDay||item.startsAt==null:!item.allDay&&item.startsAt!=null&&(new Date(item.startsAt).getHours()<12)===(label==='上午'));
          const flexible=allDay&&!tasksHidden&&sources.tasks&&repository&&selected<=today&&calendarFilter!=='once'
           ?legacyHabits.filter(habit=>habit.cadence!=='daily'&&habit.started_on<=localDateInput(selected)
            &&!dailyItems.some(item=>item.source==='habits'&&item.sourceId===habit.id)):[];
@@ -674,19 +676,23 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
            const schedule=item.source==='schedule'||item.source==='milestones'?events.find(row=>row.id===item.sourceId):undefined;
            const notes=schedule&&(item.occurrence?scheduleOccurrence(schedule,item.occurrence)?.event.notes:schedule.notes);
            const isTask=item.source==='tasks'||item.source==='taskStart';
-           return <details key={calendarEventKey(item)} className="life-day-event rounded-lg border-l-[3px] px-3 py-2 text-sm" style={{borderLeftColor:({schedule:"#a48bbd",milestones:"#c1a67f",tasks:"#7292c4",taskStart:"#7292c4",habits:"#7292c4",health:"#82a995",finance:"#b0a18b"} as const)[item.source]}}>
-            <summary className="life-day-event-summary cursor-pointer break-words">
-             {!item.allDay&&item.startsAt!=null&&<time className="mr-2 tabular-nums opacity-70">{new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.startsAt)}{item.endsAt!=null&&item.endsAt>item.startsAt&&` – ${new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(item.endsAt)}`}</time>}
-             {financeLabel?<span className="inline-flex min-w-0 flex-col align-middle"><span className="font-medium">{financeLabel[2]}</span><span className="text-xs opacity-65">財務 · {financeLabel[1]}</span></span>:item.title}{item.taskSlot&&<span> · {statusLabels[item.taskSlot.status]}</span>}
+           const sourceLabel=({schedule:"行程",milestones:"重要日期",tasks:"任務",taskStart:"任務",habits:"追蹤任務",health:"健康",finance:"財務"} as const)[item.source];
+           const timeFormat=new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+           const timeLabel=!item.allDay&&item.startsAt!=null?timeFormat.format(item.startsAt)+(item.endsAt!=null&&item.endsAt>item.startsAt?" – "+timeFormat.format(item.endsAt):""):"";
+           return <details key={calendarEventKey(item)} className={"life-day-event "+calendarEventClass(item)}>
+            <summary className="life-day-event-summary">
+             <span className="life-day-event-icon"><CalendarSourceIcon item={item}/></span>
+             <span className="min-w-0 flex-1"><span className="block break-words font-medium">{financeLabel?financeLabel[2]:item.title}</span><span className="block text-xs opacity-65">{[timeLabel,sourceLabel,financeLabel?.[1],item.taskSlot?statusLabels[item.taskSlot.status]:null].filter(Boolean).join(" · ")}</span></span>
+             <Ellipsis size={18} className="shrink-0 opacity-60" aria-hidden="true"/>
             </summary>
-            {notes&&<p className="my-2 whitespace-pre-wrap break-words">{notes}</p>}
-            <div className="mt-2 flex flex-wrap gap-1">
-             <button type="button" className={button} onClick={()=>openEvent(item)}>{fromModule?'開啟來源':'編輯'}</button>
-             {isTask&&<button type="button" className={button} onClick={()=>completeCalendarItem(item)}>
-              {item.taskSlot?.settings.action?'執行任務':item.completed?'恢復':'完成'}
-             </button>}
+            <div className="life-day-event-expanded">
+             {notes&&<p className="whitespace-pre-wrap break-words">{notes}</p>}
+             <div className="life-day-event-actions">
+              <button type="button" className={button} onClick={()=>openEvent(item)}>{fromModule?'開啟來源':'編輯'}</button>
+              {isTask&&<button type="button" className={button} onClick={()=>completeCalendarItem(item)}>{item.taskSlot?.settings.action?'執行任務':item.completed?'恢復':'完成'}</button>}
+              {financeItemActions(item)}
+             </div>
             </div>
-            {financeItemActions(item)}
            </details>;
 
           })}
