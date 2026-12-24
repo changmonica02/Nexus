@@ -2088,3 +2088,70 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="reverberation"] .nexus-surface-overlay:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="reverberation"] .nexus-surface-overlay { border:1px solid var(--surface-overlay-border); }
 :root[data-theme="reverberation"] .nexus-surface-reading:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="reverberation"] .nexus-surface-reading { font-variant-numeric:tabular-nums; }
 :root[data-theme="reverberation"] .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="reverberation"] .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card) { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+
+
+/* Dashboard composition: theme-specific geometry, planning and action surfaces. */
+:root[data-theme="parchment"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
+:root[data-theme="parchment"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { border-inline-start:4px double #8B6847; border-radius:2px 8px 8px 2px; background-image:repeating-linear-gradient(0deg,transparent 0 23px,#8B68470b 23px 24px); }
+:root[data-theme="parchment"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="parchment"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border-radius:2px 8px 8px 2px; border-inline-start:4px solid #8B6847; }
+:root[data-theme="parchment"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-inline-start:1px solid #C9B79D; padding-inline-start:12px; background-image:repeating-linear-gradient(0deg,transparent 0 31px,#8B68470b 31px 32px); }
+:root[data-theme="parchment"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-block:1px solid #C9B79D; }
+:root[data-theme="parchment"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { border-block-start:3px double #C9B79D; }
+:root[data-theme="candyland"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1.2fr 1fr; }
+:root[data-theme="candyland"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { border-radius:30px 12px 30px 30px; transform:translateY(-3px); }
+:root[data-theme="candyland"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="candyland"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border-radius:12px 30px 30px 30px; transform:translateY(5px); }
+:root[data-theme="candyland"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { background:color-mix(in srgb,var(--surface-card) 70%,transparent); border-radius:24px; padding:12px; }
+:root[data-theme="candyland"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-radius:28px; box-shadow:0 3px 0 #DCD2FF80; }
+:root[data-theme="candyland"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { border-radius:28px 28px 0 0; background:color-mix(in srgb,var(--surface-card) 65%,transparent); }
+:root[data-theme="dark"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
+:root[data-theme="dark"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { background:transparent; border:0; box-shadow:none; border-radius:0; border-block-end:1px solid var(--color-border); }
+:root[data-theme="dark"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="dark"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border:0; border-radius:0; border-block-end:1px solid var(--color-border); box-shadow:none; }
+:root[data-theme="dark"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-block-start:1px solid var(--color-border); padding-block-start:12px; }
+:root[data-theme="dark"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-block-end:1px solid var(--color-border); border-radius:0; }
+:root[data-theme="dark"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { border-block-start:1px solid var(--color-border); }
+:root[data-theme="midnight"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1.1fr 1fr; }
+:root[data-theme="midnight"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { background-image:radial-gradient(ellipse at 100% 0%,#B4CBE744,transparent 55%),radial-gradient(circle at 100% 0%,transparent 25%,#B4CBE733 26%,transparent 27%); border:1px solid #B4CBE733; }
+:root[data-theme="midnight"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="midnight"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border:1px solid #B4CBE733; background-image:radial-gradient(ellipse at 100% 0%,#B4CBE722,transparent 70%); }
+:root[data-theme="midnight"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-block-start:1px solid #B4CBE733; padding-block-start:12px; }
+:root[data-theme="midnight"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { box-shadow:inset 0 1px 0 #B4CBE722; }
+:root[data-theme="midnight"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:linear-gradient(0deg,#29394E66,transparent); }
+:root[data-theme="dusk"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
+:root[data-theme="dusk"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { background-image:linear-gradient(115deg,#80617D66,#E5B5B333); border-radius:24px 4px 4px 24px; }
+:root[data-theme="dusk"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="dusk"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { background-image:linear-gradient(115deg,#80617D33,transparent); border-radius:4px 24px 24px 4px; }
+:root[data-theme="dusk"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { background:linear-gradient(150deg,#49364F55,transparent 80%); border-radius:20px; padding:12px; }
+:root[data-theme="dusk"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { background-image:linear-gradient(100deg,transparent,#E5B5B31a); }
+:root[data-theme="dusk"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:linear-gradient(0deg,#49364F66,transparent); }
+:root[data-theme="peach-soda"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
+:root[data-theme="peach-soda"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { background-image:radial-gradient(circle at 90% 15%,#fff8 0 5px,transparent 6px),radial-gradient(circle at 100% 0%,#F5C5B988 0 22%,transparent 23%),linear-gradient(145deg,#fff5,transparent 65%); border:1px solid #fff8; border-radius:32px; }
+:root[data-theme="peach-soda"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="peach-soda"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border:1px solid #fff9; border-radius:32px; box-shadow:0 6px 16px #EE969A22,inset 0 1px 0 #fff9; }
+:root[data-theme="peach-soda"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { background:#ffffff55; border-radius:28px; padding:12px; border:1px solid #ffffff88; }
+:root[data-theme="peach-soda"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { box-shadow:inset 0 1px 0 #fff9; border-radius:36px; }
+:root[data-theme="peach-soda"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:linear-gradient(0deg,#F5C5B933,transparent); border-radius:32px 32px 0 0; }
+:root[data-theme="gold-eclipse"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
+:root[data-theme="gold-eclipse"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { text-align:center; background-image:linear-gradient(135deg,transparent 12%,#D2AD6533 12.5%,transparent 13%),linear-gradient(315deg,transparent 12%,#D2AD6533 12.5%,transparent 13%); }
+:root[data-theme="gold-eclipse"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="gold-eclipse"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { text-align:center; border:1px solid #92713E; background-image:linear-gradient(225deg,transparent 12%,#D2AD6533 12.5%,transparent 13%),linear-gradient(45deg,transparent 12%,#D2AD6533 12.5%,transparent 13%); }
+:root[data-theme="gold-eclipse"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-block-start:3px double #92713E; padding-block-start:12px; }
+:root[data-theme="gold-eclipse"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-block:1px solid #92713E66; }
+:root[data-theme="gold-eclipse"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { border-block-start:3px double #92713E; }
+:root[data-theme="showa"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1fr 1fr; }
+:root[data-theme="showa"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { border:1px solid #73856C; border-radius:2px; background-image:repeating-linear-gradient(0deg,transparent 0 3px,#73856C0d 3px 4px); }
+:root[data-theme="showa"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="showa"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border:1px solid #8E3D32; border-inline-start:3px dashed #8E3D32; border-radius:2px; }
+:root[data-theme="showa"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-block:3px double #73856C88; padding-block:12px; background:color-mix(in srgb,var(--surface-card) 50%,transparent); }
+:root[data-theme="showa"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-block:1px solid #73856C88; border-radius:2px; }
+:root[data-theme="showa"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { border-block-start:3px double #73856C88; }
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1.35fr 1fr; }
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { background-image:repeating-linear-gradient(115deg,transparent 0 9px,#C5EF4933 9px 11px,transparent 11px 18px); background-size:24% 100%; background-position:right; background-repeat:no-repeat; border-radius:0; }
+:root[data-theme="acid"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="acid"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border-radius:0; border-inline-end:4px solid #859B50; }
+:root[data-theme="acid"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-block-start:2px solid #859B50; padding-block-start:12px; }
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-radius:0; border-block-end:2px solid #859B50; }
+:root[data-theme="acid"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { border-block-start:2px solid #859B50; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) { grid-template-columns:1.25fr 1fr; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { border-radius:8px 28px 8px 28px; background-image:repeating-radial-gradient(circle at 100% 50%,transparent 0 14px,#E51D6544 15px 16px,transparent 17px 26px),linear-gradient(125deg,#702344,#A32662); }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="reverberation"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) { border-radius:28px 8px 28px 8px; transform:translateY(6px); }
+:root[data-theme="reverberation"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-inline-start:2px solid #702344; padding-inline-start:12px; background:linear-gradient(90deg,#70234422,transparent 65%); }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) { border-radius:8px 24px 8px 24px; }
+:root[data-theme="reverberation"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *) { background:linear-gradient(0deg,#70234433,transparent); }
+@media (max-width: 360px) {
+ :root .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (forced-colors: active) { :root .nexus-home-shell :is(.nexus-progress-card,.nexus-date-card,[data-planning-day]) { background-image:none !important; } }
