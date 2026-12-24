@@ -36,7 +36,7 @@ export function CalendarItem({ item, locale, activate, showTime = false, compact
       {showTime && !item.allDay && item.startsAt != null && <time>
         {new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(item.startsAt)}{" "}
       </time>}
-      {item.recurring && <span aria-label="週期性">↻ </span>}
+      
       {item.source==="tasks"&&item.taskSlot?.dueAt!=null&&<span className="opacity-75">截止 · </span>}{finance ? <span className="flex min-w-0 items-center gap-1"><CalendarSourceIcon item={item} size={12}/><span className="truncate">{finance[2]}</span></span> : compact ? <span className="flex min-w-0 items-center gap-1"><CalendarSourceIcon item={item} size={12}/><span className="truncate">{item.title}</span></span> : item.title}{item.taskSlot&&item.taskSlot.status!=="pending"&&<span className="opacity-75"> · {statusLabels[item.taskSlot.status]}</span>}
     </button>
   </div>;

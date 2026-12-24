@@ -1,6 +1,6 @@
 "use client";
 import { CalendarSourceIcon } from "../features/life/CalendarPeriod";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, SlidersHorizontal } from "lucide-react";
 import PlanningView from '../features/life/PlanningView';
 import { relationPatches, reorderPatches, planningChildren, planningParent, movablePlanningTask, type PlanningParent, type PlanningPatch } from '../features/life/planningRelations';
 import TaskAchievements from "../features/life/TaskAchievements";
@@ -633,7 +633,7 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
      {state.tab==='calendar'&&<>
       <div className="life-calendar-toolbar">
        <DateNavigationHeader date={month} level="month" locale={language} onToday={()=>selectCalendarDate(today)} onMove={movePeriod}/>
-       <details ref={filterPopover} className="life-calendar-filter"><summary>篩選</summary><div className="life-calendar-filter-panel" aria-label="事件來源">
+       <details ref={filterPopover} className="life-calendar-filter"><summary><SlidersHorizontal size={17} aria-hidden="true"/><span>篩選</span></summary><div className="life-calendar-filter-panel" aria-label="事件來源">
         <OutlinedField className="flex items-center gap-2" label={"重複類型"}><select value={calendarFilter} onChange={event=>setCalendarFilter(event.target.value)}>
          <option value="all">全部</option><option value="once">單次</option><option value="recurring">週期性</option><option value="tracked">追蹤任務</option>
         </select></OutlinedField>

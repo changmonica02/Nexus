@@ -1196,3 +1196,29 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 :root[data-theme="acid"]{--color-bg:#1D201A;--color-editor-bg:#1D201A;--color-panel-bg:#30352B;--color-sidebar-bg:#30352B;--color-border:#505A43;--color-text:#F0F4E7;--color-sidebar-text:#BEC8AC;--theme-progress-bg:#A9C64B;--theme-progress-fg:#222B13;--theme-progress-muted:#222B13;--theme-progress-track:color-mix(in srgb,#222B13 20%,#A9C64B);--theme-progress-accent:#222B13;--theme-gold-bg:#C5DC62;--theme-gold-fg:#222B13;--theme-gold-muted:#222B13;--theme-green-bg:#A9C64B;--theme-green-fg:#222B13;--theme-accent:#B9D84F;--theme-accent-fg:#222B13;--theme-selected:#B9D84F;--theme-selected-fg:#222B13;}
 :root[data-theme="orange-day"]{--color-bg:#4979D3;--color-editor-bg:#4979D3;--color-panel-bg:#608BDF;--color-sidebar-bg:#608BDF;--color-border:#345DAA;--color-text:#090D18;--color-sidebar-text:#090D18;--theme-progress-bg:#FFC075;--theme-progress-fg:#442B18;--theme-progress-muted:#442B18;--theme-progress-track:color-mix(in srgb,#442B18 20%,#FFC075);--theme-progress-accent:#442B18;--theme-gold-bg:#FF9C40;--theme-gold-fg:#442B18;--theme-gold-muted:#442B18;--theme-green-bg:#FFC075;--theme-green-fg:#442B18;--theme-accent:#FFB15B;--theme-accent-fg:#442B18;--theme-selected:#FFB15B;--theme-selected-fg:#442B18;}
 :root[data-theme="reverberation"]{--color-bg:#141414;--color-editor-bg:#141414;--color-panel-bg:#252525;--color-sidebar-bg:#252525;--color-border:#4A3039;--color-text:#F5F5F5;--color-sidebar-text:#BDBDBD;--theme-progress-bg:#D91A59;--theme-progress-fg:#FFFFFF;--theme-progress-muted:#FFFFFF;--theme-progress-track:color-mix(in srgb,#FFFFFF 20%,#D91A59);--theme-progress-accent:#FFFFFF;--theme-gold-bg:#F02B70;--theme-gold-fg:#141414;--theme-gold-muted:#141414;--theme-green-bg:#D91A59;--theme-green-fg:#FFFFFF;--theme-accent:#E82363;--theme-accent-fg:#080808;--theme-selected:#E82363;--theme-selected-fg:#080808;}
+
+/* Calendar surfaces and controls use the active palette, not fixed blue. */
+.life-calendar-filter > summary{display:flex;align-items:center;gap:6px;list-style:none;border-radius:8px;}
+.life-calendar-filter > summary::-webkit-details-marker{display:none;}
+.life-calendar-filter > summary::marker{content:"";}
+.life-calendar-filter[open] > summary{background:var(--theme-selected);color:var(--theme-selected-fg);}
+.life-calendar-filter-panel{box-shadow:0 8px 24px #0002;}
+.life-calendar-filter-panel input[type="checkbox"]{accent-color:var(--theme-accent);}
+.life-month{background:var(--color-panel-bg);border:1px solid var(--color-border);border-radius:12px;overflow:hidden;}
+.life-month-weekdays{background:color-mix(in srgb,var(--theme-progress-bg) 48%,var(--color-panel-bg));color:var(--color-text);}
+.life-month-grid{background:var(--color-panel-bg);}
+.life-month-cell{border-block-start-color:var(--color-border);}
+.life-month-cell[data-outside="true"]{background:color-mix(in srgb,var(--color-bg) 55%,var(--color-panel-bg));}
+:root[data-theme] .life-month-cell[data-selected="true"]{background:var(--theme-selected);color:var(--theme-selected-fg);}
+:root[data-theme] .life-month-cell[data-selected="true"] .life-month-date{color:var(--theme-selected-fg);}
+:root[data-theme] .life-month-date[aria-current="date"] span{background:var(--theme-accent);color:var(--theme-accent-fg);}
+:root[data-theme] .life-mobile-nav button[aria-current="page"]{color:var(--color-text);}
+:root[data-theme] .life-mobile-nav button[aria-current="page"] .life-mobile-nav-icon{background:var(--theme-selected);color:var(--theme-selected-fg);}
+.life-day-details{background:var(--color-panel-bg);border:1px solid var(--color-border);border-radius:12px;padding:12px;}
+:root[data-theme] .life-month-cell .life-calendar-tasks{background:var(--theme-progress-bg);color:var(--theme-progress-fg);}
+:root[data-theme] .life-month-cell .life-calendar-milestones{background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
+:root[data-theme] .life-month-cell .life-calendar-schedule{background:color-mix(in srgb,var(--theme-progress-bg) 65%,var(--color-panel-bg));color:var(--color-text);}
+:root[data-theme] .life-month-cell .life-calendar-finance{background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
+:root[data-theme="candyland"] .life-month-cell .life-calendar-schedule{background:#C9F1DD;color:#30263F;}
+:root[data-theme="candyland"] .life-month-cell .life-calendar-milestones{background:#E8D5FF;color:#30263F;}
+:root[data-theme="candyland"] .life-month-cell .life-calendar-finance{background:#FFCEE3;color:#30263F;}
