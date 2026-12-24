@@ -1,0 +1,12 @@
+{
+  "auth.signIn": "Iniciar sesión",
+  "auth.signUp": "Registrarse",
+  "auth.signOut": "Cerrar sesión",
+  "auth.emailPlaceholder": "Correo electrónico",
+  "auth.passwordPlaceholder": "Contraseña (mínimo 6 caracteres)",
+  "auth.useOffline": "Continuar sin sincronizar",
+  "sync.synced": "Sincronizado",
+  "sync.syncing": "Sincronizando…",
+  "sync.error": "Error de sincronización",
+  "sync.offline": "Sin conexión"
+}
