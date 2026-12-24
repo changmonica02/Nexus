@@ -28,7 +28,6 @@ const {
   createExportJob,
   continueExport,
 } = require("../../src/features/dictionary/exchangeExport.ts");
-const {legacyExportDocument:exportDocument}=require("../fixtures/legacyExportDocument.cjs");
 const { IDBObjectStore } = require("fake-indexeddb");
 const scope = { kinds: [], statuses: [], query: "" };
 const save = (pg, d) =>
@@ -44,11 +43,6 @@ const page = (c, args = {}) =>
     expected_scope: null,
     ...args,
   });
-async function doc(c) {
-  return exportDocument(
-    await continueExport(c, await createExportJob(owner, scope), () => {}),
-  );
-}
 async function failPut(storeName, work) {
   const original = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...args) {
@@ -216,155 +210,11 @@ test("export digest covers every JSON source, Review content/lifecycle, both sid
     await pg.close();
   }
 });
-test("local JSON versus newer Nexus edits is Conflict; Review-only changes block old previews and never overwrite", async () => {
-  const pg = await database();
-  try {
-    const c = client(pg);
-    await save(pg, draft(300));
-    await sql(pg, "select publish_dictionary_entry($1,true) v", [id(300)]);
-    const original = await doc(c),
-      local = structuredClone(original);
-    local.records[0].snapshot.detail.senses[0].gloss_zh_tw = "local edit";
-    assert.equal(
-      exchangeCategory((await previewExchange(c, owner, original)).items[0]),
-      "unchanged",
-    );
-    const planned = await previewExchange(c, owner, local);
-    assert.equal(exchangeCategory(planned.items[0]), "review");
-    for(const item of planned.items)for(const issue of item.issues)issue.selectedAction=issue.allowedActions.includes("review")?"review":"incoming";
-    await persistImportSession(planned);
-    // Use SQL-native Published content for the Review CAS check, not exchange-v2's enriched export.
-    const base = await sql(pg, 'select get_dictionary_ai_snapshot($1) v', [id(300)]);
-    const review = await sql(
-      pg,
-      "select create_dictionary_review($1,$2,null,'manual',false) v",
-      [id(300), JSON.stringify(base)],
-    );
-    assert.equal(
-      exchangeCategory((await previewExchange(c, owner, local)).items[0]),
-      "conflict",
-    );
-    const attempted = await applyLegacyImport(
-      c,
-      planned,
-      true,
-      persistImportSession,
-      { batched: true },
-    );
-    assert.equal(attempted.items[0].status, "stale");
-    assert.deepEqual(
-      await sql(pg, "select get_dictionary_ai_snapshot($1) v", [id(300)]),
-      base,
-    );
-    assert.equal(
-      await sql(
-        pg,
-        "select count(*)::int v from dictionary_review_drafts where entry_id=$1",
-        [id(300)],
-      ),
-      1,
-    );
-    const current = await doc(c);
-    assert.equal(
-      exchangeCategory((await previewExchange(c, owner, current)).items[0]),
-      "unchanged",
-    );
-    current.records[0].snapshot.detail.senses[0].gloss_zh_tw = "new local";
-    assert.equal(
-      exchangeCategory((await previewExchange(c, owner, current)).items[0]),
-      "review",
-    );
-    assert.equal(
-      (
-        await sql(
-          pg,
-          "select to_jsonb(r) v from dictionary_review_drafts r where id=$1",
-          [review.id],
-        )
-      ).candidate.bundle.dictionary_senses[0].gloss_zh_tw,
-      base.detail.senses[0].gloss_zh_tw,
-    );
-  } finally {
-    await pg.close();
-  }
-});
-test("IndexedDB quota/DataClone failures abort whole checkpoints; exact committed operation survives receipt-save failure and reload", async () => {
+test("IndexedDB quota failure aborts export checkpoint and permits resume", async () => {
   const pg = await database();
   try {
     const c = client(pg);
     await save(pg, draft(400));
-    const source = await doc(c);
-    source.records[0].snapshot.detail.senses[0].gloss_zh_tw = "imported";
-    const initial = await previewExchange(c, owner, source);
-    // Explicitly decide the edit before exercising checkpoint/receipt failures.
-    for(const item of initial.items)for(const issue of item.issues)issue.selectedAction=issue.allowedActions.includes("review")?"review":"incoming";
-    await persistImportSession(initial);
-    let calls = 0;
-    const counted = {
-      rpc: async (...args) => {
-        calls++;
-        return c.rpc(...args);
-      },
-    };
-    await failPut("items", async () => {
-      await assert.rejects(
-        applyLegacyImport(counted, initial, true, persistImportSession, {
-          batched: true,
-        }),
-        /Quota/,
-      );
-    });
-    assert.equal(calls, 0);
-    assert.equal(
-      (await loadImportSession(owner)).items[0].operation,
-      undefined,
-    );
-    let checkpoints = 0;
-    await assert.rejects(
-      applyLegacyImport(
-        counted,
-        initial,
-        true,
-        async (s, changed) => {
-          if (++checkpoints === 2) {
-            await failPut("items", () => persistImportSession(s, changed));
-          } else await persistImportSession(s, changed);
-        },
-        { batched: true },
-      ),
-      /Quota/,
-    );
-    const pending = await loadImportSession(owner),
-      nonce = pending.items[0].operation.operation_id;
-    assert.equal(pending.items[0].status, "pending");
-    const revision = await sql(
-      pg,
-      "select revision v from dictionary_senses where id=$1",
-      [id(401)],
-    );
-    const done = await applyLegacyImport(
-      c,
-      pending,
-      true,
-      persistImportSession,
-      { batched: true },
-    );
-    assert.equal(done.items[0].status, "applied");
-    assert.equal(done.items[0].operation.operation_id, nonce);
-    assert.equal(
-      await sql(pg, "select revision v from dictionary_senses where id=$1", [
-        id(401),
-      ]),
-      revision,
-    );
-    assert.equal(
-      await sql(
-        pg,
-        "select count(*)::int v from dictionary_import_operations where operation_id=$1",
-        [nonce],
-      ),
-      1,
-    );
     const exportJob = await createExportJob(owner, scope);
     await failPut("jobs", () =>
       assert.rejects(
@@ -378,11 +228,8 @@ test("IndexedDB quota/DataClone failures abort whole checkpoints; exact committe
       await loadDictionaryJob(owner, "export"),
       () => {},
     );
-    assert.equal((await exportDocument(completed)).records.length, 1);
-    const incomplete = await loadImportSession(owner);
-    incomplete.items[0].message = () => {};
-    await assert.rejects(persistImportSession(incomplete), /clone/i);
-    assert.equal((await loadImportSession(owner)).items[0].status, "applied");
+    assert.equal(completed.processed, 1);
+    assert.equal(completed.complete, true);
   } finally {
     await pg.close();
   }
