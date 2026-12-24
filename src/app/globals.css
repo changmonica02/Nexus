@@ -1144,3 +1144,21 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 .dark .life-calendar-health {--event-color:#77d6df;--event-fill:#8dbfc4;--event-ink:#204e56;}
 .dark .life-calendar-item,.dark .life-day-event-icon {background:#505052;color:var(--event-color);}
 .dark[data-theme="dark-colorful"] .life-calendar-item,.dark[data-theme="dark-colorful"] .life-day-event-icon {background:var(--event-fill,#505052);color:var(--event-ink,#f5f5f5);}
+
+:root[data-theme="mist"] {--color-bg:#e9edf1;--color-editor-bg:#e9edf1;--color-sidebar-bg:#f8fafc;--color-panel-bg:#f8fafc;--color-border:#d5dce4;--color-text:#354456;--color-sidebar-text:#526477;--theme-progress-bg:#d3e1f2;--theme-progress-fg:#354456;--theme-progress-muted:#526477;--theme-progress-track:#d5dce4;--theme-progress-accent:#567fae;--theme-gold-bg:#e6dfd1;--theme-gold-fg:#354456;--theme-gold-muted:#526477;--theme-green-bg:#d3e1f2;--theme-green-fg:#354456;}
+:root[data-theme="mist"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
+
+:root[data-theme="parchment"] {--color-bg:#eee8df;--color-editor-bg:#eee8df;--color-sidebar-bg:#faf6ef;--color-panel-bg:#faf6ef;--color-border:#ded5c8;--color-text:#514639;--color-sidebar-text:#695b4b;--theme-progress-bg:#dce4db;--theme-progress-fg:#514639;--theme-progress-muted:#695b4b;--theme-progress-track:#ded5c8;--theme-progress-accent:#8c785d;--theme-gold-bg:#e8d7bd;--theme-gold-fg:#514639;--theme-gold-muted:#695b4b;--theme-green-bg:#dce4db;--theme-green-fg:#514639;}
+:root[data-theme="parchment"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
+
+:root[data-theme="forest"] {--color-bg:#293b35;--color-editor-bg:#293b35;--color-sidebar-bg:#374b42;--color-panel-bg:#374b42;--color-border:#4b6055;--color-text:#e6eee7;--color-sidebar-text:#d1e2d6;--theme-progress-bg:#476759;--theme-progress-fg:#e6eee7;--theme-progress-muted:#d1e2d6;--theme-progress-track:#4b6055;--theme-progress-accent:#a1c9ac;--theme-gold-bg:#62644b;--theme-gold-fg:#e6eee7;--theme-gold-muted:#d1e2d6;--theme-green-bg:#476759;--theme-green-fg:#e6eee7;}
+:root[data-theme="forest"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
+
+:root[data-theme="midnight"] {--color-bg:#222b40;--color-editor-bg:#222b40;--color-sidebar-bg:#303c54;--color-panel-bg:#303c54;--color-border:#44516b;--color-text:#e4ebfa;--color-sidebar-text:#c5d2ea;--theme-progress-bg:#3e5278;--theme-progress-fg:#e4ebfa;--theme-progress-muted:#c5d2ea;--theme-progress-track:#44516b;--theme-progress-accent:#8baeff;--theme-gold-bg:#4e4967;--theme-gold-fg:#e4ebfa;--theme-gold-muted:#c5d2ea;--theme-green-bg:#3e5278;--theme-green-fg:#e4ebfa;}
+:root[data-theme="midnight"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
+
+:root[data-theme="dusk"] {--color-bg:#38313f;--color-editor-bg:#38313f;--color-sidebar-bg:#4b4053;--color-panel-bg:#4b4053;--color-border:#5e5067;--color-text:#f0e7f3;--color-sidebar-text:#e5d6eb;--theme-progress-bg:#625576;--theme-progress-fg:#f0e7f3;--theme-progress-muted:#e5d6eb;--theme-progress-track:#5e5067;--theme-progress-accent:#d0afea;--theme-gold-bg:#765a69;--theme-gold-fg:#f0e7f3;--theme-gold-muted:#e5d6eb;--theme-green-bg:#625576;--theme-green-fg:#f0e7f3;}
+:root[data-theme="dusk"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
+
+:root[data-theme="terracotta"] {--color-bg:#423630;--color-editor-bg:#423630;--color-sidebar-bg:#55463d;--color-panel-bg:#55463d;--color-border:#6b574a;--color-text:#f5e9df;--color-sidebar-text:#e8d5c6;--theme-progress-bg:#665e4e;--theme-progress-fg:#f5e9df;--theme-progress-muted:#e8d5c6;--theme-progress-track:#6b574a;--theme-progress-accent:#e6ad8d;--theme-gold-bg:#805a49;--theme-gold-fg:#f5e9df;--theme-gold-muted:#e8d5c6;--theme-green-bg:#665e4e;--theme-green-fg:#f5e9df;}
+:root[data-theme="terracotta"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}

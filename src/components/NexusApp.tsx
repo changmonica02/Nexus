@@ -1,4 +1,5 @@
 "use client";
+import {isAppTheme,isDarkTheme,readThemeVariant,saveThemeVariant,type AppTheme} from "../lib/appTheme";
 import {healthTabFromUrl,financeTabFromUrl,initialLifeView,type LifeViewState} from "../features/life/navigation";
 
 import { nextTaskId } from "../features/life/taskRepeat";
@@ -75,7 +76,7 @@ function getWorkspaceEntryPage(pages: Page[], preferredId?: string | null): Page
 
 export default function NexusApp({initialFeature="home",externalContent,onLeaveExternal,onOpenDictionary,trashRoute=false,onOpenTrash,onLeaveTrash}:{initialFeature?:"home"|"study";externalContent?:React.ReactNode;onLeaveExternal?:()=>void;onOpenDictionary?:()=>void;trashRoute?:boolean;onOpenTrash?:()=>void;onLeaveTrash?:()=>void}={}) {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
-  const [theme, setTheme] = useState<"light" | "dark" | "dark-colorful" | "system">("light");
+  const [theme, setTheme] = useState<AppTheme>("light");
   const storageRef = useRef<StorageAdapter | null>(null);
 
   const handleLanguageChange = useCallback((lang: Language) => {
@@ -85,12 +86,12 @@ export default function NexusApp({initialFeature="home",externalContent,onLeaveE
 
   useEffect(() => {
     const media=window.matchMedia("(prefers-color-scheme: dark)");
-    const apply=()=>{const dark=theme==="dark"||theme==="dark-colorful"||(theme==="system"&&media.matches);document.documentElement.classList.toggle("dark",dark);document.documentElement.dataset.theme=dark?(theme==="dark-colorful"||(theme==="system"&&localStorage.getItem("nexus-dark-variant")==="dark-colorful")?"dark-colorful":"dark"):"light";};
-    apply();media.addEventListener("change",apply);return()=>media.removeEventListener("change",apply);
+    const apply=()=>{const resolved=theme==="system"?readThemeVariant(media.matches):theme;document.documentElement.classList.toggle("dark",isDarkTheme(resolved));document.documentElement.dataset.theme=resolved;};
+    apply();media.addEventListener("change",apply);window.addEventListener("nexus-theme-variant",apply);return()=>{media.removeEventListener("change",apply);window.removeEventListener("nexus-theme-variant",apply);};
   }, [theme]);
 
-  const handleThemeChange = useCallback((newTheme: "light" | "dark" | "dark-colorful" | "system") => {
-    if(newTheme==="dark"||newTheme==="dark-colorful")localStorage.setItem("nexus-dark-variant",newTheme);
+  const handleThemeChange = useCallback((newTheme: AppTheme) => {
+    saveThemeVariant(newTheme);
     setTheme(newTheme);
     void storageRef.current?.setThemePreference(newTheme);
   }, []);
@@ -123,8 +124,8 @@ function NexusAppInner({
   initialFeature: "home"|"study";
   storageRef: MutableRefObject<StorageAdapter | null>;
   onLanguageLoaded: (lang: Language) => void;
-  theme: "light" | "dark" | "dark-colorful" | "system";
-  onThemeChange: (t: "light" | "dark" | "dark-colorful" | "system") => void;
+  theme: AppTheme;
+  onThemeChange: (t: AppTheme) => void;
 }) {
   const { t } = useLanguage();
 
@@ -284,7 +285,7 @@ function NexusAppInner({
       if (savedLanguage === "en" || savedLanguage === "zh-TW") onLanguageLoaded(savedLanguage);
       else onLanguageLoaded(detectDefaultLanguage());
 
-      if (savedTheme === "dark" || savedTheme === "light" || savedTheme === "dark-colorful" || savedTheme === "system") onThemeChange(savedTheme);
+      if (isAppTheme(savedTheme)) onThemeChange(savedTheme);
 
       if (savedNightAdapt === true) setIsPageNightAdapt(true);
 

@@ -1,4 +1,6 @@
 "use client";
+import type {AppTheme} from "../lib/appTheme";
+import ThemePicker from "./ThemePicker";
 import {LogOut} from "lucide-react";
 import FeatureIcon from "./FeatureIcon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -9,8 +11,8 @@ import SettingsDialog from "./SettingsDialog";
 
 export interface PreferencesProps {
   onSignOut?:()=>void;
-  theme: "light" | "dark" | "dark-colorful" | "system";
-  onThemeChange: (theme: "light" | "dark" | "dark-colorful" | "system") => void;
+  theme: AppTheme;
+  onThemeChange: (theme: AppTheme) => void;
   onExportBackup: () => void;
   onImportBackup: () => void;
 }
@@ -67,7 +69,7 @@ export default function PreferencesMenu(props: PreferencesProps) {
       </div>
       {panel && <div aria-label={panel === "theme" ? "主題選項" : panel === "language" ? "語言選項" : "備份選項"} role="region" className="max-h-[70dvh] overflow-y-auto rounded-xl border p-2 shadow-xl" style={{ ...surface, width: position.detailWidth }}>
         <div className="px-3 py-2 text-xs font-semibold opacity-60">{panel === "theme" ? "主題" : panel === "language" ? "語言" : "備份"}</div>
-        {panel === "theme" && ([['light', '淺色'], ['dark', '深色・中性極簡'], ['dark-colorful', '深色・柔亮色彩'], ['system', '跟隨系統']] as const).map(([value, label]) => <button key={value} type="button" className={buttonClass} aria-pressed={props.theme === value} onClick={() => props.onThemeChange(value)}><span>{label}</span>{props.theme === value && <span>✓</span>}</button>)}
+        {panel === "theme" && <ThemePicker theme={props.theme} onThemeChange={props.onThemeChange}/>}
         {panel === "language" && SUPPORTED_LANGUAGES.map((option) => <button key={option.value} type="button" className={buttonClass} aria-pressed={language === option.value} onClick={() => setLanguage(option.value)}><span>{option.label}</span>{language === option.value && <span>✓</span>}</button>)}
         {panel === "backup" && <><button type="button" className={buttonClass} onClick={() => { close(); props.onExportBackup(); }}>匯出備份</button><button type="button" className={buttonClass} onClick={() => { close(); props.onImportBackup(); }}>匯入備份</button></>}
       </div>}

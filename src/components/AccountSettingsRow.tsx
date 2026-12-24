@@ -1,4 +1,5 @@
 "use client";
+import type {AppTheme} from "../lib/appTheme";
 import { OutlinedField } from "./OutlinedField";
 import FeatureIcon from "./FeatureIcon";
 import {useLanguage} from "../lib/LanguageContext";
@@ -17,8 +18,8 @@ export default function AccountSettingsRow({
   syncState,
   accountEmail,onSignOut,
 }: {
-  theme: "light" | "dark" | "dark-colorful" | "system";
-  onThemeChange: (theme: "light" | "dark" | "dark-colorful" | "system") => void;
+  theme: AppTheme;
+  onThemeChange: (theme: AppTheme) => void;
   onExportBackup: () => void;
   onImportBackup: () => void;
   syncState?: SyncState;
