@@ -50,7 +50,7 @@ test('B2 partial bundle loads existing derivations before an example translation
  assert.deepEqual(validateDictionaryDraft(drafts),[]);
 });
 
-test('V3 exchange rejects V2 and and rejects omitted Word sections and retired fields',()=>{
+test('V3 exchange rejects V2 and rejects omitted Word sections and retired fields',()=>{
  const {parseExchangeV3,parseVersionedExchange,draftFromExchange}=require('../../src/features/dictionary/dictionaryExchange.ts');
  const stamp='2026-11-14T08:00:00Z';
  const record={operation:'create',entry_id:id(1),version:null,snapshot:{metadata:null,detail:{
@@ -62,7 +62,8 @@ test('V3 exchange rejects V2 and and rejects omitted Word sections and retired f
  }}};
  const document={format:'nexus-dictionary-exchange',schema_version:3,exported_at:stamp,
   scope:{kinds:['word'],query:''},records:[record]};
- const b2=draftFromExchange({...parseExchangeV3(JSON.stringify(document)).records[0],reviews:[]});
+ const parsed=parseExchangeV3(JSON.stringify(document)).records[0];
+ const b2=draftFromExchange({entry_id:parsed.entry_id,version:parsed.version,snapshot:parsed.snapshot,reviews:[]});
  assert.equal(b2.derivations[0].id,id(3));
  assert.equal(b2.public_notes[0].id,id(4));
  const legacy=structuredClone(document);legacy.schema_version=2;
