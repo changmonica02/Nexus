@@ -1411,3 +1411,30 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   .workspace-topbar { background-image: none !important; box-shadow: none !important; }
   .nexus-surface-card,.nexus-surface-overlay,.nexus-surface-control { box-shadow: none !important; }
 }
+
+/* Planning dashboard: decorate existing cards, never replace the progress indicator. */
+:root:not([data-theme="light"]) :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]) {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+:root:not([data-theme="light"]) .nexus-progress-card {
+  background-image: var(--progress-decoration,none);
+  background-repeat: no-repeat;
+}
+:root[data-theme="mist"] { --progress-decoration: linear-gradient(125deg,#fff5,transparent 65%); }
+:root[data-theme="parchment"] { --progress-decoration: linear-gradient(90deg,#79563822 0 3px,transparent 3px); }
+:root[data-theme="candyland"] { --progress-decoration: radial-gradient(circle at 100% 0%,#FFCEE3 0 22%,transparent 23%),radial-gradient(circle at 92% 100%,#C9F1DD 0 13%,transparent 14%); }
+:root:is([data-theme="midnight"],[data-theme="dark-colorful"]) { --progress-decoration: radial-gradient(circle at 100% 0%,#B4CBE726 0 20%,transparent 21%),radial-gradient(circle at 100% 0%,#B4CBE71a 0 32%,transparent 33%); }
+:root[data-theme="dusk"] { --progress-decoration: linear-gradient(125deg,#80617D44,transparent 70%); }
+:root[data-theme="terracotta"] { --progress-decoration: linear-gradient(115deg,#D4A17D22,transparent 70%); }
+:root[data-theme="peach-soda"] { --progress-decoration: radial-gradient(circle at 100% 0%,#F5C5B9 0 22%,transparent 23%),radial-gradient(circle at 85% 92%,#fff6 0 5%,transparent 6%); }
+:root[data-theme="gold-eclipse"] { --progress-decoration: linear-gradient(135deg,transparent 76%,#D2AD6533 76% 77%,transparent 77% 82%,#D2AD6533 82% 83%,transparent 83%); }
+:root[data-theme="showa"] { --progress-decoration: linear-gradient(90deg,#73856C55 0 4px,transparent 4px); }
+:root[data-theme="acid"] { --progress-decoration: repeating-linear-gradient(115deg,transparent 0 7px,#C5EF4926 7px 10px,transparent 10px 17px); }
+:root[data-theme="orange-day"] { --progress-decoration: radial-gradient(circle at 100% 0%,#F49B32 0 23%,transparent 24%),radial-gradient(circle at 100% 100%,#367FB5 0 17%,transparent 18%); }
+:root[data-theme="reverberation"] { --progress-decoration: repeating-radial-gradient(circle at 100% 50%,transparent 0 10px,#E51D6533 11px 12px,transparent 13px 20px); }
+:root[data-theme="acid"] .nexus-progress-card { background-size: 22% 100%; background-position: right; }
+:root[data-theme="gold-eclipse"] .nexus-progress-card { border: 1px solid var(--color-border); }
+:root:not([data-theme="light"]) [data-home-life] .life-nav-choice { border-radius: var(--radius-control); }
+:root:not([data-theme="light"]) [data-home-life] [data-planning-row] { border-radius: var(--radius-card); }
+@media (forced-colors: active) { .nexus-progress-card { background-image: none !important; } }
