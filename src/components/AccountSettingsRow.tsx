@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { SyncState } from "../infrastructure/sync/syncEngine";
 import PreferencesMenu from "./PreferencesMenu";
 import DeleteAccount from "./DeleteAccount";
+import ModalDialog from "./ModalDialog";
 import { getSupabase, isSupabaseConfigured } from "../infrastructure/supabase/client";
 
 
@@ -82,8 +83,7 @@ export default function AccountSettingsRow({
 
       {/* 帳號登入/註冊/登出 Modal */}
       {isAccountOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4" onMouseDown={() => setIsAccountOpen(false)}>
-          <div className="w-full max-w-sm rounded-2xl border p-5 shadow-2xl" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)", color: "var(--color-text)" }} onMouseDown={(event) => event.stopPropagation()}>
+        <ModalDialog aria-label={t("ui.account")} dismissOnBackdrop busy={isAuthenticating} onDismiss={() => setIsAccountOpen(false)} className="m-auto max-h-[90dvh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border p-5 shadow-2xl backdrop:bg-black/35" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)", color: "var(--color-text)" }}>
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h2 className="font-semibold text-base">{t("ui.account")}</h2>
@@ -99,7 +99,7 @@ export default function AccountSettingsRow({
               <div>
                 <div className="rounded-lg border p-3 text-sm" style={{ borderColor: "var(--color-border)" }}>
                   <div className="text-xs opacity-60 mb-1">{t("ui.account")}</div>
-                  <div className="font-semibold truncate">{accountEmail}</div>
+                  <div className="font-semibold break-all">{accountEmail}</div>
                 </div>
                 <button onClick={handleSignOut} className="mt-4 w-full rounded-lg border px-3 py-2 text-sm font-medium hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 transition-colors" style={{ borderColor: "var(--color-border)" }}>
                   {t("auth.signOut")}
@@ -120,8 +120,7 @@ export default function AccountSettingsRow({
                 {authMessage && <p className="text-xs leading-5 opacity-70 text-amber-600 dark:text-amber-400">{authMessage}</p>}
               </div>
             )}
-          </div>
-        </div>
+        </ModalDialog>
       )}
     </>
   );
