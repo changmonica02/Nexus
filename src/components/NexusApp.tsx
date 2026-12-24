@@ -1,5 +1,5 @@
 "use client";
-import {isAppTheme,isDarkTheme,readThemeVariant,saveThemeVariant,type AppTheme} from "../lib/appTheme";
+import {applyAppTheme,normalizeTheme,saveThemeVariant,type AppTheme} from "../lib/appTheme";
 import {healthTabFromUrl,financeTabFromUrl,initialLifeView,type LifeViewState} from "../features/life/navigation";
 
 import { nextTaskId } from "../features/life/taskRepeat";
@@ -86,7 +86,7 @@ export default function NexusApp({initialFeature="home",externalContent,onLeaveE
 
   useEffect(() => {
     const media=window.matchMedia("(prefers-color-scheme: dark)");
-    const apply=()=>{const resolved=theme==="system"?readThemeVariant(media.matches):theme;document.documentElement.classList.toggle("dark",isDarkTheme(resolved));document.documentElement.dataset.theme=resolved;};
+    const apply=()=>applyAppTheme(document.documentElement,theme,media.matches);
     apply();media.addEventListener("change",apply);window.addEventListener("nexus-theme-variant",apply);return()=>{media.removeEventListener("change",apply);window.removeEventListener("nexus-theme-variant",apply);};
   }, [theme]);
 
@@ -285,7 +285,8 @@ function NexusAppInner({
       if (savedLanguage === "en" || savedLanguage === "zh-TW") onLanguageLoaded(savedLanguage);
       else onLanguageLoaded(detectDefaultLanguage());
 
-      if (savedTheme === "forest") onThemeChange("candyland"); else if (isAppTheme(savedTheme)) onThemeChange(savedTheme);
+      const normalizedTheme = normalizeTheme(savedTheme);
+      if (normalizedTheme) onThemeChange(normalizedTheme);
 
       if (savedNightAdapt === true) setIsPageNightAdapt(true);
 
