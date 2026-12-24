@@ -1,0 +1,18 @@
+{
+  "home.counts": "신규 {{fresh}} · 학습 중 {{learning}} · 복습 {{review}}",
+  "home.previousMonth": "이전 달",
+  "home.nextMonth": "다음 달",
+  "home.switch": "홈 전환",
+  "home.classic": "기본 홈",
+  "home.learning": "학습 홈",
+  "home.currentDeck": "현재 학습 세트",
+  "home.noDeck": "학습 세트 선택",
+  "home.chooseDeck": "학습 세트 변경",
+  "home.manageCards": "카드 관리",
+  "home.due": "복습 예정: {{n}}",
+  "home.retry": "다시 시도",
+  "home.calendar": "캘린더 및 할 일",
+  "home.todayTodos": "오늘의 할 일",
+  "home.noTodos": "이날의 할 일이 없습니다",
+  "home.close": "닫기"
+}
