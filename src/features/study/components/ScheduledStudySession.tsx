@@ -35,6 +35,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   const [now,setNow]=useState(()=>Date.now());
   const alive=useRef(true),busy=useRef(false),opening=useRef<Promise<Data>|null>(null),current=useRef<string|null>(null),formal=useRef<string|null>(null);
   const revealButton=useRef<HTMLButtonElement>(null);
+  const cardGesture=useRef<{x:number;y:number;at:number}|null>(null);
   const scroll=useRef<HTMLDivElement>(null);
   const viewport=useRef<HTMLDivElement>(null),footer=useRef<HTMLElement>(null);
   const [space,setSpace]=useState({height:0,footer:0});
@@ -238,24 +239,24 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
   return <div ref={viewport} className="mx-auto w-full max-w-4xl" style={{paddingBottom:space.footer}} data-scheduled-study>
     <div className="flex w-full flex-col items-center justify-center gap-4 py-3" style={{minHeight:space.height||'65dvh'}} data-study-card-space>
     {card&&state?<>
-      <article className="relative h-[65dvh] w-full rounded-3xl border bg-[var(--color-sidebar-bg)] text-center shadow-sm" style={space.height?{height:Math.max(160,space.height-32)}:undefined} data-study-card data-side={revealed?'back':'front'}>
+      <article className="relative h-[65dvh] w-full select-none rounded-3xl border bg-[var(--color-sidebar-bg)] text-center shadow-sm" style={space.height?{height:Math.max(160,space.height-32)}:undefined} onPointerDown={e=>{cardGesture.current={x:e.clientX,y:e.clientY,at:Date.now()};}} onPointerCancel={()=>{cardGesture.current=null;}} onClick={e=>{if((e.target as HTMLElement).closest('button,a,input,textarea,select,[role="button"]'))return;const selection=window.getSelection();if(selection&&!selection.isCollapsed)return;const g=cardGesture.current;if(!g||Date.now()-g.at>450||Math.hypot(e.clientX-g.x,e.clientY-g.y)>10)return;flip();}} data-study-card data-side={revealed?'back':'front'}>
         <div ref={scroll} className="absolute inset-x-0 bottom-8 top-0 overflow-y-auto overscroll-contain rounded-t-3xl" data-study-card-scroll>
           <div className="relative flex min-h-full flex-col px-5 pb-4 pt-5 sm:px-10 sm:pt-5">
-            <button ref={revealButton} type="button" className="absolute inset-0 rounded-3xl focus-visible:outline-2 focus-visible:-outline-offset-4" aria-label={t(revealed?'study.flipFront':'study.flipBack')} aria-pressed={revealed} disabled={saving||!!error||dictionaryEditing} onClick={flip}/>
-            <div className={"pointer-events-none relative w-full min-w-0 "+(revealed?"":"my-auto")}>
+            <button ref={revealButton} type="button" className="absolute inset-0 rounded-3xl focus-visible:outline-2 focus-visible:-outline-offset-4" aria-label={t(revealed?'study.flipFront':'study.flipBack')} aria-pressed={revealed} disabled={saving||!!error||dictionaryEditing} onClick={e=>{if(e.detail===0){flip();return;}const g=cardGesture.current;if(g&&Date.now()-g.at<=450&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<=10&&window.getSelection()?.isCollapsed!==false)flip();}}/>
+            <div className={"relative w-full min-w-0 "+(revealed?"":"my-auto")}>
               <div className={"grid w-full min-w-0 grid-cols-[minmax(3.25rem,1fr)_fit-content(calc(100%-6.5rem))_minmax(3.25rem,1fr)] items-start "+(revealed?"text-2xl leading-8 [--study-word-line:2rem] sm:text-3xl sm:leading-9 sm:[--study-word-line:2.25rem]":"text-4xl leading-10 [--study-word-line:2.5rem] sm:text-6xl sm:leading-none sm:[--study-word-line:3.75rem]")}>
-                <p ref={wordHeading} className={'col-start-2 row-start-2 w-fit min-w-0 max-w-full justify-self-center text-center '
+                <p ref={wordHeading} className={'pointer-events-auto select-text col-start-2 row-start-2 w-fit min-w-0 max-w-full justify-self-center text-center '
                   +(singleWord?'whitespace-nowrap [line-height:var(--study-word-line)] ':'whitespace-pre-wrap break-words [overflow-wrap:anywhere] ')
                   +(revealed?'opacity-60':'font-medium')} lang={card.direction==='en-zh'?'en':undefined}>{revealed&&card.dictionary_entry_id?<StudyCompositionSummary inline detail={answerComposition?.front===card.front?answerComposition.detail:null} front={card.front}/>:card.front}</p>
                 <span className="contents" data-card-audio><StudyPronunciation inlineCard key={readingQuestion} question={readingQuestion} text={card.front} direction={card.direction} frontVisible={!revealed} automatic={reading?.auto_speech??true} rate={reading?.speech_rate??0.9} active={!saving&&!dictionaryEditing}/></span>
               </div>
-              {!revealed&&frontExamples.length>0&&<ul data-study-front-examples lang="en" className="absolute inset-x-0 top-full mx-auto w-full max-w-prose space-y-2 px-2 pb-3 pt-4 text-sm leading-snug opacity-75 sm:px-4 sm:text-base">
+              {!revealed&&frontExamples.length>0&&<ul data-study-front-examples lang="en" className="select-text absolute inset-x-0 top-full mx-auto w-full max-w-prose space-y-2 px-2 pb-3 pt-4 text-sm leading-snug opacity-75 sm:px-4 sm:text-base">
                 {frontExamples.map(example=><li key={example.id} className="whitespace-pre-wrap [overflow-wrap:anywhere]">{example.english}</li>)}
               </ul>}
               <div hidden={!revealed}>
-                {revealed&&<p className="mb-3 mt-1 whitespace-pre-wrap text-3xl font-semibold [overflow-wrap:anywhere] sm:text-5xl" lang={card.direction==='en-zh'?'zh':undefined}>{card.back}</p>}
+                {revealed&&<p className="select-text mb-3 mt-1 whitespace-pre-wrap text-3xl font-semibold [overflow-wrap:anywhere] sm:text-5xl" lang={card.direction==='en-zh'?'zh':undefined}>{card.back}</p>}
               </div>
-              {revealed&&card.dictionary_entry_id&&<StudyDictionaryBack key={`${session!.id}:${card.id}:${session!.answers}`} detail={dictionary} front={card.front}/>}
+              {revealed&&card.dictionary_entry_id&&<div className="select-text"><StudyDictionaryBack key={`${session!.id}:${card.id}:${session!.answers}`} detail={dictionary} front={card.front}/></div>}
             </div>
           </div>
         </div>
