@@ -72,3 +72,35 @@ test('hyphen marks reviewed unsplittable words and exempts nonsemantic segments 
  assert.equal(check(mixed,'hint','partial'),false);
  assert.equal(marked.snapshot.detail.entry.word_segments[0].hint,'-');
 });
+
+test('example and translation completeness are independent binary conditions',()=>{
+ const d=structuredClone(word.snapshot.detail);
+ const check=(f,o)=>matchesExportRule(d,rule(f,o),new Set());
+ assert.equal(check('example','incomplete'),true);
+ d.derivations=[{id:id(801)},{id:id(802)}];
+ d.examples=[{derivation_id:id(801),body:'One',translation_zh_tw:'一'}];
+ assert.equal(check('example','complete'),false);
+ assert.equal(check('example','incomplete'),true);
+ d.examples.push({derivation_id:id(802),body:'Two',translation_zh_tw:' '});
+ assert.equal(check('example','complete'),true);
+ assert.equal(check('translation','incomplete'),true);
+ d.examples[1].translation_zh_tw='二';
+ assert.equal(check('translation','complete'),true);
+ const {exportFields}=require('../../src/features/dictionary/exportConditions.ts');
+ assert.deepEqual(exportFields.example.ops,['complete','incomplete']);
+ assert.deepEqual(exportFields.translation.ops,['complete','incomplete']);
+});
+test('subdomain options follow AND parent constraints and clear incompatible values',()=>{
+ const {reconcileCategoryRules}=require('../../src/features/dictionary/exportConditions.ts');
+ const all=filterOptions('subdomain',[],false);
+ const parent={...rule('domain','equals','action'),id:1};
+ const restricted=filterOptions('subdomain',[],false,[parent],'and');
+ assert.ok(restricted.some(o=>o.value==='movement'));
+ assert.ok(restricted.length<all.length);
+ const outside=all.find(o=>!restricted.some(v=>v.value===o.value));
+ assert.ok(outside);
+ const child={...rule('subdomain','equals',outside.value),id:2};
+ assert.equal(reconcileCategoryRules([parent,child],'and')[1].value,'');
+ assert.equal(reconcileCategoryRules([parent,child],'or')[1].value,outside.value);
+ assert.deepEqual(filterOptions('subdomain',[],false,[parent],'or'),all);
+});

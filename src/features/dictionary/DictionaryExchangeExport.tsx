@@ -4,7 +4,7 @@ import {Plus,Trash2} from 'lucide-react';
 import {getSupabase} from '../../infrastructure/supabase/client';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
 import {continueExport,createExportJob,downloadDictionaryJSON,exportDocument,loadExportJob,previewExport,readExportCandidates,type ExportJob,type ExportPreview} from './exchangeExport';
-import {availableGroups,exportFields,exportKinds,filterOptions,operatorLabels,requiresValue,selectExportRecords,type ExportField,type ExportLogic,type ExportOperator,type ExportRule} from './exportConditions';
+import {availableGroups,exportFields,exportKinds,filterOptions,reconcileCategoryRules,operatorLabels,requiresValue,selectExportRecords,type ExportField,type ExportLogic,type ExportOperator,type ExportRule} from './exportConditions';
 import type {ExchangeRecord,ExchangeScope} from './dictionaryExchange';
 
 const secondary='min-h-11 rounded-lg px-3 py-2 text-sm hover:bg-zinc-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40';
@@ -61,7 +61,7 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
   const available=availableGroups(values);
   setRules(old=>old.filter(r=>available.some(g=>Object.hasOwn(g.fields,r.field))));
  }
- function changeRule(id:number,patch:Partial<ExportRule>){clearResult();setRules(old=>old.map(r=>r.id===id?{...r,...patch}:r));}
+ function changeRule(id:number,patch:Partial<ExportRule>){clearResult();setRules(old=>reconcileCategoryRules(old.map(r=>r.id===id?{...r,...patch}:r),logic));}
  function addRule(){
   clearResult();
   const field=(Object.keys(groups[0].fields)[0]) as ExportField;
@@ -90,10 +90,10 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">{exportKinds.map(kind=><label key={kind} className="flex min-h-9 items-center gap-2"><input type="checkbox" checked={kinds.includes(kind)} onChange={e=>changeKinds(exportKinds.filter(k=>k===kind?e.target.checked:kinds.includes(k)))}/>{t('ui.'+kind)}</label>)}</div>
    </div>
    <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium">{label('資料條件','Data conditions')}</h3>{rules.length>0&&<select className={control+' !w-auto max-w-full'} aria-label={label('條件組合','Match conditions')} value={logic} onChange={e=>{clearResult();setLogic(e.target.value as ExportLogic);}}><option value="and">{label('符合所有條件','Match all')}</option><option value="or">{label('符合任一條件','Match any')}</option></select>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium">{label('資料條件','Data conditions')}</h3>{rules.length>0&&<select className={control+' !w-auto max-w-full'} aria-label={label('條件組合','Match conditions')} value={logic} onChange={e=>{clearResult();const nextLogic=e.target.value as ExportLogic;setLogic(nextLogic);setRules(old=>reconcileCategoryRules(old,nextLogic));}}><option value="and">{label('符合所有條件','Match all')}</option><option value="or">{label('符合任一條件','Match any')}</option></select>}</div>
     {!rules.length&&<p className="rounded-lg bg-[var(--color-panel-bg)] p-3 text-sm opacity-75">{label('未設定額外條件，匯出所選類型的全部正式發布詞條。','Without additional conditions, export all published entries of the selected types.')}</p>}
     {rules.map((r,i)=>{
-     const options=filterOptions(r.field,current?.records??[],en);
+     const options=filterOptions(r.field,current?.records??[],en,rules,logic);
      return <div key={r.id} className="space-y-2">
       {i>0&&<p className="text-xs opacity-60">{logic==='and'?label('且','AND'):label('或','OR')}</p>}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2">

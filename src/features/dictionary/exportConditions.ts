@@ -8,9 +8,10 @@ export const exportKinds = ['word','prefix','root','suffix'];
 const textOps = ['present','missing','contains','notContains','equals','notEquals'] as const;
 const multiOps = [...textOps,'partial','allMissing'] as const;
 const categoryOps = ['present','missing','equals','notEquals'] as const;
+const completenessOps = ['complete','incomplete'] as const;
 const collectionOps = ['present','missing'] as const;
 const linkOps = ['linked','unlinked','partial'] as const;
-export type ExportOperator = typeof multiOps[number] | typeof linkOps[number];
+export type ExportOperator = typeof multiOps[number] | typeof linkOps[number] | typeof completenessOps[number];
 export type ExportRule = {id:number;field:ExportField;op:ExportOperator;value:string};
 export type ExportLogic = 'and'|'or';
 const field = (zh:string,en:string,ops:readonly ExportOperator[])=>({zh,en,ops});
@@ -26,8 +27,8 @@ export const exportGroups = [
   hint:field('構詞提示','Component hint',multiOps),
   links:field('構詞關聯','Component links',linkOps),
   derivedMeaning:field('衍生意思','Derived meaning',multiOps),
-  example:field('英文例句','English example',multiOps),
-  translation:field('中文翻譯','Chinese translation',multiOps),
+  example:field('英文例句','English example',completenessOps),
+  translation:field('中文翻譯','Chinese translation',completenessOps),
   etymology:field('詞源','Etymology',textOps),
   memory:field('記憶法','Mnemonic',textOps),
   note:field('筆記','Note',textOps),
@@ -50,6 +51,7 @@ type Keys<T> = T extends {fields:infer F}?keyof F:never;
 export type ExportField = Keys<typeof exportGroups[number]>;
 export const exportFields = Object.assign({},...exportGroups.map(g=>g.fields)) as Record<ExportField,ReturnType<typeof field>>;
 export const operatorLabels:Record<ExportOperator,[string,string]> = {
+ complete:['資料完整','Complete'],incomplete:['缺少資料','Missing data'],
  present:['有資料','Has content'],missing:['無資料','No content'],contains:['包含','Contains'],notContains:['不包含','Does not contain'],equals:['等於','Equals'],notEquals:['不等於','Does not equal'],partial:['部分缺少','Partially missing'],allMissing:['全部缺少','All missing'],linked:['已建立','All linked'],unlinked:['未建立','None linked'],
 };
 export const requiresValue = (op:ExportOperator)=>['contains','notContains','equals','notEquals'].includes(op);
@@ -98,6 +100,8 @@ export function matchesExportRule(d:DictionaryDetail,rule:ExportRule,reverse:Rea
  const populated=values.filter(v=>v!==''&&!(rule.field==='language'&&v==='unknown'));
  const n=populated.length, value=clean(rule.value);
  switch(rule.op){
+  case 'complete':return values.length>0&&n===values.length;
+  case 'incomplete':return values.length===0||n<values.length;
   case 'present':return n>0;
   case 'missing':return n===0;
   case 'partial':return n>0&&n<values.length;
@@ -118,11 +122,17 @@ export function selectExportRecords(records:readonly ExchangeRecord[],kinds:read
   return !rules.length||(logic==='and'?rules.every(rule=>matchesExportRule(d,rule,reverse)):rules.some(rule=>matchesExportRule(d,rule,reverse)));
  });
 }
-export function filterOptions(f:ExportField,records:readonly ExchangeRecord[],en:boolean):{value:string;label:string}[]|null{
+export function filterOptions(f:ExportField,records:readonly ExchangeRecord[],en:boolean,rules:readonly ExportRule[]=[],logic:ExportLogic='or'):{value:string;label:string}[]|null{
  if(f==='language')return sourceLanguages.map(l=>({value:l[0],label:l[en?2:1]}));
  if(f==='domain')return semanticDomains.map(d=>({value:d.code,label:en?d.en:d.zh}));
- if(f==='subdomain')return semanticDomains.flatMap(d=>d.children.map(c=>({value:c[0],label:(en?d.en:d.zh)+' / '+c[en?2:1]})));
+ if(f==='subdomain')return semanticDomains.filter(d=>logic!=='and'||rules.every(r=>r.field!=='domain'||r.op!=='equals'||!r.value||r.value===d.code)).flatMap(d=>d.children.map(c=>({value:c[0],label:(en?d.en:d.zh)+' / '+c[en?2:1]})));
  // Word editor accepts free-text POS; offer actual existing values, not invented enums.
  if(f==='pos')return [...new Set(records.flatMap(r=>r.snapshot?.detail.entry.kind==='word'?r.snapshot.detail.senses.map(s=>s.part_of_speech??'').filter(has):[]))].sort().map(v=>({value:v,label:v}));
  return null;
+}
+
+/** Clear only incompatible selected subdomains when the AND constraints change. */
+export function reconcileCategoryRules(rules:ExportRule[],logic:ExportLogic):ExportRule[]{
+ const allowed=filterOptions('subdomain',[],false,rules,logic)!;
+ return rules.map(r=>r.field==='subdomain'&&requiresValue(r.op)&&r.value&&!allowed.some(o=>o.value===r.value)?{...r,value:''}:r);
 }
