@@ -2629,3 +2629,25 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root:is([data-theme="acid"],[data-theme="gold-eclipse"],[data-theme="reverberation"]) [data-record-kind="field"] > .records-field > legend {
   position:absolute;inset-block-start:6px;inset-inline-start:12px;max-inline-size:calc(100% - 24px);padding:0;background:transparent;color:var(--color-text);opacity:.68;font-size:11px;
 }
+
+/* Shared navigation separators follow the active theme accent. */
+:root[data-theme] .workspace-topbar:not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme] .workspace-topbar {
+  border-bottom-width:1px;
+  border-bottom-style:solid;
+  border-bottom-color:var(--theme-accent,var(--color-border));
+}
+:root[data-theme] .workspace-topbar-divider:not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme] .workspace-topbar-divider {
+  border-bottom-color:var(--theme-accent,var(--color-border));
+}
+:root[data-theme] :is(.finance-bottom-nav,.life-mobile-nav):not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme] :is(.finance-bottom-nav,.life-mobile-nav,.preview-footer) {
+  border-top:1px solid var(--theme-accent,var(--color-border));
+}
+:root[data-theme="reverberation"] .nexus-home-shell .workspace-topbar:not(.nexus-theme-preview *) {
+  border-bottom-color:var(--theme-accent,var(--color-border));
+}
+@media(min-width:768px){
+  [data-finance-workspace] .finance-bottom-nav {border-inline-end-color:var(--theme-accent,var(--color-border));}
+}
