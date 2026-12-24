@@ -1,6 +1,6 @@
 import { MilestoneHomeCard } from "./Milestones";
 import { CalendarHeart, Ellipsis } from 'lucide-react';
-import { CalendarPeriod } from './CalendarPeriod';
+import { CalendarPeriod, CalendarSourceIcon } from './CalendarPeriod';
 import { PlanningDragHandle, type PlanningDrop } from './PlanningDrag';
 import { useState, useRef, useEffect, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import type { Page } from '../../lib/types';
@@ -14,6 +14,7 @@ import { civilDay, milestoneTarget } from './milestoneDates';
 import type { ScheduleEvent } from './syncRecords';
 
 type Props={
+ financeActions?:(item:LifeCalendarEvent)=>ReactNode;
  compact?:boolean;dateHeader?:HTMLElement|null;milestones?:ScheduleEvent[];
  period:"day"|"week";setPeriod:(period:"day"|"week")=>void;
  canScheduleTask:(item:LifeCalendarEvent)=>boolean;scheduleTask:(item:LifeCalendarEvent,start:number,end:number)=>unknown;
@@ -26,7 +27,7 @@ type Props={
  onCreate:(title:string,due:number)=>unknown;onUpdate:(id:string,patch:Partial<Page>)=>unknown;openTaskEditor:(id:string)=>void;setEventError:(error:string)=>void;
  changePlanningParent:(id:string,parent:PlanningParent|undefined,day:Date)=>unknown;movePlanningTask:(id:string,day:Date,target?:string)=>unknown;
 };
-export default function PlanningView({compact=false,dateHeader,milestones=[],todos,dates,navigationDates,browseMonth,onBrowse,gridDays,selected,today,language,tasksHidden,scheduleHidden,milestonesHidden,hasRepository,planningBusy,setPlanningBusy,planningDrag,setPlanningDrag,setDate,createTask,createSchedule,createMilestone,openEvent,completeCalendarItem,adjustAmount,achievementButton,renderHabit,onCreate,onUpdate,openTaskEditor,setEventError,changePlanningParent,movePlanningTask,period,setPeriod,canScheduleTask,scheduleTask,adjustTimeline}:Props){
+export default function PlanningView({financeActions,compact=false,dateHeader,milestones=[],todos,dates,navigationDates,browseMonth,onBrowse,gridDays,selected,today,language,tasksHidden,scheduleHidden,milestonesHidden,hasRepository,planningBusy,setPlanningBusy,planningDrag,setPlanningDrag,setDate,createTask,createSchedule,createMilestone,openEvent,completeCalendarItem,adjustAmount,achievementButton,renderHabit,onCreate,onUpdate,openTaskEditor,setEventError,changePlanningParent,movePlanningTask,period,setPeriod,canScheduleTask,scheduleTask,adjustTimeline}:Props){
  const [planningCollapsed,setPlanningCollapsed]=useState<Record<string,boolean>>({});
  const [planningDraft,setPlanningDraft]=useState<Record<string,string>>({});
  const movablePlanningTask=(id:string)=>findMovablePlanningTask(todos,id);
@@ -93,6 +94,14 @@ export default function PlanningView({compact=false,dateHeader,milestones=[],tod
        const ordered=items.map(item=>orderedTask(item)?movable[cursor++]:item);
        const {roots,childrenOf}=planningTree(ordered,todos);
        const renderItem=(item:LifeCalendarEvent,depth=0):import('react').ReactNode=>{
+         if(item.source==="finance"||item.source==="health"){
+          const match=item.source==="finance"?/^(預計扣款|預計收入|預計轉帳|待確認|待結算|已跳過|已入帳|貸款到期|信用卡繳款|負債到期|目標日期) · (.+)$/.exec(item.title):null;
+          const time=!item.allDay&&item.startsAt!=null?new Intl.DateTimeFormat(language,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(item.startsAt):null;
+          return <details key={calendarEventKey(item)} className={"life-day-event "+(item.source==="finance"?"life-calendar-finance":"life-calendar-health")}>
+           <summary className="life-day-event-summary"><span className="life-day-event-icon"><CalendarSourceIcon item={item}/></span><span className="min-w-0 flex-1"><span className="block break-words font-medium">{match?.[2]??item.title}</span><span className="block text-xs opacity-65">{[time,item.source==="finance"?"財務":"健康",match?.[1]].filter(Boolean).join(" · ")}</span></span><Ellipsis size={18} className="shrink-0 opacity-60"/></summary>
+           <div className="life-day-event-expanded"><div className="life-day-event-actions"><button type="button" onClick={()=>openEvent(item)}>開啟來源</button>{financeActions?.(item)}</div></div>
+          </details>;
+         }
          const isTask=item.source==='tasks'||item.source==='taskStart';
          const task=isTask?todos.find(row=>row.id===item.sourceId):undefined;
          const habit=item.source==='habits';
