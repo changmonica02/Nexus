@@ -1,3 +1,4 @@
+import ja_dictionary from "./locales/ja/dictionary.json";
 import type { Language } from "./registry";
 import en_account from "./locales/en/account.json";
 import en_calendar from "./locales/en/calendar.json";
@@ -69,7 +70,7 @@ export type Dictionary = Record<string, string>;
 export const DICTIONARIES: Record<Language, Dictionary> = {
   "en": { ...en_account, ...en_calendar, ...en_collections, ...en_common, ...en_dictionary, ...en_editor, ...en_home, ...en_navigation, ...en_preferences, ...en_quicknotes, ...en_study, ...en_tools, ...en_transfer },
   "zh-TW": { ...zhTW_account, ...zhTW_calendar, ...zhTW_collections, ...zhTW_common, ...zhTW_dictionary, ...zhTW_editor, ...zhTW_home, ...zhTW_navigation, ...zhTW_preferences, ...zhTW_quicknotes, ...zhTW_study, ...zhTW_tools, ...zhTW_transfer },
-  "ja": { ...ja_collections, ...ja_editor, ...ja_tools, ...ja_transfer, ...ja_account, ...ja_calendar, ...ja_common, ...ja_home, ...ja_navigation, ...ja_preferences, ...ja_quicknotes, ...ja_study },
+  "ja": { ...ja_dictionary, ...ja_collections, ...ja_editor, ...ja_tools, ...ja_transfer, ...ja_account, ...ja_calendar, ...ja_common, ...ja_home, ...ja_navigation, ...ja_preferences, ...ja_quicknotes, ...ja_study },
   "ko": { ...ko_collections, ...ko_editor, ...ko_tools, ...ko_transfer, ...ko_account, ...ko_calendar, ...ko_common, ...ko_home, ...ko_navigation, ...ko_preferences, ...ko_quicknotes, ...ko_study },
   "es": { ...es_collections, ...es_editor, ...es_tools, ...es_transfer, ...es_account, ...es_calendar, ...es_common, ...es_home, ...es_navigation, ...es_preferences, ...es_quicknotes, ...es_study },
 };
