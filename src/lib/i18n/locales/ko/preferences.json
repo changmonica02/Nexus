@@ -1,0 +1,12 @@
+{
+  "preferences.title": "환경설정",
+  "preferences.language": "언어",
+  "preferences.theme": "테마",
+  "preferences.theme.light": "라이트",
+  "preferences.theme.dark": "다크",
+  "preferences.backup": "백업",
+  "settings.title": "설정",
+  "settings.close": "설정 닫기",
+  "settings.categories": "설정 분류",
+  "settings.feedback": "의견 보내기"
+}
