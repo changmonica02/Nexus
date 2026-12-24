@@ -1,0 +1,12 @@
+{
+  "preferences.title": "Preferencias",
+  "preferences.language": "Idioma",
+  "preferences.theme": "Tema",
+  "preferences.theme.light": "Claro",
+  "preferences.theme.dark": "Oscuro",
+  "preferences.backup": "Copia de seguridad",
+  "settings.title": "Configuración",
+  "settings.close": "Cerrar configuración",
+  "settings.categories": "Categorías de configuración",
+  "settings.feedback": "Comentarios"
+}
