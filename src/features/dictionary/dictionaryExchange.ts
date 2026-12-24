@@ -1,7 +1,5 @@
-import {currentMorphemeFields,scrubMorphemeSources} from './retiredMorphemeFields';
 import {validateMorphemeSenseFields} from './morphemeContract';
 import {replacementIssueIds,sameImportProposal,type PersistentItem} from "./persistentImport";
-import {cleanIpaRecord} from './retiredPronunciation';
 import {mergeCoreConcepts} from './coreConcept';
 import type { AISnapshot } from "./aiDictionary";
 import type { DictionaryReview } from "./revisionLifecycle";
@@ -83,8 +81,6 @@ export function draftFromExchange(
 ): DictionaryDraftInput {
   rejectRetiredHints(record);
   keys(record, ["snapshot", "reviews", "version", "entry_id", "import_reviews", "import_candidate"], "record");
-  if(canonical(currentMorphemeFields(record))!==canonical(record))throw Error('交換快照不接受過時的構詞欄位');
-  record=scrubMorphemeSources(cleanIpaRecord(record));
   if (
     record.version !== null &&
     (typeof record.version !== "string" ||
@@ -189,7 +185,7 @@ export function draftFromExchange(
               throw Error(`${section}: invalid sort_order`);
           } else if (
             value === null &&
-            ["sense_id", "part_of_speech", "locale", "note"].includes(field)
+            ["sense_id", "part_of_speech"].includes(field)
           )
             continue;
           else if (typeof value !== "string")
@@ -209,6 +205,8 @@ export function draftFromExchange(
         )
           throw Error("Invalid learning note kind");
         if(section==="senses"){const issue=validateMorphemeSenseFields(r);if(issue)throw Error(issue);}
+        if (section === "etymologies" && entry.kind !== "word" && r.data_source !== "")
+          throw Error("V3 exchange contains retired morpheme source values");
         if (r.entry_id !== entry.id)
           throw Error(`${section}: foreign entry ownership`);
         if (!Number.isSafeInteger(r.revision) || Number(r.revision) < 0)
@@ -589,12 +587,6 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
     keys(payload, ["entry_id", "version", "snapshot"], "V3 record");
     if (!object(payload.snapshot)) throw Error("V3 create/update requires a snapshot");
     const record = payload as unknown as Omit<ExchangeRecord, "reviews" | "import_reviews" | "import_candidate"> & {entry_id:string};
-    // Exchange files are strictly V3. Never repair or silently discard retired fields.
-    if (canonical(currentMorphemeFields(record)) !== canonical(record) ||
-        canonical(cleanIpaRecord(record)) !== canonical(record))
-      throw Error("V3 exchange contains retired fields");
-    if (canonical(scrubMorphemeSources(record)) !== canonical(record))
-      throw Error("V3 exchange contains retired morpheme source values");
     const draft = draftFromExchange({...record, reviews: []}, index + 1);
     const errors = validateDictionaryDraft([draft]);
     if (errors.length) throw Error(errors.map(e => e.field + ": " + e.error).join("\n"));
