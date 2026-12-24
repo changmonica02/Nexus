@@ -5,17 +5,12 @@ import TaskDetails from "../features/life/TaskDetails";
 import {localDateTimeInput} from "../lib/todoCalendar";
 import SaveStatus, { type PageSaveState } from "./SaveStatus";
 import { EditableWorkspaceTitle, PageHeader} from "./WorkspaceNavigation";
-import { type CSSProperties, useRef, useState, useEffect, useLayoutEffect, useCallback } from "react";
+import { useRef, useState, useEffect, useLayoutEffect, useCallback } from "react";
 import type { Page, Attachment, PageFormat, PageMargins } from "../lib/types";
 import { useLanguage } from "../lib/LanguageContext";
-import LessonLayoutPanel from "./LessonLayoutPanel";
-import { readLessonLayout, buildLessonIndex, type LessonLayout } from "../lib/lessonDocument";
 import TiptapEditor from "./TiptapEditor";
-import PaginatedEditorView from "./PaginatedEditorView";
 import FileMenu from "./FileMenu";
 import ToolbarDropdown from "./ToolbarDropdown";
-import DocumentRuler, { getDocumentRulerWidth } from "./DocumentRuler";
-import NoteExportPreview from "./NoteExportPreview";
 
 export default function EditorPane({
   page,
@@ -73,23 +68,14 @@ export default function EditorPane({
   /** Returns to the feature's overview instead of exposing global navigation in an editor. */
   onBackToInterface?: () => void;
 }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const lessonRootRef = useRef<HTMLElement>(null);
-  const lessonMetadataRef = useRef((page?.content_json as { lessonLayout?: LessonLayout } | undefined)?.lessonLayout);
-  lessonMetadataRef.current = (page?.content_json as { lessonLayout?: LessonLayout } | undefined)?.lessonLayout;
   const documentMetadataRef = useRef(page?.content_json);
   documentMetadataRef.current = page?.content_json;
-  const navigateLesson = (id: string) => {
-    Array.from(lessonRootRef.current?.querySelectorAll<HTMLElement>("[data-id]") ?? []).find((element) => element.dataset.id === id)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
   const [tagInput, setTagInput] = useState("");
-  const [showRuler, setShowRuler] = useState(false);
   const [showLineNumbers, setShowLineNumbers] = useState(false);
   const [isWordCountOpen, setIsWordCountOpen] = useState(false);
-  const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
-  const [exportSource, setExportSource] = useState<HTMLElement | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [isThumbRailOpen, setIsThumbRailOpen] = useState(true);
   const [isPdfCollapsed, setIsPdfCollapsed] = useState(false);
   const [pdfViewerHeight, setPdfViewerHeight] = useState(560);
   const [toolbarTarget, setToolbarTarget] = useState<HTMLElement | null>(null);
@@ -114,13 +100,9 @@ export default function EditorPane({
   }, []);
 
   const handleContentWithAutoSave = useCallback((payload: { json: any; text: string }) => {
-    onContentChange({ ...payload, json: { ...documentMetadataRef.current, ...payload.json, ...(lessonMetadataRef.current ? { lessonLayout: lessonMetadataRef.current } : {}) } });
+    onContentChange({ ...payload, json: { ...documentMetadataRef.current, ...payload.json } });
   }, [onContentChange]);
   const handleTitleWithAutoSave = onTitleChange;
-  const openExportPreview = () => {
-    setExportSource(lessonRootRef.current?.querySelector<HTMLElement>(".nexus-print-target .ProseMirror") ?? null);
-    setExportPreviewOpen(true);
-  };
   useEffect(() => {
     const save = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
@@ -174,29 +156,11 @@ export default function EditorPane({
     );
   }
 
-  const lessonLayout = readLessonLayout(page.content_json);
-  const lessonEntries = buildLessonIndex(page.content_json);
-  const isLessonNote = !page.kind || page.kind === "note";
-  const changeLessonLayout = (layout: LessonLayout) => {
-    lessonMetadataRef.current = layout;
-    handleContentWithAutoSave({ json: { ...page.content_json, lessonLayout: layout }, text: page.content_text || "" });
-  };
   const currentTags = page.tags || [];
   // Display legacy notes continuously without changing format or pageBreak
   // nodes in storage. Pagination remains an output concern (F-NOTE #87).
   const effectiveFormat: PageFormat = "flow";
   const currentFormat = effectiveFormat;
-  const isDocument = page.kind === "document";
-  const isPresentation = page.kind === "presentation";
-  const isPaged = false;
-  const noteAppearance = (page.content_json as { noteAppearance?: { fullWidth?: boolean } })?.noteAppearance;
-  const fullWidth = isLessonNote && noteAppearance?.fullWidth === true;
-  const toggleFullWidth = () => {
-    const json = { ...page.content_json, noteAppearance: { ...noteAppearance, fullWidth: !fullWidth } };
-    documentMetadataRef.current = json;
-    handleContentWithAutoSave({ json, text: page.content_text || "" });
-  };
-
   const getTextFromNode = (node: any): string => {
     if (!node) return "";
     if (node.type === "text") return node.text || "";
@@ -268,7 +232,7 @@ export default function EditorPane({
   };
 
   return (
-    <main data-workspace-pane={page.id} ref={lessonRootRef} data-lesson-preset={isLessonNote ? lessonLayout.preset : undefined} className={`relative flex flex-col flex-1 overflow-hidden ${isLessonNote ? "lesson-document" : ""}`} style={{ backgroundColor: "var(--color-editor-bg)", "--lesson-font-size": `${lessonLayout.fontSize}px`, "--lesson-line-height": lessonLayout.lineHeight, "--lesson-heading-scale": lessonLayout.headingScale } as CSSProperties}>
+    <main data-workspace-pane={page.id} ref={lessonRootRef} className="relative flex flex-col flex-1 overflow-hidden" style={{ backgroundColor: "var(--color-editor-bg)" }}>
       <PageHeader feature={page.kind==="todo"?t("ui.feature.calendar"):t("ui.feature.quicknotes")} onBack={onBackToInterface}
         title={<EditableWorkspaceTitle key={page.id} title={page.title} placeholder={t("editor.title.placeholder")} renameLabel="重新命名" onChange={handleTitleWithAutoSave}/>}/>
       {page.kind==='todo'&&onTaskChange&&<div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-2 text-sm">
@@ -279,7 +243,7 @@ export default function EditorPane({
       </div>}
       {/* Title strip（2026-08-11：Google Docs 風格精簡——小字、無邊框、標籤靠右） */}
       <div className="shrink-0 pt-4 pb-2 px-4" style={{ backgroundColor: "var(--color-editor-bg)" }}>
-        <div className={`${isLessonNote ? "" : "mx-auto"} w-full flex items-center gap-3`} style={{ maxWidth: isLessonNote ? undefined : "820px" }}>
+        <div className={"mx-auto w-full flex items-center gap-3"} style={{ maxWidth: "820px" }}>
           <div className="shrink-0 flex flex-wrap items-center gap-1 justify-end">
             {currentTags.map((tag) => (
               <span key={tag} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-200/80 text-zinc-700 text-[11px]">#{tag}<button onClick={() => onTagsChange(currentTags.filter((tt) => tt !== tag))} className="hover:text-red-500 font-bold ml-0.5 text-[10px]">×</button></span>
@@ -293,10 +257,10 @@ export default function EditorPane({
       <div className="shrink-0 border-b nexus-print-hide" style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-editor-bg)" }}>
         <div ref={menuRowRef} className="lesson-menu-row flex overflow-x-auto items-center px-2 py-0.5 gap-0.5">
           <FileMenu
-            onExportPdf={isLessonNote && !isPaged ? openExportPreview : onExportPdf}
+            onExportPdf={onExportPdf}
             onExportNexus={onExportNexus}
-            onPrint={isLessonNote && !isPaged ? openExportPreview : () => window.print()}
-            onDeleteBlankPages={isLessonNote ? undefined : handleDeleteBlankPages}
+            onPrint={() => window.print()}
+            onDeleteBlankPages={handleDeleteBlankPages}
           />
           {isToolbarCompact ? (
             <ToolbarDropdown label="⋯" variant="menu">
@@ -308,7 +272,7 @@ export default function EditorPane({
                 <div className="px-3 pt-2 text-[10px] font-semibold uppercase opacity-50">格式</div>
                 <div ref={setFormatMenuTarget} className="min-w-[240px]" />
                 <button type="button" onClick={() => setShowLineNumbers((visible) => !visible)} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">{showLineNumbers ? "隱藏行數" : "顯示行數"}</button>
-                <button type="button" onClick={() => setShowRuler((visible) => !visible)} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">{showRuler ? "隱藏尺規" : "顯示尺規"}</button>
+
                 <button type="button" onClick={() => setIsWordCountOpen(true)} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">字數統計</button>
                 <button type="button" onClick={() => onToggleNightAdapt?.()} className="px-3 py-2 text-left text-sm hover:bg-zinc-100">{nightAdapt ? "原文字顏色" : "適配夜晚"}</button>
               </div>
@@ -326,12 +290,6 @@ export default function EditorPane({
                 icon: "≣",
                 label: showLineNumbers ? "隱藏行數" : "顯示行數",
                 onClick: () => setShowLineNumbers((visible) => !visible),
-              },
-              {
-                id: "toggle-ruler",
-                icon: "📏",
-                label: showRuler ? "隱藏尺規" : "顯示尺規",
-                onClick: () => setShowRuler((visible) => !visible),
               },
               {
                 id: "word-count",
@@ -364,12 +322,7 @@ export default function EditorPane({
           </>}
           <div className="flex-1" />
 
-          {isLessonNote && <ToolbarDropdown label="⋯" variant="menu">
-            <div className="px-3 py-2 text-xs opacity-60">{language === "en" ? "Appearance and layout" : "外觀與版面配置"}</div>
-            <button type="button" role="switch" aria-checked={fullWidth} onClick={toggleFullWidth} className="w-full px-3 py-2 text-left text-sm">
-              {fullWidth ? "✓ " : ""}{language === "en" ? "Full width" : "全寬"}
-            </button>
-          </ToolbarDropdown>}
+
 
           <SaveStatus state={saveState} onRetry={() => { void onSave?.().catch(() => undefined); }} />
 
@@ -386,17 +339,7 @@ export default function EditorPane({
         {/* 工具列（2026-08-11：Google Docs 式——灰白底、圖示按鈕、分組） */}
         <div className="flex items-center gap-1 px-2 py-1 min-h-[40px]" style={{ borderTop: "1px solid var(--color-border)", borderColor: "var(--color-border)", backgroundColor: "var(--color-panel-bg)" }}>
           {/* 固定：縮圖側邊欄開關（僅分頁模式） */}
-          {isPaged && (
-            <button
-              type="button"
-              title={isThumbRailOpen ? "隱藏縮圖預覽" : "顯示縮圖預覽"}
-              onClick={() => setIsThumbRailOpen((v) => !v)}
-              className="shrink-0 rounded flex items-center justify-center w-6 h-6 text-[12px] transition-colors hover:bg-zinc-200/70"
-              style={{ color: "var(--color-text)", backgroundColor: isThumbRailOpen ? "rgba(0,0,0,0.07)" : "transparent" }}
-            >
-              ▤
-            </button>
-          )}
+
           <div ref={toolbarPortalRef} className="flex-1 min-w-0 flex items-center overflow-x-auto" />
           {/* 固定：適配夜晚（最右邊，不受 tab 影響） */}
           <button
@@ -411,7 +354,6 @@ export default function EditorPane({
         </div>
       </div>
 
-      {isLessonNote && <LessonLayoutPanel layout={lessonLayout} onChange={changeLessonLayout} entries={lessonEntries} onNavigate={navigateLesson} paged={isPaged} />}
       {/* Content area */}
       {isWordCountOpen && (
         <div
@@ -464,44 +406,9 @@ export default function EditorPane({
         <button onClick={() => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(2)))} className="rounded w-7 h-7 text-sm font-bold hover:bg-zinc-200" style={{ border: "1px solid var(--color-border)", color: "var(--color-text)", backgroundColor: "var(--color-bg)" }}>＋</button>
         <button onClick={() => setZoom(1)} className="rounded px-2 h-7 text-[11px] hover:bg-zinc-200" style={{ border: "1px solid var(--color-border)", color: "var(--color-text)", backgroundColor: "var(--color-bg)" }} title="重設 100%">100%</button>
       </div>
-      <div className={`flex-1 min-h-0 ${isPaged ? "flex flex-col overflow-hidden" : "overflow-auto"}`} style={isPaged ? undefined : { zoom }}>
-      {isPaged ? (
-        <>
-          {attachment && (
-            <div className="shrink-0 mx-auto w-full max-w-[820px] px-4 pt-4">
-              <div className="mb-2 overflow-hidden rounded-xl" style={{ border: "1px solid var(--color-border)", backgroundColor: "var(--color-sidebar-bg)" }}>
-                <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs" style={{ borderBottom: "1px solid var(--color-border)", color: "var(--color-text)" }}>
-                  <div className="min-w-0 flex items-center gap-2"><span className="shrink-0 font-medium">{t("editor.pdf.preview")}</span><span className="truncate opacity-50">{attachment.name}</span></div>
-                  <div className="shrink-0 flex items-center gap-1.5">
-                    {([420, 560, 720] as const).map((h) => (
-                      <button key={h} type="button" onClick={() => setPdfViewerHeight(h)} className="rounded px-2 py-1 text-xs hover:bg-zinc-200" style={{ border: "1px solid var(--color-border)", color: "var(--color-text)", backgroundColor: pdfViewerHeight === h ? "var(--color-border)" : "transparent" }}>{h === 420 ? t("editor.pdf.small") : h === 560 ? t("editor.pdf.medium") : t("editor.pdf.large")}</button>
-                    ))}
-                    <button type="button" onClick={() => setIsPdfCollapsed((prev) => !prev)} className="rounded px-2 py-1 text-xs hover:bg-zinc-200" style={{ border: "1px solid var(--color-border)", color: "var(--color-text)" }}>{isPdfCollapsed ? t("editor.pdf.show") : t("editor.pdf.hide")}</button>
-                    <button type="button" disabled={!pdfUrl} onClick={() => { if (pdfUrl) window.open(pdfUrl, "_blank", "noopener,noreferrer"); }} className="rounded px-2 py-1 text-xs hover:bg-zinc-200 disabled:opacity-40" style={{ border: "1px solid var(--color-border)", color: "var(--color-text)" }}>{t("editor.pdf.open")}</button>
-                  </div>
-                </div>
-                {!isPdfCollapsed && (
-                  <>
-                    {pdfUrl ? <iframe key={attachment.id} src={pdfUrl} title={attachment.name} className="w-full bg-white" style={{ height: `${pdfViewerHeight}px` }} /> : pdfLoadError ? (
-                      <div className="flex h-[240px] flex-col items-center justify-center gap-2 px-6 text-center text-sm" style={{ color: "var(--color-text)" }}><div className="font-medium text-red-600">{t("editor.pdf.unavailable")}</div><div className="max-w-[520px] opacity-60">{pdfLoadError}</div></div>
-                    ) : <div className="flex h-[240px] items-center justify-center text-sm opacity-50" style={{ color: "var(--color-text)" }}>{t("editor.pdf.loading")}</div>}
-                  </>
-                )}
-                {isPdfCollapsed && <div className="flex h-[48px] items-center justify-center text-xs opacity-50" style={{ color: "var(--color-text)" }}>{t("editor.pdf.hiddenNotice")}</div>}
-              </div>
-            </div>
-          )}
-          <PaginatedEditorView lessonLayout={lessonLayout} onNavigateLesson={navigateLesson} content={page.content_json} onContentChange={handleContentWithAutoSave} format={currentFormat} toolbarTarget={toolbarTarget} editToolbarTarget={editToolbarTarget} insertToolbarTarget={insertToolbarTarget} formatToolbarTarget={formatToolbarTarget} nightAdapt={nightAdapt} margins={margins} onMarginsChange={onMarginsChange} showRuler={showRuler} showLineNumbers={showLineNumbers} showThumbRail={isPaged && isThumbRailOpen} paneId={isSplitView ? "secondary" : "primary"} zoom={zoom} />
-        </>
-      ) : (
-        <>
-          {showRuler && (
-            <div className="sticky top-0 z-20 mx-auto w-full max-w-full nexus-print-hide" style={{ width: getDocumentRulerWidth(currentFormat) }}>
-              <DocumentRuler format={currentFormat} margins={margins} />
-            </div>
-          )}
+      <div className="flex-1 min-h-0 overflow-auto" style={{ zoom }}>
           <div className="nexus-format-flow flex-1 overflow-y-auto">
-          <div data-note-width={isLessonNote ? (fullWidth ? "full" : "reading") : undefined} className="flex flex-col w-full nexus-print-target" style={{ maxWidth: fullWidth ? "100%" : "820px", margin: "0 auto", padding: "16px clamp(16px, 5vw, 64px) 48px" }}>
+          <div className="flex flex-col w-full nexus-print-target" style={{ maxWidth: "820px", margin: "0 auto", padding: "16px clamp(16px, 5vw, 64px) 48px" }}>
             {attachment && (
               <div className="mb-6 overflow-hidden rounded-xl" style={{ border: "1px solid var(--color-border)", backgroundColor: "var(--color-sidebar-bg)" }}>
                 <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs" style={{ borderBottom: "1px solid var(--color-border)", color: "var(--color-text)" }}>
@@ -524,18 +431,13 @@ export default function EditorPane({
                 {isPdfCollapsed && <div className="flex h-[48px] items-center justify-center text-xs opacity-50" style={{ color: "var(--color-text)" }}>{t("editor.pdf.hiddenNotice")}</div>}
               </div>
             )}
-            {isLessonNote && lessonLayout.header && <div className="lesson-page-header">{lessonLayout.header}</div>}
-            <TiptapEditor lessonDocument={page.content_json} onNavigateLesson={navigateLesson} key={`${page.id}-${page.kind}-${currentFormat}`} content={page.content_json} onChange={handleContentWithAutoSave} variant={page.kind === "document" ? "plain" : "rich"} toolbarTarget={toolbarTarget} editToolbarTarget={editToolbarTarget} insertToolbarTarget={insertToolbarTarget} formatToolbarTarget={formatToolbarTarget} showToolbar showLineNumbers={showLineNumbers} />
-            {isLessonNote && lessonLayout.footer && <div className="lesson-page-footer">{lessonLayout.footer}</div>}
+
+            <TiptapEditor key={`${page.id}-${page.kind}-${currentFormat}`} content={page.content_json} onChange={handleContentWithAutoSave} variant="rich" toolbarTarget={toolbarTarget} editToolbarTarget={editToolbarTarget} insertToolbarTarget={insertToolbarTarget} formatToolbarTarget={formatToolbarTarget} showToolbar showLineNumbers={showLineNumbers} />
+
           </div>
           </div>
-        </>
-      )}
       </div>
-      {exportPreviewOpen && isLessonNote && !isPaged && <NoteExportPreview
-        source={exportSource}
-        title={page.title} header={lessonLayout.header} footer={lessonLayout.footer} pageNumbers={lessonLayout.pageNumbers}
-        onClose={() => setExportPreviewOpen(false)} onSave={onSave} />}
+
     </main>
   );
 }
