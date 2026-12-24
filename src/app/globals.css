@@ -1021,3 +1021,18 @@ dialog.life-finance-editor.finance-keypad {
 :where(button, a, input, select, textarea, summary, [tabindex], [contenteditable]):focus:not(:focus-visible) { outline: none !important; }
 :where(button, a, input, select, textarea, summary, [tabindex], [contenteditable]):focus-visible { outline-color: var(--color-text) !important; }
 :where(h1,h2,h3,h4,h5,h6,[role="dialog"])[tabindex="-1"]:focus { outline: none !important; }
+
+
+/* Calendar surface refinement; date navigation remains unchanged. */
+.life-month-weekdays { padding-block: 10px; font-weight: 500; }
+.life-month-grid { gap: 3px; }
+.life-month-cell { border-block-start-color: color-mix(in srgb,var(--color-border) 60%,transparent); padding-block: 4px; }
+.life-month-cell[data-selected="true"] { border-radius: 10px; background: color-mix(in srgb,#7292c4 13%,var(--color-panel-bg)); }
+.life-month-cell .life-calendar-item { border-radius: 5px; border-inline-start-width: 2px; background: color-mix(in srgb,var(--event-color) 17%,var(--color-panel-bg)); }
+.life-month-cell .life-calendar-item > button { padding-block: 2px; }
+.life-day-details { padding: 14px; border-radius: 12px; background: var(--color-bg); }
+.life-day-details h4 { font-size: .75rem; font-weight: 500; opacity: .7; margin-block: 4px; }
+.life-day-event { background: color-mix(in srgb,var(--color-text) 3%,var(--color-bg)); }
+.life-day-event-summary { line-height: 1.55; }
+.life-day-event-summary::marker { color: color-mix(in srgb,var(--color-text) 45%,transparent); }
+.dark .life-month-cell[data-selected="true"] { background: color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); }
