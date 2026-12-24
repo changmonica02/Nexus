@@ -1,4 +1,4 @@
-import { CalendarDays, Heart, Star, Sparkles, Cake, Gift, Flower2, Gem, Camera, Music, Sun, Moon, Coffee, Cat, Plane, House, GraduationCap, BookOpen, Trophy, Target, Flag, Clock, Briefcase, Bookmark, Ticket, Wallet, Rocket, Ban, ChevronDown } from "lucide-react";
+import { CalendarDays, Heart, Star, Sparkles, Cake, Gift, Flower2, Gem, Camera, Music, Sun, Moon, Coffee, Cat, Plane, House, GraduationCap, BookOpen, Trophy, Target, Flag, Clock, Briefcase, Bookmark, Ticket, Wallet, Rocket, Ban, ChevronDown, X, ImagePlus, RectangleHorizontal, List } from "lucide-react";
 import { optimizeWorkspaceImage } from "../../lib/optimizeWorkspaceImage";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
@@ -15,9 +15,6 @@ import type { ScheduleEvent, MilestoneCrop } from "./syncRecords";
 
 type Milestone = NonNullable<ScheduleEvent["milestone"]>;
 const defaultDetails: Milestone = { yearly: false, mode: "remaining", style: "green", image: null };
-const styles = { green: "bg-emerald-500/10", sand: "bg-amber-500/10", plain: "bg-[var(--color-panel-bg)]" };
-
-const colors = { green: "#10b981", sand: "#f59e0b", plain: "#888888" };
 const markers = {
   calendar: { Icon: CalendarDays, label: "行事曆" },
   heart: { Icon: Heart, label: "愛心" },
@@ -81,7 +78,7 @@ export function MilestoneAppearance({details,placement,children}:{details:Milest
  },[details.image,crop.x,crop.y,crop.zoom]);
  const foreground=details.foreground??(details.image?(light?"#111111":"#ffffff"):undefined);
  const darkText=foreground?parseInt(foreground.slice(1,3),16)*.2126+parseInt(foreground.slice(3,5),16)*.7152+parseInt(foreground.slice(5,7),16)*.0722>155:false;
- return <div ref={ref} data-milestone-style={details.style} data-milestone-cover={!!details.image} data-milestone-custom={!!details.color} className={`milestone-appearance relative isolate h-full overflow-hidden rounded-xl ${details.image?"":details.color?"":styles[details.style]}`} style={{color:foreground,backgroundColor:!details.image&&details.color?details.color+"26":undefined}}>
+ return <div ref={ref} data-milestone-style={details.style} data-milestone-cover={!!details.image} data-milestone-custom={false} className={`milestone-appearance relative isolate h-full overflow-hidden rounded-xl ${details.image?"":"bg-[var(--theme-gold-bg)]"}`} style={{color:details.image?foreground:"var(--theme-gold-fg)"}}>
  {details.image&&<><div aria-hidden="true" className="absolute inset-0 -z-20" style={{backgroundImage:`url("${details.image}")`,backgroundSize:"cover",backgroundPosition:`${crop.x}% ${crop.y}%`,transform:`scale(${crop.zoom})`,transformOrigin:`${crop.x}% ${crop.y}%`}}/><div aria-hidden="true" className="absolute inset-0 -z-10" style={{background:darkText?"linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.22))":"linear-gradient(90deg,rgba(255,255,255,.76),rgba(255,255,255,.22))"}}/></>}
  {children}</div>;
 }
@@ -117,7 +114,7 @@ function CropGesture({crop,change,image,children}:{crop:MilestoneCrop;change:(cr
 export function MilestoneRow({event,anchor,open}:{event:ScheduleEvent;anchor:Date;open:()=>void}){
  const details=event.milestone??defaultDetails;
  return <MilestoneAppearance details={details} placement="list"><button type="button" className="flex min-h-16 w-full min-w-0 items-center gap-3 p-3 text-left" onClick={open}>
- <span style={{color:details.image||details.foreground?undefined:details.color??colors[details.style]}}><MilestoneMarker details={details}/></span>
+ <span ><MilestoneMarker details={details}/></span>
  <span className="min-w-0 break-words"><strong>{event.title}</strong><span className="block text-sm opacity-75">{milestoneText(event,anchor)}</span></span>
  </button></MilestoneAppearance>;
 }
@@ -155,6 +152,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
   const [date, setDate] = useState(temporary?.date ?? initialDate);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [preview,setPreview]=useState<"home"|"list">("home");
   const [cropTarget,setCropTarget]=useState<"crop"|"homeCrop"|"listCrop">("crop");
   const crop=details[cropTarget]??details.crop??defaultCrop;
   const changeCrop=(value:MilestoneCrop)=>setDetails(current=>({...current,[cropTarget]:value}));
@@ -171,7 +169,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
     setError("");
     try {
       const time = Date.parse(date + "T00:00:00Z");
-      const milestone = { ...details, yearly: !single && details.yearly };
+      const milestone = { ...details, color: undefined, yearly: !single && details.yearly };
       const repeat_rule = milestone.yearly && repeat ? {
         ...repeat, frequency: "year" as const, interval: 1, until: "", count: null, anchorDay: date === initialDate ? repeat.anchorDay : Number(date.slice(8, 10)),
       } : null;
@@ -184,9 +182,10 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
     } finally { setBusy(false); }
   };
   return <ModalDialog dismissOnBackdrop aria-label="重要日期編輯" onDismiss={() => void dismiss()} busy={busy}
-    className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] overflow-auto rounded-2xl border bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/40">
-    <h2 className="mb-4 text-xl font-semibold">{initial.revision ? "編輯重要日期" : "新增重要日期"}</h2>
-    <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (!busy) void submit(); }}>
+    className="m-auto max-h-[90dvh] w-[min(94vw,58rem)] overflow-hidden rounded-2xl border bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40">
+    <header className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3"><h2 className="text-xl font-semibold">{initial.revision ? "編輯重要日期" : "新增重要日期"}</h2><button type="button" aria-label="關閉" disabled={busy} onClick={()=>void dismiss()} className="grid size-10 place-items-center"><X size={20}/></button></header>
+    <form className="flex max-h-[calc(90dvh-65px)] min-h-0 flex-col" onSubmit={event => { event.preventDefault(); if (!busy) void submit(); }}>
+      <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-4 md:grid-cols-2 md:items-start"><div className="space-y-3">
       {scopeOptions}
       <OutlinedField className="grid gap-1" label={"名稱"}><input required className={control} maxLength={160} value={name} onChange={event => setName(event.target.value)}/></OutlinedField>
       <div className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] px-3">
@@ -198,10 +197,6 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
         <label className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span>天數顯示</span><select className="min-w-0 bg-transparent text-right text-sm" value={details.mode} onChange={event=>setDetails({...details,mode:event.target.value as Milestone["mode"]})}>
           <option value="remaining">倒數至下次日期</option><option value="elapsed">自上次日期累計</option>
         </select></label>
-        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span>卡片顏色</span><div className="flex items-center gap-2">
-          {["#10b981","#f59e0b","#3b82f6","#a855f7","#ec4899","#888888"].map(color=><button key={color} type="button" aria-label={color} aria-pressed={(details.color??colors[details.style])===color} className="size-7 rounded-full border border-black/10" style={{backgroundColor:color,outline:(details.color??colors[details.style])===color?"2px solid currentColor":undefined,outlineOffset:2}} onClick={()=>setDetails({...details,color})}/>)}
-          <input aria-label="自訂卡片顏色" type="color" className="size-8 cursor-pointer bg-transparent" value={details.color??colors[details.style]} onChange={event=>setDetails({...details,color:event.target.value})}/>
-        </div></div>
         <div className="relative flex min-h-12 items-center justify-between gap-2 py-2"><span>卡片圖示</span>
           <button type="button" aria-label="選擇卡片圖示" aria-expanded={pickerOpen} className="flex items-center gap-2 rounded-lg p-2 hover:bg-[var(--color-sidebar-bg)]" onClick={()=>setPickerOpen(!pickerOpen)}><SelectedMarker size={24} strokeWidth={1.75}/><ChevronDown size={16}/></button>
           {pickerOpen&&<><button type="button" tabIndex={-1} aria-label="關閉圖示選擇器" className="fixed inset-0 z-10 cursor-default" onClick={()=>setPickerOpen(false)}/><div className="absolute right-0 top-full z-20 grid w-[min(17rem,75vw)] grid-cols-6 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-2 shadow-lg" onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();setPickerOpen(false);}}}>
@@ -209,10 +204,7 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
           </div></>}
         </div>
       </div>
-      <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] p-4 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {details.image?<img alt="封面預覽" src={details.image} className="max-h-28 rounded-lg object-contain"/>:<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 16 5-5 5 5 3-3 5 5M15 7h4m-2-2v4"/></svg>}
-        <span className="text-sm">{details.image?"更換封面圖片":"新增封面圖片"}</span><span className="text-xs opacity-60">PNG、JPEG、WebP · 自動最佳化</span><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
+      <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] p-3"><ImagePlus size={20}/><span className="text-sm">{details.image?"更換封面圖片":"新增封面圖片"}</span><span className="text-xs opacity-60">PNG、JPEG、WebP · 自動最佳化</span><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
         disabled={busy} onChange={async event => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -224,18 +216,25 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
           finally { setBusy(false); }
         }}/></label>
       <label className="flex items-center justify-between gap-2">文字與圖示顏色<select value={details.foreground?"custom":"auto"} onChange={e=>setDetails(current=>({...current,foreground:e.target.value==="custom"?"#ffffff":undefined}))}><option value="auto">自動</option><option value="custom">自訂</option></select>{details.foreground&&<input type="color" aria-label="自訂文字與圖示顏色" value={details.foreground} onChange={e=>setDetails(current=>({...current,foreground:e.target.value}))}/>}</label>
-      {details.image&&<div className="space-y-3 rounded-xl border border-[var(--color-border)] p-3">
-       <label className="flex justify-between">封面位置<select value={cropTarget} onChange={e=>setCropTarget(e.target.value as typeof cropTarget)}><option value="crop">共用設定</option><option value="homeCrop">首頁卡片</option><option value="listCrop">重要日期清單</option></select></label>
-       {cropTarget!=="crop"&&<button type="button" className={control} onClick={()=>setDetails(current=>({...current,[cropTarget]:undefined}))}>沿用共用設定</button>}
-       <p className="text-xs opacity-70">直接拖曳預覽調整位置，雙指開合縮放；鍵盤可使用方向鍵及 +／−。</p>
-       <button type="button" className={control} onClick={()=>setDetails(current=>({...current,[cropTarget]:defaultCrop}))}>重設位置</button>
-       <p className="text-xs opacity-70">首頁預覽</p><div className="max-w-64">{cropTarget!=="listCrop"?<CropGesture key={cropTarget+"home"} crop={crop} change={changeCrop} image={details.image}><MilestoneAppearance details={previewDetails} placement="home"><div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name}</p></div></MilestoneAppearance></CropGesture>:<MilestoneAppearance details={details} placement="home"><div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name}</p></div></MilestoneAppearance>}</div>
-       <p className="text-xs opacity-70">清單預覽</p>{cropTarget!=="homeCrop"?<CropGesture key={cropTarget+"list"} crop={crop} change={changeCrop} image={details.image}><MilestoneAppearance details={previewDetails} placement="list"><div className="flex items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div></MilestoneAppearance></CropGesture>:<MilestoneAppearance details={details} placement="list"><div className="flex items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div></MilestoneAppearance>}
-      </div>}
-      {details.image && <button type="button" className={control} disabled={busy} onClick={() => setDetails({ ...details, image: null })}>移除圖片</button>}
+      {details.image && <button type="button" className={control} disabled={busy} onClick={() => setDetails(current=>({ ...current, image: null }))}>移除圖片</button>}
+      </div>
+      <section className="space-y-3 md:sticky md:top-0" aria-label="即時預覽">
+        <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">即時預覽</h3><div className="flex gap-1">
+          <button type="button" aria-label="首頁預覽" aria-pressed={preview==="home"} className={control} onClick={()=>{setPreview("home");if(cropTarget==="listCrop")setCropTarget("homeCrop");}}><RectangleHorizontal size={19}/></button>
+          <button type="button" aria-label="清單預覽" aria-pressed={preview==="list"} className={control} onClick={()=>{setPreview("list");if(cropTarget==="homeCrop")setCropTarget("listCrop");}}><List size={19}/></button>
+        </div></div>
+        <div className={preview==="home"?"mx-auto w-full max-w-64":"w-full"}>
+          {(()=>{const card=<MilestoneAppearance details={previewDetails} placement={preview}>{preview==="home"?<div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name||"重要日期"}</p></div>:<div className="flex min-h-16 items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name||"重要日期"}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div>}</MilestoneAppearance>;return details.image?<CropGesture key={cropTarget+preview} crop={crop} change={changeCrop} image={details.image}>{card}</CropGesture>:card;})()}
+        </div>
+        {details.image&&<details open className="space-y-2 rounded-xl border border-[var(--color-border)] p-3"><summary className="cursor-pointer font-medium">封面位置</summary>
+          <label className="flex justify-between gap-2">調整範圍<select value={cropTarget} onChange={e=>{const target=e.target.value as typeof cropTarget;setCropTarget(target);if(target==="homeCrop")setPreview("home");if(target==="listCrop")setPreview("list");}}><option value="crop">共用設定</option><option value="homeCrop">首頁卡片</option><option value="listCrop">重要日期清單</option></select></label>
+          <p className="text-xs opacity-70">直接拖曳預覽，雙指開合縮放。</p>
+          <div className="flex flex-wrap gap-2"><button type="button" className={control} onClick={()=>changeCrop(defaultCrop)}>重設位置</button>{cropTarget!=="crop"&&<button type="button" className={control} onClick={()=>setDetails(current=>({...current,[cropTarget]:undefined}))}>沿用共用設定</button>}</div>
+        </details>}
+      </section></div>
       {error && <p role="alert">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        <button className="min-h-11 w-full rounded-xl bg-[#e7edfa] px-4 py-2 font-medium text-[#315ba0] disabled:opacity-50 dark:bg-[#293c59] dark:text-[#b8cef4]" disabled={busy}>儲存重要日期</button>
+      <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] p-3">
+        <button className="theme-primary min-h-11 rounded-xl px-4 py-2 font-medium disabled:opacity-50" disabled={busy}>儲存重要日期</button>
         <button type="button" className={control} disabled={busy} onClick={() => void dismiss()}>取消</button>
         {!!initial.revision && <button type="button" className={control} disabled={busy} onClick={async () => {
           if (await confirmDialog({ title: "刪除重要日期", message: `確定刪除「${initial.title}」？`, danger: true })) await submit(true);
