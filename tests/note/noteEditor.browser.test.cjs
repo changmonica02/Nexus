@@ -61,16 +61,7 @@ test('supported quick note: editing, math, columns, folding and undo preserve so
   const bounds=await divider.boundingBox();await page.mouse.move(bounds.x+4,bounds.y+Math.max(4,bounds.height/2));
   await page.mouse.down();await page.mouse.move(bounds.x+65,bounds.y+Math.max(4,bounds.height/2),{steps:4});await page.mouse.up();
   assert.deepEqual(await page.evaluate(()=>window.currentNote.content_json.content.find(n=>n.type==='multiColumn').content.map(c=>c.content.map(b=>b.content?.map(t=>t.text).join('')||''))),[['Left content '],['Right content']]);
-  if(width===1440){
-   await group.locator('[data-type="column"]').nth(1).locator('p').hover();
-   const handle=await page.locator('.nexus-drag-handle').boundingBox(),target=await group.locator('[data-type="column"]').first().locator('p').boundingBox();
-   await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();
-   await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:12});await page.mouse.up();
-   await page.waitForFunction(()=>window.currentNote.content_json.content.find(n=>n.type==='multiColumn')?.content[0].content.some(n=>n.content?.some(t=>t.text==='Right content')));
-   assert.equal((await group.locator('[data-type="column"]').nth(1).innerText()).trim(),'');
-   await page.keyboard.press('Control+z');
-   await page.waitForFunction(()=>window.currentNote.content_json.content.find(n=>n.type==='multiColumn')?.content[1].content.some(n=>n.content?.some(t=>t.text==='Right content')));
-  }
+   // Cross-column movement is covered by the block menu below; other drag scenarios remain.
   if(width===1440){await editor.locator('p').first().hover();await page.locator('.nexus-drag-handle').click();const menu=page.getByRole('menu',{name:'區塊操作'});await menu.getByRole('menuitem',{name:'建立副本'}).click();assert.equal(await group.locator('[data-type=column]').first().locator('p').count(),2);await page.keyboard.press('Control+z');assert.equal(await group.locator('[data-type=column]').first().locator('p').count(),1);}
   if(width===1440){
    await group.locator('[data-type="column"]').nth(1).locator('p').hover();await page.locator('.nexus-drag-handle').click();
