@@ -2,7 +2,7 @@ import { MilestoneHomeCard } from "./Milestones";
 import { CalendarHeart, Ellipsis } from 'lucide-react';
 import { CalendarPeriod, CalendarSourceIcon } from './CalendarPeriod';
 import { PlanningDragHandle, type PlanningDrop } from './PlanningDrag';
-import { useState, useRef, useEffect, type ReactNode, type Dispatch, type SetStateAction } from 'react';
+import { useState, useRef, useEffect, useId, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import type { Page } from '../../lib/types';
 import { localDateKey, localDateInput } from '../../lib/todoCalendar';
 import { calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from './calendarSources';
@@ -53,12 +53,16 @@ export default function PlanningView({financeActions,compact=false,dateHeader,mi
  const daily=dates.get(localDateKey(today))??[];
  const tasks=daily.filter(item=>item.source==="tasks");
  const completed=tasks.filter(item=>item.completed).length;
+ const ringId=useId();
+ const previousCompleted=useRef(completed);
+ const [pulse,setPulse]=useState(0);
+ useEffect(()=>{if(completed>previousCompleted.current)setPulse(value=>value+1);previousCompleted.current=completed;},[completed]);
  const next=milestones.map(event=>({event,days:(milestoneTarget({...event,milestone:{...event.milestone!,mode:"remaining"}},today)-civilDay(today))/86400000})).filter(row=>row.days>=0).sort((a,b)=>a.days-b.days)[0];
  return <section aria-label={compact?"今日規劃":"規劃"} className={compact?"space-y-2":"life-planning-view"}>
  {<div className={compact?"space-y-4 pb-3":"life-planning-dates"}>
  <PlanningDateNavigation compact={compact} headerTarget={dateHeader} selected={selected} today={today} locale={language} dates={dates} navigationDates={navigationDates} browseMonth={browseMonth} onBrowse={onBrowse} onSelect={setDate}/>
  {compact&&<div className="grid grid-cols-2 gap-3">
- <div className="nexus-progress-card min-w-0 rounded-2xl bg-[var(--theme-progress-bg)] p-3 text-[var(--theme-progress-fg)] sm:p-4"><p className="text-sm text-[var(--theme-progress-muted)]">今日進度</p><div className="mt-2 flex items-center justify-between gap-1"><div className="min-w-0"><p className="text-2xl font-semibold tabular-nums">{completed}/{tasks.length}</p><p className="text-xs text-[var(--theme-progress-muted)]">已完成任務</p></div><svg className="size-12 shrink-0 sm:size-16" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="31" fill="none" stroke="var(--theme-progress-track)" strokeWidth="7"/><circle cx="40" cy="40" r="31" fill="none" stroke="var(--theme-progress-accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${tasks.length?completed/tasks.length*194.78:0} 194.78`} transform="rotate(-90 40 40)"/></svg></div></div>
+ <div className="nexus-progress-card min-w-0 rounded-2xl bg-[var(--theme-progress-bg)] p-3 text-[var(--theme-progress-fg)] sm:p-4"><p className="text-sm text-[var(--theme-progress-muted)]">今日進度</p><div className="mt-2 flex items-center justify-between gap-1"><div className="min-w-0"><p className="text-2xl font-semibold tabular-nums">{completed}<span data-progress-total>/{tasks.length}</span></p><p className="text-xs text-[var(--theme-progress-muted)]">已完成任務</p></div><svg data-home-progress-ring className="size-12 shrink-0 sm:size-16" viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id={ringId}><stop stopColor="#ff398e"/><stop offset="1" stopColor="#ffc0dd"/></linearGradient></defs><g data-reverb-waves>{[37,49,61,73,85].map((radius,index)=><circle key={radius} cx="40" cy="40" r={radius} fill="none" stroke="#ff92c1" strokeOpacity={.19-index*.03} strokeWidth="1.2"/>)}{pulse>0&&<circle key={pulse} data-reverb-pulse cx="40" cy="40" r="32" fill="none" stroke="#ffc0dd" strokeWidth="2"/>}</g><circle cx="40" cy="40" r="31" fill="none" stroke="var(--theme-progress-track)" strokeWidth="7"/><circle cx="40" cy="40" r="31" fill="none" data-home-progress-arc style={{"--reverb-ring":`url(#${ringId})`} as React.CSSProperties} stroke="var(--theme-progress-accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${tasks.length?completed/tasks.length*194.78:0} 194.78`} transform="rotate(-90 40 40)"/></svg></div></div>
  {next?<MilestoneHomeCard event={next.event} days={next.days} open={()=>openEvent({source:"milestones",sourceId:next.event.id,date:today.getTime(),title:next.event.title,completed:false,allDay:true})}/>:<button type="button" disabled className="nexus-date-card min-w-0 rounded-2xl bg-[var(--theme-gold-bg)] p-3 text-left text-[var(--theme-gold-fg)] sm:p-4"><div className="flex items-center justify-between gap-1 text-sm text-[var(--theme-gold-muted)]">重要日期<CalendarHeart size={17}/></div><p className="mt-2 text-2xl font-semibold tabular-nums">— <span className="text-xs font-normal">天</span></p><p className="break-words text-sm">尚無重要日期</p></button>}
  </div>}</div>}
       {!compact&&<div className="life-planning-toolbar">
