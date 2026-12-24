@@ -1044,3 +1044,11 @@ dialog.life-finance-editor.finance-keypad {
 .life-day-event-summary { line-height: 1.55; }
 .life-day-event-summary::marker { color: color-mix(in srgb,var(--color-text) 45%,transparent); }
 .dark .life-month-cell[data-selected="true"] { background: color-mix(in srgb,#7292c4 24%,var(--color-editor-bg)); }
+
+/* Pointer-triggered focus (including dialog autofocus) is not a visual state. */
+html[data-input-modality="pointer"] :is(button,a,input,select,textarea,summary,[tabindex],[contenteditable]):focus {
+ outline: none !important;
+ --tw-ring-shadow: 0 0 #0000 !important;
+ --tw-ring-offset-shadow: 0 0 #0000 !important;
+}
+html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration: none !important; }
