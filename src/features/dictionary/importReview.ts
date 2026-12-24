@@ -148,7 +148,7 @@ export async function inspectDrafts(client:Client,drafts:DictionaryDraftInput[],
       Array.from({length: Math.min(width, Math.ceil((drafts.length - start) / 25))}, async (_, i) => {
         const offset = start + i * 25;
         const batch = drafts.slice(offset, offset + 25).map(mapDictionaryDraft);
-        const {data, error} = await client.rpc(options.exchange ? 'inspect_dictionary_exchange' : 'inspect_dictionary_import', {drafts: batch});
+        const {data, error} = await client.rpc(options.exchange ? 'inspect_dictionary_review_context' : 'inspect_dictionary_import', {drafts: batch});
         if (error) throw Error(error.message);
         if (!Array.isArray(data) || data.length !== batch.length) throw Error('Invalid import context response');
         return data;
