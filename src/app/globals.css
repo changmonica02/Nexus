@@ -1151,8 +1151,6 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 :root[data-theme="parchment"] {--color-bg:#eee8df;--color-editor-bg:#eee8df;--color-sidebar-bg:#faf6ef;--color-panel-bg:#faf6ef;--color-border:#ded5c8;--color-text:#514639;--color-sidebar-text:#695b4b;--theme-progress-bg:#dce4db;--theme-progress-fg:#514639;--theme-progress-muted:#695b4b;--theme-progress-track:#ded5c8;--theme-progress-accent:#8c785d;--theme-gold-bg:#e8d7bd;--theme-gold-fg:#514639;--theme-gold-muted:#695b4b;--theme-green-bg:#dce4db;--theme-green-fg:#514639;}
 :root[data-theme="parchment"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
 
-:root[data-theme="forest"] {--color-bg:#293b35;--color-editor-bg:#293b35;--color-sidebar-bg:#374b42;--color-panel-bg:#374b42;--color-border:#4b6055;--color-text:#e6eee7;--color-sidebar-text:#d1e2d6;--theme-progress-bg:#476759;--theme-progress-fg:#e6eee7;--theme-progress-muted:#d1e2d6;--theme-progress-track:#4b6055;--theme-progress-accent:#a1c9ac;--theme-gold-bg:#62644b;--theme-gold-fg:#e6eee7;--theme-gold-muted:#d1e2d6;--theme-green-bg:#476759;--theme-green-fg:#e6eee7;}
-:root[data-theme="forest"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
 
 :root[data-theme="midnight"] {--color-bg:#222b40;--color-editor-bg:#222b40;--color-sidebar-bg:#303c54;--color-panel-bg:#303c54;--color-border:#44516b;--color-text:#e4ebfa;--color-sidebar-text:#c5d2ea;--theme-progress-bg:#3e5278;--theme-progress-fg:#e4ebfa;--theme-progress-muted:#c5d2ea;--theme-progress-track:#44516b;--theme-progress-accent:#8baeff;--theme-gold-bg:#4e4967;--theme-gold-fg:#e4ebfa;--theme-gold-muted:#c5d2ea;--theme-green-bg:#3e5278;--theme-green-fg:#e4ebfa;}
 :root[data-theme="midnight"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
@@ -1162,3 +1160,13 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 
 :root[data-theme="terracotta"] {--color-bg:#423630;--color-editor-bg:#423630;--color-sidebar-bg:#55463d;--color-panel-bg:#55463d;--color-border:#6b574a;--color-text:#f5e9df;--color-sidebar-text:#e8d5c6;--theme-progress-bg:#665e4e;--theme-progress-fg:#f5e9df;--theme-progress-muted:#e8d5c6;--theme-progress-track:#6b574a;--theme-progress-accent:#e6ad8d;--theme-gold-bg:#805a49;--theme-gold-fg:#f5e9df;--theme-gold-muted:#e8d5c6;--theme-green-bg:#665e4e;--theme-green-fg:#f5e9df;}
 :root[data-theme="terracotta"] .life-calendar-item {background:color-mix(in srgb,var(--event-color) 15%,var(--color-panel-bg));color:var(--color-text);}
+
+:root[data-theme="candyland"] {--color-bg:#FFF0F7;--color-editor-bg:#FFF0F7;--color-sidebar-bg:#FFFFFF;--color-panel-bg:#FFFFFF;--color-border:#EADCEB;--color-text:#30263F;--color-sidebar-text:#796B88;--theme-progress-bg:#DCD2FF;--theme-progress-fg:#30263F;--theme-progress-muted:#58496D;--theme-progress-track:#C5B5EE;--theme-progress-accent:#8464C5;--theme-gold-bg:#FFCEE3;--theme-gold-fg:#30263F;--theme-gold-muted:#69445C;--theme-green-bg:#C9F1DD;--theme-green-fg:#30263F;}
+:root[data-theme="candyland"] .life-calendar-tasks{--event-fill:#DCD2FF;--event-color:#8464C5;}
+:root[data-theme="candyland"] .life-calendar-schedule{--event-fill:#C9F1DD;--event-color:#438263;}
+:root[data-theme="candyland"] .life-calendar-milestones{--event-fill:#E8D5FF;--event-color:#8464C5;}
+:root[data-theme="candyland"] .life-calendar-finance{--event-fill:#FFCEE3;--event-color:#A94E79;}
+:root[data-theme="candyland"] .life-calendar-health{--event-fill:#CDEEFF;--event-color:#39778E;}
+:root[data-theme="candyland"] :is(.life-calendar-item,.life-day-event-icon){background:var(--event-fill,#FFF0B0);color:#30263F;}
+:root[data-theme="candyland"] .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]{background:var(--theme-gold-bg);color:var(--theme-gold-fg);}
+:root[data-theme="candyland"] .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"][data-milestone-style="green"]{background:var(--theme-green-bg);}

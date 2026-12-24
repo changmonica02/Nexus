@@ -285,7 +285,7 @@ function NexusAppInner({
       if (savedLanguage === "en" || savedLanguage === "zh-TW") onLanguageLoaded(savedLanguage);
       else onLanguageLoaded(detectDefaultLanguage());
 
-      if (isAppTheme(savedTheme)) onThemeChange(savedTheme);
+      if (savedTheme === "forest") onThemeChange("candyland"); else if (isAppTheme(savedTheme)) onThemeChange(savedTheme);
 
       if (savedNightAdapt === true) setIsPageNightAdapt(true);
 
