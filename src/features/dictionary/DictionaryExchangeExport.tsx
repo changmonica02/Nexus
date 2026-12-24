@@ -57,7 +57,7 @@ export default function DictionaryExchangeExport({
     if (ready && kinds.length)
       void previewExport(getSupabase()!, {
         kinds,
-        statuses: [],
+        statuses: ["published"],
         query: "",
         pending_only: false,
       })
@@ -86,7 +86,7 @@ export default function DictionaryExchangeExport({
           ? job
           : await createExportJob(
               owner,
-              { kinds, statuses: [], query: "", pending_only: false },
+              { kinds, statuses: ["published"], query: "", pending_only: false },
               preview ?? undefined,
             );
       setJob(initial);
