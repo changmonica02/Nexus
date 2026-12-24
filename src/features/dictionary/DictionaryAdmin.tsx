@@ -292,7 +292,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     </EditorSection>
   );
   return <section className="min-w-0 space-y-3" aria-label={tr("詞條編輯器")}>
-    <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b bg-[var(--color-bg)] py-2">
+    <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b bg-[var(--surface-topbar)] text-[var(--surface-topbar-ink)] py-2">
       {returnHref&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={tr('返回詞條')} disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>navigateDictionary(()=>window.location.assign(returnHref))}><ArrowLeft size={18}/></button>}
       {neighbours&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t('draft.previous')} disabled={!neighbours.previous||busy||publicationBusy||linkBusy} onClick={()=>void adjacent(neighbours?.previous??null)}><ChevronLeft size={18}/></button>}
       <h2 className="min-w-0 truncate font-semibold">{headword||tr('新增詞條')} <span role="status" aria-live="polite" className="ml-2 text-xs font-normal opacity-60">{tr(labels[bundle.dictionary_entries[0].kind as DictionaryEntry['kind']])} · {locked?t('draft.latest'):t('draft.'+(saving?'saving':dirty&&saveStatus==='failed'?'failed':dirty?'pending':'saved'))}</span></h2>
