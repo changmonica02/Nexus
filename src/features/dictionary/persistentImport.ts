@@ -791,6 +791,7 @@ async function applyRecordsInOrder(
   onProgress?: (record: ImportReviewRecord) => void,
   safeTransfer=false,
 ) {
+  if (safeTransfer) throw Error('舊版交換取代功能已退役，請使用 V3。');
   const results: ImportReviewRecord[] = [];
   // Reuse the existing target-before-dependent ordering, without resetting any stable identities.
   const remaining = records.filter(
@@ -809,7 +810,6 @@ async function applyRecordsInOrder(
         handled: plan.handled,
         candidate: plan.draft ? mapDictionaryDraft(plan.draft) : null,
         effect: plan.effect,
-        ...(safeTransfer?{replaces:record.item.replacement_refs??[]}:{}),
       };
     });
     const uncertain=uncertainImports.get(client);
@@ -823,7 +823,7 @@ async function applyRecordsInOrder(
       for(const found of checked){uncertain?.delete(found.id);results.push(found);onProgress?.(found);}continue;
     }
     let batch:ImportReviewRecord[];
-    try{batch=await reviewRPC<ImportReviewRecord[]>(client,safeTransfer?'apply_dictionary_safe_import_reviews':'apply_dictionary_import_reviews',{operations});}
+    try{batch=await reviewRPC<ImportReviewRecord[]>(client,'apply_dictionary_import_reviews',{operations});}
     catch(error){const failure=reviewFailure(error,'apply_dictionary_import_reviews');if(['network','unknown'].includes(failure.kind)){const pending=uncertainImports.get(client)??new Map();for(const op of operations){const record=ordered.find(r=>r.id===op.id)!;pending.set(record.id,{id:record.id,entry_id:record.entry_id,revision:record.revision});}uncertainImports.set(client,pending);}throw failure;}
     if (!Array.isArray(batch)||batch.length!==operations.length){const pending=uncertainImports.get(client)??new Map();for(const op of operations)pending.set(op.id,pendingIdentity(ordered.find(r=>r.id===op.id)!));uncertainImports.set(client,pending);throw new ReviewFailure('unknown','apply_dictionary_import_reviews','Invalid durable import response');}
     for (let r of batch) {
@@ -907,11 +907,7 @@ export function persistentPreview(session:ImportSession):ImportSession {
   return next;
  })};
 }
-export async function exchangeTransferAvailable(client:ReviewClient){
- const {data,error}=await client.rpc('dictionary_exchange_transfer_capabilities');
- if(error){if(['PGRST202','42883'].includes(error.code)||/does not exist|Could not find the function/.test(error.message))return false;throw reviewFailure(error,'dictionary_exchange_transfer_capabilities');}
- return data?.version===1&&data.safe_replacement===true&&data.pending_export===true;
-}
+
 
 /** Propose exact old issue IDs only for actual additions; SQL independently verifies coverage. */
 export function replacementIssueIds(draft:DictionaryDraftInput,context:ImportContext,issues:ReviewIssue[]){
