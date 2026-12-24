@@ -101,35 +101,12 @@ export function draftFromExchange(
     throw Error("Invalid version stamp");
   if (!Array.isArray(record.reviews))
     throw Error("Missing active Review information");
-  if(record.import_reviews!==undefined){
-    if(!Array.isArray(record.import_reviews)||record.import_reviews.some(r=>!r||typeof r.id!=="string"||typeof r.entry_id!=="string"||!Number.isSafeInteger(r.revision)||!r.version?.match(/^[0-9a-f]{32}$/)||!r.item))throw Error("Invalid pending review provenance");
-  }
-  if(record.entry_id&&record.snapshot&&record.entry_id!==record.snapshot.detail.entry.id)throw Error("Record identity mismatch");
-  if(record.import_candidate&&record.snapshot)draftFromExchange({...record,import_candidate:undefined},row);
-  if(record.import_candidate){
-    keys(record.import_candidate,["entry_id","kind","headword","revision","word_segments","morpheme_profile","component_order","row","senses","relations","etymologies","learning_notes","examples","pronunciations","inflections","derivations","public_notes","proposed_ids"],"import_candidate");
-    const draft=structuredClone(record.import_candidate);
-    if(Object.hasOwn(draft,"inflections"))throw Error("Retired inflections are not supported");
-    for(const section of ["senses","relations","etymologies","learning_notes","examples","pronunciations","derivations","public_notes"] as const){
-      if(draft[section]===undefined){if(section!=="pronunciations"&&section!=="derivations"&&section!=="public_notes")draft[section]=[];continue;}
-      if(!Array.isArray(draft[section]))throw Error(`Invalid ${section}`);
-      for(const value of draft[section]??[]){
-        const fields=rowFields[section];
-        keys(value,["id","entry_id","revision","updated_at","row",...(section==="senses"?["category"]:[]),...fields],section);
-        if(value.entry_id!==undefined&&value.entry_id!==draft.entry_id)throw Error("Foreign candidate child ownership");
-      }
-    }
-    if(draft.entry_id!==(record.entry_id??record.snapshot?.detail.entry.id)||!record.import_reviews?.length||record.import_reviews.some(r=>r.entry_id!==draft.entry_id||r.item.draft?.kind!==draft.kind)||validateDictionaryDraft([draft]).length)throw Error("Invalid import candidate identity or content");
-    return {...cleanMorphemeDraft(draft),row};
-  }
-  if(!record.snapshot){
-    if(record.version!==null||record.reviews.length||!record.entry_id||record.import_reviews?.length!==1)throw Error("Pending-only entry needs one unambiguous original candidate");
-    const draft=structuredClone(record.import_reviews[0].item.draft);
-    if(Object.hasOwn(draft,"inflections"))throw Error("Retired inflections are not supported");
-    if(draft.entry_id!==record.entry_id||record.import_reviews[0].entry_id!==record.entry_id)throw Error("Pending candidate identity mismatch");
-    if(validateDictionaryDraft([draft]).length)throw Error("Invalid pending candidate; correct its original draft with stable IDs");
-    return {...cleanMorphemeDraft(draft),row};
-  }
+  if (record.import_candidate !== undefined || record.import_reviews?.length)
+    throw Error("Pending import candidates are not supported by V3");
+  if (!record.snapshot)
+    throw Error("V3 requires an entry snapshot");
+  if (record.entry_id && record.entry_id !== record.snapshot.detail.entry.id)
+    throw Error("Record identity mismatch");
   const snapshot = record.snapshot;
   keys(
     snapshot,
