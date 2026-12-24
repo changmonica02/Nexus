@@ -175,6 +175,7 @@ test(
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         }
       }
+      await page.setViewportSize({width:1280,height:740});
       await view("表格").click();
       await page.getByRole("button", { name: "下一頁", exact: true }).click();
       const finalIds = await ids();
