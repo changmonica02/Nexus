@@ -3,18 +3,21 @@ import {useEffect,useState,type CSSProperties} from "react";
 import {themeRegistry,readThemeVariant,saveThemeVariant,type AppTheme} from "../lib/appTheme";
 
 function ThemePreview({preset}:{preset:typeof themeRegistry[number]}){
-  return <span aria-hidden="true" className="nexus-theme-preview" data-theme={preset.id} style={preset.tokens as CSSProperties}>
-    <span className="workspace-topbar"><span>☰ Nexus</span><span>12月</span></span>
-    <span className="preview-body">
-      <span className="preview-week">{[21,22,23,24,25,26,27].map(day=><span key={day} className={day===24?"preview-day":undefined}>{day}</span>)}</span>
-      <span className="preview-cards">
-        <span className="nexus-progress-card"><span>今日進度</span><span className="preview-number">3/8</span><span className="block h-0.5 w-2/3 rounded-full" style={{background:"var(--theme-progress-accent)"}}/></span>
-        <span className="nexus-date-card"><span>重要日期</span><span className="preview-number">29</span><span>天</span></span>
+  return <span aria-hidden="true" className="nexus-theme-preview" data-theme={preset.id} style={{...preset.tokens,aspectRatio:"3 / 2",containerType:"inline-size"} as CSSProperties}>
+    <span style={{display:"grid",height:"100%",gridTemplateRows:"minmax(0,1fr) 24%",gap:"6cqw",padding:"8cqw",boxSizing:"border-box"}}>
+      <span style={{display:"grid",gridTemplateColumns:"1.25fr 1fr",gap:"5cqw",minHeight:0}}>
+        <span className="nexus-progress-card" style={{display:"flex",flexDirection:"column",justifyContent:"center",gap:"2cqw",padding:"6cqw",borderRadius:"min(var(--radius-card), 10cqw)"}}>
+          <span style={{fontSize:"7cqw",whiteSpace:"nowrap"}}>進度</span>
+          <span style={{fontSize:"15cqw",lineHeight:1,fontWeight:600,whiteSpace:"nowrap"}}>3/8</span>
+          <span style={{display:"block",height:"2cqw",width:"100%",borderRadius:99,background:"var(--theme-progress-track)"}}><span style={{display:"block",width:"37.5%",height:"100%",borderRadius:99,background:"var(--theme-progress-accent)"}}/></span>
+        </span>
+        <span className="nexus-date-card" style={{display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"center",gap:"2cqw",padding:"3cqw",borderRadius:"min(var(--radius-card), 10cqw)"}}>
+          <span style={{fontSize:"7cqw",whiteSpace:"nowrap"}}>12月</span>
+          <span style={{fontSize:"17cqw",lineHeight:1,fontWeight:600}}>24</span>
+        </span>
       </span>
-      <span className="preview-task">□ 今日規劃</span>
-      <span className="preview-task">□ 學習任務</span>
+      <span className="preview-action theme-primary" style={{display:"flex",alignItems:"center",justifyContent:"center",padding:0,fontSize:"7cqw",whiteSpace:"nowrap",borderRadius:"min(var(--radius-control), 8cqw)"}}>開始學習</span>
     </span>
-    <span className="preview-footer"><span className="preview-action">▷ 開始學習</span></span>
   </span>;
 }
 
