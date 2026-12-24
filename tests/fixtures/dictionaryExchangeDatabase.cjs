@@ -56,6 +56,7 @@ function client(pg) {
       "expected_scope",
     ],
     inspect_dictionary_exchange: ["drafts"],
+    inspect_dictionary_review_context: ["drafts"],
     inspect_dictionary_import: ["drafts"],
     apply_dictionary_import_batch: ["operations"],
     apply_dictionary_import_operation: ["operation"],
@@ -76,7 +77,7 @@ function client(pg) {
         return {
           data: await sql(
             pg,
-            `select ${name}(${fields.map((f, i) => "$" + (i + 1) + (f === "entry_ids" ? "::uuid[]" : "")).join(",")}) v`,
+            `select ${name === "inspect_dictionary_review_context" ? "inspect_dictionary_exchange" : name}(${fields.map((f, i) => "$" + (i + 1) + (f === "entry_ids" ? "::uuid[]" : "")).join(",")}) v`,
             fields.map((f) =>
               (typeof args[f] === "object" &&
                 args[f] !== null &&
