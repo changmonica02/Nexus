@@ -3,7 +3,6 @@ require("fake-indexeddb/auto");
 const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs");
-const { exchangeCategory } = require("../helpers/dictionaryExchangeCategory.cjs");
 const {
   database,
   id,
@@ -16,12 +15,6 @@ const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
 const {
-  previewExchange,
-} = require("../../src/features/dictionary/dictionaryExchange.ts");
-const { applyLegacyImport } = require("../fixtures/legacyDictionaryImport.cjs");
-const {
-  persistImportSession,
-  loadImportSession,
   loadDictionaryJob,
 } = require("../../src/features/dictionary/importSessionStore.ts");
 const {
