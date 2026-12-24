@@ -1,0 +1,21 @@
+{
+  "life.title": "Calendario",
+  "life.overview": "Resumen",
+  "life.calendar": "Calendario",
+  "life.tasks": "Tareas",
+  "life.lists": "Mis listas",
+  "life.date": "Fecha seleccionada",
+  "life.newTitle": "Título de la nueva tarea",
+  "life.pendingCount": "Tareas pendientes: {{n}}",
+  "life.filter.all": "Todas",
+  "life.filter.today": "Hoy",
+  "life.filter.upcoming": "Próximas",
+  "life.filter.completed": "Completadas",
+  "life.search": "Buscar tareas",
+  "todo.title": "Calendario",
+  "todo.add": "Añadir tarea",
+  "todo.empty": "No hay tareas",
+  "todo.today": "Hoy",
+  "todo.upcoming": "Próximas",
+  "todo.completed": "Completadas"
+}
