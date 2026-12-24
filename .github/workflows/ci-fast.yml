@@ -61,17 +61,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
-          import {spawnSync} from 'node:child_process';
+          import {runTests} from './tests/tools/run-tests.mjs';
           const plan=JSON.parse(readFileSync('.fast-plan.json','utf8'));
-          for(const file of plan.node){
-            console.log('Running',file);
-            const started=Date.now();
-            const r=spawnSync('timeout',['--signal=TERM','--kill-after=10s','180s',process.execPath,'--test',file],{stdio:'inherit'});
-            const seconds=((Date.now()-started)/1000).toFixed(1);
-            if(r.status!==0){
-              console.error(`::error::${file}: ${r.status===124||r.status===137?'test exceeded 180s or was forcibly stopped':r.error?.message||'failed (exit '+(r.status??r.signal)+')'} after ${seconds}s`);
-              process.exit(1);
-            }
-            console.log(`Passed ${file} (${seconds}s)`);
-          }
+          process.exitCode=runTests(plan.node,{timeout:180000,failFast:true});
           NODE
