@@ -1,0 +1,19 @@
+{
+  "settings.title": "Settings",
+  "settings.close": "Close settings",
+  "settings.categories": "Settings categories",
+  "settings.一般": "General",
+  "settings.字卡與學習": "Cards and learning",
+  "settings.功能與導覽": "Features and navigation",
+  "settings.資料與備份": "Data and backup",
+  "settings.使用建議": "Tips",
+  "settings.使用說明": "Help",
+  "settings.feedback": "Feedback",
+  "settings.關於 Nexus": "About Nexus",
+  "preferences.title": "Preferences",
+  "preferences.language": "Language",
+  "preferences.theme": "Theme",
+  "preferences.theme.light": "Light",
+  "preferences.theme.dark": "Dark",
+  "preferences.backup": "Backup"
+}
