@@ -25,7 +25,7 @@ export default function CalendarMonth({ days, events, selected, today, month, lo
             aria-pressed={key === selectedKey} aria-current={key === todayKey ? "date" : undefined}>
             <span>{date.getDate()}</span>
           </button>
-          {marker&&<span title={marker} className="truncate px-1 text-[10px] opacity-80">{marker}</span>}
+          {marker&&<span title={marker} className="block w-full min-w-0 truncate px-1 text-center text-[10px] opacity-80">{marker}</span>}
           {ordinary.slice(0, 2).map(item =>
             <CalendarItem key={calendarEventKey(item)} item={item} locale={locale} showTime compact/>)}
           {ordinary.length > 2 && <button type="button" className="life-month-more">＋{ordinary.length - 2} 筆</button>}
