@@ -61,7 +61,7 @@ export default function PreferencesMenu(props: PreferencesProps) {
     {open && createPortal(<div ref={popup} role="dialog" aria-label={t("preferences.title")} className="fixed z-[1100] flex items-end gap-2" style={{ left: position.left, bottom: Math.max(8, position.bottom) }}>
       {panel!=="theme"&&<div className="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-xl border p-1.5 shadow-xl" style={{ ...surface, width: position.width }}>
         <div className="px-3 py-2 text-xs font-semibold opacity-60">{t("preferences.title")}</div>
-        <button type="button" className={buttonClass} aria-expanded={panel === "theme"} onClick={() => setPanel("theme")} onKeyDown={(e) => { if (e.key === "ArrowRight") setPanel("theme"); }}><span>{t("preferences.theme")}</span><span>›</span></button>
+        <button type="button" className={buttonClass} aria-expanded={false} onClick={() => setPanel("theme")} onKeyDown={(e) => { if (e.key === "ArrowRight") setPanel("theme"); }}><span>{t("preferences.theme")}</span><span>›</span></button>
         <button type="button" className={buttonClass} aria-expanded={panel === "language"} onClick={() => setPanel("language")} onKeyDown={(e) => { if (e.key === "ArrowRight") setPanel("language"); }}><span>{t("preferences.language")}</span><span>›</span></button>
         <button type="button" className={buttonClass} onClick={() => { setOpen(false); setPanel(null); setSettings(true); }}>{t("settings.title")}</button>
         <button type="button" className={buttonClass} aria-expanded={panel === "backup"} onClick={() => setPanel("backup")}><span>{t("preferences.backup")}</span><span>›</span></button>
