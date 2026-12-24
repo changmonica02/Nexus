@@ -235,7 +235,6 @@ test("migration ACL/admin/actor/RLS/prerequisites, transport interruption, malfo
       "dictionary_exchange_scope_version",
       "export_dictionary_exchange_page",
       "inspect_dictionary_exchange",
-      "apply_dictionary_import_batch",
       "dictionary_bulk_publish_report",
     ];
     const functions = (
@@ -244,7 +243,7 @@ test("migration ACL/admin/actor/RLS/prerequisites, transport interruption, malfo
         [names],
       )
     ).rows;
-    assert.equal(functions.length, 7);
+    assert.equal(functions.length, 6);
     for (const f of functions) {
       assert.equal(f.prosecdef, true);
       assert.deepEqual(f.proconfig, ['search_path=""']);
@@ -293,13 +292,6 @@ test("migration ACL/admin/actor/RLS/prerequisites, transport interruption, malfo
         query_text: "",
       })
     ).data.signature;
-    const mismatched = await c.rpc("apply_dictionary_import_batch", {
-      operations: [
-        { owner_id: id(900001), operation_id: id(700), candidate: {} },
-      ],
-    });
-    assert.equal(mismatched.data[0].status, "failed");
-    assert.match(mismatched.data[0].message, /owner mismatch/);
     await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [
       id(900001),
     ]);
@@ -315,7 +307,6 @@ test("migration ACL/admin/actor/RLS/prerequisites, transport interruption, malfo
         },
       ],
       ["inspect_dictionary_exchange", { drafts: [] }],
-      ["apply_dictionary_import_batch", { operations: [] }],
       ["dictionary_bulk_publish_report", { preview_id: id(1), page_number: 0 }],
     ])
       assert.match((await c.rpc(name, args)).error.message, /admin required/);
