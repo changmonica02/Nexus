@@ -102,7 +102,7 @@ export function CollectionItemMenu({
         ref={dialog}
         onCancel={() => setRename(false)}
         aria-label={t("ui.rename")}
-        className="m-auto w-[min(90vw,420px)] rounded-xl border bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/30"
+        className="m-auto w-[min(90vw,420px)] nexus-surface-overlay border p-5"
       >
         <form
           onSubmit={(e) => {
@@ -276,7 +276,7 @@ export default function PageCollection({
               data-collection-row={visibleView}
               className={
                 visibleView === "cards"
-                  ? "flex flex-wrap min-w-0 items-start gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-[var(--color-text)]"
+                  ? "flex flex-wrap min-w-0 items-start gap-2 nexus-surface-card border p-3"
                   : "flex min-h-14 min-w-0 items-center gap-2 px-2 text-[var(--color-text)] hover:bg-zinc-500/10"
               }
             >
