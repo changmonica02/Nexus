@@ -44,8 +44,6 @@ export interface ExchangeDocument {
   records: ExchangeRecord[];
 }
 export const exchangeFormat = "nexus-dictionary-exchange";
-/** Historical export job metadata; not an accepted import format. */
-export function exchangeSchemaVersion(_records:ExchangeRecord[]):2 { return 2; }
 export function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, v) =>
     v && typeof v === "object" && !Array.isArray(v)
