@@ -2181,3 +2181,38 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 /* Fixed navigation needs an opaque surface to keep scrolling content legible. */
 :root[data-theme] .life-mobile-nav { background:var(--surface-page,var(--color-panel-bg)); color:var(--color-text); }
 :root[data-theme] .life-mobile-nav button[aria-current="page"] { color:var(--color-text); }
+
+/* Shared canvas and sound-wave composition for the Reverberation home only. */
+:root[data-theme="reverberation"] .nexus-home-shell {
+ --home-canvas:radial-gradient(ellipse at 10% 100%,#80204e42,transparent 48%),radial-gradient(ellipse at 88% 23%,#58203f 0%,#30162d 45%,#1b111e 85%);
+ --home-week:transparent;
+ --home-header:transparent;
+ --theme-gold-fg:#f9c6df;
+}
+[data-reverb-waves] { display:none; }
+:root[data-theme="reverberation"] .nexus-home-shell :is(.workspace-topbar,.nexus-home-content,.nexus-home-week):not(.nexus-theme-preview *) { background:transparent; box-shadow:none; border-color:transparent; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice { border-radius:11px; position:relative; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"]:not([aria-pressed="true"]) { background:#692344; color:#ffb4d5; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-pressed="true"] { background:#ff398e; color:#301020; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"] .life-nav-day { color:inherit; box-shadow:none; background:transparent; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-pressed="true"]::after { content:""; position:absolute; inset:0; border:1px solid #ff80b8; border-radius:inherit; pointer-events:none; animation:reverb-date-echo 400ms ease-out both; }
+@keyframes reverb-date-echo { from { transform:scale(1); opacity:.65; } to { transform:scale(1.16); opacity:0; } }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> :is(.nexus-date-card,.milestone-appearance)):not(.nexus-theme-preview *) { grid-template-columns:minmax(0,3fr) minmax(0,2fr); align-items:stretch; }
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) { border-radius:18px; background:linear-gradient(45deg,#702344,#bb1966); overflow:hidden; box-shadow:none; }
+:root[data-theme="reverberation"] .nexus-home-shell :is(.nexus-date-card,.milestone-appearance):not(.nexus-theme-preview *) { border-radius:18px; transform:none; box-shadow:none; }
+:root[data-theme="reverberation"] .nexus-home-shell :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"]):not(.nexus-theme-preview *) { background:linear-gradient(135deg,#542b49,#382036); }
+:root[data-theme="reverberation"] .nexus-home-shell :is(.nexus-date-card,.milestone-appearance) button > div:first-child svg,
+:root[data-theme="reverberation"] .nexus-home-shell .nexus-date-card > div:first-child svg { display:none; }
+:root[data-theme="reverberation"] .nexus-home-shell :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance) .text-2xl { font-size:clamp(1.65rem,7vw,2.2rem); line-height:1.15; }
+:root[data-theme="reverberation"] .nexus-home-shell [data-progress-total] { font-size:.62em; opacity:.8; }
+:root[data-theme="reverberation"] .nexus-home-shell [data-home-progress-ring] { overflow:visible; }
+:root[data-theme="reverberation"] .nexus-home-shell [data-reverb-waves] { display:inline; }
+:root[data-theme="reverberation"] .nexus-home-shell [data-home-progress-arc] { stroke:var(--reverb-ring); transition:stroke-dasharray 350ms ease; }
+:root[data-theme="reverberation"] .nexus-home-shell [data-reverb-pulse] { transform-origin:40px 40px; animation:reverb-progress-echo 450ms ease-out both; }
+@keyframes reverb-progress-echo { from { transform:scale(1); opacity:.7; } to { transform:scale(2.3); opacity:0; } }
+:root[data-theme="reverberation"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *) { border-inline-start:0; padding-inline-start:0; background:transparent; }
+@media (prefers-reduced-motion:reduce) {
+ :root[data-theme="reverberation"] .nexus-home-shell .life-nav-choice::after,
+ :root[data-theme="reverberation"] .nexus-home-shell [data-reverb-pulse] { animation:none; opacity:0; }
+ :root[data-theme="reverberation"] .nexus-home-shell [data-home-progress-arc] { transition:none; }
+}
