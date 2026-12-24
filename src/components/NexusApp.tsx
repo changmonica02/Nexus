@@ -35,7 +35,7 @@ import type { StorageAdapter } from "../infrastructure/storage/StorageAdapter";
 import { pageToMarkdown } from "../lib/markdown";
 import { extractWikilinks } from "../lib/wikilinks";
 import { downloadTextFile, safeFileName, downloadJsonFile, formatBackupFileName } from "../lib/fileDownload";
-import { DEFAULT_LANGUAGE, detectDefaultLanguage, type Language } from "../lib/i18n";
+import { DEFAULT_LANGUAGE, detectDefaultLanguage, SUPPORTED_LANGUAGES, type Language } from "../lib/i18n";
 import { LanguageProvider, useLanguage } from "../lib/LanguageContext";
 import { getSupabase, isSupabaseConfigured } from "../infrastructure/supabase/client";
 import { SyncEngine, type SyncState } from "../infrastructure/sync/syncEngine";
@@ -282,7 +282,7 @@ function NexusAppInner({
       setPages(allPages);
       setAttachments(allAttachments);
 
-      if (savedLanguage === "en" || savedLanguage === "zh-TW") onLanguageLoaded(savedLanguage);
+      if (SUPPORTED_LANGUAGES.some(option => option.value === savedLanguage)) onLanguageLoaded(savedLanguage as Language);
       else onLanguageLoaded(detectDefaultLanguage());
 
       const normalizedTheme = normalizeTheme(savedTheme);
