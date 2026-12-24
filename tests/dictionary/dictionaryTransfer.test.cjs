@@ -28,28 +28,6 @@ const {
   createExportJob,
   continueExport,
 } = require("../../src/features/dictionary/exchangeExport.ts");
-// SQL test fixtures may omit Word-only sections; construct a complete v2
-// document explicitly without accepting the omitted sections in production.
-const currentV2Record=(source)=>{
-  const {currentMorphemeFields}=require('../../src/features/dictionary/retiredMorphemeFields.ts');
-  const record=currentMorphemeFields(structuredClone(source));
-  if(record.snapshot?.detail){
-    delete record.snapshot.detail.inflections;
-    if(record.snapshot.detail.entry?.kind==='word'){
-      record.snapshot.detail.derivations??=[];
-      record.snapshot.detail.public_notes??=[];
-      // Strict current-version records do not carry retired inflections.
-    }
-  }
-  if(record.import_candidate){
-    delete record.import_candidate.inflections;
-    if(record.import_candidate.kind==='word'){
-      record.import_candidate.derivations??=[];
-      record.import_candidate.public_notes??=[];
-    }
-  }
-  return record;
-};
 test('proposal identity ignores unordered child rows and omitted empty Word-only sections, but retains segment order',()=>{
   const {proposalKey}=require('../../src/features/dictionary/persistentImport.ts');
   const d=draft(810);
