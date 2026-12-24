@@ -1438,3 +1438,9 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root:not([data-theme="light"]) [data-home-life] .life-nav-choice { border-radius: var(--radius-control); }
 :root:not([data-theme="light"]) [data-home-life] [data-planning-row] { border-radius: var(--radius-card); }
 @media (forced-colors: active) { .nexus-progress-card { background-image: none !important; } }
+
+/* Shared feature surfaces */
+.nexus-soft-card { background: color-mix(in srgb,var(--surface-card) 94%,var(--surface-card-ink)); border-radius:var(--radius-card); }
+.nexus-metric-card { border-radius:var(--radius-card); box-shadow:var(--shadow-card); }
+.nexus-field { background:var(--surface-field); color:var(--surface-field-ink); border-color:var(--surface-field-border); border-radius:var(--radius-field); }
+.nexus-field:focus-visible { outline:2px solid var(--surface-focus); outline-offset:2px; }
