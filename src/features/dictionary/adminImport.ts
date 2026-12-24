@@ -1,4 +1,5 @@
 import {currentMorphemeFields} from './retiredMorphemeFields';
+import {validateMorphemeProfile} from './morphemeProfile';
 import {validateMorphemeSenseFields} from './morphemeContract';
 import {validateWordSegments as requireSegmentValidation} from './wordSegments';
 import {mergeCoreConcepts} from './coreConcept';
@@ -62,7 +63,7 @@ export function parseJSONBundleWithIgnored(raw:string):{bundle:Bundle;ignoredFie
   if(!object(value))throw new Error('JSON Bundle 必須為資料表名稱對應陣列的物件');
   const schemas:Record<string,{required:string[];optional:string[]}>= {
     dictionary_pronunciations:{required:['id','entry_id','ipa'],optional:['sense_id','sort_order','revision']},
-    dictionary_entries:{required:['id','kind','headword'],optional:['revision','word_segments']},
+    dictionary_entries:{required:['id','kind','headword'],optional:['revision','word_segments','morpheme_profile']},
     dictionary_senses:{required:['id','entry_id','gloss_zh_tw'],optional:['part_of_speech','revision','semantic_domain','semantic_subdomain','variants']},
     dictionary_relations:{required:['id','entry_id','target_entry_id','target_sense_id'],optional:['sense_id','revision']},
     dictionary_etymologies:{required:['id','entry_id','body'],optional:['sense_id','data_source','revision']},
@@ -106,6 +107,7 @@ export function parseJSONBundleWithIgnored(raw:string):{bundle:Bundle;ignoredFie
       }
       for(const [key,v]of Object.entries(row)) {
         if(table==='dictionary_senses'&&['semantic_domain','semantic_subdomain','variants'].includes(key))continue;
+        if(key==='morpheme_profile'){if(!validateMorphemeProfile(v,String(row.kind)))fail('構詞基本資料無效');continue;}
         if(key==='word_segments'){const issue=requireSegmentValidation(v,String(row.headword),String(row.kind));if(issue)fail(issue);continue;}
         if(key==='sort_order'){if(!Number.isSafeInteger(v)||Number(v)<0)fail('sort_order 必須為非負整數');continue;}
         if(key==='revision'){if(!Number.isSafeInteger(v)||Number(v)<1)fail('revision 必須為正整數');continue;}
@@ -131,5 +133,6 @@ export function parseJSONBundleWithIgnored(raw:string):{bundle:Bundle;ignoredFie
   // References may point to existing database rows; the RPC preview validates all FKs.
   if(bundle.dictionary_learning_notes)bundle.dictionary_learning_notes=mergeCoreConcepts(bundle.dictionary_learning_notes as (Record<string,unknown>&{id:string})[]) as typeof bundle.dictionary_learning_notes;
   if(ignored.size)throw new Error('最新版 JSON 不接受過時或未知欄位：'+[...ignored].join('、'));
+  for(const row of bundle.dictionary_etymologies??[])if(bundle.dictionary_entries?.some(e=>e.id===row.entry_id&&e.kind!=='word'))row.data_source='';
   return {bundle,ignoredFields:[]};
 }

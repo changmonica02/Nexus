@@ -2,7 +2,6 @@ require("../loadStudy.cjs");
 require("fake-indexeddb/auto");
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const { exchangeCategory } = require("../helpers/dictionaryExchangeCategory.cjs");
 const {
   database,
   id,
@@ -13,19 +12,10 @@ const {
 const {
   createExportJob,
   continueExport,
-  exportDocument,
 } = require("../../src/features/dictionary/exchangeExport.ts");
-const {
-  previewExchange,
-} = require("../../src/features/dictionary/dictionaryExchange.ts");
-const { applyLegacyImport } = require("../fixtures/legacyDictionaryImport.cjs");
-const {
-  persistImportSession,
-  loadImportSession,
-} = require("../../src/features/dictionary/importSessionStore.ts");
 const elapsed = (start) => Math.round(performance.now() - start);
 test(
-  "6,300 actual SQL records: bounded complete export, preview, receipt replay import, publication and full report",
+  "6,300 actual SQL records: bounded export paging, publication and full report",
   { timeout: 600000 },
   async () => {
     const pg = await database();
@@ -69,60 +59,12 @@ test(
       assert.equal(job.processed, 100);
       assert.equal(job.complete, false);
       job = await continueExport(bounded, job, () => {});
-      const doc = await exportDocument(job);
       measurements.export_ms = elapsed(start);
       measurements.export_requests = requests;
-      measurements.json_bytes = Buffer.byteLength(JSON.stringify(doc));
-      assert.equal(doc.records.length, 6300);
+      assert.equal(job.processed, 6300);
+      assert.equal(job.complete, true);
       assert.equal(maxExport, 100);
       assert.equal(requests, 63);
-      start = performance.now();
-      const preview = await previewExchange(bounded, owner, doc);
-      measurements.preview_ms = elapsed(start);
-      assert.equal(preview.items.length, 6300);
-      assert.ok(
-        preview.items.every((i) => exchangeCategory(i) === "unchanged"),
-      );
-      assert.equal(requests, 63 + 252);
-      start = performance.now();
-      await persistImportSession(preview);
-      const stop = new AbortController();
-      let applied = await applyLegacyImport(
-        bounded,
-        preview,
-        false,
-        async (s, changed) => {
-          await persistImportSession(s, changed);
-          if (s.items.filter((i) => i.status === "unchanged").length >= 25)
-            stop.abort();
-        },
-        { batched: true, signal: stop.signal },
-      );
-      assert.equal(
-        applied.items.filter((i) => i.status === "unchanged").length,
-        25,
-      );
-      applied = await applyLegacyImport(
-        bounded,
-        await loadImportSession(owner),
-        false,
-        persistImportSession,
-        { batched: true },
-      );
-      measurements.import_ms = elapsed(start);
-      measurements.import_requests = 252;
-      assert.ok(applied.items.every((i) => i.status === "unchanged"));
-      assert.equal(
-        await sql(
-          pg,
-          "select count(*)::int v from dictionary_import_operations",
-        ),
-        6300,
-      );
-      assert.equal(
-        await sql(pg, "select count(*)::int v from dictionary_entries"),
-        6300,
-      );
       start = performance.now();
       const p = await bounded.rpc("preview_dictionary_bulk_publish", {
         kind_filters: ["word"],

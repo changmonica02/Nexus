@@ -1,6 +1,7 @@
 require('../loadStudy.cjs');require('fake-indexeddb/auto');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {PGlite}=process.env.NEXUS_TEST_POSTGRES_CONTAINER?require('../fixtures/postgresContainer.cjs'):require('@electric-sql/pglite');
+const {applyMigrations}=require('../fixtures/workspaceDatabase.cjs');
 const {mapDictionaryDraft}=require('../../src/features/dictionary/draftPipeline.ts');
 const {createStudyEvent,emptyStudyState}=require('../../src/features/study/studyFSRS.ts');
 const migration=fs.readFileSync('supabase/migrations/20261103021039_dictionary_current_content_only.sql','utf8');
@@ -8,7 +9,7 @@ const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,owner=id(1);
 const files=['20260922_study_fsrs.sql','20260930_public_dictionary.sql','20261001_dictionary_admin.sql','20261002_dictionary_reader.sql','20261003_study_dictionary_links.sql','20261004_dictionary_delete_draft_sense.sql','20261005_dictionary_grouping.sql','20261006_dictionary_prefix_sense_groups.sql','20261007_dictionary_ai_roundtrip.sql','20261010_dictionary_delete_drafts.sql','20261011_dictionary_delete_draft_content.sql','20261012_dictionary_retire_sources.sql','20261013_dictionary_draft_pipeline.sql','20261014_dictionary_revision_lifecycle.sql','20261017_dictionary_entry_identity.sql','20261018_dictionary_pronunciations.sql','20261019_dictionary_admin_bulk_publish.sql','20261020_dictionary_edit_inflections.sql','20261021_dictionary_composition_shared.sql','20261013064759_dictionary_pagination_totals.sql','20261013084116_dictionary_bulk_exchange.sql','20261015020759_dictionary_persistent_import_review.sql','20261016050000_dictionary_retire_source_forms.sql','20261016060000_dictionary_retire_verification_state.sql','20261017010000_dictionary_core_concept.sql','20261017020000_dictionary_ranked_components.sql','20261018010000_dictionary_entry_deletion.sql','20261016_study_reliability.sql'];
 async function setup(){
  const pg=new PGlite();await pg.exec(`create schema auth;create role authenticated;create role anon;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema public,auth to authenticated,anon;`);
- for(const file of files)await pg.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+ await applyMigrations(pg,files);
  await pg.exec(`create table official_study_pack_entries(pack_id text,dictionary_entry_id uuid references dictionary_entries(id));create table pages(id text primary key,owner_id uuid,content_json jsonb,attachment_ids jsonb,character_data jsonb,deleted_at bigint);create table attachments(id text primary key,owner_id uuid);create table binaries(id text primary key,owner_id uuid,data text);
  create schema cron;create table cron.job(jobid bigint generated always as identity primary key,jobname text unique,schedule text,command text);
  create function cron.schedule(job_name text,schedule text,command text) returns bigint language sql as $$insert into cron.job(jobname,schedule,command) values($1,$2,$3) returning jobid$$;

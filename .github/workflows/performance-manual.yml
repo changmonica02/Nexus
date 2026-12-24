@@ -31,11 +31,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Large dictionary exchange and persistent recovery
+      - name: Discover and run dictionary performance suites
         run: |
-          node tests/dictionary/dictionaryExchangeScale.test.cjs
-          node tests/dictionary/dictionaryPersistentScale.test.cjs
-          node tests/dictionary/dictionaryRankedComponents.test.cjs
+          node tests/tools/run-tests.mjs --group dictionary --mode performance --list
+          node tests/tools/run-tests.mjs --group dictionary --mode performance
 
   study:
     if: inputs.suite == 'all' || inputs.suite == 'study'
@@ -51,5 +50,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Study startup large-dataset benchmark
-        run: node --test tests/study/studyStartup.performance.test.cjs
+        run: |
+          node tests/tools/run-tests.mjs --group study --mode performance --list
+          node tests/tools/run-tests.mjs --group study --mode performance
 

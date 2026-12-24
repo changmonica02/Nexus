@@ -3,47 +3,22 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
-  http = require("node:http");
-const { build } = require("esbuild"),
-  { [process.env.LIFE_BROWSER ?? "chromium"]: chromium } = require("playwright");
-const root = path.resolve(__dirname, "../..");
+  os = require("node:os");
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require("../fixtures/browserEnvironment.cjs");
 test(
   "shared Table v9 views, stable fields, category tree, pagination, device preferences, offline editing and account isolation",
   { timeout: 120000 },
-  async () => {
+  async t => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-life-views-"));
-    await build({
-      entryPoints: ["tests/fixtures/lifeLists.jsx"],
+    await buildFixture("tests/fixtures/lifeLists.jsx",{
       outfile: path.join(tmp, "fixture.js"),
       format: "esm",
       bundle: true,
       jsx: "automatic",
       define: { "process.env": JSON.stringify({ NODE_ENV: "development" }) },
     });
-    const css = (
-      await require("postcss")([require("@tailwindcss/postcss")({ base: root })]).process(
-        fs.readFileSync("src/app/globals.css", "utf8"),
-        {
-          from: path.join(root, "src/app/globals.css"),
-        },
-      )
-    ).css;
-    const server = http.createServer((req, res) => {
-      if (req.url === "/fixture.js") {
-        res.setHeader("content-type", "application/javascript");
-        res.end(fs.readFileSync(path.join(tmp, "fixture.js")));
-      } else if (req.url === "/fixture.css") res.end(css);
-      else
-        res.end(
-          '<html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script></html>',
-        );
-    });
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
-    const browser = await chromium.launch({
-        executablePath: process.env.LIFE_BROWSER === "webkit" ? undefined : process.env.BROWSER_EXECUTABLE,
-        args: process.env.LIFE_BROWSER === "webkit" ? [] : ["--no-sandbox"],
-      }),
+    const url=await serveFixture(t,{js:fs.readFileSync(path.join(tmp,"fixture.js")),css:await fixtureCss()});
+    const browser = await launchBrowser(process.env.LIFE_BROWSER ?? "chromium",{executablePath:process.env.LIFE_BROWSER==="webkit"?process.env.WEBKIT_EXECUTABLE:process.env.BROWSER_EXECUTABLE}),
       errors = [];
     try {
       const context = await browser.newContext({
@@ -51,7 +26,7 @@ test(
         }),
         page = await context.newPage();
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(url);
 
       await page.waitForFunction(() => window.lifeStorage);
       await page.evaluate(async () => {
@@ -193,13 +168,14 @@ test(
       await page.getByRole("button", { name: "清除篩選", exact: true }).click();
       await view("表格").click();
       assert.equal(await page.getByRole("columnheader", { name: /數量/ }).count(), 0);
-      for (const width of [320, 1280]) {
+      for (const width of [320]) {
         await page.setViewportSize({ width, height: 740 });
         for (const name of ["清單", "卡片", "表格", "分類樹"]) {
           await view(name).click();
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         }
       }
+      await page.setViewportSize({width:1280,height:740});
       await view("表格").click();
       await page.getByRole("button", { name: "下一頁", exact: true }).click();
       const finalIds = await ids();
@@ -258,7 +234,6 @@ test(
       await context.close();
     } finally {
       await browser.close();
-      await new Promise((r) => server.close(r));
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   },

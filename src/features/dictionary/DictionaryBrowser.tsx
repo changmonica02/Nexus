@@ -1,27 +1,31 @@
 "use client";
 import DictionaryCatalogNavigation from './DictionaryCatalogNavigation';
 import {useCatalogPosition} from "./useCatalogPosition";
-import {readCatalog,catalogFilter,catalogText,type CatalogItem} from './catalog';
+import {readCatalog,catalogFilter} from './catalog';
 import {PageHeader} from "../../components/WorkspaceNavigation";
 import {Pagination} from '../../components/pagination/Pagination';
 import {usePagedList} from '../../components/pagination/usePagedList';
 
 import Link from 'next/link';
+import {ChevronLeft,ChevronRight,Pencil} from 'lucide-react';
 import {usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {offline} from './publicCache';
 import {useEffect,useRef,useState} from 'react';
 import {DictionaryWorkspace} from './DictionaryAdmin';
-import {loadBrowsePage,readerNeighbours,swipeDirection} from './readerNavigation';
+import {loadBrowsePage,readerNeighbours,swipeDirection,type BrowsePage} from './readerNavigation';
 import {getSupabase} from '../../infrastructure/supabase/client';
 import type {DictionaryKind} from './dictionary';
-import {readPublishedEntry,type DictionaryPage,type PublishedDetail} from './reader';
+import {readPublishedEntry,type PublishedDetail} from './reader';
 import {candidateSummary,type DictionaryCandidate} from './flashcardLinks';
 import {DictionaryArticle} from './DictionaryArticle';
 export {DictionaryArticle} from './DictionaryArticle';
 import {dictionaryReturn,entryHref} from './browseRelations';
-const box='rounded-xl border p-4';
+import {DictionaryResultCard} from './DictionaryResultCard';
+import {usePaginationLanguage} from '../../lib/LanguageContext';
+
 function Content({path,admin,owner}:{path:string[];admin:boolean;owner:string}){
   const params=useSearchParams(),router=useRouter();
+  const {language}=usePaginationLanguage();
   const kind:DictionaryKind|'all'=params.get('kind')==='prefix'?'prefix':params.get('kind')==='root'?'root':params.get('kind')==='word'?'word':'all';
   const navigationFilter=catalogFilter(new URLSearchParams(params));
   const query=params.get('q')??'',page=Math.max(0,Math.floor(Number(params.get('page'))||0));
@@ -30,7 +34,7 @@ function Content({path,admin,owner}:{path:string[];admin:boolean;owner:string}){
   const variant=(kind==='prefix'||kind==='root')?params.get('variant')??'':'';
   const sense=params.get('sense')??'';
   const [retry,setRetry]=useState(0);
-  const [result,setResult]=useState<{key:string;list?:DictionaryPage;candidates?:DictionaryCandidate[];detail?:PublishedDetail|null;error?:string}|null>(null);
+  const [result,setResult]=useState<{key:string;list?:BrowsePage;candidates?:DictionaryCandidate[];detail?:PublishedDetail|null;error?:string}|null>(null);
   const id=path[0],from=`/dictionary${id?`/${id}`:''}${params.size?`?${params}`:''}`;
   const key=JSON.stringify([id,kind,query,page,component,sense,variant,category,retry,params.get('edit')]);
   const change=(values:Record<string,string>)=>{const next=new URLSearchParams(params);for(const [k,v]of Object.entries(values)){if(v||k==='types')next.set(k,v);else next.delete(k);}const href=`/dictionary?${next}`;if(offline())window.history.pushState(null,'',href);else router.push(href);};
@@ -47,7 +51,7 @@ function Content({path,admin,owner}:{path:string[];admin:boolean;owner:string}){
   const current:typeof result=id?(result?.key===key?result:null):browse.data?{key,list:browse.data,candidates:browse.data.candidates}:null;
   const positionKey=JSON.stringify([owner,navigationFilter,component,sense,variant,category,page]);
   const listRef=useCatalogPosition(positionKey,!id&&!browse.loading&&!!browse.data?.items.length,'reader');
-  const canPrefetch=!id&&!component&&!variant&&!category&&!browse.loading&&!browse.error&&browse.data?.has_more;
+  const canPrefetch=!id&&!navigationFilter.sourceLanguage&&!component&&!variant&&!category&&!browse.loading&&!browse.error&&browse.data?.has_more;
   const navKey=JSON.stringify(navigationFilter);
   useEffect(()=>{
     if(!canPrefetch||offline())return;
@@ -58,21 +62,23 @@ function Content({path,admin,owner}:{path:string[];admin:boolean;owner:string}){
   },[canPrefetch,navKey,page]);
   if(path.length>1)return <p>找不到此詞條。</p>;
   return <>
-    {!id&&browse.loading&&<p role="status">讀取中…</p>}
-    {!id&&browse.error&&<p role="alert">{browse.error}<button className="ml-2 underline" onClick={browse.retry}>重試</button></p>}
     {!id&&<>
 
-      <DictionaryCatalogNavigation filter={navigationFilter} onChange={next=>change({kind:next.scope,q:next.query,types:next.kinds.join(','),domain:next.domain??'',subdomain:next.subdomain??'',catalog:'1',page:'',category:'',component:'',sense:'',variant:''})}/>
+      <DictionaryCatalogNavigation filter={navigationFilter} sourceLanguageFilter onChange={next=>change({kind:next.scope,q:next.query,types:next.kinds.join(','),domain:next.domain??'',subdomain:next.subdomain??'',sourceLanguage:next.sourceLanguage??'',catalog:'1',page:'',category:'',component:'',sense:'',variant:''})}/>
       {(component||variant||category)&&<div className="mb-4 flex flex-wrap gap-2 text-sm">{component&&<Link className="underline" href={entryHref(component,from,sense)}>目前條件：使用此字首／字根{ sense?'義項':''}的單字</Link>}{variant&&<span>同字變體：{variant}</span>}{category&&<span>分類：{category==='__ungrouped__'?'未分類':category}</span>}<button className="underline" onClick={()=>change({component:'',sense:'',variant:'',category:'',page:''})}>清除條件</button></div>}
     </>}
-    {!current?<p role="status">讀取中…</p>:current.error?<div role="alert"><p>{current.error}</p><button onClick={()=>setRetry(n=>n+1)}>重試</button></div>:id?<ReaderEntry key={id} id={id} data={current.detail??null} from={from} admin={admin}/>:current.list&&<>
-      {!current.list.items.length?<p>沒有符合的已發布詞條。</p>:<ul ref={listRef} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.list.items.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><Link className={`${box} block break-words [overflow-wrap:anywhere]`} href={entryHref(e.id,browseFrom.pathname+browseFrom.search,'sense_id' in e?String(e.sense_id??''):undefined)}>{'summary' in e?catalogText(e as CatalogItem):e.headword}<p className="mt-1 line-clamp-2 text-sm opacity-70">{'summary' in e?'':current.candidates?.find(c=>c.detail.entry.id===e.id)?.summary}</p></Link></li>)}</ul>}
-      <Pagination label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/>
+    {!id&&browse.error&&<p role="alert" className="py-2 text-sm">{browse.error}<button className="ml-2 underline" onClick={browse.retry}>重試</button></p>}
+    {!current?(!id&&browse.error?null:<p role="status" className="py-3 text-sm">讀取中…</p>):current.error?<div role="alert"><p>{current.error}</p><button onClick={()=>setRetry(n=>n+1)}>重試</button></div>:id?<ReaderEntry key={id} id={id} data={current.detail??null} from={from} admin={admin}/>:current.list&&<>
+      <div className="space-y-2">
+       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><span className="text-xs opacity-70" role="status">{current.list.total===undefined?(language==='en'?'Total unavailable':'總筆數尚未取得'):(language==='en'?`${current.list.total.toLocaleString('en-US')} results`:`共 ${current.list.total.toLocaleString('zh-TW')} 筆`)}</span><div className="ml-auto"><Pagination compact label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/></div></div>
+       {!current.list.items.length?<p className="py-6 text-center text-sm opacity-70">沒有符合的已發布詞條。</p>:<div className="@container"><ul ref={listRef} className="grid min-w-0 grid-cols-1 gap-2 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3">{current.list.items.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><DictionaryResultCard entry={e} detail={current.candidates?.find(c=>c.detail.entry.id===e.id)?.detail} href={entryHref(e.id,browseFrom.pathname+browseFrom.search,e.sense_id)}/></li>)}</ul></div>}
+       <Pagination compact label="搜尋結果分頁" page={current.list.page} total={current.list.total} pageSize={20} hasMore={current.list.has_more} loading={browse.loading} onPageChange={p=>change({page:String(p)})}/>
+      </div>
 
     </>}
   </>;
 }
-export function ReaderEditButton({admin,onClick}:{admin:boolean;onClick:()=>void}){return admin?<button className="rounded border px-3 py-2" onClick={onClick}>編輯</button>:null;}
+export function ReaderEditButton({admin,onClick}:{admin:boolean;onClick:()=>void}){return admin?<button className="flex size-10 items-center justify-center rounded hover:bg-[var(--color-panel-bg)]" aria-label="編輯" onClick={onClick}><Pencil size={18}/></button>:null;}
 function ReaderEntry({id,data,from,admin}:{id:string;data:PublishedDetail|null;from:string;admin:boolean}){
  const router=useRouter(),params=useSearchParams();const editing=params.get('edit')==='1'&&admin;
  const [neighbours,setNeighbours]=useState<{previous:string|null;next:string|null}>({previous:null,next:null}),[error,setError]=useState('');
@@ -81,17 +87,17 @@ function ReaderEntry({id,data,from,admin}:{id:string;data:PublishedDetail|null;f
  const move=(href:string)=>{setActiveSense(new URL(href,'https://nexus.invalid').hash.replace('#sense-','')||undefined);if(offline())window.history.pushState(null,'',href);else router.push(href);};
  const start=useRef<{x:number;y:number;time:number}|null>(null);
  useEffect(()=>{let active=true;setNeighbours({previous:null,next:null});setError('');if(data&&!editing)void readerNeighbours(getSupabase()!,id,data.entry.headword,params.get('from'),activeSense).then(n=>{if(active)setNeighbours(n);}).catch(()=>{if(active)setError('相鄰詞條暫時無法讀取，仍可返回搜尋結果。');});return()=>{active=false;};},[id,data,editing,params,activeSense]);
- if(editing)return <><Link className="mb-4 inline-block underline" href={from.replace(/([?&])edit=1(&|$)/,(_,a,b)=>b?a:'').replace(/[?&]$/,'')}>結束編輯，返回詞條</Link><DictionaryWorkspace key={id} entryId={id} embedded/></>;
+ if(editing)return <DictionaryWorkspace key={id} entryId={id} embedded returnHref={from.replace(/([?&])edit=1(&|$)/,(_,a,b)=>b?a:'').replace(/[?&]$/,'')}/>;
  return <div data-no-drawer style={{touchAction:'pan-y'}} onTouchStart={e=>{const t=e.touches[0];if(e.touches.length!==1||(e.target instanceof Element&&e.target.closest('button,a,input,textarea,select,summary')))start.current=null;else start.current={x:t.clientX,y:t.clientY,time:Date.now()};}} onTouchMove={e=>{if(e.touches.length!==1)start.current=null;}} onTouchCancel={()=>{start.current=null;}} onTouchEnd={e=>{const s=start.current;start.current=null;if(!s)return;const t=e.changedTouches[0],direction=swipeDirection(t.clientX-s.x,t.clientY-s.y,Date.now()-s.time,editing);if(direction&&neighbours[direction])move(neighbours[direction]!);}}>
- <div className="mb-4 flex justify-end"><ReaderEditButton admin={admin} onClick={()=>{const p=new URLSearchParams(params);p.set('edit','1');router.push(`/dictionary/${id}?${p}`);}}/></div>
- {data?<><nav aria-label="相鄰詞條" className="mb-4 flex justify-between gap-3">{neighbours.previous?<Link href={neighbours.previous} onClick={()=>setActiveSense(new URL(neighbours.previous!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}>← Previous</Link>:<span className="opacity-40">← Previous</span>}{neighbours.next?<Link href={neighbours.next} onClick={()=>setActiveSense(new URL(neighbours.next!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}>Next →</Link>:<span className="opacity-40">Next →</span>}</nav>{error&&<p role="status">{error}</p>}<DictionaryArticle data={data} from={from}/></>:<p>此詞條尚未收錄或尚未發布。</p>}
+ {data?<><nav aria-label="相鄰詞條" className="mb-2 flex items-center justify-between gap-2">{neighbours.previous?<Link className="flex size-10 items-center justify-center rounded hover:bg-[var(--color-panel-bg)]" aria-label="上一筆" href={neighbours.previous} onClick={()=>setActiveSense(new URL(neighbours.previous!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}><ChevronLeft size={18}/></Link>:<span aria-hidden className="flex size-10 items-center justify-center opacity-40"><ChevronLeft size={18}/></span>}<div className="ml-auto"><ReaderEditButton admin={admin} onClick={()=>{const p=new URLSearchParams(params);p.set('edit','1');router.push(`/dictionary/${id}?${p}`);}}/></div>{neighbours.next?<Link className="flex size-10 items-center justify-center rounded hover:bg-[var(--color-panel-bg)]" aria-label="下一筆" href={neighbours.next} onClick={()=>setActiveSense(new URL(neighbours.next!,'https://nexus.invalid').hash.replace('#sense-','')||undefined)}><ChevronRight size={18}/></Link>:<span aria-hidden className="flex size-10 items-center justify-center opacity-40"><ChevronRight size={18}/></span>}</nav>{error&&<p role="status">{error}</p>}<DictionaryArticle data={data} from={from}/></>:<p>此詞條尚未收錄或尚未發布。</p>}
  </div>;
 }
 export default function DictionaryBrowser({path}:{path:string[]}){
   const params=useSearchParams(),pathname=usePathname();
   path=pathname?.startsWith('/dictionary')?pathname.slice('/dictionary'.length).split('/').filter(Boolean):path;
   const from=params.get('from');
-  const back=dictionaryReturn(from,path.length?'/dictionary':'/study');
+  const readingParams=new URLSearchParams(params);readingParams.delete('edit');
+  const back=path.length&&params.get('edit')==='1'?`/dictionary/${path[0]}${readingParams.size?'?'+readingParams.toString():''}`:dictionaryReturn(from,path.length?'/dictionary':'/study');
   const [client]=useState(getSupabase),[owner,setOwner]=useState<string|null|undefined>(undefined);
   const [admin,setAdmin]=useState<{owner:string;allowed:boolean}|null>(null);
   useEffect(()=>{if(!client)return;const {data}=client.auth.onAuthStateChange((_event,session)=>setOwner(session?.user.id??null));return()=>data.subscription.unsubscribe();},[client]);

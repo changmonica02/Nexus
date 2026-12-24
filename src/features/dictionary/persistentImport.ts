@@ -657,37 +657,9 @@ export async function stagePersistentSession(
   for (let offset = 0; offset < session.items.length; offset += 25) {
     if (signal?.aborted) break;
     const items = session.items.slice(offset, offset + 25);
-    // Legacy operations are retried verbatim before migration; successful receipts are never rerun as new proposals.
-    for (const item of items)
-      if (item.operation && ["pending", "failed"].includes(item.status)) {
-        const [reply] = await reviewRPC<
-          {
-            status: ImportItem["status"];
-            result?: { id: string };
-            message?: string;
-          }[]
-        >(client, "apply_dictionary_import_batch", {
-          operations: [item.operation],
-        });
-        if (reply.status === "failed") {
-          item.issues.push({
-            id: crypto.randomUUID(),
-            row: item.draft.row ?? 1,
-            kind: item.draft.kind,
-            headword: item.draft.headword,
-            field: "operation",
-            type: "legacy_operation",
-            existing: item.operation,
-            incoming: null,
-            reason:
-              reply.message ?? "Resolve the saved original operation first",
-            allowedActions: ["keep", "later"],
-            selectedAction: null,
-          });
-        }
-        item.status = reply.status;
-        item.review_id = reply.result?.id ?? item.review_id;
-      }
+    // Retired exchange receipts must never be replayed as fresh proposals.
+    if (items.some(item => item.operation && ["pending", "failed"].includes(item.status)))
+      throw Error("舊版交換操作已退役，請保留原始資料並重新匯出 V3 交換檔。");
     const pending = items
       .filter((i) => !["applied", "unchanged", "skipped"].includes(i.status))
       .map((i) => {
@@ -819,6 +791,7 @@ async function applyRecordsInOrder(
   onProgress?: (record: ImportReviewRecord) => void,
   safeTransfer=false,
 ) {
+  if (safeTransfer) throw Error('舊版交換取代功能已退役，請使用 V3。');
   const results: ImportReviewRecord[] = [];
   // Reuse the existing target-before-dependent ordering, without resetting any stable identities.
   const remaining = records.filter(
@@ -837,7 +810,6 @@ async function applyRecordsInOrder(
         handled: plan.handled,
         candidate: plan.draft ? mapDictionaryDraft(plan.draft) : null,
         effect: plan.effect,
-        ...(safeTransfer?{replaces:record.item.replacement_refs??[]}:{}),
       };
     });
     const uncertain=uncertainImports.get(client);
@@ -851,7 +823,7 @@ async function applyRecordsInOrder(
       for(const found of checked){uncertain?.delete(found.id);results.push(found);onProgress?.(found);}continue;
     }
     let batch:ImportReviewRecord[];
-    try{batch=await reviewRPC<ImportReviewRecord[]>(client,safeTransfer?'apply_dictionary_safe_import_reviews':'apply_dictionary_import_reviews',{operations});}
+    try{batch=await reviewRPC<ImportReviewRecord[]>(client,'apply_dictionary_import_reviews',{operations});}
     catch(error){const failure=reviewFailure(error,'apply_dictionary_import_reviews');if(['network','unknown'].includes(failure.kind)){const pending=uncertainImports.get(client)??new Map();for(const op of operations){const record=ordered.find(r=>r.id===op.id)!;pending.set(record.id,{id:record.id,entry_id:record.entry_id,revision:record.revision});}uncertainImports.set(client,pending);}throw failure;}
     if (!Array.isArray(batch)||batch.length!==operations.length){const pending=uncertainImports.get(client)??new Map();for(const op of operations)pending.set(op.id,pendingIdentity(ordered.find(r=>r.id===op.id)!));uncertainImports.set(client,pending);throw new ReviewFailure('unknown','apply_dictionary_import_reviews','Invalid durable import response');}
     for (let r of batch) {
@@ -893,7 +865,7 @@ export async function applyPersistentRecords(...args:Parameters<typeof applyReco
  * context/version and enforces its original CAS and validation on every write. */
 export function comparableImportPreview(context:ImportContext|undefined){
  if(!context)return canonical(context);const c=structuredClone(context);
- const entry=(r:Record<string,unknown>)=>{if(r.word_segments===null)delete r.word_segments;return r;};
+ const entry=(r:Record<string,unknown>)=>{if(r.word_segments===null)delete r.word_segments;if(r.morpheme_profile===null)delete r.morpheme_profile;return r;};
  const snapshot=(s:AISnapshot|null|undefined)=>{if(s){entry(s.detail.entry as unknown as Record<string,unknown>);s.detail.pronunciations=s.detail.pronunciations?.map(cleanPronunciation);}return s;};
  snapshot(c.snapshot);
  const identities=c.identities as Record<string,Record<string,unknown>[]>;
@@ -935,11 +907,7 @@ export function persistentPreview(session:ImportSession):ImportSession {
   return next;
  })};
 }
-export async function exchangeTransferAvailable(client:ReviewClient){
- const {data,error}=await client.rpc('dictionary_exchange_transfer_capabilities');
- if(error){if(['PGRST202','42883'].includes(error.code)||/does not exist|Could not find the function/.test(error.message))return false;throw reviewFailure(error,'dictionary_exchange_transfer_capabilities');}
- return data?.version===1&&data.safe_replacement===true&&data.pending_export===true;
-}
+
 
 /** Propose exact old issue IDs only for actual additions; SQL independently verifies coverage. */
 export function replacementIssueIds(draft:DictionaryDraftInput,context:ImportContext,issues:ReviewIssue[]){

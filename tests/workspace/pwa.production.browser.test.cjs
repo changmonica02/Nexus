@@ -36,8 +36,8 @@ test('production Next shell: manifest, install icons, real JS/CSS and cold offli
   page.on('pageerror', e => errors.push(e.message));
   context.on('requestfailed', req => failed.push(req.url()));
   await page.goto(origin, { waitUntil: 'networkidle' });
-  await waitForAsync(page, () => document.body.innerText.includes('Nexus'));
   if (authenticated) await page.locator('main').waitFor();
+  else await waitForAsync(page, () => document.body.innerText.includes('Nexus'));
   const manifestURL = await page.locator('link[rel="manifest"]').getAttribute('href');
   const manifest = await (await context.request.get(new URL(manifestURL, origin).href)).json();
   assert.equal(manifest.name, 'Nexus'); assert.equal(manifest.display, 'standalone'); assert.equal(manifest.start_url, '/');
@@ -69,8 +69,8 @@ test('production Next shell: manifest, install icons, real JS/CSS and cold offli
   await context.setOffline(true); await setNetwork(page, true); await page.close(); page = await context.newPage(); await setNetwork(page, true);
   page.on('response', r => { if (r.url().includes('/_next/static/')) offlineAssets.push({ url: r.url(), status: r.status(), worker: r.fromServiceWorker() }); });
   await page.goto(origin, { waitUntil: 'networkidle' });
-  await waitForAsync(page, () => document.body.innerText.includes('Nexus'));
   if (authenticated) await page.locator('main').waitFor();
+  else await waitForAsync(page, () => document.body.innerText.includes('Nexus'));
   assert.ok(offlineAssets.length > 0); assert.ok(offlineAssets.every(r => r.status === 200 && r.worker));
   assert.ok(!failed.some(url => url.includes('/_next/static/')), 'no missing scripts or styles after cold offline navigation');
   await page.screenshot({ path: 'test-results/pwa/offline.png', fullPage: true });

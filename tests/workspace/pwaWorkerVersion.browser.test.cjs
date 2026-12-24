@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs');
-const {chromium}=require('playwright');
+const {listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 test('PWA cached Worker bootstrap uses the new request fragment after reload',{timeout:60000},async t=>{
  const sw=fs.readFileSync('public/sw.js','utf8');
  const html='<!doctype html><title>Worker update regression</title><script src="/_next/static/app.js"></script>';
@@ -12,9 +12,9 @@ test('PWA cached Worker bootstrap uses the new request fragment after reload',{t
   if(req.url.startsWith('/_next/static/')){res.setHeader('Content-Type','text/javascript');return res.end('');}
   res.setHeader('Content-Type','text/html');res.end(html);
  });
- await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
- const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||undefined,args:['--no-sandbox']});t.after(()=>browser.close());
- const context=await browser.newContext(),page=await context.newPage(),origin='http://127.0.0.1:'+server.address().port;
+ const origin=await listenFixture(server);t.after(()=>closeFixture(server));
+ const browser=await launchBrowser('chromium',{executablePath:process.env.BROWSER_EXECUTABLE||undefined});t.after(()=>browser.close());
+ const context=await browser.newContext(),page=await context.newPage();
  await page.goto(origin);await page.evaluate(async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;});
  await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const run=version=>page.evaluate(version=>new Promise((resolve,reject)=>{
@@ -22,9 +22,9 @@ test('PWA cached Worker bootstrap uses the new request fragment after reload',{t
   worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();resolve(data);};
   worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('Worker failed'));};
  }),version);
- const old=await run('old');console.log('old bootstrap',old);
+ await run('old');
  await page.waitForFunction(async()=>!!await(await caches.open('nexus-shell-v2')).match('/_next/static/worker.js'));
- await page.reload();const updated=await run('natural-v4');console.log('updated bootstrap',updated);
+ await page.reload();const updated=await run('natural-v4');
  assert.equal(updated.hash,'#params='+encodeURIComponent(JSON.stringify({version:'natural-v4'})),'a cached response must not restore the previous Worker URL fragment');
  await context.setOffline(true);const offline=await run('natural-v4');assert.equal(offline.hash,updated.hash);
  // Also prove the client-side route works while the old SW still controls it.

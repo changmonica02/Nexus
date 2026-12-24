@@ -4,8 +4,8 @@ const test = require("node:test"),
   path = require("node:path"),
   os = require("node:os"),
   http = require("node:http");
-const { build } = require("esbuild"),
-  { chromium,webkit } = require("playwright");
+const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+
 const {
   client,
   draft,
@@ -15,16 +15,15 @@ const {
 const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
-const {database,client:catalogClient}=require("../fixtures/morphemeRetirementDatabase.cjs");
+const {v3Database,v3Client,v3Baselines,client:catalogClient}=require("../fixtures/morphemeDatabase.cjs");
 test(
-  "real SQL + actual admin/import/review components: desktop/tablet/mobile, file summary, safe partial Review, cross-device saved decision, apply, color and English",
+  "real SQL + actual admin/import/review components: V3 preview, cancel and atomic publication",
   { timeout: 150000 },
   async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-persistent-")),
       root = path.resolve(__dirname, "../..");
     let pg;
-    await build({
-      entryPoints: ["tests/fixtures/persistentImport.jsx"],
+    await buildFixture('tests/fixtures/persistentImport.jsx',{
       outfile: path.join(tmp, "fixture.js"),
       bundle: true,
       format: "esm",
@@ -55,20 +54,14 @@ test(
         },
       ],
     });
-    const css = (
-      await require("postcss")([
-        require("@tailwindcss/postcss")({ base: root }),
-      ]).process(fs.readFileSync("src/app/globals.css", "utf8"), {
-        from: path.join(root, "src/app/globals.css"),
-      })
-    ).css;
+    const css = await fixtureCss();
     const server = http.createServer(async (req, res) => {
       if (req.url === "/rpc") {
         try {
           let raw = "";
           for await (const part of req) raw += part;
           const { name, args } = JSON.parse(raw);
-          const result = await (name === "search_dictionary_catalog" ? catalogClient(pg) : client(pg)).rpc(name, args);
+          const result = await v3Client(pg,name === 'search_dictionary_catalog' ? catalogClient(pg) : client(pg)).rpc(name,args);
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify(result));
         } catch (e) {
@@ -83,13 +76,12 @@ test(
           '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>',
         );
     });
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
-    const engine=process.env.TRANSFER_BROWSER==="webkit"?webkit:chromium;
-    const browser = await engine.launch({executablePath:engine===webkit?process.env.WEBKIT_EXECUTABLE:process.env.BROWSER_EXECUTABLE||"/usr/bin/chromium",args:engine===chromium?["--no-sandbox"]:[]});
+    await listenFixture(server);
+    const browser = await launchBrowser(process.env.TRANSFER_BROWSER||'chromium');
     const errors = [];
     try {
-      for (const width of [1280, 820, 390]) {
-        pg = await database();
+      for (const width of [1280]) {
+        pg = await v3Database();
         const d = draft(100);
         d.headword = "throw";
         await sql(pg, "select apply_dictionary_drafts($1,false,true) v", [
@@ -98,11 +90,8 @@ test(
         await sql(pg, "select publish_dictionary_entry($1,true) v", [
           d.entry_id,
         ]);
-        const exported = await sql(
-          pg,
-          "select export_dictionary_exchange_page('{}','{}','',null,null) v",
-        );
-        const record = exported.records[0];
+        const baselines=await v3Baselines(pg,[d.entry_id]);
+        const record=baselines[0];
         record.snapshot.detail.senses.push({
           id: id(103),
           entry_id: d.entry_id,
@@ -112,20 +101,12 @@ test(
           updated_at: record.snapshot.detail.entry.updated_at,
         });
         record.snapshot.detail.senses[0].gloss_zh_tw = "投擲（需決策）";
-        // The isolated legacy SQL RPC may include retired fields. Build the
-        // current v2 import fixture explicitly; the public import remains strict.
-        const {currentMorphemeFields}=require("../../src/features/dictionary/retiredMorphemeFields.ts");
-        const {cleanIpaRecord}=require("../../src/features/dictionary/retiredPronunciation.ts");
-        const current=cleanIpaRecord(currentMorphemeFields(record));
-        delete current.snapshot.detail.inflections;
-        current.snapshot.detail.derivations??=[];
-        current.snapshot.detail.public_notes??=[];
         const raw = JSON.stringify({
           format: "nexus-dictionary-exchange",
-          schema_version: 2,
+          schema_version: 3,
           exported_at: new Date().toISOString(),
-          scope: { kinds: [], statuses: [], query: "" },
-          records: [current],
+          scope: { kinds: [], query: "" },
+          records: [{operation:"update",entry_id:d.entry_id,version:record.version,snapshot:record.snapshot}],
         });
         const first = await browser.newContext({
             viewport: { width, height: 900 },
@@ -134,7 +115,7 @@ test(
         page.on("pageerror", (e) => errors.push(e.message));
         const base = "http://127.0.0.1:" + server.address().port;
         await page.goto(base);
-        await page.getByRole("link", { name: /throw.*新發布/ }).waitFor();
+        await page.getByRole("link", { name: /throw/ }).waitFor();
         await page.getByRole("button", { name: "更多操作", exact: true }).click();
         await page
           .getByRole("button", { name: "匯入資料", exact: true })
@@ -146,96 +127,27 @@ test(
             mimeType: "application/json",
             buffer: Buffer.from(raw),
           });
-        await page
-          .getByRole("button", { name: "分析", exact: true })
-          .click();
-        await page
-          .getByRole("button", { name: "匯入全部", exact: true })
-          .waitFor();
-        await page
-          .getByRole("button", { name: "匯入全部", exact: true })
-          .click();
-        await page
-          .getByRole("dialog")
-          .last()
-          .getByRole("button", { name: "匯入全部", exact: true })
-          .click();
-        try {
-          await page
-            .getByText(/throw · 已建立／更新 Review Draft/)
-            .waitFor({ timeout: 7000 });
-        } catch (e) {
-          console.error(
-            "PERSISTENT_UI",
-            await page.locator("body").innerText(),
-            JSON.stringify(
-              (
-                await pg.query(
-                  "select item,result from dictionary_import_review_items",
-                )
-              ).rows,
-            ),
-          );
-          throw e;
-        }
-        assert.equal(
-          (await pg.query("select * from dictionary_senses")).rows.length,
-          1,
-        );
-        assert.equal(
-          (
-            await pg.query(
-              "select candidate from dictionary_review_drafts where state='active'",
-            )
-          ).rows[0].candidate.bundle.dictionary_senses.length,
-          2,
-        );
+        const preview=page.getByRole("button",{name:"預覽 V3 變更",exact:true});
+        await preview.click();
+        const dialog=page.getByRole("dialog",{name:"確認字典變更",exact:true});
+        await dialog.waitFor();
+        assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),1);
+        await dialog.getByRole("button",{name:"取消",exact:true}).click();
+        assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),1);
+        await preview.click();
+        await dialog.getByRole("button",{name:"確認全部變更",exact:true}).click();
+        await page.getByText("字典變更已成功套用。",{exact:true}).waitFor();
+        assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),2);
+        assert.equal(await sql(pg,"select gloss_zh_tw v from dictionary_senses where entry_id=$1 and id<>$2",[d.entry_id,id(103)]),"投擲（需決策）");
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await first.close();
-        const second = await browser.newContext({
-            viewport: { width, height: 900 },
-            isMobile: width === 390,
-            hasTouch: width <= 820,
-          }),
-          other = await second.newPage();
-        other.on("pageerror", (e) => errors.push(e.message));
-        await other.goto(base + "/?review=all");
-        await other.getByText("投擲（需決策）", { exact: false }).first().waitFor();
-        await other
-          .getByLabel("處理操作 gloss_zh_tw", { exact: true })
-          .selectOption("keep");
-        await other.getByText("已決策，尚未套用", { exact: true }).waitFor();
-        await other.reload();
-        await other.getByText("已決策，尚未套用", { exact: true }).waitFor();
-        await other
-          .getByRole("button", { name: "套用已決策項目", exact: true })
-          .click();
-        await other
-          .getByRole("dialog")
-          .last()
-          .getByRole("button", { name: "套用已決策項目", exact: true })
-          .click();
-        await other
-          .getByRole("heading", { name: "匯入待審核 · 0", exact: true })
-          .waitFor();
-        assert.equal(
-          await other.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-          true,
-        );
-        assert.equal(await sql(pg,"select count(*)::int v from dictionary_review_drafts where entry_id=$1 and state='active'",[d.entry_id]),1,'The applied import leaves an editor Review for manual publication');
-        await other.goto(base + "/?en=1");
-        await other
-          .getByRole("link", { name: /throw.*Pending review/ })
-          .waitFor();
-        await second.close();
         await pg.close();
         pg = null;
       }
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
-      await new Promise((r) => server.close(r));
+      await closeFixture(server);
       if (pg) await pg.close();
       fs.rmSync(tmp, { recursive: true, force: true });
     }

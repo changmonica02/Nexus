@@ -18,7 +18,7 @@ import { confirmDialog } from "../../../lib/confirmDialog";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
-import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, Settings, ChevronLeft, ChevronRight, CalendarClock, Receipt, ArrowLeftRight, Plus, ArrowLeft, Copy, Pencil, Trash2, Link, RefreshCw, LayoutDashboard, Wallet } from "lucide-react";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { civilAdvance } from "../civilPeriods";
 import type { LifeRepository } from "../LifeRepository";
@@ -672,11 +672,12 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     </header>}
     {tab!=="settings"&&<nav aria-label="財務功能" className="finance-bottom-nav">
       {navigation.map(group => {
+        const Icon = group.title==="總覽"?LayoutDashboard:group.title==="收支"?Receipt:group.title==="週期款項"?CalendarClock:Wallet;
         const previous = lastGroupView[group.title];
         const firstView = group.title==="資產" ? "assetOverview" : previous && group.views.some(view=>view===previous) && shown(previous) ? previous : group.views.find(shown);
         return firstView && <button type="button" key={group.title} aria-pressed={activeGroup === group}
           className="min-h-12 min-w-0 rounded-xl px-1 text-sm"
-          onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}>{group.title==="週期款項"?"週期收支":group.title}</button>;
+          onClick={() => { navigate(firstView); setProblem(""); }} aria-label={group.title}><Icon size={18} aria-hidden="true"/><span>{group.title==="週期款項"?"週期收支":group.title}</span></button>;
       })}
     </nav>}
     {activeGroup && activeGroup.title!=="資產" && activeGroup.views.length > 1 && <nav aria-label={activeGroup.title + "檢視"} className="flex flex-wrap gap-1">
@@ -758,7 +759,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
       {totals.income > BigInt(0) && <p className="text-sm">所選月份儲蓄率 {hide ? "••••" :
         displayDecimal(roundRatio((totals.income - totals.expense) * BigInt(10000), totals.income), 2) + "%"}</p>}
       </>,
-      recent: <section className="min-w-0 space-y-2 border-t border-[var(--color-border)] pt-3"><header className="flex items-center justify-between gap-2"><h3 className="font-semibold">近期交易</h3><button type="button" className={financeLink} onClick={()=>navigate("transaction")}>查看全部</button></header>
+      recent: <section className="finance-overview-recent min-w-0 space-y-2 p-2"><header className="flex items-center justify-between gap-2"><h3 className="font-semibold">近期交易</h3><button type="button" className={financeLink} onClick={()=>navigate("transaction")}>查看全部</button></header>
         {recentRows.length ? <ul className="divide-y divide-[var(--color-border)]">{recentRows.slice(0,5).map(row=><li key={row.id}><p className="pt-2 text-xs opacity-70">{row.payload.date}</p>{transactionLine(row)}</li>)}</ul> : empty("交易")}
       </section>,
       budget: shown("budget") && <section aria-label="預算進度" className="min-w-0 space-y-1.5 px-2 pb-2">
@@ -775,13 +776,13 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
           <select aria-label="收入或支出" className="min-h-10 max-w-full bg-transparent font-semibold" value={overviewDirection} onChange={e=>setOverviewDirection(e.target.value==="income"?"income":"expense")}><option value="expense">{isCurrentMonth?"本月支出":"所選月份支出"}</option><option value="income">{isCurrentMonth?"本月收入":"所選月份收入"}</option></select>
           <select aria-label="統計層級" className="min-h-10 shrink-0 bg-transparent text-sm" value={categoryLevel} onChange={e=>setCategoryLevel(Number(e.target.value))}>{[1,2,3].map(level=><option key={level} value={level}>第 {level} 層</option>)}</select>
         </header>
-        <div className="grid min-w-0 items-center gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="finance-overview-chart grid min-w-0 items-center gap-2">
           <svg viewBox="0 0 200 200" className="mx-auto w-full max-w-[13rem]" role="img" aria-label={overviewDirection==="expense"?"支出分類比例圖":"收入分類比例圖"}>
             <circle cx="100" cy="100" r="73" fill="none" stroke="currentColor" strokeOpacity=".08" strokeWidth="24"/>
-            {!hide&&spendingTotal>BigInt(0)&&spending.map((item,index)=>{const size=Number(item.value*BigInt(100000)/spendingTotal)/1000,offset=Number(spending.slice(0,index).reduce((sum,x)=>sum+x.value,BigInt(0))*BigInt(100000)/spendingTotal)/1000;return <circle key={item.id} cx="100" cy="100" r="73" fill="none" stroke={item.color} strokeWidth="24" pathLength="100" strokeDasharray={size+" "+(100-size)} strokeDashoffset={-offset} transform="rotate(-90 100 100)" className="cursor-pointer" onClick={()=>selectStructure(item.id,item.label,overviewDirection,month)}/>})}
+            {spendingTotal>BigInt(0)&&spending.map((item,index)=>{const size=Number(item.value*BigInt(100000)/spendingTotal)/1000,offset=Number(spending.slice(0,index).reduce((sum,x)=>sum+x.value,BigInt(0))*BigInt(100000)/spendingTotal)/1000;return <circle key={item.id} cx="100" cy="100" r="73" fill="none" stroke={item.color} strokeWidth="24" pathLength="100" strokeDasharray={size+" "+(100-size)} strokeDashoffset={-offset} transform="rotate(-90 100 100)" className="cursor-pointer" onClick={()=>selectStructure(item.id,item.label,overviewDirection,month)}/>})}
             <text x="100" y="93" textAnchor="middle" fontSize="11" fill="currentColor" opacity=".65">{overviewDirection==="expense"?"總支出":"總收入"}</text><text x="100" y="114" textAnchor="middle" fontSize="15" fontWeight="600" fill="currentColor">{write(overviewTotal)}</text>
           </svg>
-          {breakdown.length?<ul className="min-w-0 divide-y divide-[var(--color-border)]">{breakdown.slice(0,5).map(({id,label,value,color})=><li key={id}><button type="button" className="flex w-full min-w-0 items-center gap-2 py-2 text-left" onClick={()=>selectStructure(id,label,overviewDirection,month)}><span className="size-2.5 shrink-0 rounded-full" style={{background:color}}/><span className="min-w-0 flex-1"><strong className="block break-words text-sm font-medium">{label}</strong>{!hide&&value>BigInt(0)&&spendingTotal>BigInt(0)&&<span className="text-xs opacity-65">{displayDecimal(roundRatio(value*BigInt(10000),spendingTotal),2)}%</span>}</span><span className={moneyValue+" min-w-0 text-right text-sm"}>{write(value)}</span><ChevronRight size={14} className="shrink-0 opacity-50"/></button></li>)}</ul>:<p className="text-center text-sm opacity-70">{unavailable?"等待財務資料":overviewDirection==="expense"?"尚無支出":"尚無收入"}</p>}
+          {breakdown.length?<ul className="min-w-0 divide-y divide-[var(--color-border)]">{breakdown.slice(0,5).map(({id,label,value,color})=><li key={id}><button type="button" className="flex w-full min-w-0 items-center gap-2 py-2 text-left" onClick={()=>selectStructure(id,label,overviewDirection,month)}><span className="size-2.5 shrink-0 rounded-full" style={{background:color}}/><span className="min-w-0 flex-1"><strong className="block break-words text-sm font-medium">{label}</strong>{value>BigInt(0)&&spendingTotal>BigInt(0)&&<span className="text-xs opacity-65">{displayDecimal(roundRatio(value*BigInt(10000),spendingTotal),2)}%</span>}</span><span className={moneyValue+" min-w-0 text-right text-sm"}>{write(value)}</span><ChevronRight size={14} className="shrink-0 opacity-50"/></button></li>)}</ul>:<p className="text-center text-sm opacity-70">{unavailable?"等待財務資料":overviewDirection==="expense"?"尚無支出":"尚無收入"}</p>}
         </div>
         <div className="flex justify-end"><button type="button" className={financeLink+" flex items-center gap-1"} onClick={()=>openStructure(overviewDirection,month)}>查看更多 <ChevronRight size={15}/></button></div>
       </section>,
@@ -803,23 +804,26 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
           <button type="button" className="min-h-11 w-full text-left" onClick={() => edit(row)}>{localDateInput(new Date(event.date))} ・{event.title}</button>
         </li>)}</ul>
       </section>,
-      goals: shown("goal") && <section className={surface}><h3 className="font-semibold">財務目標</h3>
+      goals: shown("goal") && <section className="min-w-0 space-y-2 p-2"><h3 className="font-semibold">財務目標</h3>
         {rowList(overviewGoals.slice(0, 3), row => row.kind === "goal" ? write(goalProgress(records, row, today, current.balances), row.payload.currency) + " / " + write(BigInt(row.payload.amount), row.payload.currency) : null, "財務目標")}
-        {button("查看財務目標", () => navigate("goal"))}
+        <button type="button" className={financeLink} onClick={()=>navigate("goal")}>查看財務目標</button>
       </section>,
       };
       const enabled = orderedOverview(prefs).filter(item=>!item.hidden).map(item=>item.id);
+      const hasPending = pending.length > 0 || (!hidden.includes("subscription") && pendingPeriods.some(item=>item.date<=today));
+      const pendingAndGoals = <div className={"finance-overview-pair grid gap-4 border-t border-[var(--color-border)] pt-4 "+(enabled.includes("goals")&&panels.goals?"finance-overview-pair--two":"")}>{panels.pending}{enabled.includes("goals")&&panels.goals}</div>;
       return <div className="space-y-3">
         {enabled.includes("net") && panels.net}
         {panels.cashFlow}
         {enabled.includes("budget")&&panels.budget}
-        <div className="grid gap-4 border-t border-[var(--color-border)] pt-4 divide-y divide-[var(--color-border)]">
+        {hasPending && pendingAndGoals}
+        <div className={"finance-overview-activity grid gap-4 border-t border-[var(--color-border)] pt-3 "+(enabled.includes("categories")?"finance-overview-activity--two":"")}>
           {enabled.includes("categories") && panels.categories}
-          <div className="pt-4">{panels.pending}</div>
+          {panels.recent}
         </div>
-        {panels.recent}
+        {!hasPending && pendingAndGoals}
         <div className="grid gap-3 md:grid-cols-2">
-          {enabled.filter(id=>!["net","cashFlow","pending","recent","categories","budget"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
+          {enabled.filter(id=>!["net","cashFlow","pending","recent","categories","budget","goals"].includes(id)&&panels[id]).map(id=><div key={id} className="min-w-0">{panels[id]}</div>)}
         </div>
       </div>;
     })()}

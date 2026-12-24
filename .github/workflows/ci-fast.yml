@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   fast:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == true && !(github.event.action == 'synchronize' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository))
+    if: github.event_name != 'pull_request' || !(github.event.action == 'synchronize' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -39,7 +39,7 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            git diff --name-only -z HEAD~1 HEAD > .fast-changed
+            git diff --name-only -z "$(git merge-base origin/main HEAD)" HEAD > .fast-changed
           elif [ "${{ github.event_name }}" = "push" ]; then
             if git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
               git diff --name-only -z "$BEFORE_SHA" HEAD > .fast-changed
@@ -61,17 +61,35 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
-          import {spawnSync} from 'node:child_process';
+          import {runTests} from './tests/tools/run-tests.mjs';
           const plan=JSON.parse(readFileSync('.fast-plan.json','utf8'));
-          for(const file of plan.node){
-            console.log('Running',file);
-            const started=Date.now();
-            const r=spawnSync('timeout',['--signal=TERM','--kill-after=10s','180s',process.execPath,'--test',file],{stdio:'inherit'});
-            const seconds=((Date.now()-started)/1000).toFixed(1);
-            if(r.status!==0){
-              console.error(`::error::${file}: ${r.status===124||r.status===137?'test exceeded 180s or was forcibly stopped':r.error?.message||'failed (exit '+(r.status??r.signal)+')'} after ${seconds}s`);
-              process.exit(1);
-            }
-            console.log(`Passed ${file} (${seconds}s)`);
-          }
+          process.exitCode=runTests(plan.node,{timeout:180000,failFast:true});
           NODE
+      - name: Determine additional safety checks
+        id: plan
+        run: |
+          node -e 'const p=require("./.fast-plan.json");for(const [k,v] of Object.entries({browser:p.browser.length>0,finance:p.browser.includes("tests/life/lifeFinance.browser.test.cjs"),native:p.nativeV3}))require("fs").appendFileSync(process.env.GITHUB_OUTPUT,k+"="+v+"\n")'
+      - name: Prepare selected browsers
+        if: steps.plan.outputs.browser == 'true'
+        run: |
+          bash tests/tools/prepare-playwright.sh chromium ${{ steps.plan.outputs.finance == 'true' && 'webkit' || '' }}
+          node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
+      - name: Run selected browser checks
+        if: steps.plan.outputs.browser == 'true'
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {runTests} from './tests/tools/run-tests.mjs';
+          process.exitCode=runTests(JSON.parse(readFileSync('.fast-plan.json','utf8')).browser,{timeout:180000});
+          NODE
+      - name: Finance WebKit check
+        if: steps.plan.outputs.finance == 'true'
+        run: LIFE_BROWSER=webkit node tests/life/lifeFinance.browser.test.cjs
+      - name: Native V3 transaction safety
+        if: steps.plan.outputs.native == 'true'
+        run: |
+          docker run -d --name nexus46-fast-v3 --network none --label nexus.test=pr46-local -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          trap 'docker rm -f nexus46-fast-v3' EXIT
+          for attempt in $(seq 1 30); do docker exec nexus46-fast-v3 pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker exec nexus46-fast-v3 pg_isready -h 127.0.0.1 -U postgres
+          NEXUS_TEST_POSTGRES_CONTAINER=nexus46-fast-v3 node --test tests/dictionary/exchangeV3Atomic.test.cjs

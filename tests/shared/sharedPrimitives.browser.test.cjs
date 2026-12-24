@@ -1,17 +1,16 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
-const {build}=require('esbuild'),{chromium}=require('playwright');
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {buildFixture,serveFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 test('shared primitives: PDF late reads/URL cleanup, modal busy/focus, menus in native dialog and viewport bounds', {timeout:60000},async t=>{
-  const bundle=await build({entryPoints:['tests/fixtures/sharedPrimitives.jsx'],bundle:true,format:'esm',jsx:'automatic',write:false});
-  const server=http.createServer((req,res)=>{if(req.url==='/fixture.js'){res.setHeader('content-type','text/javascript');res.end(bundle.outputFiles[0].text);}else res.end('<div id="root"></div><script type="module" src="/fixture.js"></script>');});
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
-  const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',headless:true});t.after(()=>browser.close());
+  const bundle=await buildFixture('tests/fixtures/sharedPrimitives.jsx',{format:'esm',write:false});
+  const url=await serveFixture(t,{js:bundle.outputFiles[0].text});
+  const browser=await launchBrowser('chromium',{headless:true});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:600}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  await page.goto(url);
   await page.waitForFunction(()=>window.resolveA);
   await page.getByRole('button',{name:'Next PDF'}).click();await page.waitForFunction(()=>window.blobCreated.length===1);
-  const url=await page.locator('[data-preview]').textContent();await page.evaluate(()=>window.resolveA());
-  assert.equal(await page.locator('[data-preview]').textContent(),url);assert.equal(await page.evaluate(()=>window.blobCreated.length),1);
-  await page.getByRole('button',{name:'Remove preview'}).click();assert.deepEqual(await page.evaluate(()=>window.blobRevoked),[url]);
+  const previewUrl=await page.locator('[data-preview]').textContent();await page.evaluate(()=>window.resolveA());
+  assert.equal(await page.locator('[data-preview]').textContent(),previewUrl);assert.equal(await page.evaluate(()=>window.blobCreated.length),1);
+  await page.getByRole('button',{name:'Remove preview'}).click();assert.deepEqual(await page.evaluate(()=>window.blobRevoked),[previewUrl]);
   const opener=page.getByRole('button',{name:'Open dialog'});await opener.click();const dialog=page.getByRole('dialog',{name:'Shared dialog'});
   await dialog.getByRole('button',{name:'Lock',exact:true}).click();await page.keyboard.press('Escape');assert.equal(await dialog.isVisible(),true);
   await page.mouse.click(1,1);assert.equal(await dialog.isVisible(),true);await dialog.getByRole('button',{name:'Unlock'}).click();

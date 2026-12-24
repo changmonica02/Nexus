@@ -76,18 +76,6 @@ test('migration refuses legacy identity collisions atomically, without changing 
  const check=await sql(pg,"select pg_get_constraintdef(oid) v from pg_constraint where conname='dictionary_senses_gloss_zh_tw_check'");assert.ok(!check.includes('part_of_speech'));
  }finally{await pg.close();}
 });
-test('6301 full candidates ranked and paginated without truncated alphabetic results',{skip:process.env.NEXUS_PERFORMANCE!=='1'},async()=>{
- const pg=await database();try{
- await pg.exec('reset role');await pg.exec(migration);
- await pg.query("insert into dictionary_entries(id,kind,headword) select md5('scale-entry-'||n)::uuid,'word',case when n=6301 then 'zzorg' else 'aaa'||lpad(n::text,5,'0') end from generate_series(1,6301) n");
- await pg.query("insert into dictionary_senses(id,entry_id,part_of_speech,gloss_zh_tw) select md5('scale-sense-'||id::text)::uuid,id,'noun','zzorg details' from dictionary_entries");
- await pg.exec('set role authenticated');
- await pg.exec("do $$ declare r record;begin for r in select id from dictionary_entries loop perform publish_dictionary_entry(r.id,true);end loop;end $$;");
- const start=performance.now(),result=await search(pg,'zzorg');const elapsed=performance.now()-start;
- assert.equal(result.total,6301);assert.equal(result.items[0].headword,'zzorg');assert.equal(result.items.length,20);assert.equal((await search(pg,'zzorg',315)).items.length,1);
- console.log('6301 candidates / page20 full ranked search: '+elapsed.toFixed(1)+' ms ('+(process.env.NEXUS_TEST_POSTGRES_CONTAINER?'isolated PostgreSQL15':'PGlite PostgreSQL')+')');
- }finally{await pg.close();}
-});
 test('failed receipt rolls back created Entry/Sense/publication/history/audit together',async()=>{
  const pg=await database();try{
  await pg.exec('reset role');await pg.exec(migration);
@@ -99,8 +87,9 @@ test('failed receipt rolls back created Entry/Sense/publication/history/audit to
 test('reader renders every meaning exactly once for Word/Prefix/Root; no duplicate jump/Chinese headings',()=>{
  const fs=require('node:fs'),ts=require('typescript');require.extensions['.tsx']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX}}).outputText,filename);
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');const {DictionaryArticle}=require('../../src/features/dictionary/DictionaryBrowser.tsx');
- for(const kind of ['word','prefix','root'])for(const count of [1,2]){
+ for(const kind of ['word','prefix','root'])for(const count of [1,2])for(const explicitProfile of kind==='word'?[false]:[false,true]){
  const data={entry:{id:id(10),kind,headword:'test'},senses:[{id:id(11),part_of_speech:'noun',gloss_zh_tw:'唯一中文甲'},{id:id(12),part_of_speech:'verb',gloss_zh_tw:'唯一中文乙'}].slice(0,count),relations:[],related:[],learning_notes:[{id:id(21),sense_id:id(11),kind:'core_concept',body:'core text'}],etymologies:[{id:id(22),sense_id:null,body:'history text',data_source:'https://example.test/source'}]};
- const html=renderToStaticMarkup(React.createElement(DictionaryArticle,{data}));for(const sense of data.senses)assert.equal(html.split(sense.gloss_zh_tw).length-1,1);assert.ok(!html.includes('切換義項'));assert.ok(!html.includes('>中文義<'));assert.ok(html.indexOf('概念')<html.indexOf('歷史詞源'));assert.ok(html.includes('href="https://example.test/source"'));if(kind!=='word')assert.ok(!html.includes('(noun)'));
+ if(explicitProfile)data.entry.morpheme_profile={gloss_zh_tw:'構詞總義',source_language:'la',semantic_domain:null,semantic_subdomain:null};
+ const html=renderToStaticMarkup(React.createElement(DictionaryArticle,{data}));for(const sense of data.senses)assert.equal(html.split(sense.gloss_zh_tw).length-1,1);assert.ok(!html.includes('切換義項'));assert.ok(!html.includes('>中文義<'));assert.ok(html.includes('history text'));if(kind==='word'){assert.ok(html.indexOf('core text')<html.indexOf('歷史詞源'));assert.ok(html.includes('href="https://example.test/source"'));}else{assert.ok(html.includes('衍生構詞'));assert.ok(html.includes('筆記'));assert.ok(!html.includes('https://example.test/source'));assert.ok(!html.includes('(noun)'));if(explicitProfile)assert.equal(html.split('構詞總義').length-1,1);}
  }
 });

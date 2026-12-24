@@ -15,11 +15,7 @@ function client(pg) {
   return {
     rpc: async (name, args = {}) => {
       const fields =
-        name === "dictionary_exchange_transfer_capabilities"
-          ? []
-          : name === "apply_dictionary_safe_import_reviews"
-            ? ["operations"]
-            : name === "export_dictionary_exchange_page" &&
+        name === "export_dictionary_exchange_page" &&
                 "pending_only" in args
               ? [
                   "kind_filters",

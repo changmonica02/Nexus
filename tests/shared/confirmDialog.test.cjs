@@ -13,7 +13,12 @@ test('shared dialog retains confirmation context, accessibility and cancel-first
  const html=renderToStaticMarkup(React.createElement(ConfirmDialog,{request:{id:1,title:'刪除內容',message:'完整訊息',confirmLabel:'刪除',cancelLabel:'保留',danger:true,notice:false},onResult:()=>{}}));
  for(const text of ['刪除內容','完整訊息','保留','aria-describedby'])assert.ok(html.includes(text));assert.ok(html.indexOf('保留')<html.indexOf('>刪除</button>'));
 });
-test('src has no native confirm/alert call left; unload keeps browser-required protection',()=>{
- const path=require('node:path');function scan(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())scan(file);else if(/\.tsx?$/.test(file))assert.ok(!/\b(?:window\.)?(?:confirm|alert)\s*\(/.test(fs.readFileSync(file,'utf8')),file);}}scan('src');
- const hook=fs.readFileSync('src/features/dictionary/useUnsavedDraft.ts','utf8');assert.ok(hook.includes('beforeunload'));assert.ok(hook.includes('event.preventDefault();event.stopPropagation()'));assert.ok(hook.includes('active&&ok'));assert.ok(hook.includes('link.click()'));
+test('native confirmation and alert calls are not used in application code',()=>{
+ const path=require('node:path');
+ function scan(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+  const file=path.join(dir,entry.name);if(entry.isDirectory()){scan(file);continue;}if(!/\.tsx?$/.test(file))continue;
+  const source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
+  function visit(node){if(ts.isCallExpression(node)){const e=node.expression;const native=ts.isIdentifier(e)&&['confirm','alert'].includes(e.text)||ts.isPropertyAccessExpression(e)&&ts.isIdentifier(e.expression)&&e.expression.text==='window'&&['confirm','alert'].includes(e.name.text);assert.ok(!native,file+': '+source.getLineAndCharacterOfPosition(node.getStart()).line); }ts.forEachChild(node,visit);}
+  visit(source);
+ }}scan('src');
 });

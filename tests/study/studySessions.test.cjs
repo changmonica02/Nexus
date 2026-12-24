@@ -1,18 +1,14 @@
 require('../loadStudy.cjs');require('fake-indexeddb/auto');
-const {openDB,deleteDB}=require('idb');
-const {StudyRepository,STUDY_STORES}=require('../../src/features/study/StudyRepository.ts');
+const {deleteDB}=require('idb');
+const {fixture:sharedFixture,grade}=require('../fixtures/studyStyleRepository.cjs');
 const {displayStudyCards,hasLearningData}=require('../../src/features/study/studySessions.ts');
 const test=require('node:test'),assert=require('node:assert/strict');
 const day=new Date(2026,8,24,23,55).getTime();
 async function fixture(count=3){
- const name=crypto.randomUUID();const db=await openDB(name,1,{upgrade(db){for(const name of STUDY_STORES){const s=db.createObjectStore(name,{keyPath:'id'});if(['study_cards','study_states','study_events'].includes(name))s.createIndex('deck','deck_id');}}});
- const repo=new StudyRepository(db,()=>null,'test');await repo.ensureDeck({id:'deck',study_items:[]});await repo.addCards('deck',Array.from({length:count},(_,i)=>({front:['zebra','apple','pear'][i]??String(i),back:String(i)})));
- return {db,repo,close:async()=>{db.close();await deleteDB(name);}};
+ return sharedFixture(count,null,crypto.randomUUID(),'test');
 }
 async function rate(repo,sessionId,rating,now=day){
- const {session,snapshot}=await repo.presentScheduled(sessionId,now);
- const id=session.queue[0],card=snapshot.cards.find(c=>c.id===id),state=snapshot.states.find(s=>s.id===id);
- return repo.rateSession({sessionId,cardId:id,revision:session.revision,contentRevision:card.content_revision,expectedHead:state.head,rating,actionId:crypto.randomUUID(),now});
+ return (await grade(repo,sessionId,rating,now)).session;
 }
 
 for(const mode of ['daily','free'])test(`an unfinished ${mode} session converts to the existing scheduled flow`,async()=>{
@@ -34,7 +30,8 @@ for(const mode of ['daily','free'])test(`an unfinished ${mode} session converts 
 });
 
 test('A–Z is live and independent of custom order; blank New state has no edit warning',async()=>{
- const f=await fixture();try{
+ const f=await fixture(0);try{
+ await f.repo.addCards('deck',['zebra','apple','pear'].map((front,i)=>({front,back:String(i)})));
  let snapshot=await f.repo.readDeck('deck',true);assert.equal(hasLearningData(snapshot.states[0]),false);
  await f.repo.configure('deck',{sort_mode:'az'});await f.repo.addCards('deck',[{front:'banana',back:'蕉'}]);snapshot=await f.repo.readDeck('deck',true);
  assert.deepEqual(displayStudyCards(snapshot.cards,'az').map(c=>c.front),['apple','banana','pear','zebra']);

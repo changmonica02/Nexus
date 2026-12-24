@@ -27,7 +27,7 @@ test('read-only preview preserves ordered batches when responses arrive out of o
  let active=0,peak=0
  const rows=Array.from({length:102},(_,n)=>draft(2*n))
  const client={rpc:async(name,{drafts})=>{
-  assert.equal(name,'inspect_dictionary_exchange')
+  assert.equal(name,'inspect_dictionary_review_context')
   assert.ok(drafts.length<=25)
   peak=Math.max(peak,++active)
   await new Promise(r=>setTimeout(r,active===1?15:1))

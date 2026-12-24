@@ -4,7 +4,7 @@ const {database:base,sql,id,draft}=require('../fixtures/dictionaryTransferDataba
 const {saveDictionaryDraft,mapDictionaryDraft,draftsFromBundle}=require('../../src/features/dictionary/draftPipeline.ts');
 const {createDictionaryReview}=require('../../src/features/dictionary/revisionLifecycle.ts');
 const {parseJSONBundle}=require('../../src/features/dictionary/adminImport.ts');
-const {client}=require('../fixtures/morphemeDatabase.cjs');
+const {client,v3Database}=require('../fixtures/morphemeDatabase.cjs');
 const migration='20261112012042_dictionary_morpheme_senses.sql';
 async function database(){const pg=await base();await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/'+migration,'utf8'));await pg.exec(fs.readFileSync('supabase/migrations/20261112120627_dictionary_catalog_query_plan.sql','utf8'));await pg.exec('set role authenticated');return pg;}
 function morph(n,kind='root'){return {...draft(n),kind,headword:'morph-'+n,senses:[{id:id(n+1),part_of_speech:null,gloss_zh_tw:'概述',semantic_domain:'action',semantic_subdomain:'movement',variants:[{id:id(n+2),form:'m-',condition:'before a vowel'}]}]};}
@@ -124,18 +124,18 @@ test('Word links use the original relation IDs and Review CAS in both directions
  const targetAfter=await sql(pg,'select get_published_dictionary_entry($1) v',[target.entry_id]);assert.equal(targetAfter.senses.length,2);
  await editMorphemeWordLink(c,word.entry_id,target.entry_id,id(1905),id(2101),true);const removal=(await readMorphemeWordLinks(c,target.entry_id,id(1905))).items;assert.equal(removal.length,1);assert.equal(removal[0].removed,true);assert.equal((await sql(pg,'select get_published_dictionary_entry($1) v',[word.entry_id])).relations.length,1);
  }finally{await pg.close();}});
-test('complete exchange and AI JSON retain morphology; old Review writes cannot erase variants; explicit clears and content conflicts remain real',async()=>{const pg=await database();try{
+test('complete exchange and AI JSON retain morphology; old Review writes cannot erase variants; explicit clears and content conflicts remain real',async()=>{const pg=await v3Database();try{
  const c=client(pg),d=morph(2200,'suffix');await saveDictionaryDraft(c,[d],false,true);await sql(pg,'select publish_dictionary_entry($1,true) v',[d.entry_id]);
  const exported=await c.rpc('export_dictionary_exchange_page',{kind_filters:['suffix'],status_filters:[],query_text:'',after_id:null,expected_scope:null,pending_only:false,preview_only:false});assert.ifError(exported.error);assert.equal(exported.data.records.length,1);
- const {parseExchange,draftFromExchange}=require('../../src/features/dictionary/dictionaryExchange.ts'),document={format:'nexus-dictionary-exchange',schema_version:2,exported_at:new Date().toISOString(),scope:{kinds:['suffix'],statuses:[],query:''},records:exported.data.records.map(record=>{const current=require('../../src/features/dictionary/retiredMorphemeFields.ts').currentMorphemeFields(record);return {...current,snapshot:current.snapshot?{...current.snapshot,detail:Object.fromEntries(Object.entries(current.snapshot.detail).filter(([key])=>!['inflections','lexical_annotations'].includes(key)))}:null};})};
- const restored=draftFromExchange(parseExchange(JSON.stringify(document)).records[0]);assert.deepEqual(restored.senses[0].variants,d.senses[0].variants);assert.equal(restored.senses[0].semantic_domain,'action');
+ const {parseExchangeV3,draftFromExchange}=require('../../src/features/dictionary/dictionaryExchange.ts'),document={format:'nexus-dictionary-exchange',schema_version:3,exported_at:new Date().toISOString(),scope:{kinds:['suffix'],query:''},records:exported.data.records.map(record=>({operation:"update",entry_id:record.snapshot.detail.entry.id,version:record.version,snapshot:record.snapshot}))};
+ const parsed=parseExchangeV3(JSON.stringify(document)).records[0];const restored=draftFromExchange({entry_id:parsed.entry_id,version:parsed.version,snapshot:parsed.snapshot,reviews:[]});assert.deepEqual(restored.senses[0].variants,d.senses[0].variants);assert.equal(restored.senses[0].semantic_domain,'action');
  const {toAI,parseAI,planAI}=require('../../src/features/dictionary/aiDictionary.ts'),snapshot=await sql(pg,'select get_dictionary_ai_snapshot($1) v',[d.entry_id]),ai=toAI(snapshot,new Map());assert.deepEqual(parseAI(JSON.stringify({format:'nexus-dictionary-ai',version:1,entries:[ai]})).entries[0].meanings[0].variants,d.senses[0].variants);
  const review=await createDictionaryReview(c,snapshot),old=structuredClone(review.candidate);for(const k of ['semantic_domain','semantic_subdomain','variants'])delete old.bundle.dictionary_senses[0][k];old.bundle.dictionary_senses[0].gloss_zh_tw='old client edit';
  let saved=await sql(pg,'select save_dictionary_review($1,$2,$3) v',[review.id,review.revision,JSON.stringify(old)]);assert.deepEqual(saved.candidate.bundle.dictionary_senses[0].variants,d.senses[0].variants);assert.equal(saved.candidate.bundle.dictionary_senses[0].semantic_domain,'action');
  saved.candidate.bundle.dictionary_senses[0].variants=null;saved=await sql(pg,'select save_dictionary_review($1,$2,$3) v',[review.id,saved.revision,JSON.stringify(saved.candidate)]);assert.deepEqual(saved.candidate.bundle.dictionary_senses[0].variants,d.senses[0].variants);
  saved.candidate.bundle.dictionary_senses[0].variants=[];saved.candidate.bundle.dictionary_senses[0].semantic_domain=null;saved.candidate.bundle.dictionary_senses[0].semantic_subdomain=null;saved=await sql(pg,'select save_dictionary_review($1,$2,$3) v',[review.id,saved.revision,JSON.stringify(saved.candidate)]);assert.deepEqual(saved.candidate.bundle.dictionary_senses[0].variants,[]);assert.equal(saved.candidate.bundle.dictionary_senses[0].semantic_domain,null);
  await sql(pg,'select approve_dictionary_review($1,$2,true) v',[review.id,saved.revision]);assert.deepEqual((await sql(pg,'select get_published_dictionary_entry($1) v',[d.entry_id])).senses[0].variants,[]);
- const tampered=structuredClone(document);tampered.records[0].snapshot.detail.senses[0].unknown_field='must reject';assert.throws(()=>draftFromExchange(parseExchange(JSON.stringify(tampered)).records[0]),/unsupported field/);
+ const tampered=structuredClone(document);tampered.records[0].snapshot.detail.senses[0].unknown_field='must reject';assert.throws(()=>parseExchangeV3(JSON.stringify(tampered)),/unsupported field/);
  }finally{await pg.close();}});
 test('conversion failure rolls back its Review and receipt; non-admins cannot prepare or read protected conversion plans',async()=>{const pg=await database();try{
  const c=client(pg),d=morph(2400);await saveDictionaryDraft(c,[d],false,true);await sql(pg,'select publish_dictionary_entry($1,true) v',[d.entry_id]);const before=await sql(pg,'select get_dictionary_ai_snapshot($1) v',[d.entry_id]);
@@ -211,11 +211,6 @@ test('relation hint retirement removes storage and RPC references and preserves 
   const record=exported.data.records.find(r=>r.snapshot.detail.entry.id===newDraft.entry_id);
   assert.ok(record);
   assert.equal(Object.hasOwn(record.snapshot.detail,'lexical_annotations'),false);
-  // This fixture stops at an older morphology schema; normalize only its
-  // unrelated historical fields, never the retired relation hint field.
-  const current=require('../../src/features/dictionary/retiredMorphemeFields.ts').currentMorphemeFields(record);
-  delete current.snapshot.detail.inflections;
-  const restored=require('../../src/features/dictionary/dictionaryExchange.ts').draftFromExchange(current);
-  assert.deepEqual(restored.senses[0].variants,newDraft.senses[0].variants);
+  assert.deepEqual(record.snapshot.detail.senses[0].variants,newDraft.senses[0].variants);
  }finally{await pg.close();}
 });

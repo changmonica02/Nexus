@@ -3,8 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {PGlite}=require('@electric-sql/pglite');
 const {draftsFromBundle,mapDictionaryDraft,saveDictionaryDraft,validateDictionaryDraft}=require('../../src/features/dictionary/draftPipeline.ts');
 const {parseJSONBundle,normalizeDictionaryBundle}=require('../../src/features/dictionary/adminImport.ts');
-const {buildImportSession,chooseIssue}=require('../../src/features/dictionary/importReview.ts');
-const {applyLegacyImport}=require('../fixtures/legacyDictionaryImport.cjs');
+const {v3Database,v3Request,v3Baselines,owner,id:fixtureId,sql:fixtureSql,draft:fixtureDraft}=require('../fixtures/morphemeDatabase.cjs');
 const {parseAI,toAI,planAI,submitAI}=require('../../src/features/dictionary/aiDictionary.ts');
 const {reviewSnapshot}=require('../../src/features/dictionary/revisionLifecycle.ts');
 const {withoutSense}=require('../../src/features/dictionary/draftEditing.ts');
@@ -28,7 +27,7 @@ test('Review snapshot retains sense reassignment and stable pronunciation identi
  const s=snapshot(),draft=draftsFromBundle(bundle())[0];draft.pronunciations[0].sense_id=id(12);
  const review={base_snapshot:s,candidate:mapDictionaryDraft(draft),revision:2};assert.equal(reviewSnapshot(review).detail.pronunciations[0].id,id(20));assert.equal(reviewSnapshot(review).detail.pronunciations[0].sense_id,id(12));assert.equal(s.detail.pronunciations[0].sense_id,id(11));
 });
-test('local PostgreSQL: import/preview rollback, Safe/Review, ownership/RLS, Published lifecycle, deletion and audit',async()=>{
+test('manual draft and review: preview rollback, ownership/RLS, publication, deletion and audit',async()=>{
  const pg=new PGlite();try{
  await pg.exec(`create schema auth;create role authenticated;create role anon;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,public to authenticated,anon;`);
  for(const f of ['20260922_study_fsrs.sql','20260930_public_dictionary.sql','20261001_dictionary_admin.sql','20261002_dictionary_reader.sql','20261004_dictionary_delete_draft_sense.sql','20261005_dictionary_grouping.sql','20261006_dictionary_prefix_sense_groups.sql','20261007_dictionary_ai_roundtrip.sql','20261010_dictionary_delete_drafts.sql','20261011_dictionary_delete_draft_content.sql','20261012_dictionary_retire_sources.sql','20261013_dictionary_draft_pipeline.sql','20261014_dictionary_revision_lifecycle.sql','20261017_dictionary_entry_identity.sql','20261018_dictionary_pronunciations.sql'])await pg.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
@@ -37,9 +36,7 @@ test('local PostgreSQL: import/preview rollback, Safe/Review, ownership/RLS, Pub
  const client={rpc:async(name,args)=>{try{const signatures={inspect_dictionary_import:['drafts'],apply_dictionary_import_operation:['operation'],get_dictionary_ai_snapshot:['entry_uuid'],get_dictionary_entry:['entry_uuid'],apply_dictionary_drafts:['drafts','preview','allow_edits'],create_dictionary_review:['entry_uuid','expected_snapshot','patch','source_type','preview']};const keys=signatures[name];if(!keys)throw Error(name);return {data:await sql(`select ${name}(${keys.map((_,i)=>'$'+(i+1)).join(',')}) v`,keys.map(k=>typeof args[k]==='object'&&args[k]!==null?JSON.stringify(args[k]):args[k]))};}catch(error){return {error};}}};
  const drafts=await normalizeDictionaryBundle(client,parseJSONBundle(JSON.stringify(bundle())));
  await saveDictionaryDraft(client,drafts,true);assert.equal(await sql('select count(*)::int v from dictionary_pronunciations'),0);assert.equal(await sql('select count(*)::int v from dictionary_audit'),0);
- let session=await buildImportSession(client,id(1),'json',drafts);assert.equal(session.items[0].bucket,'safe');let applied=await applyLegacyImport(client,session,false,async()=>{});assert.equal(applied.items[0].status,'applied');assert.equal(await sql('select count(*)::int v from dictionary_pronunciations'),1);
- session=await buildImportSession(client,id(1),'json',drafts);assert.equal(session.items[0].bucket,'safe');assert.equal(session.items[0].safeAction,'unchanged');
- const altered=structuredClone(drafts);altered[0].pronunciations[0].ipa='/updated/';session=await buildImportSession(client,id(1),'json',altered);assert.equal(session.items[0].bucket,'review');for(const issue of session.items[0].issues)session.items[0]=chooseIssue(session.items[0],issue.id,'incoming');applied=await applyLegacyImport(client,session,true,async()=>{});assert.equal(applied.items[0].status,'applied');
+ await saveDictionaryDraft(client,drafts);assert.equal(await sql('select count(*)::int v from dictionary_pronunciations'),1);
  let s=await sql('select get_dictionary_ai_snapshot($1) v',[id(10)]);assert.equal(s.detail.pronunciations.length,1);
  await assert.rejects(pg.query('select delete_dictionary_draft_sense($1,$2,$3,$4)',[id(10),id(11),s.detail.entry.revision,s.detail.senses.find(x=>x.id===id(11)).revision]),/pronunciations/);
  // Cross-entry sense FK and child identity collision both roll back all writes.
@@ -75,4 +72,28 @@ test('Admin uses one permanent IPA field, Reader shows the current pronunciation
   const reader=renderToStaticMarkup(React.createElement(DictionaryArticle,{data:{...detail,related:[]},showConnections:false}));
   assert.ok(reader.includes('/ˈrek.ɔːd/'));
   assert.ok(!reader.includes('en-US'));
+});
+
+test('V3 pronunciation transaction preserves identity and rejects cross-entry sense ownership',async()=>{
+ const pg=await v3Database();
+ try{
+  const d=fixtureDraft(8100),pid=fixtureId(8102);
+  d.pronunciations=[{id:pid,entry_id:d.entry_id,sense_id:d.senses[0].id,ipa:'/test/',sort_order:0}];
+  const create={operation:'create',entry_id:d.entry_id,version:null,draft:mapDictionaryDraft(d)};
+  const preview=await v3Request(pg,[create]);
+  assert.equal(await fixtureSql(pg,'select count(*)::int v from dictionary_pronunciations where id=$1',[pid]),0);
+  await v3Request(pg,[create],preview.changes,preview.preview_token);
+  const [base]=await v3Baselines(pg,[d.entry_id]);
+  const before=base.snapshot.detail;
+  const updated={...d,revision:before.entry.revision,senses:d.senses.map(s=>({...s,revision:before.senses.find(x=>x.id===s.id).revision})),pronunciations:[{...d.pronunciations[0],revision:before.pronunciations[0].revision,ipa:'/updated/'}]};
+  const op={operation:'update',entry_id:d.entry_id,version:base.version,draft:mapDictionaryDraft(updated)};
+  const p=await v3Request(pg,[op]);
+  await v3Request(pg,[op],p.changes,p.preview_token);
+  const [after]=await v3Baselines(pg,[d.entry_id]);
+  assert.equal(after.snapshot.detail.pronunciations[0].id,pid);
+  assert.equal(after.snapshot.detail.pronunciations[0].ipa,'/updated/');
+  const other=fixtureDraft(8200);other.pronunciations=[{id:fixtureId(8202),entry_id:other.entry_id,sense_id:d.senses[0].id,ipa:'/bad/',sort_order:0}];
+  await assert.rejects(v3Request(pg,[{operation:'create',entry_id:other.entry_id,version:null,draft:mapDictionaryDraft(other)}]));
+  assert.equal(await fixtureSql(pg,'select count(*)::int v from dictionary_entries where id=$1',[other.entry_id]),0);
+ }finally{await pg.close();}
 });

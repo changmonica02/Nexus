@@ -1,9 +1,9 @@
-const {installStudyClear,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
+const {installStudySync,clearTimes}=require('../fixtures/studyClearDatabase.cjs');
 require('../loadStudy.cjs');
 const {recordLegacyEvent}=require('../fixtures/legacyStudyEvents.cjs');require('fake-indexeddb/auto');
 const {PGlite}=require('@electric-sql/pglite');
 const {openDB,deleteDB}=require('idb');
-const fs=require('node:fs');const test=require('node:test');const assert=require('node:assert/strict');
+const test=require('node:test');const assert=require('node:assert/strict');
 const {StudyRepository,STUDY_STORES}=require('../../src/features/study/StudyRepository.ts');
 const {syncStudy}=require('../../src/features/study/studySync.ts');
 const {createStudyEvent}=require('../../src/features/study/studyFSRS.ts');
@@ -11,13 +11,7 @@ const owner='11111111-1111-4111-8111-111111111111';
 test('real PostgreSQL migration: retry after lost response, event deduplication, conflict retention, owner isolation',async()=>{
  const pg=new PGlite();const dbName=crypto.randomUUID();let db;
  try{
- await pg.exec(`create schema auth; create role authenticated; create role anon;
- create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
- grant usage on schema public,auth to authenticated,anon;`);
- const sql=fs.readFileSync('supabase/migrations/20260922_study_fsrs.sql','utf8');
- await pg.exec(sql);await pg.exec(sql);
- await pg.exec(fs.readFileSync('supabase/migrations/20261016_study_reliability.sql','utf8'));
- await installStudyClear(pg);
+ await installStudySync(pg,{repeatBase:true});
  await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
  db=await openDB(dbName,1,{upgrade(db){for(const name of STUDY_STORES){const store=db.createObjectStore(name,{keyPath:'id'});if(['study_cards','study_states','study_events'].includes(name))store.createIndex('deck','deck_id');}}});
  const repo=new StudyRepository(db,()=>owner,'device');

@@ -76,6 +76,7 @@ export default function RecordsWorkspace({owner,registerSave}:{owner:string|null
  <CredentialWorkspace pages={snapshot.items} page={snapshot.items.find(x=>x.id===active)} onOpen={setActive} onBack={()=>setActive(null)}
  onCreate={()=>{const id=crypto.randomUUID();const names=new Set(snapshot.items.map(x=>x.title));let title="未命名資料",i=1;while(names.has(title))title="未命名資料（"+i+++"）";void mutate(items=>[...items,{id,title,content_json:{fields:[{id:crypto.randomUUID(),label:"未命名欄位",value:""}]}}]).catch(()=>{});setActive(id);}}
  onUpdate={patch=>{if(active)void mutate(items=>items.map(x=>x.id===active?{...x,...(typeof patch==="function"?patch(x):patch)}:x)).catch(()=>{});}}
+ onReorder={(from,to)=>{if(from===to)return;void mutate(items=>{const a=items.findIndex(x=>x.id===from),b=items.findIndex(x=>x.id===to);if(a<0||b<0)return items;const next=[...items];const [item]=next.splice(a,1);next.splice(b,0,item);return next;}).catch(()=>{});}}
  onRename={async(id,title)=>mutate(items=>items.map(x=>x.id===id?{...x,title}:x))}
  onDelete={async id=>{const saving=mutate(items=>items.filter(x=>x.id!==id));if(active===id)setActive(null);await saving;}}/>
  </fieldset></div>;

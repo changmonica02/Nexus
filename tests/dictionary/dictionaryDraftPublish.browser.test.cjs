@@ -22,7 +22,13 @@ test(
     let browser, server;
     try {
       await require('../fixtures/dictionaryRetention.cjs').applyDictionaryRetention(pg,{persistentInstalled:true});
-      await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/20261105065440_dictionary_word_segments.sql','utf8'));await pg.exec('set role authenticated');
+      await pg.exec('reset role');await pg.exec(fs.readFileSync('supabase/migrations/20261105065440_dictionary_word_segments.sql','utf8'));const linksMigration=fs.readFileSync('supabase/migrations/20261112012042_dictionary_morpheme_senses.sql','utf8');
+      // Install the actual read-only link RPC without changing this legacy publication fixture's schema.
+      const linkStart=linksMigration.indexOf('create or replace function public.get_dictionary_morpheme_links(');
+      const linkEnd=linksMigration.indexOf('commit;',linkStart);
+      assert.ok(linkStart>=0&&linkEnd>linkStart);
+      await pg.exec(linksMigration.slice(linkStart,linkEnd));
+      await pg.exec('set role authenticated');
       await build({
         entryPoints: ["tests/fixtures/dictionaryDraftPublish.jsx"],
         outfile: path.join(tmp, "fixture.js"),
@@ -89,6 +95,7 @@ test(
               calls.push(body);
               const fields = {
                 get_dictionary_entry: ["entry_uuid"],
+                get_dictionary_morpheme_links: ["entry_uuid", "sense_uuid", "page_number"],
                 get_dictionary_ai_snapshot: ["entry_uuid"],
                 apply_dictionary_drafts: ["drafts", "preview", "allow_edits"],
                 delete_dictionary_draft_sense: [
@@ -169,7 +176,7 @@ test(
           });
           assert.equal(await publish.isDisabled(), true);
           const label = kind === "word" ? "英文字形 1" : "構詞名稱",
-            glossLabel = kind === "word" ? "中文意思" : "概述",
+            glossLabel = kind === "word" ? "中文意思" : "義項",
             headword =
               kind === "prefix"
                 ? width === 1280
@@ -180,7 +187,7 @@ test(
           await page.getByLabel(glossLabel, { exact: true }).fill("測試義項");
           await page
             .getByRole("button", {
-              name: kind === "word" ? "＋新增義項" : "＋新增中文義項",
+              name: kind === "word" ? "＋新增義項" : "＋新增衍生構詞",
               exact: true,
             })
             .click();
@@ -204,7 +211,7 @@ test(
             .inputValue();
           // Immediate child deletion advances the editor baseline revision without remounting the parent.
           await page
-            .locator(kind === "word" ? '[data-word-sense-row]' : '[data-morpheme-sense]').nth(1).getByRole("button", { name: kind === "word" ? "刪除義項 2" : "刪除義項", exact: true })
+            .locator(kind === "word" ? '[data-word-sense-row]' : '[data-morpheme-sense]').nth(1).getByRole("button", { name: kind === "word" ? "刪除義項 2" : "刪除衍生構詞", exact: true })
             .click();
           await page
             .getByRole("dialog")

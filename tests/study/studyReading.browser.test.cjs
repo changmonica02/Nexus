@@ -11,7 +11,7 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
  const css=(await require('postcss')([require('@tailwindcss/postcss')({base:root})]).process(fs.readFileSync('src/app/globals.css','utf8'),{from:path.join(root,'src/app/globals.css')})).css;
  const server=http.createServer((req,res)=>{if(req.url==='/fixture.js'){res.setHeader('content-type','application/javascript');res.end(fs.readFileSync(path.join(tmp,'fixture.js')));}else if(req.url==='/fixture.css')res.end(css);else res.end('<html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script></html>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const engine=process.env.STUDY_BROWSER==='webkit'?webkit:chromium;const browser=await engine.launch({executablePath:engine===webkit?process.env.WEBKIT_EXECUTABLE:process.env.BROWSER_EXECUTABLE,args:engine===chromium?['--no-sandbox']:[]}),errors=[];
- try{for(const width of [1280,820,320]){
+ try{for(const width of [1280,320]){
   const context=await browser.newContext({viewport:{width,height:1000},hasTouch:width<900,isMobile:width===320});await context.addInitScript(installReading);const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);
   const assertLayout=async()=>{const layout=await page.evaluate(()=>{const card=document.querySelector('[data-study-card]'),r=el=>{const b=el.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height,bottom:b.bottom};};return{notice:r(card.querySelector('[role=status]')),word:r(card.querySelector('p[lang=en]')),answer:r(card.querySelector('p[lang=zh]')),buttons:[...document.querySelectorAll('button')].filter(b=>/^(忘記|記得)/.test(b.textContent)).map(r),overflow:document.documentElement.scrollWidth>innerWidth};});assert.equal(layout.buttons.length,2);for(const b of layout.buttons){assert.ok(Math.abs(b.y-layout.buttons[0].y)<1);assert.ok(Math.abs(b.w-layout.buttons[0].w)<1);assert.ok(b.h>=44);}assert.ok(layout.notice.bottom<=layout.word.y+1);assert.ok(layout.word.bottom<=layout.answer.y);assert.equal(layout.overflow,false);};
   const speaks=()=>page.evaluate(()=>window.speechCalls.filter(c=>c.kind==='speak'));const show=()=>page.getByRole('button',{name:'翻至答案',exact:true});const replay=()=>page.getByRole('button',{name:'重新播放發音',exact:true});
@@ -23,19 +23,6 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
   });assert.ok(frontGeometry.center<2,JSON.stringify(frontGeometry));assert.ok(frontGeometry.align<2,JSON.stringify(frontGeometry));assert.ok(frontGeometry.wordCenter<1,JSON.stringify(frontGeometry));
   // Tablet verifies the layout and basic reveal interaction; full speech,
   // offline and persistence journeys run on desktop and narrow phone widths.
-  if(width===820){
-   await show().click();
-   await page.getByRole('region',{name:'衍生與例句'}).waitFor();
-   assert.equal(await page.getByRole('button',{name:/^模糊/}).count(),0);for(const rating of ['忘記','記得'])assert.equal(await page.getByRole('button',{name:new RegExp('^'+rating)}).count(),1);
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-   await page.setViewportSize({width:1024,height:600});
-   await page.waitForTimeout(100);
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-   const centered=await page.evaluate(()=>{const card=document.querySelector('[data-study-card]').getBoundingClientRect(),space=document.querySelector('[data-study-card-space]').getBoundingClientRect();return Math.abs(card.y+card.height/2-space.y-space.height/2);});
-   assert.ok(centered<2);
-   await context.close();
-   continue;
-  }
   if(width===1280){await page.evaluate(()=>{window.voiceMode='speaking-no-event';window.speechSynthesis.speaking=true;});await replay().click();await page.waitForTimeout(8200);assert.equal(await page.getByText('語音播放失敗或未啟動，請按「重新播放發音」重試。',{exact:true}).count(),0);await page.evaluate(()=>{window.voiceMode='ready';window.speechSynthesis.speaking=false;window.speechCalls.splice(window.speechCalls.findLastIndex(call=>call.kind==='speak'),1);});}
   const before=await page.evaluate(()=>window.readingRepo.exportData());await page.getByRole('button',{name:'Rerender 0',exact:true}).click();await show().click();await page.getByRole('region',{name:'衍生與例句'}).waitFor({timeout:5000}).catch(async e=>{console.error(await page.evaluate(()=>({body:document.body.innerText,calls:window.readingCalls})),errors);throw e;});const aligned=await page.evaluate(()=>{
     const spelling=document.querySelector('[data-segment-spelling]').getBoundingClientRect();

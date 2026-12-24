@@ -1,7 +1,7 @@
 import {entryKey} from './entryIdentity';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {AISnapshot} from './aiDictionary';
-import {mapDictionaryDraft,validateDictionaryDraft,type DictionaryDraftInput,type DraftIssue,type DraftRow} from './draftPipeline';
+import {cleanMorphemeDraft,mapDictionaryDraft,validateDictionaryDraft,type DictionaryDraftInput,type DraftIssue,type DraftRow} from './draftPipeline';
 
 type Client=Pick<SupabaseClient,'rpc'>;
 export type ImportAction='review'|'keep'|'incoming'|'fill'|'new_sense'|'skip'|'later';
@@ -23,7 +23,7 @@ export interface ImportItem {
 export interface ImportSession {ignored_fields?:string[];durable_review?:true;source_name?:string;id:string;owner_id:string;source_type:'csv'|'legacy_csv'|'json'|'md';preview_at:string;items:ImportItem[]}
 export const contentSections=['pronunciations','derivations','public_notes','senses','etymologies','learning_notes','relations','examples'] as const;
 const tables:Record<typeof contentSections[number],string>={derivations:'dictionary_sense_derivations',public_notes:'dictionary_public_notes',pronunciations:'dictionary_pronunciations',senses:'dictionary_senses',etymologies:'dictionary_etymologies',learning_notes:'dictionary_learning_notes',relations:'dictionary_relations',examples:'dictionary_examples'};
-const equal=(a:unknown,b:unknown)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+const equal=(a:unknown,b:unknown)=>JSON.stringify(a??null,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v)===JSON.stringify(b??null,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);
 function storedRows(c:ImportContext,section:typeof contentSections[number]):DraftRow[]{
   if(!c.snapshot)return [];
   const detail=c.snapshot.detail;
@@ -37,7 +37,7 @@ function addIssue(item:ImportItem,type:string,field:string,existing:unknown,inco
 }
 /** CSV has no content-row IDs. Resolve only unambiguous slots under a stable sense ID, never by headword. */
 export function reconcileProposedContent(draft:DictionaryDraftInput,context:ImportContext){
-  const d=structuredClone(draft),proposed=new Set(d.proposed_ids??[]);
+  const d=structuredClone(cleanMorphemeDraft(draft)),proposed=new Set(d.proposed_ids??[]);
   if(context.snapshot){
     d.revision=context.snapshot.detail.entry.revision;
     for(const section of contentSections){
@@ -60,6 +60,7 @@ export function reconcileProposedContent(draft:DictionaryDraftInput,context:Impo
   d.proposed_ids=[...proposed];return d;
 }
 export function classifyImport(draft:DictionaryDraftInput,context:ImportContext,validation:DraftIssue[]=[]):ImportItem{
+  draft=cleanMorphemeDraft(draft);
   const item:ImportItem={id:crypto.randomUUID(),draft,context,observed:mapDictionaryDraft(draft),bucket:'safe',safeAction:context.snapshot?'unchanged':'new',issues:[],status:'pending'};
   for(const e of validation)addIssue(item,'invalid',e.field,null,null,e.error,['skip','later'],undefined,e.row);
   const current=context.snapshot;
@@ -70,6 +71,7 @@ export function classifyImport(draft:DictionaryDraftInput,context:ImportContext,
   }
   if(context.similar.length&&(!current||current.detail.entry.headword!==draft.headword))addIssue(item,'homograph','headword',context.similar,draft.headword,'同類同拼寫必須共用 Entry；既有 ID 不可自動合併，請開啟既有詞條新增義項。',['skip','later']);
   const compare=(section:Section,id:string|undefined,field:string,old:unknown,incoming:unknown,row?:number)=>{
+    if(draft.kind!=='word'&&section==='etymologies'&&field==='data_source')return;
     if(equal(old,incoming))return;
     const actions:ImportAction[]=current?.detail.entry.status==='published'?['review','keep','skip','later']:['incoming','keep','later'];
     if(section==='senses'&&field==='gloss_zh_tw'&&current?.detail.entry.status==='draft')actions.splice(1,0,'new_sense');
@@ -82,6 +84,7 @@ export function classifyImport(draft:DictionaryDraftInput,context:ImportContext,
     }
     compare('entry',undefined,'kind',current.detail.entry.kind,draft.kind);
     compare('entry',undefined,'headword',current.detail.entry.headword,draft.headword);
+    if(draft.morpheme_profile!==undefined)compare('entry',undefined,'morpheme_profile',current.detail.entry.morpheme_profile??null,draft.morpheme_profile);
     if(draft.word_segments!==undefined)compare('entry',undefined,'word_segments',current.detail.entry.word_segments??null,draft.word_segments);
     if(draft.component_order!==undefined)compare('entry',undefined,'component_order',current.metadata?.component_order??[],draft.component_order);
     for(const section of contentSections)for(const row of draft[section]??[]){
@@ -111,7 +114,7 @@ export function resolveImportItem(item:ImportItem):{draft:DictionaryDraftInput;e
   for(const issue of item.issues){
     const t=issue.target;if(!t)continue;
     if(issue.selectedAction==='keep'){
-      if(t.section==='entry'){if(t.field==='kind')d.kind=issue.existing as DictionaryDraftInput['kind'];else if(t.field==='component_order')d.component_order=issue.existing as string[];else if(t.field==='word_segments')d.word_segments=issue.existing as DictionaryDraftInput['word_segments'];else d.headword=String(issue.existing);}
+      if(t.section==='entry'){if(t.field==='kind')d.kind=issue.existing as DictionaryDraftInput['kind'];else if(t.field==='component_order')d.component_order=issue.existing as string[];else if(t.field==='morpheme_profile')d.morpheme_profile=issue.existing as DictionaryDraftInput['morpheme_profile'];else if(t.field==='word_segments')d.word_segments=issue.existing as DictionaryDraftInput['word_segments'];else d.headword=String(issue.existing);}
       else{
         const rows=d[t.section]??[];const row=rows.find(r=>r.id===t.id);
         if(t.field&&row)row[t.field]=issue.existing??null;
@@ -145,7 +148,7 @@ export async function inspectDrafts(client:Client,drafts:DictionaryDraftInput[],
       Array.from({length: Math.min(width, Math.ceil((drafts.length - start) / 25))}, async (_, i) => {
         const offset = start + i * 25;
         const batch = drafts.slice(offset, offset + 25).map(mapDictionaryDraft);
-        const {data, error} = await client.rpc(options.exchange ? 'inspect_dictionary_exchange' : 'inspect_dictionary_import', {drafts: batch});
+        const {data, error} = await client.rpc(options.exchange ? 'inspect_dictionary_review_context' : 'inspect_dictionary_import', {drafts: batch});
         if (error) throw Error(error.message);
         if (!Array.isArray(data) || data.length !== batch.length) throw Error('Invalid import context response');
         return data;

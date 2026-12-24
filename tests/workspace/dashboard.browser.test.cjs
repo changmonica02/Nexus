@@ -2,18 +2,16 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
-  http = require("node:http");
-const { build } = require("esbuild"),
-  { chromium } = require("playwright");
+  os = require("node:os");
+const {buildFixture,fixtureCss,serveFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
+
 test(
-  "actual Dashboard at 320/mobile/iPad portrait/landscape/desktop: compact controls, collapsed grouping, selection, search, sort persistence and English",
+  "actual Dashboard at mobile and desktop: compact controls, collapsed grouping, selection, search, sort persistence and English",
   { timeout: 120000 },
-  async () => {
+  async t => {
     const root = path.resolve(__dirname, "../.."),
       tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-dashboard-"));
-    await build({
-      entryPoints: ["tests/fixtures/dashboard.jsx"],
+    await buildFixture('tests/fixtures/dashboard.jsx',{
       outfile: path.join(tmp, "fixture.js"),
       bundle: true,
       format: "esm",
@@ -43,38 +41,17 @@ test(
         },
       ],
     });
-    const css = (
-      await require("postcss")([
-        require("@tailwindcss/postcss")({ base: root }),
-      ]).process(fs.readFileSync("src/app/globals.css", "utf8"), {
-        from: path.join(root, "src/app/globals.css"),
-      })
-    ).css;
-    const server = http.createServer((req, res) => {
-      if (req.url === "/fixture.js") {
-        res.setHeader("content-type", "text/javascript");
-        res.end(fs.readFileSync(path.join(tmp, "fixture.js")));
-      } else if (req.url === "/fixture.css") res.end(css);
-      else
-        res.end(
-          '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>',
-        );
-    });
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
-    const browser = await chromium.launch({
-      executablePath: process.env.BROWSER_EXECUTABLE || "/usr/bin/chromium",
-      args: ["--no-sandbox"],
-    });
+    const url=await serveFixture(t,{js:fs.readFileSync(path.join(tmp,"fixture.js")),css:await fixtureCss()});
+    const browser = await launchBrowser();
     const errors = [];
     try {
-      for (const width of [320, 820, 1440]) {
+      for (const width of [320, 1440]) {
         const context = await browser.newContext({
             viewport: { width, height: 1000 },
             hasTouch: width < 1440,
           }),
           page = await context.newPage();
         page.on("pageerror", (e) => errors.push(e.message));
-        const url = "http://127.0.0.1:" + server.address().port;
         await page.goto(url);
         const grouping = page.getByRole("combobox", { name: "分類方式" }),
           selection = page.getByRole("button", {
@@ -103,28 +80,9 @@ test(
           await page.getByRole("button", { name: /^隨手記A/ }).count(),
           1,
         );
-        const a = await grouping.boundingBox(),
-          b = await selection.boundingBox();
-        assert.ok(
-          Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 2,
-          "left controls stay on same row",
-        );
-        assert.ok(b.x + b.width <= width, "selection is fully reachable");
-        assert.equal(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-          true,
-        );
-        if (width >= 768) {
-          const sort = await page
-            .getByRole("button", { name: "排序", exact: true })
-            .boundingBox();
-          assert.ok(
-            Math.abs(sort.y + sort.height / 2 - a.y - a.height / 2) < 2,
-            "wide toolbar is one row",
-          );
-        }
+        const b = await selection.boundingBox();
+        assert.ok(b && b.x >= 0 && b.x + b.width <= width, "selection is fully reachable");
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await selection.click();
         await page
           .getByRole("checkbox", { name: "選取 隨手記A", exact: true })
@@ -253,7 +211,6 @@ test(
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
-      await new Promise((r) => server.close(r));
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   },

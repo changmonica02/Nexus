@@ -55,18 +55,19 @@ const success = (data) => ({ data: structuredClone(data), error: null });
 const failure = (message, code) => ({ data: null, error: { message, code } });
 const persist = () =>
   localStorage.setItem("fixture-server", JSON.stringify(server));
+const receipts=new Map();
 window.calls = [];
 window.fixtureState = () => structuredClone(server);
 window.failExport = false;
 window.loseResponse = false;
 window.newDocument = (count = 52) => ({
   format: "nexus-dictionary-exchange",
-  schema_version: 2,
+  schema_version: 3,
   exported_at: new Date().toISOString(),
-  scope: { kinds: [], statuses: [], query: "" },
+  scope: { kinds: [], query: "" },
   records: Array.from({ length: count }, (_, i) => ({
-    ...record(100000 + i),
-    version: null,
+    operation:"create", entry_id:id(100000+i),
+    snapshot:record(100000+i).snapshot, version:null,
   })),
 });
 window.dictionaryClient = {
@@ -120,6 +121,30 @@ window.dictionaryClient = {
     if(name==='search_dictionary_catalog')return catalogFixture(server.records.map(r=>({...r.snapshot.detail.entry,summary:r.snapshot.detail.senses.map(s=>s.gloss_zh_tw).join('；')})),args);
     if(["list_dictionary_admin_work","dictionary_admin_first_senses"].includes(name))return {error:{code:"42883",message:"function does not exist (pre-migration fixture)"}};
     window.calls.push({ name, ...structuredClone(args) });
+    if(name==="dictionary_v3_baselines")return success(server.records.filter(r=>args.entry_ids.includes(r.snapshot.detail.entry.id)));
+    if(name==="confirm_dictionary_exchange_v3"){
+      const next=structuredClone(server.records),changes=[];
+      for(const op of args.operations){
+        const index=next.findIndex(r=>r.snapshot.detail.entry.id===op.entry_id),old=next[index];
+        if(op.operation==="create"?!!old:!old||old.version!==op.version)return failure("V3 entry version conflict");
+        if(old&&old.snapshot.detail.entry.status!=="published")return failure("V3 requires formal dictionary baseline");
+        if(op.operation==="delete"){next.splice(index,1);changes.push({entry_id:op.entry_id,collection:"entry",id:op.entry_id,operation:"delete",before:old.snapshot.detail.entry,after:null});continue;}
+        const b=op.draft.bundle,entry=b.dictionary_entries[0],now=new Date().toISOString();
+        const rows=(items=[])=>items.map(x=>({...x,revision:(x.revision??0)+1,updated_at:now}));
+        const detail={entry:{...entry,status:"published",published_at:now,revision:(old?.snapshot.detail.entry.revision??0)+1,updated_at:now},senses:rows(b.dictionary_senses),relations:rows(b.dictionary_relations),etymologies:rows(b.dictionary_etymologies),learning_notes:rows(b.dictionary_learning_notes),examples:rows(op.draft.examples),pronunciations:rows(op.draft.pronunciations),derivations:rows(op.draft.derivations),public_notes:rows(op.draft.public_notes)};
+        const saved={snapshot:{detail,metadata:null},reviews:[],version:crypto.randomUUID().replaceAll("-","")};
+        changes.push({entry_id:op.entry_id,collection:"entry",id:op.entry_id,operation:op.operation,before:old?.snapshot.detail??null,after:detail});
+        if(old)next[index]=saved;else next.push(saved);
+      }
+      if(args.expected_changes==null){
+        const token=crypto.randomUUID();receipts.set(token,{operations:structuredClone(args.operations),changes,next,baseline:JSON.stringify(server.records)});
+        return success({changes,preview_token:token});
+      }
+      const receipt=receipts.get(args.preview_token);
+      if(!receipt||JSON.stringify(args.operations)!==JSON.stringify(receipt.operations)||JSON.stringify(args.expected_changes)!==JSON.stringify(receipt.changes)||receipt.baseline!==JSON.stringify(server.records))return failure("Invalid or stale preview token");
+      if(window.failV3Commit)return failure("fixture transaction failure");
+      server.records=receipt.next;receipts.delete(args.preview_token);persist();return success({changes:receipt.changes});
+    }
     if (name === "dictionary_import_review_capabilities") return success({ version: 1 });
     if (name === "get_dictionary_entry")
       return {
@@ -159,7 +184,6 @@ window.dictionaryClient = {
       persist();
       return { data: {deleted:true,entry_id:entry.id}, error: null };
     }
-    if(name==="dictionary_exchange_transfer_capabilities")return {data:{version:1,pending_export:true,safe_replacement:true},error:null};
     if (name === "export_dictionary_exchange_page") {
       if (window.failExport && !args.preview_only) {
         window.failExport = false;
@@ -189,7 +213,7 @@ window.dictionaryClient = {
         error: null,
       };
     }
-    if (name === "inspect_dictionary_exchange")
+    if (name === "inspect_dictionary_review_context")
       return {
         data: args.drafts.map((d) => {
           const old = server.records.find(
@@ -261,7 +285,7 @@ window.dictionaryClient = {
       persist();
       return success(row);
     }
-    if (["apply_dictionary_safe_import_reviews", "apply_dictionary_import_reviews"].includes(name)) {
+    if (name === "apply_dictionary_import_reviews") {
       if (window.holdImportBatch) {
         await new Promise((resolve) => {
           window.finishImportBatch = () => {

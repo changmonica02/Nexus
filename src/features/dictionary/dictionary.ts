@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type DictionaryKind = "word" | "prefix" | "root" | "suffix";
 export interface DictionaryEntry {
+  morpheme_profile?:import('./morphemeProfile').MorphemeProfile|null;
   word_segments?:import('./wordSegments').WordSegment[]|null;
   id: string;
   kind: DictionaryKind;

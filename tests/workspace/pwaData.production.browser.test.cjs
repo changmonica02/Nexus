@@ -2,8 +2,7 @@ const { navigateLife } = require("../life/navigation.cjs");
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { build } = require('esbuild');
-const { chromium } = require('playwright');
+const {buildFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 const { waitForAsync, setNetwork } = require('../helpers/pwaBrowser.cjs');
 const {missingWorkspaceRpc}=require('../helpers/workspaceRpc.cjs');
 
@@ -18,9 +17,9 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
     const access_token = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url') + '.' + Buffer.from(JSON.stringify({ sub: owner, exp, iat: exp - 3600, aud: 'authenticated', role: 'authenticated' })).toString('base64url') + '.' + Buffer.from('synthetic-signature').toString('base64url');
     return { user, access_token, refresh_token: 'fixture-refresh', expires_at: exp, expires_in: 3600, token_type: 'bearer' };
   };
-  const bundled = await build({ entryPoints: ['tests/fixtures/pwaData.js'], bundle: true, write: false, format: 'esm', target: 'es2022' });
+  const bundled = await buildFixture('tests/fixtures/pwaData.js',{write:false,format:'esm',target:'es2022'});
   const helper = bundled.outputFiles[0].text;
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE || undefined }); t.after(() => browser.close());
+  const browser = await launchBrowser('chromium',{executablePath:process.env.BROWSER_EXECUTABLE||undefined,args:[]}); t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'en-US' });
   await context.routeWebSocket('wss://pwa-fixture.supabase.co/**', socket => socket.close());
   let offline = false, hold = false, releaseHold;

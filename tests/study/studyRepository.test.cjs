@@ -2,14 +2,15 @@ require('../loadStudy.cjs');
 const {recordLegacyEvent}=require('../fixtures/legacyStudyEvents.cjs');
 require('fake-indexeddb/auto');
 const {openDB,deleteDB}=require('idb');
-const {StudyRepository,STUDY_STORES}=require('../../src/features/study/StudyRepository.ts');
+const {StudyRepository}=require('../../src/features/study/StudyRepository.ts');
+const {fixture:sharedFixture}=require('../fixtures/studyStyleRepository.cjs');
 const {IndexedDBAdapter}=require('../../src/infrastructure/storage/IndexedDBAdapter.ts');
 const test=require('node:test');const assert=require('node:assert/strict');
 const now=new Date(2026,8,22,12).getTime();
-async function fixture() {
- const name=crypto.randomUUID();const db=await openDB(name,1,{upgrade(db){for(const name of STUDY_STORES){const s=db.createObjectStore(name,{keyPath:'id'});if(['study_cards','study_states','study_events'].includes(name))s.createIndex('deck','deck_id');}}});
- const repo=new StudyRepository(db,()=>null,'test');await repo.ensureDeck({id:'deck',study_items:[]});await repo.addCards('deck',[{front:'apple',back:'蘋果'},{front:'pear',back:'梨'}]);
- return {db,repo,close:async()=>{db.close();await deleteDB(name);}};
+async function fixture(){
+ const f=await sharedFixture(0,null,crypto.randomUUID(),'test');
+ try{await f.repo.addCards('deck',[{front:'apple',back:'蘋果'},{front:'pear',back:'梨'}]);return f;}
+ catch(error){await f.close();throw error;}
 }
 function answerInput({session,snapshot},rating,actionId,at=now){
  const card=snapshot.cards.find(card=>card.id===session.presented_card_id);

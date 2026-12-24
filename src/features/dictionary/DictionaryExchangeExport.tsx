@@ -11,7 +11,6 @@ import {
   previewExport,
   type ExportJob,
 } from "./exchangeExport";
-import { exchangeTransferAvailable } from "./persistentImport";
 const allKinds = ["word", "prefix", "root", "suffix"];
 export default function DictionaryExchangeExport({
   onBusy,
@@ -22,7 +21,6 @@ export default function DictionaryExchangeExport({
   const [owner, setOwner] = useState(""),
     [job, setJob] = useState<ExportJob | null>(null),
     [kinds, setKinds] = useState(allKinds),
-    [pending, setPending] = useState(false),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -39,14 +37,11 @@ export default function DictionaryExchangeExport({
         const client = getSupabase()!;
         const { data, error } = await client.auth.getUser();
         if (error || !data.user) throw Error(t("transfer.signIn"));
-        const [saved, available] = await Promise.all([
-          loadExportJob(data.user.id),
-          exchangeTransferAvailable(client),
-        ]);
+        const saved = await loadExportJob(data.user.id);
         if (active) {
           setOwner(data.user.id);
-          setJob(saved);
-          setReady(available);
+          setJob(saved?.scope.pending_only ? null : saved);
+          setReady(true);
         }
       } catch (e) {
         if (active) setError(String(e));
@@ -62,9 +57,9 @@ export default function DictionaryExchangeExport({
     if (ready && kinds.length)
       void previewExport(getSupabase()!, {
         kinds,
-        statuses: [],
+        statuses: ["published"],
         query: "",
-        pending_only: pending,
+        pending_only: false,
       })
         .then((v) => {
           if (active) setPreview(v);
@@ -75,7 +70,7 @@ export default function DictionaryExchangeExport({
     return () => {
       active = false;
     };
-  }, [ready, kinds, pending]);
+  }, [ready, kinds]);
   async function run(resume = false) {
     if (running.current) return;
     running.current = true;
@@ -91,7 +86,7 @@ export default function DictionaryExchangeExport({
           ? job
           : await createExportJob(
               owner,
-              { kinds, statuses: [], query: "", pending_only: pending },
+              { kinds, statuses: ["published"], query: "", pending_only: false },
               preview ?? undefined,
             );
       setJob(initial);
@@ -105,7 +100,7 @@ export default function DictionaryExchangeExport({
       if (result.complete)
         downloadDictionaryJSON(
           await exportDocument(result),
-          "nexus-dictionary-exchange-v1.json",
+          "nexus-dictionary-exchange-v3.json",
         );
     } catch (e) {
       setError(String(e));
@@ -126,7 +121,7 @@ export default function DictionaryExchangeExport({
               type="checkbox"
               checked={allKinds.every(kind=>kinds.includes(kind))}
               ref={(el) => {
-                if (el) el.indeterminate = kinds.length > 0 && kinds.length < 3;
+                if (el) el.indeterminate = kinds.length > 0 && kinds.length < allKinds.length;
               }}
               onChange={(e) => {
                 setPreview(null);
@@ -153,30 +148,6 @@ export default function DictionaryExchangeExport({
             </label>
           ))}
         </div>
-        <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={!pending}
-              onChange={() => {
-                setPreview(null);
-                setPending(false);
-              }}
-            />
-            {t("transfer.allStatuses")}
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={pending}
-              onChange={(e) => {
-                setPreview(null);
-                setPending(e.target.checked);
-              }}
-            />
-            {t("transfer.pending")}
-          </label>
-        </div>
       </fieldset>
       {!ready && owner && (
         <p role="status">{t("transfer.migrationRequired")}</p>
@@ -184,7 +155,6 @@ export default function DictionaryExchangeExport({
       {preview && (
         <p role="status">
           {kinds.map((k) => t("ui." + k)).join(" · ")} ·{" "}
-          {t(pending ? "transfer.pending" : "transfer.allStatuses")} ·{" "}
           {preview.total} {t("persistent.entries")}
         </p>
       )}
@@ -218,7 +188,7 @@ export default function DictionaryExchangeExport({
                   .then((doc) =>
                     downloadDictionaryJSON(
                       doc,
-                      "nexus-dictionary-exchange-v1.json",
+                      "nexus-dictionary-exchange-v3.json",
                     ),
                   )
                   .catch((e) => setError(String(e)))

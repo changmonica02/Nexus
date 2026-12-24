@@ -1,3 +1,4 @@
+import {validateMorphemeProfile} from './morphemeProfile';
 import {currentMorphemeFields} from './retiredMorphemeFields';
 import {validateMorphemeSenseFields,type MorphemeSenseFields} from './morphemeContract';
 import {cleanPronunciation} from './retiredPronunciation';
@@ -13,7 +14,7 @@ export interface AIMeaning extends MorphemeSenseFields {id?:string;zh_tw?:string
 export interface AIText {id?:string;text?:string;meaning_id?:string|null;data_source?:string;order?:number}
 export interface AIComponent {target_id:string;headword:string;zh_tw:string;order:number;meaning_id?:string|null}
 export interface AIPronunciation {id?:string;meaning_id?:string|null;ipa?:string;sort_order?:number}
-export interface AIEntry {word_segments?:WordSegment[]|null;pronunciations?:AIPronunciation[];id?:string;revision?:number;type:'word'|'prefix'|'root'|'suffix';headword?:string;classification?:string|null;meanings?:AIMeaning[];components?:AIComponent[];etymology?:AIText[];core_concept?:AIText[];examples?:AIText[]}
+export interface AIEntry {morpheme_profile?:import('./morphemeProfile').MorphemeProfile|null;word_segments?:WordSegment[]|null;pronunciations?:AIPronunciation[];id?:string;revision?:number;type:'word'|'prefix'|'root'|'suffix';headword?:string;classification?:string|null;meanings?:AIMeaning[];components?:AIComponent[];etymology?:AIText[];core_concept?:AIText[];examples?:AIText[]}
 export interface AIDocument {format:'nexus-dictionary-ai';version:1;entries:AIEntry[]}
 interface AIMeta {entry_id:string;published_entry_id:string|null;origin_ids:Record<string,string>;component_order:string[]}
 export interface AISnapshot {detail:DictionaryDetail;metadata:AIMeta|null}
@@ -30,10 +31,11 @@ export function parseAI(raw:string):AIDocument{
  const ids=new Set<string>();
  for(const e of v.entries){
   if(object(e)&&('sources' in e||'source_ids' in e))throw Error('AI sources / source_ids 已淘汰，請移除舊來源欄位');
-  keys(e,['id','revision','type','headword','word_segments','classification','meanings','components','etymology','core_concept','learning_decomposition','story','examples','pronunciations'],'詞條');optionalID(e);
+  keys(e,['id','revision','type','headword','morpheme_profile','word_segments','classification','meanings','components','etymology','core_concept','learning_decomposition','story','examples','pronunciations'],'詞條');optionalID(e);
   if(!['word','prefix','root','suffix'].includes(String(e.type)))throw Error('未知 type');
   if(e.id){if(ids.has(String(e.id)))throw Error('重複詞條 ID');ids.add(String(e.id));if(!Number.isSafeInteger(e.revision)||Number(e.revision)<1)throw Error('既有詞條須保留 revision');}
   else if(e.revision!==undefined)throw Error('新增詞條不應有 revision');
+  if(!validateMorphemeProfile(e.morpheme_profile,String(e.type)))throw Error('構詞基本資料無效');
   if(e.word_segments!==undefined){const issue=validateWordSegments(e.word_segments,String(e.headword??''),String(e.type));if(issue)throw Error(issue);}
   if(e.headword!==undefined)text(e.headword,'headword');else if(!e.id)throw Error('新增詞條缺少 headword');
   if(e.classification!==undefined){if(e.type!=='word')throw Error('classification 僅用於 Word');text(e.classification,'classification',true);}
@@ -77,8 +79,8 @@ function canonicalAIEntry(input:AIEntry):AIEntry{
 export async function readAI(client:Client,id:string):Promise<AISnapshot>{const {data,error}=await client.rpc('get_dictionary_ai_snapshot',{entry_uuid:id});if(error)throw Error(error.message);if(!data)throw Error('找不到詞條');return data as AISnapshot;}
 export function toAI(s:AISnapshot,targets:Map<string,AISnapshot>):AIEntry{
  const d=s.detail,e=d.entry,order=s.metadata?.component_order??[];
- const content=(kind:string)=> (kind==='etymology'?d.etymologies:mergeCoreConcepts(d.learning_notes).filter(n=>n.kind===kind)).map(r=>({id:r.id,text:r.body,meaning_id:r.sense_id,...(kind==='etymology'?{data_source:'data_source' in r?r.data_source:''}:{})}));
- return {id:e.id,revision:e.revision,type:e.kind,headword:e.headword,...(e.word_segments!==undefined?{word_segments:e.word_segments}:{}),
+ const content=(kind:string)=> (kind==='etymology'?d.etymologies:mergeCoreConcepts(d.learning_notes).filter(n=>n.kind===kind)).map(r=>({id:r.id,text:r.body,meaning_id:r.sense_id,...(kind==='etymology'&&e.kind==='word'?{data_source:'data_source' in r?r.data_source:''}:{})}));
+ return {id:e.id,revision:e.revision,type:e.kind,headword:e.headword,...(e.morpheme_profile!==undefined?{morpheme_profile:e.morpheme_profile}:{}),...(e.word_segments!==undefined?{word_segments:e.word_segments}:{}),
  ...(e.kind==='word'?{...(d.senses.length===1?{classification:d.senses[0]?.part_of_speech??null}:{})}:{}),
  meanings:d.senses.map(r=>({id:r.id,zh_tw:r.gloss_zh_tw,...Object.fromEntries(['semantic_domain','semantic_subdomain','variants'].filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k as keyof typeof r]])),...(e.kind==='word'?{classification:r.part_of_speech}:{})})),
  ...(e.kind==='word'?{components:[...d.relations].sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):999999)-(order.includes(b.id)?order.indexOf(b.id):999999)||a.id.localeCompare(b.id)).map((r,i)=>{const t=targets.get(r.target_entry_id)?.detail;const sense=t?.senses.find(x=>x.id===r.target_sense_id);if(!t||!sense)throw Error('構詞目標無法讀取，已停止匯出');return {target_id:r.target_entry_id,headword:t.entry.headword,zh_tw:sense.gloss_zh_tw,order:i,meaning_id:r.sense_id};})}:{}),
@@ -92,6 +94,7 @@ export interface AIPlan {input:AIEntry;baseline:AISnapshot|null;bundle:Bundle;co
 const clean=(r:object)=>{const x={...r} as Record<string,unknown>;for(const k of ['updated_at','published_at','status','source_id'])delete x[k];return x;};
 /** No remove operations: omissions are retained in the candidate and reported. */
 export function planAI(input:AIEntry,current:AISnapshot|null,targets:Map<string,AISnapshot>,makeID:()=>string=()=>crypto.randomUUID()):AIPlan{
+ if(input.type!=='word'&&input.etymology)input={...input,etymology:input.etymology.map(({data_source:_source,...row})=>{void _source;return row;})};
  if(input.id&&!current)throw Error('未知 id；新增詞條請省略 id，不可改造識別欄位');
  if(current&&input.type!==current.detail.entry.kind&&(input.type==='word'||current.detail.entry.kind==='word'))throw Error('type 不可修改');
  const published=current?.detail.entry.status==='published',origin:Record<string,string>={};
@@ -102,7 +105,7 @@ export function planAI(input:AIEntry,current:AISnapshot|null,targets:Map<string,
  const changes:AIChange[]=[],warnings:string[]=[];
  if((current?.detail.senses.length??0)>1&&input.classification!==undefined)warnings.push('多義詞的 classification 僅作新義項預設；既有義項的詞性請在 meanings 中逐筆修改。');
  const before=current?toAI(current,targets):null;
- for(const field of ['headword','word_segments','classification','meanings','components','etymology','core_concept','examples','pronunciations'] as const){
+ for(const field of ['headword','morpheme_profile','word_segments','classification','meanings','components','etymology','core_concept','examples','pronunciations'] as const){
   if(input[field]===undefined&&before?.[field]!==undefined){warnings.push(`缺少 ${field}：保留原資料`);changes.push({label:field,before:before[field],after:before[field],kind:'缺少'});}
   else if(input[field]!==undefined&&JSON.stringify(input[field])!==JSON.stringify(before?.[field]))changes.push({label:field,before:before?.[field]??null,after:input[field],kind:before?.[field]===undefined?'新增':'修改'});
  }
@@ -110,7 +113,7 @@ export function planAI(input:AIEntry,current:AISnapshot|null,targets:Map<string,
   bundle.dictionary_entries=[clean(current.detail.entry)];
   for(const [key,rows] of [['dictionary_pronunciations',current.detail.pronunciations??[]],['dictionary_senses',current.detail.senses],['dictionary_relations',current.detail.relations],['dictionary_etymologies',current.detail.etymologies],['dictionary_learning_notes',current.detail.learning_notes],['dictionary_examples',current.detail.examples??[]]] as const)bundle[key]=rows.map(row=>key==='dictionary_relations'?compositionRow(clean(row)):key==='dictionary_pronunciations'?cleanPronunciation(clean(row)):clean(row));
  }
- const entry=bundle.dictionary_entries[0]??{id:target,kind:input.type};bundle.dictionary_entries=[{...entry,kind:input.type,headword:input.headword??entry.headword,...(input.word_segments!==undefined?{word_segments:input.word_segments}:{})}];
+ const entry=bundle.dictionary_entries[0]??{id:target,kind:input.type};bundle.dictionary_entries=[{...entry,kind:input.type,headword:input.headword??entry.headword,...(input.morpheme_profile!==undefined?{morpheme_profile:input.morpheme_profile}:{}),...(input.word_segments!==undefined?{word_segments:input.word_segments}:{})}];
  const checkMissing=(rows:{id?:string}[]|undefined,old:{id?:string}[],label:string)=>{const missing=old.filter(o=>!rows?.some(r=>r.id===o.id));if(missing.length)warnings.push(`${label} 缺少 ${missing.length} 筆：保留原資料，不刪除`);};
  checkMissing(input.meanings,before?.meanings??[],'中文義');
  for(const m of input.meanings??[]){const old=m.id?current?.detail.senses.find(s=>s.id===m.id):null;if(m.id&&!old)throw Error('meaning id 不屬於此詞條');if(old&&m.zh_tw===undefined)warnings.push('中文義缺少 zh_tw：保留原文');const id=m.id?map(m.id):makeID();const rows=bundle.dictionary_senses;const r=rows.find(s=>s.id===id)??{id,entry_id:target};
@@ -132,7 +135,7 @@ export function planAI(input:AIEntry,current:AISnapshot|null,targets:Map<string,
   for(const item of input[field]??[]){const old=item.id?(field==='etymology'?current?.detail.etymologies:current?.detail.learning_notes.filter(n=>n.kind===kind))?.find(r=>r.id===item.id):null;if(item.id&&!old)throw Error(`${field} id 不屬於此內容區`);
    const id=item.id?map(item.id):makeID(),rows=bundle[table],r=rows.find(r=>r.id===id)??{id,entry_id:target,sense_id:ownSense(newScope(item)),...(kind?{kind}:{data_source:''})};
    if(item.text!==undefined&&item.text!==r.body){r.body=item.text;}
-   if(!kind&&item.data_source!==undefined&&item.data_source!==r.data_source){r.data_source=item.data_source;}
+   if(!kind&&input.type==='word'&&item.data_source!==undefined&&item.data_source!==r.data_source){r.data_source=item.data_source;}
    if(item.meaning_id!==undefined)r.sense_id=ownSense(item.meaning_id);if(!rows.includes(r))rows.push(r);
   }
  }

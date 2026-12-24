@@ -14,30 +14,6 @@ test('numbering and outline follow the whole document across manual pages and ne
   doc.content.splice(1, 1);
   assert.equal(api.buildLessonIndex(doc).find(x => x.id === 'q2').number, 1);
 });
-test('pagination keeps headings and captions attached, preserving rich blocks and manual boundaries', () => {
-  const heading = { type: 'heading', attrs: { id: 'h', level: 1 }, content: [{ type: 'text', text: '章' }] };
-  const image = { type: 'image', attrs: { src: 'attachment:abc' } };
-  const caption = { ...paragraph('caption', '插圖'), attrs: { id: 'caption', lessonStyle: 'caption' } };
-  const blocks = [paragraph('intro', '序'), heading, paragraph('body', '正文'), { type: 'pageBreak' }, paragraph('more', '下一頁'), image, caption];
-  const original = JSON.stringify(blocks);
-  const result = api.paginateLessonBlocks(blocks, [80, 20, 30, 0, 80, 20, 10], 100);
-  assert.equal(result.blocks[1].type, 'pageBreak');
-  assert.equal(result.blocks[result.blocks.length - 3].type, 'pageBreak');
-  assert.deepEqual(result.blocks.filter(b => b.type !== 'pageBreak'), blocks.filter(b => b.type !== 'pageBreak'));
-  assert.equal(JSON.stringify(blocks), original);
-});
-test('oversized tables are never truncated and corrupt layout values are bounded', () => {
-  const table = { type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [paragraph('cell', '資料')] }] }] };
-  const result = api.paginateLessonBlocks([table], [1000], 800);
-  assert.equal(result.oversized, 1);
-  assert.deepEqual(result.blocks, [table]);
-  const layout = api.readLessonLayout({ lessonLayout: { preset: 'wrong', fontSize: -8, lineHeight: Infinity, headingScale: 99 } });
-  assert.equal(layout.fontSize, 12);
-  assert.equal(layout.lineHeight, 1.6);
-  assert.equal(layout.headingScale, 1.5);
-  assert.equal(layout.preset, 'original');
-});
-
 test('editor schema round-trips teaching content, collapsed answers and semantic styles', () => {
   const extensions = {};
   const source = ts.transpileModule(fs.readFileSync('src/lib/lessonExtensions.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;

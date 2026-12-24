@@ -30,7 +30,7 @@ test(
     let lose = true;
     const c = {
       rpc: async (name, args) => {
-        if (name === "inspect_dictionary_exchange") counts.inspect++;
+        if (name === "inspect_dictionary_review_context") counts.inspect++;
         if (name === "stage_dictionary_import_reviews") {
           counts.stage++;
           assert.ok(args.proposals.length <= 25);

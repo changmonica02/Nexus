@@ -52,4 +52,11 @@ async function navigateLife(page, name) {
     await page.getByRole('region',{name:'生活紀錄'}).getByRole('button', { name: /^自訂清單/ }).click();
   }
 }
-module.exports = { navigateLife };
+async function navigateHealth(page,name) {
+      const main=page.getByRole("navigation",{name:"健康功能"});
+      if(["身體","活動與休息","照護"].includes(name)){
+        await main.getByRole("button",{name:"紀錄",exact:true}).click();
+        await page.getByRole("navigation",{name:"健康紀錄分類"}).getByRole("button",{name,exact:true}).click();
+      }else await main.getByRole("button",{name:name==="總覽"?"今日":name,exact:true}).click();
+}
+module.exports = { navigateLife, navigateHealth };
