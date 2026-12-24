@@ -91,7 +91,7 @@ export function draftFromExchange(
 ): DictionaryDraftInput {
   rejectRetiredHints(record);
   keys(record, ["snapshot", "reviews", "version", "entry_id", "import_reviews", "import_candidate"], "record");
-  if(canonical(currentMorphemeFields(record))!==canonical(record))throw Error('Exchange v2 不接受過時的構詞欄位');
+  if(canonical(currentMorphemeFields(record))!==canonical(record))throw Error('交換快照不接受過時的構詞欄位');
   record=scrubMorphemeSources(cleanIpaRecord(record));
   if (
     record.version !== null &&
@@ -583,7 +583,7 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
     throw Error("Unsupported dictionary exchange schema version");
   if (!Array.isArray(doc.records) || doc.records.length > 50000)
     throw Error("Expected at most 50,000 records");
-  // Validate the V3 envelope directly.
+  // Validate the sole supported exchange envelope.
   if (typeof doc.exported_at !== "string" || !Number.isFinite(Date.parse(doc.exported_at))) throw Error("Invalid exported_at");
   keys(doc.scope, ["kinds", "query"], "V3 scope");
   if (!Array.isArray(doc.scope.kinds) || doc.scope.kinds.some(k => !["word","prefix","root","suffix"].includes(k)) || typeof doc.scope.query !== "string") throw Error("Invalid V3 scope");
@@ -618,6 +618,12 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
     keys(payload, ["entry_id", "version", "snapshot"], "V3 record");
     if (!object(payload.snapshot)) throw Error("V3 create/update requires a snapshot");
     const record = payload as unknown as Omit<ExchangeRecord, "reviews" | "import_reviews" | "import_candidate"> & {entry_id:string};
+    // Exchange files are strictly V3. Never repair or silently discard retired fields.
+    if (canonical(currentMorphemeFields(record)) !== canonical(record) ||
+        canonical(cleanIpaRecord(record)) !== canonical(record))
+      throw Error("V3 exchange contains retired fields");
+    if (canonical(scrubMorphemeSources(record)) !== canonical(record))
+      throw Error("V3 exchange contains retired morpheme source values");
     const draft = draftFromExchange({...record, reviews: []}, index + 1);
     const errors = validateDictionaryDraft([draft]);
     if (errors.length) throw Error(errors.map(e => e.field + ": " + e.error).join("\n"));
