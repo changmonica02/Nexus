@@ -1,6 +1,4 @@
 import { downloadBlobFile } from "../../lib/fileDownload";
-import {cleanIpaRecord} from './retiredPronunciation';
-import {currentMorphemeFields,scrubMorphemeSources} from './retiredMorphemeFields';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   dictionaryJobDatabase,
@@ -128,29 +126,6 @@ export async function continueExport(
   }
   return job;
 }
-/** Remove obsolete relation-hint keys even from old IndexedDB export checkpoints. */
-function withoutRetiredHints<T>(value:T):T {
-  if(Array.isArray(value))return value.map(withoutRetiredHints) as T;
-  if(value!==null&&typeof value==='object'){
-    const retired=new Set(['lexical_annotations','dictionary_lexical_annotations','relation_hints','annotations']);
-    return Object.fromEntries(Object.entries(value).filter(([key])=>!retired.has(key)).map(([key,child])=>[key,withoutRetiredHints(child)])) as T;
-  }
-  return value;
-}
-/** Export exactly the current v2 shape; never include retired content sections. */
-function currentExportRecord(record:ExchangeRecord):ExchangeRecord {
-  record=scrubMorphemeSources(withoutRetiredHints(record));
-  const detail=record.snapshot?.detail;
-  if(!detail)return cleanIpaRecord(record);
-  const retired=(detail as unknown as Record<string,unknown>).inflections;
-  if(Array.isArray(retired)&&retired.length)throw Error('字典仍有舊版詞形資料，請先人工整理，無法輸出最新版格式');
-  const {inflections:_retired,...current}=detail as typeof detail & {inflections?:unknown};
-  void _retired;
-  // Word-only v2 sections are present even if the installed SQL snapshot
-  // predates them; this does not relax validation of nonempty example links.
-  const complete=detail.entry.kind==='word'?{...current,derivations:current.derivations??[],public_notes:current.public_notes??[]}:current;
-  return cleanIpaRecord(currentMorphemeFields({...record,snapshot:{...record.snapshot!,detail:complete}}));
-}
 export async function exportDocument(
   job: ExportJob,
 ): Promise<ExchangeV3Document> {
@@ -181,9 +156,8 @@ export async function exportDocument(
     schema_version: 3,
     exported_at: job.exported_at,
     scope: {kinds: job.scope.kinds, query: job.scope.query},
-    records: records.map(raw => {
-      const record = currentExportRecord(raw);
-      if (!record.snapshot || !record.version || record.reviews?.length || record.import_reviews?.length)
+    records: records.map(record => {
+      if (!record.snapshot || record.snapshot.detail.entry.status !== "published" || !record.version || record.reviews?.length || record.import_reviews?.length || record.import_candidate !== undefined)
         throw Error("V3 export requires a formal entry without pending reviews");
       return {operation:"update", entry_id:record.snapshot.detail.entry.id, version:record.version, snapshot:record.snapshot};
     }),
