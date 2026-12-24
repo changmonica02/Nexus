@@ -55,11 +55,11 @@ export default function PreferencesMenu(props: PreferencesProps) {
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", keyboard); };
   }, [open, panel]);
   const buttonClass = "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm hover:bg-zinc-500/10";
-  const surface = { backgroundColor: "var(--color-bg)", color: "var(--color-text)", borderColor: "var(--color-border)" };
+  const surface = { backgroundColor: "var(--surface-overlay)", color: "var(--surface-overlay-ink)", borderColor: "var(--surface-overlay-border)" };
   return <>
     <button ref={anchor} type="button" title={t("preferences.title")} aria-label={t("preferences.title")} aria-expanded={open} onClick={() => { setPortalRoot(anchor.current?.closest("dialog")??null); setPanel(null); setOpen(!open); }} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-zinc-500/10" style={{color:surface.color}}><FeatureIcon feature="settings"/></button>
     {open && createPortal(<div ref={popup} role="dialog" aria-label={t("preferences.title")} className="fixed z-[1100] flex items-end gap-2" style={{ left: position.left, bottom: Math.max(8, position.bottom) }}>
-      {panel!=="theme"&&<div className="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-xl border p-1.5 shadow-xl" style={{ ...surface, width: position.width }}>
+      {panel!=="theme"&&<div className="max-h-[calc(100dvh-1rem)] overflow-y-auto nexus-surface-overlay border p-1.5" style={{ ...surface, width: position.width }}>
         <div className="px-3 py-2 text-xs font-semibold opacity-60">{t("preferences.title")}</div>
         <button type="button" className={buttonClass} aria-expanded={false} onClick={() => setPanel("theme")} onKeyDown={(e) => { if (e.key === "ArrowRight") setPanel("theme"); }}><span>{t("preferences.theme")}</span><span>›</span></button>
         <button type="button" className={buttonClass} aria-expanded={panel === "language"} onClick={() => setPanel("language")} onKeyDown={(e) => { if (e.key === "ArrowRight") setPanel("language"); }}><span>{t("preferences.language")}</span><span>›</span></button>
@@ -67,7 +67,7 @@ export default function PreferencesMenu(props: PreferencesProps) {
         <button type="button" className={buttonClass} aria-expanded={panel === "backup"} onClick={() => setPanel("backup")}><span>{t("preferences.backup")}</span><span>›</span></button>
         {props.onSignOut&&<button type="button" className={buttonClass+" text-red-600 dark:text-red-400"} onClick={()=>{close();props.onSignOut?.();}}><span>{t('auth.signOut')}</span><LogOut size={18}/></button>}
       </div>}
-      {panel && <div aria-label={panel === "theme" ? "主題選項" : panel === "language" ? "語言選項" : "備份選項"} role="region" className="max-h-[70dvh] overflow-y-auto rounded-xl border p-2 shadow-xl" style={{ ...surface, width: panel==="theme"?position.width:position.detailWidth }}>
+      {panel && <div aria-label={panel === "theme" ? "主題選項" : panel === "language" ? "語言選項" : "備份選項"} role="region" className="max-h-[70dvh] overflow-y-auto nexus-surface-overlay border p-2" style={{ ...surface, width: panel==="theme"?position.width:position.detailWidth }}>
         <div className="px-3 py-2 text-xs font-semibold opacity-60">{panel === "theme" ? <span className="flex items-center gap-2"><button type="button" aria-label="返回偏好設定" onClick={()=>setPanel(null)} className="rounded p-1 hover:bg-zinc-500/10"><ChevronLeft size={18}/></button>主題</span> : panel === "language" ? "語言" : "備份"}</div>
         {panel === "theme" && <ThemePicker theme={props.theme} onThemeChange={props.onThemeChange}/>}
         {panel === "language" && SUPPORTED_LANGUAGES.map((option) => <button key={option.value} type="button" className={buttonClass} aria-pressed={language === option.value} onClick={() => setLanguage(option.value)}><span>{option.label}</span>{language === option.value && <span>✓</span>}</button>)}
