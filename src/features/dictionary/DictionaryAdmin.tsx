@@ -45,7 +45,7 @@ import { getDictionaryEntry, publishDictionaryEntry, type DictionaryDetail, type
 import {draftsFromBundle,saveDictionaryDraft,validateDictionaryDraft} from './draftPipeline';
 import {type Bundle} from './adminImport';
 import {reviewSnapshot,type DictionaryReview} from './revisionLifecycle';
-import {readAI} from './aiDictionary';
+import {readEntrySnapshot} from './entrySnapshot';
 import {mapDictionaryDraft,type DictionaryDraftInput} from './draftPipeline';
 import {DictionaryImportDialog} from './DictionaryImportDialog';
 import {withoutSense,withoutDerivation} from './draftEditing';
@@ -182,11 +182,11 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     save:async value=>{
       const drafts=draftsFromBundle(prepareEditorBundle(value.bundle));
       const review=services.current.saveReview?await services.current.saveReview(drafts[0]):null;
-      let stored:import('./aiDictionary').AISnapshot|null=null;
+      let stored:import('./entrySnapshot').EntrySnapshot|null=null;
       let writeError:unknown;
       if(!services.current.saveReview){
         try{await saveDictionaryDraft(getSupabase()!,drafts,false,true,undefined,true);}catch(error){writeError=error;}
-        stored=await readAI(getSupabase()!,detail.entry.id).catch(()=>null);
+        stored=await readEntrySnapshot(getSupabase()!,detail.entry.id).catch(()=>null);
         if(!stored||stored.detail.entry.status!=='draft')throw writeError??Error('draft.conflict');
         const currentDraft=draftsFromBundle(editorBundle(stored.detail))[0];
         const actual={...mapDictionaryDraft(currentDraft),component_order:stored.metadata?.component_order??currentDraft.relations.map(r=>r.id)};
@@ -401,8 +401,8 @@ export function PublishedWorkspace({detail,entries,senses,refresh,onCommitted,ne
   const run=async(work:()=>Promise<void>)=>{if(running.current)return;running.current=true;setBusy(true);setError('');try{await work();}catch(e){failure.current=reviewFailure(e);setError(reviewFailureText(failure.current,t));}finally{running.current=false;setBusy(false);}};
   const chosenRef=useRef(chosen);useLayoutEffect(()=>{chosenRef.current=chosen;},[chosen]);
   const [editorEpoch,setEditorEpoch]=useState(0);
-  const [base,setBase]=useState<import('./aiDictionary').AISnapshot|null>(null),[ready,setReady]=useState(false);
-  useEffect(()=>{let active=true;void (async()=>{try{const snapshot=await readAI(getSupabase()!,detail.entry.id);const {data,error}=await getSupabase()!.from('dictionary_review_drafts').select('*').eq('entry_id',detail.entry.id).eq('state','active').order('updated_at',{ascending:false});if(error)throw Error(error.message);if(active){setBase(snapshot);setReviews(data??[]);if(data?.length===1)setChosen(data[0]);setReady(true);}}catch(e){if(active){failure.current=reviewFailure(e,'get_dictionary_ai_snapshot');setError(reviewFailureText(failure.current,t));}}})();return()=>{active=false;};},[detail.entry.id,t]);
+  const [base,setBase]=useState<import('./entrySnapshot').EntrySnapshot|null>(null),[ready,setReady]=useState(false);
+  useEffect(()=>{let active=true;void (async()=>{try{const snapshot=await readEntrySnapshot(getSupabase()!,detail.entry.id);const {data,error}=await getSupabase()!.from('dictionary_review_drafts').select('*').eq('entry_id',detail.entry.id).eq('state','active').order('updated_at',{ascending:false});if(error)throw Error(error.message);if(active){setBase(snapshot);setReviews(data??[]);if(data?.length===1)setChosen(data[0]);setReady(true);}}catch(e){if(active){failure.current=reviewFailure(e,'get_dictionary_ai_snapshot');setError(reviewFailureText(failure.current,t));}}})();return()=>{active=false;};},[detail.entry.id,t]);
   if(!ready||!base)return <section><p role="status">{error||tr('正在讀取編輯內容…')}</p></section>;
   const activeReviews=reviews.filter(r=>r.state==='active');
   const snapshot=chosen?reviewSnapshot(chosen):base;

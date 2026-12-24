@@ -21,7 +21,8 @@ export interface ImportItem {
   operation?:ImportOperation;
 }
 export interface ImportSession {ignored_fields?:string[];durable_review?:true;source_name?:string;id:string;owner_id:string;source_type:'csv'|'legacy_csv'|'json'|'md';preview_at:string;items:ImportItem[]}
-export const contentSections=['pronunciations','derivations','public_notes','senses','etymologies','learning_notes','relations','examples'] as const;
+import {contentSections} from './contentSections';
+export {contentSections};
 const tables:Record<typeof contentSections[number],string>={derivations:'dictionary_sense_derivations',public_notes:'dictionary_public_notes',pronunciations:'dictionary_pronunciations',senses:'dictionary_senses',etymologies:'dictionary_etymologies',learning_notes:'dictionary_learning_notes',relations:'dictionary_relations',examples:'dictionary_examples'};
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a??null,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v)===JSON.stringify(b??null,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);
 function storedRows(c:ImportContext,section:typeof contentSections[number]):DraftRow[]{

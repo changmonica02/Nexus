@@ -1,13 +1,13 @@
 import {validateMorphemeSenseFields} from './morphemeContract';
 import {mergeCoreConcepts} from './coreConcept';
-import type { AISnapshot } from "./aiDictionary";
+import type { EntrySnapshot } from "./entrySnapshot";
 import type { DictionaryReview } from "./revisionLifecycle";
 import {
   draftsFromBundle,
   validateDictionaryDraft,
   type DictionaryDraftInput,
 } from "./draftPipeline";
-import { contentSections } from "./importReview";
+import { contentSections } from "./contentSections";
 
 export interface ExchangeScope {
   kinds: string[];
@@ -16,7 +16,7 @@ export interface ExchangeScope {
   pending_only?: boolean;
 }
 export interface ExchangeRecord {
-  snapshot: AISnapshot;
+  snapshot: EntrySnapshot;
   entry_id?: string;
   import_candidate?: DictionaryDraftInput;
   import_reviews?: {id:string;entry_id:string;revision:number;version:string;item:import("./importReview").ImportItem}[];

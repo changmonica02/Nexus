@@ -1,3 +1,6 @@
+import {readEntrySnapshot as readAI,type EntrySnapshot as AISnapshot} from './entrySnapshot';
+export {readAI};
+export type {AISnapshot};
 import {validateMorphemeProfile} from './morphemeProfile';
 import {currentMorphemeFields} from './retiredMorphemeFields';
 import {validateMorphemeSenseFields,type MorphemeSenseFields} from './morphemeContract';
@@ -8,7 +11,6 @@ import {compositionRow} from './composition';
 import {createDictionaryReview} from './revisionLifecycle';
 import {draftsFromBundle,saveDictionaryDraft} from './draftPipeline';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import type {DictionaryDetail} from './dictionary';
 import type {Bundle} from './adminImport';
 export interface AIMeaning extends MorphemeSenseFields {id?:string;zh_tw?:string;classification?:string|null}
 export interface AIText {id?:string;text?:string;meaning_id?:string|null;data_source?:string;order?:number}
@@ -16,8 +18,6 @@ export interface AIComponent {target_id:string;headword:string;zh_tw:string;orde
 export interface AIPronunciation {id?:string;meaning_id?:string|null;ipa?:string;sort_order?:number}
 export interface AIEntry {morpheme_profile?:import('./morphemeProfile').MorphemeProfile|null;word_segments?:WordSegment[]|null;pronunciations?:AIPronunciation[];id?:string;revision?:number;type:'word'|'prefix'|'root'|'suffix';headword?:string;classification?:string|null;meanings?:AIMeaning[];components?:AIComponent[];etymology?:AIText[];core_concept?:AIText[];examples?:AIText[]}
 export interface AIDocument {format:'nexus-dictionary-ai';version:1;entries:AIEntry[]}
-interface AIMeta {entry_id:string;published_entry_id:string|null;origin_ids:Record<string,string>;component_order:string[]}
-export interface AISnapshot {detail:DictionaryDetail;metadata:AIMeta|null}
 type Client=Pick<SupabaseClient,'rpc'>;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function object(v:unknown):v is Record<string,unknown>{return !!v&&typeof v==='object'&&!Array.isArray(v);}
@@ -76,7 +76,6 @@ function canonicalAIEntry(input:AIEntry):AIEntry{
  const ids=[...(entry.core_concept??[]),...(learning_decomposition??[]),...(story??[])].flatMap(r=>r.id?[r.id]:[]);if(new Set(ids).size!==ids.length)throw Error('概念重複 ID；請保留原檔並確認。');
  return {...entry,...(story!==undefined||learning_decomposition!==undefined?{core_concept:[...(entry.core_concept??[]),...(learning_decomposition??[]),...(story??[])]}:{})};
 }
-export async function readAI(client:Client,id:string):Promise<AISnapshot>{const {data,error}=await client.rpc('get_dictionary_ai_snapshot',{entry_uuid:id});if(error)throw Error(error.message);if(!data)throw Error('找不到詞條');return data as AISnapshot;}
 export function toAI(s:AISnapshot,targets:Map<string,AISnapshot>):AIEntry{
  const d=s.detail,e=d.entry,order=s.metadata?.component_order??[];
  const content=(kind:string)=> (kind==='etymology'?d.etymologies:mergeCoreConcepts(d.learning_notes).filter(n=>n.kind===kind)).map(r=>({id:r.id,text:r.body,meaning_id:r.sense_id,...(kind==='etymology'&&e.kind==='word'?{data_source:'data_source' in r?r.data_source:''}:{})}));
@@ -191,3 +190,4 @@ export async function matchAIEntry(client:Client,input:AIEntry):Promise<{input:A
  const current=await readAI(client,matches[0].id);
  return {input:{...input,id:current.detail.entry.id,revision:current.detail.entry.revision,headword:current.detail.entry.headword},current,matched:true};
 }
+ 

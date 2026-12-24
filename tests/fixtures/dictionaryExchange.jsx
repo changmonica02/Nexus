@@ -3,7 +3,6 @@ import catalogFixture from './catalogFixture.cjs';
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { DictionaryWorkspace } from "../../src/features/dictionary/DictionaryAdmin";
-import { PersistentReviewPanel } from "../../src/features/dictionary/PersistentImportReview";
 import ConfirmDialogHost from "../../src/components/ConfirmDialog";
 import { LanguageProvider } from "../../src/lib/LanguageContext";
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -446,7 +445,7 @@ createRoot(document.getElementById("root")).render(
     }
   >
     <main className="mx-auto max-w-5xl p-4">
-      {location.pathname === "/dictionary/admin/reviews" ? <PersistentReviewPanel /> : <DictionaryWorkspace
+      {<DictionaryWorkspace
         embedded={new URLSearchParams(location.search).has("embedded")}
         entryId={new URLSearchParams(location.search).get("entry") ?? undefined}
       />}

@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {readAI} from './aiDictionary';
+import {readEntrySnapshot} from './entrySnapshot';
 import {reviewSnapshot,type DictionaryReview} from './revisionLifecycle';
 import {mapDictionaryDraft,saveDictionaryDraft,type DictionaryDraftInput} from './draftPipeline';
 import {draftContentSignature} from './draftAutosave';
@@ -9,9 +9,9 @@ export async function readMorphemeWordLinks(client:SupabaseClient,entryId:string
 }
 /** The relation belongs to its Word. Published Words are edited only through their existing Review. */
 export async function editMorphemeWordLink(client:SupabaseClient,wordId:string,targetId:string,targetSenseId:string,relationId:string,remove=false){
- const target=await readAI(client,targetId);
+ const target=await readEntrySnapshot(client,targetId);
  if(!target||!target.detail.senses.some(s=>s.id===targetSenseId))throw Error('morpheme.saveTarget');
- const base=await readAI(client,wordId);if(!base||base.detail.entry.kind!=='word')throw Error('morpheme.selectWord');
+ const base=await readEntrySnapshot(client,wordId);if(!base||base.detail.entry.kind!=='word')throw Error('morpheme.selectWord');
  const {data:reviews,error}=await client.from('dictionary_review_drafts').select('*').eq('entry_id',wordId).eq('state','active');if(error)throw Error(error.message);
  if((reviews?.length??0)>1)throw Error('morpheme.chooseReview');
  const review=reviews?.[0] as DictionaryReview|undefined;
