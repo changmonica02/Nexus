@@ -1,3 +1,4 @@
+import { optimizeWorkspaceImage } from "../../lib/optimizeWorkspaceImage";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
 import { useState } from "react";
@@ -110,21 +111,16 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] p-4 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {details.image?<img alt="封面預覽" src={details.image} className="max-h-28 rounded-lg object-contain"/>:<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 16 5-5 5 5 3-3 5 5M15 7h4m-2-2v4"/></svg>}
-        <span className="text-sm">{details.image?"更換封面圖片":"新增封面圖片"}</span><span className="text-xs opacity-60">PNG、JPEG、WebP · 最多 128 KiB</span><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
-        onChange={event => {
+        <span className="text-sm">{details.image?"更換封面圖片":"新增封面圖片"}</span><span className="text-xs opacity-60">PNG、JPEG、WebP · 自動最佳化</span><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
+        disabled={busy} onChange={async event => {
           const file = event.target.files?.[0];
+          event.target.value = "";
           if (!file) return;
-          if (file.size > 131072 || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-            setError("請選擇符合格式及大小的圖片。");
-            return;
-          }
           setError("");
           setBusy(true);
-          const reader = new FileReader();
-          reader.onload = () => setDetails(current => ({ ...current, image: String(reader.result) }));
-          reader.onerror = () => setError("無法讀取圖片。");
-          reader.onloadend = () => setBusy(false);
-          reader.readAsDataURL(file);
+          try { const image = await optimizeWorkspaceImage(file); setDetails(current => ({ ...current, image })); }
+          catch (error) { setError(error instanceof Error ? error.message : "圖片處理失敗"); }
+          finally { setBusy(false); }
         }}/></label>
       {details.image && <button type="button" className={control} disabled={busy} onClick={() => setDetails({ ...details, image: null })}>移除圖片</button>}
       {error && <p role="alert">{error}</p>}
