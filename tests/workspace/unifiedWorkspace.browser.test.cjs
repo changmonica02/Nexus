@@ -198,7 +198,7 @@ test(
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
           assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           assert.ok(!(await topbar.innerText()).includes('▾'));
-          assert.equal(await page.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
+          assert.equal(await topbar.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
           await topbar.getByRole('button',{name:'建立學習集',exact:true}).click();
           const chooser=page.getByRole('dialog',{name:'建立學習集'});
           assert.ok(await chooser.getByRole('button',{name:'新建空白學習集',exact:true}).isVisible());
@@ -347,8 +347,8 @@ test(
           }
           await management.getByRole('button',{name:'返回學習組選擇',exact:true}).click();await sheet.getByRole('radio',{name:'Sample study_set',exact:true}).waitFor();assert.equal(await sheet.getByRole('radio',{name:'Sample study_set',exact:true}).isChecked(),true);await page.keyboard.press('Escape');assert.equal(await page.getByRole('button',{name:'切換學習組',exact:true}).evaluate(el=>document.activeElement===el),true);
           await page.getByRole('button',{name:'日曆與待辦',exact:true}).click();const calendar=page.getByRole('dialog',{name:'日曆與待辦',exact:true});await calendar.getByRole('button',{name:'Sample todo',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.keyboard.press('Escape');
-          await page.getByRole('button',{name:'功能總覽',exact:true}).click();await page.getByRole('button',{name:'字卡',exact:true}).click();await page.getByRole('heading',{name:'我的學習集',exact:true}).waitFor();
-          const studyCollection=page.getByRole('heading',{name:'我的學習集',exact:true}).locator('xpath=ancestor::section[1]');
+          await page.getByRole('button',{name:'功能總覽',exact:true}).click();await page.getByRole('button',{name:'字卡',exact:true}).click();await topbar.getByRole('link',{name:'字典',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'我的學習集',exact:true}).count(),0);
+          const studyCollection=page.locator('main section').filter({has:page.getByRole('button',{name:'列表',exact:true})});
           assert.equal(await studyCollection.getByLabel('搜尋項目',{exact:true}).count(),0);
           assert.equal(await studyCollection.getByRole('button',{name:'排序',exact:true}).count(),0);
           const listView=studyCollection.getByRole('button',{name:'列表',exact:true});

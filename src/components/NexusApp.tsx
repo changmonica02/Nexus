@@ -1182,8 +1182,8 @@ function NexusAppInner({
             }):undefined}
             standaloneTitle={isHomeMode ? <div className="home-date-header w-full min-w-0" ref={setHomeDateHeader}/> : undefined} feature={isFinanceMode ? t("ui.feature.finance") : isHealthMode ? t("ui.feature.health") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
             title={isFinanceMode ? <div className="w-full" ref={setFinanceHeaderTitle}/> : isHealthMode ? undefined : isTodoMode ? <div id="life-header-navigation"/> : undefined}
-            actions={isFinanceMode || isTodoMode && lifeState.tab==="calendar" ? <div className="flex items-center gap-1" ref={setLifeHeaderActions}/> : isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
-              aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
+            actions={isFinanceMode || isTodoMode && lifeState.tab==="calendar" ? <div className="flex items-center gap-1" ref={setLifeHeaderActions}/> : isStudySetMode && <><a href="/dictionary" className="inline-flex min-h-10 items-center justify-center rounded-lg px-2 text-sm hover:bg-zinc-500/10" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();window.dispatchEvent(new Event("nexus-open-dictionary"));}}>{t("ui.dictionary")}</a><button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
+              aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button></>}/>
         </div>
       )}
 
