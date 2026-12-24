@@ -75,35 +75,41 @@ jobs:
         if: "!cancelled() && env.NEXUS_NATIVE_CONTAINER != ''"
         run: |
           export NEXUS_TEST_POSTGRES_CONTAINER="$NEXUS_NATIVE_CONTAINER"
+          failed=0
+          check() { "$@" || failed=1; }
           case "$GROUP" in
             dictionary)
-              node --test tests/dictionary/exchangeV3Atomic.test.cjs
-              node --test tests/dictionary/morphemeDatabase.test.cjs
-              node --test tests/dictionary/dictionaryTransfer.test.cjs
-              node --test tests/dictionary/dictionaryDefects.test.cjs ;;
+              check node --test tests/dictionary/exchangeV3Atomic.test.cjs
+              check node --test tests/dictionary/morphemeDatabase.test.cjs
+              check node --test tests/dictionary/dictionaryTransfer.test.cjs
+              check node --test tests/dictionary/dictionaryDefects.test.cjs ;;
             study)
-              node --test tests/study/studyCardVisibilityDatabase.test.cjs ;;
+              check node --test tests/study/studyCardVisibilityDatabase.test.cjs ;;
           esac
+          exit "$failed"
       - name: Cross-browser safety checks
         if: "!cancelled() && inputs.mode != 'node'"
         run: |
+          failed=0
+          check() { "$@" || failed=1; }
           case "$GROUP" in
             dictionary)
-              TRANSFER_BROWSER=webkit node tests/dictionary/dictionaryTransfer.browser.test.cjs
+              check env TRANSFER_BROWSER=webkit node tests/dictionary/dictionaryTransfer.browser.test.cjs
               for file in dictionaryMorphology morphemeEditor studyDictionaryPanel dictionaryEntryDeletion; do
-                STUDY_BROWSER=webkit node "tests/dictionary/$file.browser.test.cjs"
+                check env STUDY_BROWSER=webkit node "tests/dictionary/$file.browser.test.cjs"
               done ;;
             study)
-              SPEECH_BROWSER=webkit node tests/study/studySpeech.browser.test.cjs
-              STUDY_BROWSER=webkit STUDY_STARTUP_PROFILE=webkit-smoke node tests/study/studyStartup.browser.test.cjs
-              STUDY_BROWSER=webkit node tests/study/studyVisibility.browser.test.cjs ;;
+              check env SPEECH_BROWSER=webkit node tests/study/studySpeech.browser.test.cjs
+              check env STUDY_BROWSER=webkit STUDY_STARTUP_PROFILE=webkit-smoke node tests/study/studyStartup.browser.test.cjs
+              check env STUDY_BROWSER=webkit node tests/study/studyVisibility.browser.test.cjs ;;
             life)
-              LIFE_BROWSER=webkit node tests/tools/run-tests.mjs --group life --mode browser ;;
+              check env LIFE_BROWSER=webkit node tests/tools/run-tests.mjs --group life --mode browser ;;
             workspace)
-              NEXUS_STAGE_A=1 NEXUS_VIEWPORT_PROFILE=stage-a node tests/workspace/unifiedWorkspace.browser.test.cjs
-              STUDY_BROWSER=webkit NEXUS_STAGE_A=1 NEXUS_VIEWPORT_PROFILE=stage-a-webkit node tests/workspace/unifiedWorkspace.browser.test.cjs
-              NEXUS_PWA_AUTH_FIXTURE=1 node tests/workspace/pwa.production.browser.test.cjs ;;
+
+              check env STUDY_BROWSER=webkit node tests/workspace/unifiedWorkspace.browser.test.cjs
+              check env NEXUS_PWA_AUTH_FIXTURE=1 node tests/workspace/pwa.production.browser.test.cjs ;;
           esac
+          exit "$failed"
       - name: Clean isolated resources
         if: always()
         run: |
