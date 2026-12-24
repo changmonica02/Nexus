@@ -11,7 +11,7 @@ test('import source card validates without a database and counts only accepted f
  assert.equal(inspectImportSource('{','json').state,'invalid');
  assert.equal(inspectImportSource('  ','json').state,'empty');
  const ai={format:'nexus-dictionary-ai',version:1,entries:[{type:'word',headword:'harbor',classification:'noun',meanings:[{zh_tw:'港口',classification:'noun'}]}]};
- assert.equal(inspectImportSource(JSON.stringify(ai),'ai').count,1);
+ assert.equal(inspectImportSource(JSON.stringify(ai),'ai').state,'invalid');
  assert.equal(inspectImportSource(JSON.stringify(ai),'json').state,'invalid');
  assert.equal(inspectImportSource(JSON.stringify(doc),'ai').state,'invalid');
 });

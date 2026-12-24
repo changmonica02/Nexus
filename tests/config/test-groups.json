@@ -6,7 +6,6 @@
       "tests/dictionary/batchSpeed.test.cjs",
       "tests/dictionary/catalogPosition.browser.test.cjs",
       "tests/dictionary/catalogReturn.test.cjs",
-      "tests/dictionary/reviewSync.test.cjs",
       "tests/dictionary/currentImportBoundary.test.cjs",
       "tests/dictionary/dictionaryAdminActions.test.cjs",
       "tests/dictionary/dictionaryAdminUI.test.cjs",
@@ -31,12 +30,9 @@
       "tests/dictionary/dictionaryExchangeSafety.test.cjs",
       "tests/dictionary/dictionaryExchangeScale.test.cjs",
       "tests/dictionary/dictionaryFlashcardLoop.test.cjs",
-      "tests/dictionary/dictionaryImportApproval.test.cjs",
       "tests/dictionary/dictionaryMorphology.browser.test.cjs",
       "tests/dictionary/dictionaryMorphology.test.cjs",
       "tests/dictionary/dictionaryPersistent.browser.test.cjs",
-      "tests/dictionary/dictionaryPersistentImport.test.cjs",
-      "tests/dictionary/dictionaryPersistentScale.test.cjs",
       "tests/dictionary/dictionaryPronunciations.test.cjs",
       "tests/dictionary/dictionaryRankedComponents.test.cjs",
       "tests/dictionary/dictionaryReader.test.cjs",
@@ -64,7 +60,9 @@
       "tests/dictionary/studyDictionary.test.cjs",
       "tests/dictionary/studyDictionaryEditor.browser.test.cjs",
       "tests/dictionary/studyDictionaryPanel.browser.test.cjs",
-      "tests/dictionary/adminWorkPagination.test.cjs"
+      "tests/dictionary/adminWorkPagination.test.cjs",
+      "tests/dictionary/dictionaryExportConditions.test.cjs",
+      "tests/dictionary/legacyReviewRetirement.test.cjs"
     ],
     "study": [
       "tests/study/binaryReviewPolicy.test.cjs",

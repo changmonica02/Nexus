@@ -41,8 +41,7 @@ export function DictionaryImportDialog({raw,sourceName,format,busy,onInput,onBus
  const returnToSource=()=>{returned.current=true;setAnalysis(false);};
  const beginAnalysis=()=>{if(!busy&&valid&&count>0){setHelp(false);onBusy(true);setAnalysis(true);}};
  if(analysis&&validation.state==='valid'){
-  if(validation.format==='json')return <DictionaryImportReview document={validation.document} sourceName={sourceName} onBusy={onBusy} onClose={returnToSource} onSaved={onSaved}/>;
-  return null;
+  return <DictionaryImportReview document={validation.document} sourceName={sourceName} onBusy={onBusy} onClose={returnToSource} onSaved={onSaved}/>;
  }
  const error=readError||(!validating&&validation.state==='invalid'?validation.error:!busy&&!validating&&sourceName&&validation.state==='empty'?'檔案沒有可分析內容。':'');
  const status=busy?'讀取檔案中…':validating?'正在驗證格式…':error?'格式驗證未通過':valid?`格式驗證通過 · ${count.toLocaleString()} 個詞條`:'尚無可分析內容';
