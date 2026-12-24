@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from "react";
-import { DEFAULT_LANGUAGE, translate, type Language } from "./i18n";
+import { DEFAULT_LANGUAGE, getLanguageDefinition, translate, type Language } from "./i18n";
 
 interface LanguageContextValue {
   language: Language;
@@ -21,6 +21,11 @@ export function LanguageProvider({
 }) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
   useEffect(() => { setLanguageState(initialLanguage); }, [initialLanguage]);
+  useEffect(() => {
+    const definition = getLanguageDefinition(language);
+    document.documentElement.lang = definition.value;
+    document.documentElement.dir = definition.direction;
+  }, [language]);
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     onLanguageChange?.(lang);

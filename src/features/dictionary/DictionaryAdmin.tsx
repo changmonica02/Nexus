@@ -53,8 +53,8 @@ import {deleteDictionaryEntry,deletionFailureText} from './deleteEntry';
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from '../life/workspaceSession';
 import {useUnsavedDraft,navigateDictionary} from './useUnsavedDraft';
 
-const control='scroll-mt-24 w-full min-w-0 rounded border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-2 text-sm text-[var(--color-text)]';
-const button='min-h-11 rounded border border-[var(--color-border)] bg-[var(--color-panel-bg)] px-3 py-2 text-sm text-[var(--color-text)] disabled:opacity-40';
+const control='scroll-mt-24 w-full min-w-0 nexus-field border p-2 text-sm';
+const button='min-h-11 nexus-surface-control border px-3 py-2 text-sm disabled:opacity-40';
 const addButton='min-h-11 rounded px-2 py-1 text-sm hover:bg-zinc-500/10 disabled:opacity-40';
 const labels={word:'單字',prefix:'字首',root:'字根',suffix:'字尾'};
 type Row=Record<string,unknown>;
@@ -292,7 +292,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     </EditorSection>
   );
   return <section className="min-w-0 space-y-3" aria-label={tr("詞條編輯器")}>
-    <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b bg-[var(--color-bg)] py-2">
+    <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b bg-[var(--surface-topbar)] text-[var(--surface-topbar-ink)] py-2">
       {returnHref&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={tr('返回詞條')} disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>navigateDictionary(()=>window.location.assign(returnHref))}><ArrowLeft size={18}/></button>}
       {neighbours&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t('draft.previous')} disabled={!neighbours.previous||busy||publicationBusy||linkBusy} onClick={()=>void adjacent(neighbours?.previous??null)}><ChevronLeft size={18}/></button>}
       <h2 className="min-w-0 truncate font-semibold">{headword||tr('新增詞條')} <span role="status" aria-live="polite" className="ml-2 text-xs font-normal opacity-60">{tr(labels[bundle.dictionary_entries[0].kind as DictionaryEntry['kind']])} · {locked?t('draft.latest'):t('draft.'+(saving?'saving':dirty&&saveStatus==='failed'?'failed':dirty?'pending':'saved'))}</span></h2>
@@ -302,7 +302,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       {versionControl&&<div className="flex-1"/>}
       <button type="button" className={`${button} shrink-0`} disabled={busy||publicationBusy||locked||(!dirty&&!saving)} onClick={()=>void save()}>{t(saving?'draft.saving':'draft.save')}</button>
       {onPublish&&<button type="button" className={button} disabled={busy||saving||publicationBusy||linkBusy||!canPublish} onClick={()=>{if(dirty){setMessage(tr('尚有未儲存變更，請先儲存後再發布。'));return;}void onPublish(Number(baseline.dictionary_entries[0].revision));}}>{publicationBusy?tr('處理中…'):tr('發布')}</button>}
-      {onDeleted&&deleteTarget.revision>0&&<div ref={moreMenu} className="relative shrink-0"><button type="button" className="flex size-9 items-center justify-center rounded hover:bg-zinc-500/10" aria-label={tr('更多操作')} aria-expanded={moreOpen} onClick={()=>setMoreOpen(v=>!v)}><MoreVertical size={18}/></button>{moreOpen&&<div className="absolute right-0 top-full z-30 min-w-32 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-1 shadow-lg"><button type="button" className="w-full whitespace-nowrap rounded px-3 py-2 text-left text-sm text-red-600 hover:bg-red-500/10 disabled:opacity-40" disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>{setMoreOpen(false);void removeEntry();}}>{t('dictionary.deleteEntry')}</button></div>}</div>}
+      {onDeleted&&deleteTarget.revision>0&&<div ref={moreMenu} className="relative shrink-0"><button type="button" className="flex size-9 items-center justify-center rounded hover:bg-zinc-500/10" aria-label={tr('更多操作')} aria-expanded={moreOpen} onClick={()=>setMoreOpen(v=>!v)}><MoreVertical size={18}/></button>{moreOpen&&<div className="absolute right-0 top-full z-30 min-w-32 nexus-surface-overlay border p-1 shadow-lg"><button type="button" className="w-full whitespace-nowrap rounded px-3 py-2 text-left text-sm text-red-600 hover:bg-red-500/10 disabled:opacity-40" disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>{setMoreOpen(false);void removeEntry();}}>{t('dictionary.deleteEntry')}</button></div>}</div>}
     </header>
     {navigation.pending&&<DictionaryModal title={tr("離開編輯")} onClose={navigation.cancel} busy={busy||publicationBusy}><p>{tr("有尚未儲存的修改。")}</p><div className="flex flex-wrap gap-2"><button className={button} disabled={busy||publicationBusy} onClick={()=>void navigation.saveAndLeave()}>{tr("儲存變更")}</button><button className={button} disabled={busy||publicationBusy} onClick={navigation.discard}>{tr("放棄變更")}</button>{recoveryKey&&<button className={button} disabled={busy||publicationBusy} onClick={navigation.stashAndLeave}>{tr("暫存並離開")}</button>}<button className={button} disabled={busy||publicationBusy} onClick={navigation.cancel}>{tr("繼續編輯")}</button></div></DictionaryModal>}
     {message&&<p role="alert" className="whitespace-pre-wrap break-words text-sm">{message}</p>}

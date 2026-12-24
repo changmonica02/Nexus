@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "test:dictionary": "node --test tests/dictionary/*.test.cjs",
-    "test:dictionary:browser": "node tests/dictionary/dictionaryEditor.browser.test.cjs"
+    "test:dictionary:browser": "node tests/dictionary/dictionaryEditor.browser.test.cjs",
+    "i18n:check": "node scripts/i18n/validate.mjs",
+    "i18n:coverage": "node scripts/i18n/validate.mjs --details",
+    "i18n:strict": "node scripts/i18n/validate.mjs --strict",
+    "i18n:unused": "node scripts/i18n/validate.mjs --unused"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

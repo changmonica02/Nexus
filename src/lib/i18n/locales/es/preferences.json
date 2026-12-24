@@ -1,0 +1,19 @@
+{
+  "settings.title": "Configuración",
+  "settings.close": "Cerrar configuración",
+  "settings.categories": "Categorías de configuración",
+  "settings.一般": "General",
+  "settings.字卡與學習": "Tarjetas y aprendizaje",
+  "settings.功能與導覽": "Funciones y navegación",
+  "settings.資料與備份": "Datos y copias de seguridad",
+  "settings.使用建議": "Consejos",
+  "settings.使用說明": "Ayuda",
+  "settings.feedback": "Comentarios",
+  "settings.關於 Nexus": "Acerca de Nexus",
+  "preferences.title": "Preferencias",
+  "preferences.language": "Idioma",
+  "preferences.theme": "Tema",
+  "preferences.theme.light": "Claro",
+  "preferences.theme.dark": "Oscuro",
+  "preferences.backup": "Copia de seguridad"
+}
