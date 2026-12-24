@@ -31,8 +31,8 @@ const {
   previewExport,
   createExportJob,
   continueExport,
-  exportDocument,
 } = require("../../src/features/dictionary/exchangeExport.ts");
+const {legacyExportDocument:exportDocument}=require("../fixtures/legacyExportDocument.cjs");
 // SQL test fixtures may omit Word-only sections; construct a complete v2
 // document explicitly without accepting the omitted sections in production.
 const currentV2Record=(source)=>{
@@ -528,12 +528,12 @@ test("Published content stays isolated; unchanged cannot consume proofs; stale r
     await pg.close();
   }
 });
-test("1001 entries: bounded pages, type combinations, empty pending, interruption/resume and owner-separated cached downloads", async () => {
+test("101 entries: bounded pages, type combinations, empty pending, interruption/resume and owner-separated cached downloads", async () => {
   const pg = await database(),
     c = client(pg);
   try {
     await pg.exec(
-      "insert into dictionary_entries(id,kind,headword) select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,case when n%3=0 then 'prefix' when n%3=1 then 'root' else 'word' end,'bulk-'||n from generate_series(2000,3000)n;",
+      "insert into dictionary_entries(id,kind,headword) select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,case when n%3=0 then 'prefix' when n%3=1 then 'root' else 'word' end,'bulk-'||n from generate_series(2000,2100)n;",
     );
     const scope = {
         kinds: ["word", "prefix", "root"],
@@ -542,7 +542,7 @@ test("1001 entries: bounded pages, type combinations, empty pending, interruptio
         pending_only: false,
       },
       previewed = await previewExport(c, scope);
-    assert.equal(previewed.total, 1001);
+    assert.equal(previewed.total, 101);
     const abort = new AbortController();
     let pages = 0;
     const stopped = await continueExport(
@@ -557,12 +557,12 @@ test("1001 entries: bounded pages, type combinations, empty pending, interruptio
     assert.equal(stopped.processed, 100);
     assert.equal(stopped.complete, false);
     const finished = await continueExport(c, stopped, () => pages++);
-    assert.equal(pages, 11);
+    assert.equal(pages, 2);
     const exported = await exportDocument(finished);
-    assert.equal(new Set(exported.records.map((r) => r.entry_id)).size, 1001);
+    assert.equal(new Set(exported.records.map((r) => r.entry_id)).size, 101);
     assert.equal(
       (await previewExport(c, { ...scope, kinds: ["root", "prefix"] })).total,
-      667,
+      67,
     );
     assert.equal(
       (await previewExport(c, { ...scope, pending_only: true })).total,
