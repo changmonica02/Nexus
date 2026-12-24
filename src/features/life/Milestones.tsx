@@ -2,7 +2,7 @@ import { CalendarDays, Heart, Star, Sparkles, Cake, Gift, Flower2, Gem, Camera, 
 import { optimizeWorkspaceImage } from "../../lib/optimizeWorkspaceImage";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ModalDialog from "../../components/ModalDialog";
 import { confirmDialog } from "../../lib/confirmDialog";
 import { useUnsavedDraft } from "../dictionary/useUnsavedDraft";
@@ -11,7 +11,7 @@ import { civilDay, milestoneText } from "./milestoneDates";
 import { newScheduleEvent, OccurrenceScope, saveScopedSchedule, scopedSchedule } from "./SchedulePanel";
 import type { LifeRepository } from "./LifeRepository";
 import { scheduleOccurrence, yearlyMilestoneRule } from "./scheduleRecurrence";
-import type { ScheduleEvent } from "./syncRecords";
+import type { ScheduleEvent, MilestoneCrop } from "./syncRecords";
 
 type Milestone = NonNullable<ScheduleEvent["milestone"]>;
 const defaultDetails: Milestone = { yearly: false, mode: "remaining", style: "green", image: null };
@@ -54,17 +54,48 @@ export function newMilestone(owner: string | null, anchor: Date): ScheduleEvent 
   return { ...newScheduleEvent(owner, anchor), starts_at: civilDay(anchor), ends_at: civilDay(anchor), all_day: true, milestone: defaultDetails };
 }
 
-export function MilestoneRow({ event, anchor, open }: { event: ScheduleEvent; anchor: Date; open: () => void }) {
-  const details = event.milestone ?? defaultDetails;
-  const Marker = markers[markerKey(details.marker)].Icon;
-  return <button type="button" className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl p-3 text-left ${details.color ? "" : styles[details.style]}`} style={details.color ? { backgroundColor: `${details.color}26` } : undefined} onClick={open}>
-    {/* Images come from a validated local upload and have no remote URL. */}
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    {details.image ? <img alt="" src={details.image} className="size-12 shrink-0 rounded-lg object-cover"/> : markerKey(details.marker) !== "none" ? <Marker aria-hidden="true" size={24} strokeWidth={1.75} className="shrink-0 opacity-80" style={{color: details.color ?? colors[details.style]}}/> : null}
-    <span className="min-w-0 break-words"><strong>{event.title}</strong><span className="block text-sm opacity-75">{milestoneText(event, anchor)}</span></span>
-  </button>;
+const defaultCrop:MilestoneCrop={x:50,y:50,zoom:1};
+export function MilestoneMarker({details,size=24}:{details:Milestone;size?:number}){
+ const key=markerKey(details.marker), Marker=markers[key].Icon;
+ return key==="none"?null:<Marker aria-hidden="true" size={size} strokeWidth={1.75} className="shrink-0"/>;
 }
-
+export function MilestoneAppearance({details,placement,children}:{details:Milestone;placement:"home"|"list";children:React.ReactNode}){
+ const ref=useRef<HTMLDivElement>(null);
+ const crop=(placement==="home"?details.homeCrop:details.listCrop)??details.crop??defaultCrop;
+ const [light,setLight]=useState(false);
+ useEffect(()=>{
+  const el=ref.current;if(!el||!details.image)return;
+  const img=new Image();let active=true;
+  const sample=()=>{if(!active||!img.naturalWidth||!el.clientWidth||!el.clientHeight)return;
+   const w=el.clientWidth,h=el.clientHeight,scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*crop.zoom;
+   const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;
+   const canvas=document.createElement("canvas");canvas.width=32;canvas.height=24;
+   const ctx=canvas.getContext("2d");if(!ctx)return;
+   try{ctx.scale(32/w,24/h);ctx.drawImage(img,(w-iw)*crop.x/100,(h-ih)*crop.y/100,iw,ih);
+   const pixels=ctx.getImageData(0,0,22,24).data;let total=0;
+   for(let i=0;i<pixels.length;i+=4)total+=(pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722);
+   setLight(total/(pixels.length/4)>155);}catch{setLight(false);}
+  };
+  img.onload=sample;img.src=details.image;const observer=new ResizeObserver(sample);observer.observe(el);
+  return()=>{active=false;observer.disconnect();img.onload=null;};
+ },[details.image,crop.x,crop.y,crop.zoom]);
+ const foreground=details.foreground??(details.image?(light?"#111111":"#ffffff"):undefined);
+ const darkText=foreground?parseInt(foreground.slice(1,3),16)*.2126+parseInt(foreground.slice(3,5),16)*.7152+parseInt(foreground.slice(5,7),16)*.0722>155:false;
+ return <div ref={ref} className={`relative isolate h-full overflow-hidden rounded-xl ${details.image?"":details.color?"":styles[details.style]}`} style={{color:foreground,backgroundColor:!details.image&&details.color?details.color+"26":undefined}}>
+ {details.image&&<><div aria-hidden="true" className="absolute inset-0 -z-20" style={{backgroundImage:`url("${details.image}")`,backgroundSize:"cover",backgroundPosition:`${crop.x}% ${crop.y}%`,transform:`scale(${crop.zoom})`,transformOrigin:`${crop.x}% ${crop.y}%`}}/><div aria-hidden="true" className="absolute inset-0 -z-10" style={{background:darkText?"linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.22))":"linear-gradient(90deg,rgba(255,255,255,.76),rgba(255,255,255,.22))"}}/></>}
+ {children}</div>;
+}
+export function MilestoneRow({event,anchor,open}:{event:ScheduleEvent;anchor:Date;open:()=>void}){
+ const details=event.milestone??defaultDetails;
+ return <MilestoneAppearance details={details} placement="list"><button type="button" className="flex min-h-16 w-full min-w-0 items-center gap-3 p-3 text-left" onClick={open}>
+ <span style={{color:details.image||details.foreground?undefined:details.color??colors[details.style]}}><MilestoneMarker details={details}/></span>
+ <span className="min-w-0 break-words"><strong>{event.title}</strong><span className="block text-sm opacity-75">{milestoneText(event,anchor)}</span></span>
+ </button></MilestoneAppearance>;
+}
+export function MilestoneHomeCard({event,days,open}:{event:ScheduleEvent;days:number;open:()=>void}){
+ const details=event.milestone??defaultDetails;
+ return <MilestoneAppearance details={details} placement="home"><button type="button" className="h-full w-full min-w-0 p-3 text-left sm:p-4" onClick={open}><div className="flex items-center justify-between gap-1 text-sm opacity-80">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{days} <span className="text-xs font-normal">天</span></p><p className="break-words text-sm">{event.title}</p></button></MilestoneAppearance>;
+}
 export function MilestoneForm({ initial, repository, close, occurrence }: {
   initial: ScheduleEvent; repository: LifeRepository; close: () => void; occurrence?: string;
 }) {
@@ -95,6 +126,8 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
   const [date, setDate] = useState(temporary?.date ?? initialDate);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [cropTarget,setCropTarget]=useState<"crop"|"homeCrop"|"listCrop">("crop");
+  const crop=details[cropTarget]??details.crop??defaultCrop;
   const SelectedMarker = markers[markerKey(details.marker)].Icon;
   const [error, setError] = useState("");
   const dirty = name !== initial.title || date !== initialDate || JSON.stringify(details) !== JSON.stringify(initial.milestone) || JSON.stringify(repeat) !== JSON.stringify(initial.repeat_rule);
@@ -159,6 +192,15 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
           catch (error) { setError(error instanceof Error ? error.message : "圖片處理失敗"); }
           finally { setBusy(false); }
         }}/></label>
+      <label className="flex items-center justify-between gap-2">文字與圖示顏色<select value={details.foreground?"custom":"auto"} onChange={e=>setDetails(current=>({...current,foreground:e.target.value==="custom"?"#ffffff":undefined}))}><option value="auto">自動</option><option value="custom">自訂</option></select>{details.foreground&&<input type="color" aria-label="自訂文字與圖示顏色" value={details.foreground} onChange={e=>setDetails(current=>({...current,foreground:e.target.value}))}/>}</label>
+      {details.image&&<div className="space-y-3 rounded-xl border border-[var(--color-border)] p-3">
+       <label className="flex justify-between">封面位置<select value={cropTarget} onChange={e=>setCropTarget(e.target.value as typeof cropTarget)}><option value="crop">共用設定</option><option value="homeCrop">首頁卡片</option><option value="listCrop">重要日期清單</option></select></label>
+       {cropTarget!=="crop"&&<button type="button" className={control} onClick={()=>setDetails(current=>({...current,[cropTarget]:undefined}))}>沿用共用設定</button>}
+       {(["x","y","zoom"] as const).map(key=><label key={key} className="grid gap-1 text-sm">{key==="x"?"水平位置":key==="y"?"垂直位置":"縮放"}<input type="range" min={key==="zoom"?1:0} max={key==="zoom"?3:100} step={key==="zoom"?.05:1} value={crop[key]} onChange={e=>setDetails(current=>({...current,[cropTarget]:{...crop,[key]:Number(e.target.value)}}))}/></label>)}
+       <button type="button" className={control} onClick={()=>setDetails(current=>({...current,[cropTarget]:defaultCrop}))}>重設位置</button>
+       <p className="text-xs opacity-70">首頁預覽</p><div className="max-w-64"><MilestoneAppearance details={details} placement="home"><div className="p-4"><div className="flex justify-between">重要日期<MilestoneMarker details={details} size={17}/></div><p className="mt-2 text-2xl font-semibold">{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p><p>{name}</p></div></MilestoneAppearance></div>
+       <p className="text-xs opacity-70">清單預覽</p><MilestoneAppearance details={details} placement="list"><div className="flex items-center gap-3 p-3"><MilestoneMarker details={details}/><div><strong>{name}</strong><p>{milestoneText({...initial,milestone:details,starts_at:Date.parse(date+"T00:00:00Z")},new Date())}</p></div></div></MilestoneAppearance>
+      </div>}
       {details.image && <button type="button" className={control} disabled={busy} onClick={() => setDetails({ ...details, image: null })}>移除圖片</button>}
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
