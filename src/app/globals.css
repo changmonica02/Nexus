@@ -2311,3 +2311,27 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="acid"] .nexus-home-shell [data-learning-home] .nexus-surface-control::after{content:"";position:absolute;inset:0;background:#b0fa00;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%,7px 0,8px 1px,1px calc(100% - 1px),calc(100% - 8px) calc(100% - 1px),calc(100% - 1px) 1px,8px 1px);pointer-events:none}
 @media(min-width:640px){:root[data-theme="acid"] .nexus-home-shell [data-learning-home] :is(.theme-primary,.nexus-surface-control){height:64px;min-height:64px}}
 @media(prefers-reduced-motion:reduce){:root[data-theme="acid"] .nexus-home-shell [data-acid-segments]>span{transition:none}}
+
+
+/* Candyland: independent date tiles and softer progress ring only. */
+:root[data-theme="candyland"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *) {
+  background:transparent; background-image:none; box-shadow:none; border:0; padding:0;
+}
+:root[data-theme="candyland"] .nexus-home-shell .nexus-home-week .life-nav-choice {
+  background:#fff; color:#59466d; border-radius:14px; box-shadow:none;
+}
+:root[data-theme="candyland"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-pressed="true"] {
+  background:#b49aee; color:#49345f;
+}
+:root[data-theme="candyland"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"]:not([aria-pressed="true"]) {
+  box-shadow:inset 0 0 0 1px #b49aee;
+}
+:root[data-theme="candyland"] .nexus-home-shell .nexus-home-week .life-nav-choice .life-nav-day {
+  background:transparent; color:inherit; box-shadow:none; font-weight:700;
+}
+:root[data-theme="candyland"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {
+  --theme-progress-track:#f5edff; --theme-progress-accent:#bfa9e6;
+}
+:root[data-theme="candyland"] .nexus-home-shell .nexus-progress-card .text-2xl {
+  font-size:clamp(1.75rem,4.5vw,2.125rem); font-weight:900; color:#49345f; line-height:1.15; overflow-wrap:anywhere;
+}
