@@ -34,8 +34,8 @@ export default function ThemePicker({theme,onThemeChange}:{theme:AppTheme;onThem
   const current=resolved==="dark-colorful"?"midnight":resolved;
   const isLight = (preset:typeof themeRegistry[number]) => !preset.dark || preset.id==="orange-day";
   const ordered = [...themeRegistry.filter(isLight), ...themeRegistry.filter(preset=>!isLight(preset))];
-  return <div className="grid w-full grid-cols-2 gap-2">{ordered.map(preset=><button key={preset.id} type="button" aria-pressed={current===preset.id} className="min-w-0 rounded-lg border p-1 text-xs aria-pressed:ring-2 aria-pressed:ring-current focus-visible:outline-2 focus-visible:outline-offset-2" style={{borderColor:"var(--color-border)"}} onClick={()=>{saveThemeVariant(preset.id);onThemeChange(preset.id);}}>
-      <ThemePreview preset={preset}/>
-      <span className="mt-1 flex min-h-6 items-center justify-center gap-1">{preset.name}{current===preset.id&&<span aria-hidden="true">✓</span>}</span>
+  return <div className="grid w-full grid-cols-2 gap-x-2 gap-y-3">{ordered.map(preset=><button key={preset.id} type="button" aria-pressed={current===preset.id} className="group min-w-0 border-0 bg-transparent p-0 text-xs focus-visible:outline-2 focus-visible:outline-offset-2" onClick={()=>{saveThemeVariant(preset.id);onThemeChange(preset.id);}}>
+      <span className="block rounded-lg group-aria-pressed:ring-1 group-aria-pressed:ring-current group-aria-pressed:ring-offset-1 group-aria-pressed:ring-offset-transparent"><ThemePreview preset={preset}/></span>
+      <span className="mt-1 flex min-h-5 items-center justify-center gap-1">{preset.name}{current===preset.id&&<span aria-hidden="true">✓</span>}</span>
     </button>)}</div>;
 }
