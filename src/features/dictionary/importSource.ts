@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {parseExchangeV3,type ExchangeV3Document} from './dictionaryExchange';
 import type { ImportSession } from './importReview';
-import {parseAI,type AIDocument} from './aiDictionary';
+import {type AIDocument} from './aiDictionary';
 import {v3ErrorText} from './v3ErrorText';
 
 export type ImportFormat='json'|'ai';
@@ -17,7 +17,7 @@ export function inspectImportSource(raw:string,format:ImportFormat):ImportSource
  if(!raw.trim())return {state:'empty'};
  if(new Blob([raw]).size>importMaxBytes)return {state:'invalid',error:'檔案內容超過 64 MiB。'};
  try{
-  if(format==='ai'){const document=parseAI(raw);return {state:'valid',format,count:document.entries.length,document};}
+  if(format==='ai')throw Error('舊版 AI Dictionary JSON 已停用，僅接受 Nexus JSON Exchange v3。');
   const document=parseExchangeV3(raw);return {state:'valid',format,count:document.records.length,document};
  }catch(error){return {state:'invalid',error:error instanceof SyntaxError?'JSON 格式錯誤，請確認檔案內容完整。':v3ErrorText(error)};}
 }
