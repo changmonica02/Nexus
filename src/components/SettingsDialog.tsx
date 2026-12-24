@@ -59,7 +59,7 @@ export default function SettingsDialog({ theme, onThemeChange, onExportBackup, o
             <div><h4 className="font-semibold">備份與同步</h4><p className="opacity-75">帳號入口位於側欄底部，可查看同步狀態；也可從「備份」匯出工作區，保留一份獨立副本。</p></div>
           </div>}
           {section === "關於 Nexus" && (showSources?<div className="space-y-4"><button type="button" className={control} onClick={()=>setShowSources(false)}>← 關於 Nexus</button><DataSourcesAndCopyright/></div>:<div className="flex flex-wrap gap-3"><button type="button" className={control} onClick={()=>setShowSources(true)}>資料來源與版權</button></div>)}
-          {section === "使用說明" && <HelpGuide />}
+          {section === "使用說明" && <div className="space-y-6"><HelpGuide /><a href="https://ordo-web-sigma.vercel.app/feedback.html?product=nexus" target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg px-3 py-3 text-sm hover:bg-zinc-500/10"><span>意見回饋</span><span aria-hidden="true">↗</span></a></div>}
           {section === "資料與備份" && <div className="space-y-4 text-sm leading-7"><p className="opacity-75">匯出工作區備份，或選擇先前保存的 JSON 備份檔匯入。</p><div className="flex flex-wrap gap-3"><button type="button" className={control} onClick={() => { onClose(); onExportBackup(); }}>匯出備份</button><button type="button" className={control} onClick={() => { onClose(); onImportBackup(); }}>匯入備份</button></div></div>}
         </section>
       </div>
