@@ -1,3 +1,4 @@
+import { Wallet, ArrowDownLeft, ArrowLeftRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addDays, localDateKey, localDateInput } from "../../lib/todoCalendar";
 import { calendarEventClass, calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from "./calendarSources";
@@ -18,19 +19,22 @@ type PeriodProps = {
   select: (date: Date) => void;
 };
 
-export function CalendarItem({ item, locale, activate, showTime = false }: {
+export function CalendarItem({ item, locale, activate, showTime = false, compact = false }: {
   item: LifeCalendarEvent;
   locale: string;
   activate?: React.MouseEventHandler<HTMLButtonElement>;
   showTime?: boolean;
+  compact?: boolean;
 }) {
+  const finance = compact && item.source === "finance" ? /^(預計扣款|預計收入|預計轉帳|待確認|待結算|已跳過|已入帳|貸款到期|信用卡繳款|負債到期|目標日期) · (.+)$/.exec(item.title) : null;
+  const FinanceIcon = finance?.[1] === "預計收入" ? ArrowDownLeft : finance?.[1] === "預計轉帳" ? ArrowLeftRight : Wallet;
   return <div className={"life-calendar-item " + calendarEventClass(item)}>
-    <button type="button" title={item.title} onClick={activate}>
+    <button type="button" title={item.title} aria-label={finance ? item.title : undefined} onClick={activate}>
       {showTime && !item.allDay && item.startsAt != null && <time>
         {new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(item.startsAt)}{" "}
       </time>}
       {item.recurring && <span aria-label="週期性">↻ </span>}
-      {item.source==="tasks"&&item.taskSlot?.dueAt!=null&&<span className="opacity-75">截止 · </span>}{item.title}{item.taskSlot&&item.taskSlot.status!=="pending"&&<span className="opacity-75"> · {statusLabels[item.taskSlot.status]}</span>}
+      {item.source==="tasks"&&item.taskSlot?.dueAt!=null&&<span className="opacity-75">截止 · </span>}{finance ? <span className="flex min-w-0 items-center gap-1"><FinanceIcon size={12} className="shrink-0" aria-hidden="true"/><span className="truncate">{finance[2]}</span></span> : item.title}{item.taskSlot&&item.taskSlot.status!=="pending"&&<span className="opacity-75"> · {statusLabels[item.taskSlot.status]}</span>}
     </button>
   </div>;
 }
