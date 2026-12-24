@@ -1503,6 +1503,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   --home-week: #FFF9EDEB;
 }
 .nexus-home-shell .nexus-home-week { background: var(--home-week,transparent); border-radius: var(--radius-card); }
+:root[data-theme="mist"] .nexus-home-shell .nexus-home-week { padding-bottom: 6px; }
 .nexus-progress-card { background-color: var(--theme-progress-bg); color: var(--theme-progress-fg); }
 .nexus-date-card { background-color: var(--theme-gold-bg); color: var(--theme-gold-fg); }
 .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] { background-color: var(--theme-gold-bg); }
