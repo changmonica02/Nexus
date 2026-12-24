@@ -1466,7 +1466,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   --shadow-overlay: 0 10px 28px #003E5220;
 }
 :is(:root,.nexus-theme-preview)[data-theme="orange-day"] {
-  --summer-gradient: linear-gradient(180deg,#FF7800 0%,#FF8500 37%,#FFB54D 56%,#FFF1DB 65%,#69D5E5 70%,#008CB9 78%,#06284F 100%);
+  --summer-gradient: linear-gradient(180deg,#FF7800 0%,#FF8500 37%,#FFB54D 56%,#E9C58D 63%,#9DC9C4 69%,#69D5E5 73%,#008CB9 78%,#06284F 100%);
   --shadow-card: none;
   --radius-card: 18px;
   --radius-control: 16px;
