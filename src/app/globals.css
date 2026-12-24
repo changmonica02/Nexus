@@ -2396,3 +2396,11 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="gold-eclipse"] .nexus-home-shell [data-planning-day] h3::before{content:"";width:6px;height:6px;border:1px solid #b99b60;transform:rotate(45deg)}
 :root[data-theme="gold-eclipse"] .nexus-home-shell [data-planning-day]>div:first-child{border-bottom:1px solid #92713e66;padding-bottom:8px}
 :root[data-theme="gold-eclipse"] .nexus-home-shell [data-learning-home] .theme-primary{background:linear-gradient(115deg,#e8d19a,#bd9652 48%,#e0c58b);color:#241e13;border:1px solid #d7b976;box-shadow:inset 0 0 0 2px #ffffff18}
+
+/* Date indicators follow the date foreground, including the unselected current day. */
+.life-nav-choice[aria-current="date"]:not([aria-pressed="true"]) .life-nav-event-dot { color: var(--theme-accent); }
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"]:not([aria-pressed="true"]) .life-nav-day { color: #b0fa00; }
+:root[data-theme="acid"] .nexus-home-shell [data-learning-home] .nexus-surface-control { width: 64px; }
+@media (min-width:640px) {
+  :root[data-theme="acid"] .nexus-home-shell [data-learning-home] .nexus-surface-control { width: 76px; }
+}
