@@ -599,17 +599,13 @@ test(
           await drawer
             .getByRole("button", { name: "偏好設定", exact: true })
             .click();
-          await page.getByRole("button", { name: "設定", exact: true }).click();
-          const settingsDialog = page.getByRole("dialog", {
-            name: "設定",
-            exact: true,
-          });
-          await settingsDialog
-            .getByRole("combobox", { name: "語言", exact: true })
-            .selectOption("en");
-          await page
-            .getByRole("button", { name: "Close settings", exact: true })
-            .click();
+          const preferences = page.getByRole("dialog", { name: "偏好設定", exact: true });
+          await preferences.getByRole("button", { name: /^語言/ }).click();
+          const languages = preferences.getByRole("region", { name: "語言選項", exact: true });
+          await languages.getByRole("button", { name: "English", exact: true }).click();
+          await languages.getByRole("button", { name: /^English/, pressed: true }).waitFor();
+          await page.keyboard.press("Escape");
+          await page.keyboard.press("Escape");
           await page.keyboard.press("Escape");
           await page
             .getByRole("checkbox", {
