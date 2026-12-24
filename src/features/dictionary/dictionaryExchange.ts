@@ -44,7 +44,7 @@ export interface ExchangeDocument {
   records: ExchangeRecord[];
 }
 export const exchangeFormat = "nexus-dictionary-exchange";
-/** Exchange v2 is the only supported import/export format. */
+/** Historical export job metadata; not an accepted import format. */
 export function exchangeSchemaVersion(_records:ExchangeRecord[]):2 { return 2; }
 export function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, v) =>
@@ -66,41 +66,6 @@ function keys(
   if (!object(v)) throw Error(`${where}: expected object`);
   for (const k of Object.keys(v))
     if (!allowed.includes(k)) throw Error(`${where}: unsupported field ${k}`);
-}
-export function parseExchange(raw: string): ExchangeDocument {
-  const doc: unknown = JSON.parse(raw.replace(/^\uFEFF/, ""));
-  keys(
-    doc,
-    ["format", "schema_version", "exported_at", "scope", "records"],
-    "exchange",
-  );
-  if (doc.format !== exchangeFormat || doc.schema_version !== 2)
-    throw Error("Unsupported dictionary exchange schema version");
-  if (!Array.isArray(doc.records) || doc.records.length > 50000)
-    throw Error("Expected at most 50,000 records");
-  if (
-    typeof doc.exported_at !== "string" ||
-    !Number.isFinite(Date.parse(doc.exported_at))
-  )
-    throw Error("Invalid exported_at");
-  keys(doc.scope, ["kinds", "statuses", "query", "pending_only"], "scope");
-  if (
-    !Array.isArray(doc.scope.kinds) ||
-    doc.scope.kinds.some((k) => !["word", "prefix", "root", "suffix"].includes(k)) ||
-    !Array.isArray(doc.scope.statuses) ||
-    doc.scope.statuses.some((s) => !["draft", "published"].includes(s)) ||
-    (doc.scope.pending_only!==undefined&&typeof doc.scope.pending_only!=="boolean")||
-    typeof doc.scope.query !== "string"
-  )
-    throw Error("Invalid scope");
-  if(doc.schema_version===2){
-    for(const record of doc.records){
-      const detail=record.snapshot?.detail;
-      if(detail?.entry.kind==='word'&&(!Array.isArray(detail.derivations)||!Array.isArray(detail.public_notes)))
-        throw Error('Exchange v2 Word records require complete derivations and public notes arrays');
-    }
-  }
-  return {...doc,records:doc.records.map(r=>scrubMorphemeSources(cleanIpaRecord(r)))} as unknown as ExchangeDocument;
 }
 const rowFields: Record<string, string[]> = {
   senses: ["part_of_speech", "gloss_zh_tw", "semantic_domain", "semantic_subdomain", "variants"],
