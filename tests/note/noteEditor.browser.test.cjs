@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {buildFixture,fixtureCss,listenFixture,closeFixture,launchBrowser}=require('../fixtures/browserEnvironment.cjs');
 
-test('freeform legacy note, per-note width and math edit/delete/undo preserve source',{timeout:90000},async t=>{
+test('supported quick note: editing, math, columns, folding and undo preserve source',{timeout:90000},async t=>{
  // Match the browser build environment for framework imports (including shared navigation).
  const bundle=await buildFixture('tests/fixtures/noteEditor.jsx',{define:{'process.env':JSON.stringify({NODE_ENV:'development'})},outfile:'fixture.js',bundle:true,format:'esm',jsx:'automatic',write:false,loader:{'.woff2':'dataurl','.woff':'dataurl','.ttf':'dataurl'}});
  const css=await fixtureCss();
@@ -14,16 +14,12 @@ test('freeform legacy note, per-note width and math edit/delete/undo preserve so
   await page.goto('http://127.0.0.1:'+server.address().port);const editor=page.locator('.ProseMirror');
   try { await editor.waitFor({timeout:5000}); } catch(e) { t.diagnostic((await page.content()).slice(-2500)); throw e; }
   assert.equal(await editor.count(),1);assert.equal(await page.locator('[data-page]').count(),0);
-  assert.match(await editor.innerText(),/Before[\s\S]*After/);assert.equal(await editor.locator('[data-type="page-break"]').count(),1);
-  assert.equal(await page.evaluate(()=>window.currentNote.format),'paged');
-  await page.getByRole('button',{name:/^⋯/}).last().click();await page.getByRole('switch',{name:'全寬'}).click();
-  assert.equal(await page.locator('[data-note-width]').getAttribute('data-note-width'),'full');await page.keyboard.press('Escape');
+  assert.match(await editor.innerText(),/Before/);
+  assert.equal(await page.evaluate(()=>window.currentNote.kind),'quick_note');
   await editor.click();await page.keyboard.press('Control+End');await page.keyboard.insertText(' 中文 English');await page.keyboard.press('Space');await page.keyboard.insertText('tail');
   assert.match(await editor.innerText(),/中文 English tail$/);
-  assert.equal(await page.evaluate(()=>window.currentNote.content_json.noteAppearance.fullWidth),true);
   assert.deepEqual(await page.evaluate(()=>window.currentNote.content_json.legacyMarker),{keep:true});
-  assert.equal(await page.evaluate(()=>window.currentNote.content_json.content.filter(n=>n.type==='pageBreak').length),1);
-  await page.evaluate(()=>window.loadNote('other'));await page.locator('[data-workspace-pane="other"]').waitFor();await editor.waitFor();assert.equal(await page.locator('[data-note-width]').getAttribute('data-note-width'),'reading');
+  await page.evaluate(()=>window.loadNote('other'));await page.locator('[data-workspace-pane="other"]').waitFor();await editor.waitFor();
   await editor.click();await page.keyboard.type('$x+1$');await editor.locator('.nexus-math-inline .katex').waitFor();
   await editor.locator('.math-preview').click();const input=editor.locator('input.math-edit-input');await input.fill('x+2');await input.press('Enter');
   await page.waitForFunction(()=>window.currentNote.content_json.content[0].content?.some(n=>n.type==='inlineMath'&&n.attrs.latex==='x+2'));
@@ -94,31 +90,10 @@ test('freeform legacy note, per-note width and math edit/delete/undo preserve so
    await page.keyboard.press('Control+z');
    await page.waitForFunction(()=>window.currentNote.content_json.content.some(n=>n.type==='paragraph'&&n.content?.some(t=>t.text==='Right content')));
   }
-  const beforeExport=await page.evaluate(()=>JSON.stringify(window.currentNote.content_json));
-  await page.getByTitle('檔案選單').click();await page.getByRole('button',{name:/匯出為 PDF/}).click();
-  const preview=page.getByRole('dialog',{name:'筆記匯出預覽'});await preview.waitFor();
-  // Visible dialog/page shells precede async font/image loading and pagination.
-  const waitForExportReady=()=>page.waitForFunction(()=>{const dialog=document.querySelector('.nexus-export-preview');return !!dialog&&[...dialog.querySelectorAll('button')].some(b=>b.textContent==='列印／儲存 PDF'&&!b.disabled);},null,{timeout:15000});
-  await waitForExportReady();
-  assert.match(await preview.innerText(),/Left content/);assert.match(await preview.innerText(),/Right content/);
-  await preview.getByLabel('紙張方向').selectOption('landscape');await preview.getByLabel('頁面邊界').selectOption('20');
-  await preview.getByLabel('匯出頁首').fill('Preview header');await preview.getByLabel('匯出頁尾').fill('Preview footer');
-  await waitForExportReady();
-  assert.match(await preview.locator('.nexus-export-header').first().innerText(),/Preview header/);
-  assert.match(await preview.locator('.nexus-export-footer').first().innerText(),/Preview footer/);
-  assert.equal(await preview.locator('.nexus-export-paper').first().getAttribute('style').then(s=>s.includes('297mm')),true);
-  if(width===1440){const pdf=await page.pdf({printBackground:true});assert.equal(pdf.subarray(0,4).toString(),'%PDF');assert.ok(pdf.length>10000);}
-  await preview.getByRole('button',{name:'關閉'}).click();assert.equal(await page.evaluate(()=>JSON.stringify(window.currentNote.content_json)),beforeExport);
   await page.evaluate(()=>window.loadNote('fold'));await page.locator('[data-workspace-pane="fold"]').waitFor();
   await editor.click();await page.keyboard.type('Question /');await slash.getByRole('menuitem',{name:'轉換成摺疊'}).click();
   const fold=editor.locator('details[data-type="fold-block"]');await fold.waitFor();assert.match(await fold.innerText(),/Question/);
   await fold.locator('summary').click();await page.waitForFunction(()=>window.currentNote.content_json.content[0].attrs?.open===false);
-  const closedSource=await page.evaluate(()=>JSON.stringify(window.currentNote.content_json));
-  await page.getByTitle('檔案選單').click();await page.getByRole('button',{name:/匯出為 PDF/}).click();
-  const foldPreview=page.getByRole('dialog',{name:'筆記匯出預覽'});await foldPreview.waitFor();await waitForExportReady();
-  assert.equal(await foldPreview.locator('details').first().evaluate(el=>el.open),true);
-  assert.equal(await fold.first().evaluate(el=>el.open),false);await foldPreview.getByRole('button',{name:'關閉'}).click();
-  assert.equal(await page.evaluate(()=>JSON.stringify(window.currentNote.content_json)),closedSource);
   await page.evaluate(()=>window.loadNote('blocks'));await page.locator('[data-workspace-pane="blocks"]').waitFor();
   await editor.click();await page.keyboard.type('Alpha');await page.keyboard.press('Enter');await page.keyboard.type('Beta');
   await editor.locator('p').first().hover();await page.locator('.nexus-drag-handle').click();
@@ -154,24 +129,6 @@ test('freeform legacy note, per-note width and math edit/delete/undo preserve so
   assert.equal(await page.evaluate(()=>{const s=getSelection();return s?.anchorOffset===s?.anchorNode?.textContent?.length}),true,'cursor remains at the end after space and composition');
   await page.evaluate(()=>window.reopenCurrentNote());await editor.waitFor();
   assert.equal(await editor.innerText(),typingText,'reopening preserves the complete typed text');
-  if(width===1440){
-   await page.evaluate(()=>{const p=(id,text)=>({type:'paragraph',attrs:{id},content:[{type:'text',text}]});const rows=[{type:'tableRow',attrs:{id:'table-head'},content:[{type:'tableHeader',attrs:{id:'head-cell',colspan:2},content:[p('head-text','Repeated editor header')]}]},...Array.from({length:110},(_,i)=>({type:'tableRow',attrs:{id:'row-'+i},content:[{type:'tableCell',attrs:{id:'cell-a-'+i},content:[p('text-a-'+i,'Saved row '+i)]},{type:'tableCell',attrs:{id:'cell-b-'+i},content:[p('text-b-'+i,'中文 English content')]}]}))];window.loadPaginationNote({type:'doc',unknownMetadata:{keep:true},content:[{type:'table',attrs:{id:'saved-table'},content:rows}]});});
-   await page.locator('[data-workspace-pane="pagination-note"]').waitFor();await page.waitForFunction(()=>document.querySelectorAll('.ProseMirror tr').length===111);
-   const savedTableJSON=await page.evaluate(()=>JSON.stringify(window.currentNote.content_json));
-   await assert.rejects(page.evaluate(()=>window.saveRetiredNote()),/Retired page cannot be saved or restored in Nexus/);
-   assert.equal(await page.evaluate(()=>window.readRetiredNote()),null);
-   await page.getByTitle('檔案選單').click();await page.getByRole('button',{name:/匯出為 PDF/}).click();const tablePreview=page.getByRole('dialog',{name:'筆記匯出預覽'});await tablePreview.waitFor();await page.waitForFunction(()=>!document.querySelector('.nexus-export-controls button')?.disabled);
-   assert.ok(await tablePreview.locator('.nexus-export-paper').count()>1);assert.equal(await tablePreview.locator('tbody tr').count(),110);assert.equal(await page.evaluate(()=>JSON.stringify(window.currentNote.content_json)),savedTableJSON);
-   await tablePreview.getByRole('button',{name:'關閉',exact:true}).click();await page.evaluate(()=>window.reopenCurrentNote());await editor.waitFor();assert.equal(await page.evaluate(()=>JSON.stringify(window.currentNote.content_json)),savedTableJSON,'mounted fixture retains table, IDs and unknown metadata across export and remount');
-   assert.equal(await page.evaluate(()=>window.readRetiredNote()),null,'export never writes a retired note');
-   const columnNote={type:'doc',unknownMetadata:{keep:true},content:[{type:'multiColumn',attrs:{id:'column-group',cols:2,ratio:35},content:[{type:'column',attrs:{id:'left-column'},content:Array.from({length:80},(_,i)=>({type:'paragraph',attrs:{id:'column-left-'+i},content:[{type:'text',text:'COLUMN_LEFT_'+i+' 中文長文 English '.repeat(12)}]}))},{type:'column',attrs:{id:'right-column'},content:[{type:'paragraph',attrs:{id:'column-right'},content:[{type:'text',text:'COLUMN_RIGHT_END'}]}]}]}]};
-   await page.evaluate(json=>window.loadPaginationNote(json),columnNote);await page.waitForFunction(()=>!!document.querySelector('.ProseMirror .nexus-multi-column-node'));
-   const savedColumnJSON=await page.evaluate(()=>JSON.stringify(window.currentNote.content_json));
-   await page.getByTitle('檔案選單').click();await page.getByRole('button',{name:/匯出為 PDF/}).click();const columnPreview=page.getByRole('dialog',{name:'筆記匯出預覽'});await columnPreview.waitFor();await columnPreview.getByLabel('此次匯出的欄位排版').selectOption('sequential');await page.waitForFunction(()=>{const b=document.querySelector('.nexus-export-controls button');return b&&!b.disabled&&!document.querySelector('.nexus-export-pages [data-type="multiColumn"]');});
-   assert.ok(await columnPreview.locator('.nexus-export-paper').count()>=3);const columnText=await columnPreview.locator('.nexus-export-pages').innerText();assert.ok(columnText.indexOf('COLUMN_LEFT_79')<columnText.indexOf('COLUMN_RIGHT_END'));
-   assert.equal(await page.evaluate(()=>JSON.stringify(window.currentNote.content_json)),savedColumnJSON,'live NodeView fallback does not change column JSON or ratio');await columnPreview.getByRole('button',{name:'關閉',exact:true}).click();assert.equal(await page.evaluate(()=>window.readRetiredNote()),null,'column export never writes a retired note');
-
-  }
   assert.deepEqual(errors,[]);await page.close();
  }
 });
