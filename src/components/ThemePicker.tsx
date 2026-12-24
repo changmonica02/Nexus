@@ -32,11 +32,10 @@ export default function ThemePicker({theme,onThemeChange}:{theme:AppTheme;onThem
   },[theme]);
   const resolved=theme==="system"?systemVariant:theme;
   const current=resolved==="dark-colorful"?"midnight":resolved;
-  return <div className="w-full space-y-3">{(["light","dark","style"] as const).map(group=><section key={group}>
-    <p className="mb-2 text-xs opacity-75">{group==="style"?"風格主題":group==="dark"?"深色主題":"淺色主題"}</p>
-    <div className="grid grid-cols-2 gap-2">{themeRegistry.filter(p=>p.group===group).map(preset=><button key={preset.id} type="button" aria-pressed={current===preset.id} className="min-w-0 rounded-lg border p-1 text-xs aria-pressed:ring-2 aria-pressed:ring-current focus-visible:outline-2 focus-visible:outline-offset-2" style={{borderColor:"var(--color-border)"}} onClick={()=>{saveThemeVariant(preset.id);onThemeChange(preset.id);}}>
+  const isLight = (preset:typeof themeRegistry[number]) => !preset.dark || preset.id==="orange-day";
+  const ordered = [...themeRegistry.filter(isLight), ...themeRegistry.filter(preset=>!isLight(preset))];
+  return <div className="grid w-full grid-cols-2 gap-2">{ordered.map(preset=><button key={preset.id} type="button" aria-pressed={current===preset.id} className="min-w-0 rounded-lg border p-1 text-xs aria-pressed:ring-2 aria-pressed:ring-current focus-visible:outline-2 focus-visible:outline-offset-2" style={{borderColor:"var(--color-border)"}} onClick={()=>{saveThemeVariant(preset.id);onThemeChange(preset.id);}}>
       <ThemePreview preset={preset}/>
       <span className="mt-1 flex min-h-6 items-center justify-center gap-1">{preset.name}{current===preset.id&&<span aria-hidden="true">✓</span>}</span>
-    </button>)}</div>
-  </section>)}</div>;
+    </button>)}</div>;
 }
