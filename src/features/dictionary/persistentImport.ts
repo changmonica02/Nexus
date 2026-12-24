@@ -657,37 +657,9 @@ export async function stagePersistentSession(
   for (let offset = 0; offset < session.items.length; offset += 25) {
     if (signal?.aborted) break;
     const items = session.items.slice(offset, offset + 25);
-    // Legacy operations are retried verbatim before migration; successful receipts are never rerun as new proposals.
-    for (const item of items)
-      if (item.operation && ["pending", "failed"].includes(item.status)) {
-        const [reply] = await reviewRPC<
-          {
-            status: ImportItem["status"];
-            result?: { id: string };
-            message?: string;
-          }[]
-        >(client, "apply_dictionary_import_batch", {
-          operations: [item.operation],
-        });
-        if (reply.status === "failed") {
-          item.issues.push({
-            id: crypto.randomUUID(),
-            row: item.draft.row ?? 1,
-            kind: item.draft.kind,
-            headword: item.draft.headword,
-            field: "operation",
-            type: "legacy_operation",
-            existing: item.operation,
-            incoming: null,
-            reason:
-              reply.message ?? "Resolve the saved original operation first",
-            allowedActions: ["keep", "later"],
-            selectedAction: null,
-          });
-        }
-        item.status = reply.status;
-        item.review_id = reply.result?.id ?? item.review_id;
-      }
+    // Retired exchange receipts must never be replayed as fresh proposals.
+    if (items.some(item => item.operation && ["pending", "failed"].includes(item.status)))
+      throw Error("舊版交換操作已退役，請保留原始資料並重新匯出 V3 交換檔。");
     const pending = items
       .filter((i) => !["applied", "unchanged", "skipped"].includes(i.status))
       .map((i) => {
