@@ -4,7 +4,7 @@ import {readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-export const groupNames=['dictionary','study','note','life','workspace','shared','score'];
+export const groupNames=['dictionary','study','note','life','workspace','shared'];
 const pattern=/\.test\.(?:cjs|mjs|js|ts|tsx|mts|cts)$/;
 export function walk(directory,base=root){
  const found=[];
