@@ -184,7 +184,6 @@ window.dictionaryClient = {
       persist();
       return { data: {deleted:true,entry_id:entry.id}, error: null };
     }
-    if(name==="dictionary_exchange_transfer_capabilities")return {data:{version:1,pending_export:true,safe_replacement:true},error:null};
     if (name === "export_dictionary_exchange_page") {
       if (window.failExport && !args.preview_only) {
         window.failExport = false;
@@ -214,7 +213,7 @@ window.dictionaryClient = {
         error: null,
       };
     }
-    if (name === "inspect_dictionary_exchange")
+    if (name === "inspect_dictionary_review_context")
       return {
         data: args.drafts.map((d) => {
           const old = server.records.find(
@@ -286,7 +285,7 @@ window.dictionaryClient = {
       persist();
       return success(row);
     }
-    if (["apply_dictionary_safe_import_reviews", "apply_dictionary_import_reviews"].includes(name)) {
+    if (name === "apply_dictionary_import_reviews") {
       if (window.holdImportBatch) {
         await new Promise((resolve) => {
           window.finishImportBatch = () => {
