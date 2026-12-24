@@ -244,7 +244,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     {title:"其他設定",fields:visibleFields.filter(field=>!basicKeys.includes(field.key) && !shareKeys.includes(field.key)
       && !field.key.startsWith("member:") && !["type","allocation","state"].includes(field.key)
       && (scenario==="subscription" || !["trial","url"].includes(field.key)))},
-  ].filter(group=>group.fields.length && (group.title!=="成員與分攤" || scenario==="shared" && (!row||!!occurrence))) : [{title:"",fields:visibleFields}];
+  ].filter(group=>group.fields.length && (group.title!=="成員與分攤" || scenario==="shared" && (!row||!!occurrence))) : kind==="transaction" ? [{title:"",fields:visibleFields.filter(f=>f.key==="type")},{title:"",fields:visibleFields.filter(f=>f.key==="amount")},{title:"交易資訊",fields:visibleFields.filter(f=>!["type","amount","notes"].includes(f.key))},{title:"附加資訊",fields:visibleFields.filter(f=>f.key==="notes")}].filter(g=>g.fields.length) : [{title:"",fields:visibleFields}];
   const datePreview = isRecurring ? scheduledDates({next:draft.next,cycle:draft.cycle as FinancePayloads["subscription"]["cycle"],
     interval:Number(draft.interval),until:draft.until,anchorDay:row?.kind==="subscription" && draft.next===(occurrence??row.payload.next)
       ? row.payload.anchorDay : Number(draft.next.slice(8,10))},3) : [];
@@ -310,7 +310,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         {accountEditor && <button type="button" aria-label="返回" className="grid size-10 place-items-center" onClick={() => void dismiss()}><ArrowLeft size={20}/></button>}
         <h2 className="flex-1 text-xl font-semibold">{title}</h2>
         {kind==="transaction" && <button type="button" className="grid size-10 place-items-center" aria-label="其他交易類型" onClick={()=>setPicker("type")}><MoreHorizontal size={20}/></button>}
-        {(kind==="transaction" || accountEditor) && <button type="submit" form={formId} disabled={busy} className="min-h-10 px-2 font-medium">儲存</button>}
+        {(kind==="transaction" || accountEditor) && <button type="submit" form={formId} disabled={busy} className={kind==="transaction"?"theme-primary min-h-10 rounded-md px-4 font-medium":"min-h-10 px-2 font-medium"}>儲存</button>}
       </div>
     </header>
     <form id={formId} onSubmit={event=>{
@@ -325,7 +325,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         }
       }
       void submit();
-    }} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+    }} className={"min-h-0 flex-1 space-y-4 overflow-y-auto p-4 "+(kind==="transaction"?"nexus-transaction-editor":"")}>
     {isRecurring&&!occurrence&&<PlanSelectors shared={false} type={draft.type||"expense"} canSwitch={!recurringRow||!!canSwitch} onPlan={value=>{if(value==="shared")chooseScenario("shared");}} onType={value=>{setScenario(value==="income"?"income":"expense");setDraft(current=>({...current,type:value,scenario:value==="income"?"income":"expense",category:current.type===value?current.category:"",billingMode:value==="expense"?current.billingMode:"manual"}));}}/>}
     {kind==="instrument"&&<fieldset disabled={busy||quoteBusy} className="min-w-0 space-y-4">
       {!priceOnly&&<><div className="space-y-2">
@@ -417,10 +417,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             const value=item.key==="type" ? item.options?.find(([id])=>id===draft.type)?.[1] : draft.amount;
             return <OutlinedFieldGroup key={item.key} label={label}><p className="min-h-10 px-2 py-2">{value}</p></OutlinedFieldGroup>;
           }
-          if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="grid grid-cols-3 gap-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
+          if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="transaction-type-switch grid grid-cols-3 gap-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"theme-primary font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
           if(kind==="budget"&&item.key==="mode")return <OutlinedFieldGroup key={item.key} label="預算週期"><div className="grid grid-cols-3 gap-1">{item.options?.map(([id,name])=><button key={id} type="button" aria-pressed={draft.mode===id} className={control+" "+(draft.mode===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{name}</button>)}</div><p className="mt-2 text-xs opacity-70">{draft.mode==="repeat"?"每月延續相同設定":draft.mode==="once"?"月底自動關閉":"停止總覽顯示"}</p></OutlinedFieldGroup>;
           if(kind==="budget"&&item.key==="category")return <OutlinedField key={item.key} label="預算範圍"><select aria-label="預算範圍" className={control} value={draft.folder?"folder:"+draft.folder:draft.category} onChange={event=>{const v=event.target.value;setDraft(old=>({...old,folder:v.startsWith("folder:")?v.slice(7):"",category:v.startsWith("folder:")?"":v}))}}><option value="">整體支出</option>{(categoryFolders??[]).filter(f=>f.type==="expense").map(f=><option key={f.id} value={"folder:"+f.id}>資料夾 · {f.name}</option>)}{options?.map(c=><option key={c.id} value={c.id}>分類 · {c.name}</option>)}</select></OutlinedField>;
-          if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <OutlinedFieldGroup key={item.key} label={label}><button type="button" aria-label={label} aria-haspopup="dialog" className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>setPicker(item.key)}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":(draft.amount||"0")+" "+(item.currency??base)):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></OutlinedFieldGroup>;
+          if(kind==="transaction"&&["category","account","target","amount"].includes(item.key))return <OutlinedFieldGroup key={item.key} label={label} className={item.key==="amount"?"transaction-amount":""}><button type="button" aria-label={label} aria-haspopup="dialog" className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-zinc-500/[0.07] px-3 py-2 text-left" onClick={()=>setPicker(item.key)}><span className={"min-w-0 flex-1 "+(item.key==="amount"?"text-xl font-semibold":"")}>{item.key==="amount"?(hideAmounts?"••••":<span className="flex items-baseline justify-between gap-3"><span className="transaction-amount-number">{draft.amount||"0"}</span><span className="text-sm font-medium">{item.currency??base}</span></span>):item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></OutlinedFieldGroup>;
           if (item.key === "category" && options && !isRecurring) return <CategoryPicker key={item.key} categories={options} folders={(categoryFolders??[]).filter(f=>f.type===categoryType)} value={draft.category} onChange={update}/>;
 
           if (accountEditor && item.key === "walletIcon") return <OutlinedFieldGroup key={item.key} label="圖示">
@@ -479,11 +479,11 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           </div>;
           return group.title==="其他設定" ? <details key={group.title}>
             <summary className="min-h-11 cursor-pointer font-semibold">{group.title}</summary>{content}
-          </details> : <fieldset key={group.title} className="min-w-0">
+          </details> : <fieldset key={group.title} className={"min-w-0 "+(kind==="transaction"&&group.title?"transaction-info-group":"")}>
             {group.title && <legend className="mb-2 font-semibold">{group.title}</legend>}{content}
           </fieldset>;
         })}
-        {kind === "transaction" && upload && <label className="grid min-w-0 gap-1">交易附件<input className={control} type="file" onChange={async event => {
+        {kind === "transaction" && upload && <label className="transaction-attachment grid min-w-0 gap-1">交易附件<input className={control} type="file" onChange={async event => {
           const file = event.target.files?.[0];
           if (!file) return;
           setProblem("");
