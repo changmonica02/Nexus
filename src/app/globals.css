@@ -2335,3 +2335,34 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="candyland"] .nexus-home-shell .nexus-progress-card .text-2xl {
   font-size:clamp(1.75rem,4.5vw,2.125rem); font-weight:900; color:#49345f; line-height:1.15; overflow-wrap:anywhere;
 }
+
+
+/* Candyland: complementary silhouettes, aligned dashboard cards. */
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket]:not(.nexus-theme-preview *) {
+  grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch;
+}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance):not(.nexus-theme-preview *) {
+  transform:none; margin-block:0; min-width:0; min-height:124px; align-self:stretch; overflow:hidden;
+}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-progress-card:not(.nexus-theme-preview *) {
+  border-radius:26px 20px 24px 14px;
+  --progress-decoration:radial-gradient(ellipse at 100% 0%,#ffcee4 0 29%,transparent 29.5%),radial-gradient(ellipse at 100% 100%,#fff0ac 0 22%,transparent 22.5%);
+  border:2px solid transparent;
+}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance):not(.nexus-theme-preview *) {
+  border-radius:24px 26px 14px 24px;
+}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview *) {
+  background:#c5eddf; color:#345f54!important; border:2px solid #f6c9e0;
+}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-date-card,
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .milestone-appearance > button {
+  display:flex; flex-direction:column; justify-content:flex-start;
+}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance) .text-sm:first-child {width:100%}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] .text-2xl {
+  font-size:clamp(1.75rem,4.5vw,2.4rem); line-height:1.15; font-weight:800; font-variant-numeric:tabular-nums;
+}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] .nexus-progress-card .text-2xl {font-weight:900;color:#49345f}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] [data-progress-total] {font-size:.65em}
+:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] [data-home-progress-ring] {width:clamp(32px,13vw,64px);height:auto;align-self:center}
