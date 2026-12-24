@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {parseExchangeV3,type ExchangeRecord} from './dictionaryExchange';
+import {parseExchangeV3,type ExchangeRecord,type ExchangeV3Document} from './dictionaryExchange';
 import {planExchangeV3} from './exchangeV3Plan';
 import {mapDictionaryDraft} from './draftPipeline';
 
@@ -31,8 +31,8 @@ async function runJob(client:Client,jobId:string,kind:'preview'|'commit',counts?
  }
 }
 
-export async function prepareV3Bulk(client:Client,raw:string,progress:(p:V3Progress)=>void):Promise<V3BulkPreview>{
- const doc=parseExchangeV3(raw);
+export async function prepareV3Bulk(client:Client,raw:string|ExchangeV3Document,progress:(p:V3Progress)=>void):Promise<V3BulkPreview>{
+ const doc=typeof raw==='string'?parseExchangeV3(raw):raw;
  const uploadId=crypto.randomUUID();
  const names:Record<string,string>={};
  let batchCount=0,operationCount=0;

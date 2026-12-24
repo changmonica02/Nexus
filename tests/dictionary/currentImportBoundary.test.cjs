@@ -3,6 +3,19 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {parseDictionaryImport,parseJSONBundle,parseJSONBundleWithIgnored,normalizeDictionaryBundle}=require('../../src/features/dictionary/adminImport.ts');
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 
+test('import source card validates without a database and counts only accepted format records',()=>{
+ const {inspectImportSource}=require('../../src/features/dictionary/importSource.ts');
+ const doc={format:'nexus-dictionary-exchange',schema_version:3,exported_at:'2026-12-24T00:00:00Z',scope:{kinds:[],query:''},records:[{operation:'delete',entry_id:id(10),version:'a'.repeat(32)}]};
+ const v3=inspectImportSource(JSON.stringify(doc),'json');assert.equal(v3.state,'valid');assert.equal(v3.count,1);assert.deepEqual(v3.document,doc);
+ assert.equal(inspectImportSource(JSON.stringify({...doc,schema_version:2}),'json').state,'invalid');
+ assert.equal(inspectImportSource('{','json').state,'invalid');
+ assert.equal(inspectImportSource('  ','json').state,'empty');
+ const ai={format:'nexus-dictionary-ai',version:1,entries:[{type:'word',headword:'harbor',classification:'noun',meanings:[{zh_tw:'港口',classification:'noun'}]}]};
+ assert.equal(inspectImportSource(JSON.stringify(ai),'ai').count,1);
+ assert.equal(inspectImportSource(JSON.stringify(ai),'json').state,'invalid');
+ assert.equal(inspectImportSource(JSON.stringify(doc),'ai').state,'invalid');
+});
+
 test('public import accepts current JSON only and does not silently accept retired interchange formats',async()=>{
  const doc={dictionary_entries:[{id:id(1),kind:'word',headword:'harbor'}],dictionary_senses:[{id:id(2),entry_id:id(1),part_of_speech:'noun',gloss_zh_tw:'港口'}]};
  assert.deepEqual(await parseDictionaryImport(JSON.stringify(doc),'json'),doc);

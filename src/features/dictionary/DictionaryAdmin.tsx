@@ -41,7 +41,6 @@ import MorphemeSenseEditor from './MorphemeSenseEditor';
 import type {MorphemeSenseFields,MorphemeVariant} from './morphemeContract';
 import DictionaryExchangeExport from './DictionaryExchangeExport';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
-import {AIImport} from './DictionaryAI';
 import {DictionaryModal} from './DictionaryModal';
 import { getSupabase } from '../../infrastructure/supabase/client';
 import { getDictionaryEntry, publishDictionaryEntry, type DictionaryDetail, type DictionaryEntry, type DictionarySense } from './dictionary';
@@ -50,7 +49,7 @@ import {type Bundle} from './adminImport';
 import {reviewSnapshot,type DictionaryReview} from './revisionLifecycle';
 import {readAI} from './aiDictionary';
 import {mapDictionaryDraft,type DictionaryDraftInput} from './draftPipeline';
-import {DictionaryImportReview} from './DictionaryImportReview';
+import {DictionaryImportDialog} from './DictionaryImportDialog';
 import {withoutSense,withoutDerivation} from './draftEditing';
 import {deleteDictionaryEntry,deletionFailureText} from './deleteEntry';
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from '../life/workspaceSession';
@@ -458,7 +457,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   const [scope,setScope]=useState<CatalogFilter['scope']>(source?.scope??catalogScope(source?.kinds??[])),[domain,setDomain]=useState<string|null>(source?.domain??null),[subdomain,setSubdomain]=useState<string|null>(source?.subdomain??null);
   const {t}=usePaginationLanguage();
   const [format,setFormat]=useState<'json'|'ai'>('json');
-  const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState(''),[importRevision,setImportRevision]=useState(0);
+  const [fileText,setFileText]=useState(''),[sourceName,setSourceName]=useState('');
   const [importSuccess,setImportSuccess]=useState(false);
 
   const [modal,setModal]=useState<'new'|'import'|'export'|'sync'|null>(null),[createKind,setCreateKind]=useState<DictionaryEntry['kind']>('word');
@@ -545,17 +544,9 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     {loading&&!listing.data&&<p role="status" className="py-6 text-center">{t('common.loading')}</p>}
     <div className="@container"><ul ref={listRef} data-dictionary-list className="grid min-w-0 grid-cols-1 gap-2 @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3">{visible.map(e=><li key={e.id} data-entry={e.id} className="min-w-0"><DictionaryResultCard entry={{...e,summary:e.summary??listing.data?.summaries[e.id]}} prefetch={false} href={adminWorkHref(e,{kinds,statuses,query,work,page:listing.data?.page??page,catalog:true,scope,domain,subdomain})} status={<span className="shrink-0 text-xs" role="img" aria-label={e.work_status?t('persistent.'+e.work_status):e.status==='draft'?'草稿':'已發布'} title={e.work_status?t('persistent.'+e.work_status):e.status==='draft'?'草稿':'已發布'}>{e.work_status==='red'?'🔴':e.work_status==='yellow'||!e.work_status&&e.status==='draft'?'🟡':'🟢'}</span>}/></li>)}</ul></div>
     <Pagination compact label={t("ui.dictionaryPagination")} page={listing.data?.page??0} total={listing.data?.total} pageSize={adminPageSize} loading={loading} disabled={busy||!listing.data} onPageChange={p=>{setPage(p);}}/>
-    <>{modal==='import'&&<DictionaryModal title={t("exchange.import")} onClose={closeModal} busy={busy}><section className="space-y-3">
-
-      <details><summary>{t("transfer.formatHelp")}</summary><div className="space-y-2 text-sm"><p>交換檔僅接受 Nexus JSON Exchange v3；AI Dictionary JSON 暫時沿用既有流程。</p><p>Word 的每筆例句必須指定 sense_id 與 derivation_id；同一衍生義最多一組英文例句，中文翻譯可留空。未連結例句、獨立詞形、過時或未知欄位及 CSV／Markdown 舊格式一律拒絕。</p></div></details>
-      <fieldset disabled={busy} className="space-y-3">
-
-      <OutlinedField label={t("exchange.inputFormat")}><select aria-label={t("exchange.inputFormat")} className={control} value={format} onChange={e=>setFormat(e.target.value as 'json'|'ai')}><option value="json">Nexus JSON Exchange v3</option><option value="ai">AI Dictionary JSON（既有 Diff 流程）</option></select></OutlinedField>
-      <input aria-label={t("exchange.file")} type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void action(async()=>{if(file.size>64*1024*1024)throw Error("File exceeds 64 MiB");if(!file.name.toLowerCase().endsWith(".json"))throw Error("只接受新版 JSON 檔案");const text=await file.text();setSourceName(file.name);let nextFormat:typeof format="json";if(nextFormat==="json"){try{if(JSON.parse(text.replace(/^\uFEFF/,'')).format==="nexus-dictionary-ai")nextFormat="ai";}catch{}}setFormat(nextFormat);setFileText(text);setImportRevision(n=>n+1);});}}/>
-      {format==='json'&&sourceName&&fileText?<div className="flex items-center justify-between gap-2 rounded border p-3 text-sm"><span className="min-w-0 break-all">{sourceName}</span><button type="button" className={button} onClick={()=>{setFileText('');setSourceName('');setImportRevision(n=>n+1);}}>移除檔案</button></div>:<OutlinedField className="block space-y-1 text-sm" label={t("exchange.pasteFile")}><textarea aria-label={t("exchange.pasteFile")} className={control+" max-h-64 resize-y font-mono text-xs"} rows={8} value={fileText} onChange={e=>{setFileText(e.target.value);setImportRevision(n=>n+1);}}/></OutlinedField>}
-      </fieldset>
-      {format==='ai'?<AIImport key={fileText} raw={fileText} onBusy={setBusy} onSaved={()=>refresh()}/>:<DictionaryImportReview key={importRevision} sourceName={sourceName} raw={fileText} format={format} onBusy={setBusy} onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
-    </section>{message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}</DictionaryModal>}</>
+    {modal==='import'&&<DictionaryImportDialog raw={fileText} sourceName={sourceName} format={format} busy={busy}
+      onInput={(raw,name,nextFormat)=>{setFileText(raw);setSourceName(name);setFormat(nextFormat);}} onBusy={setBusy} onClose={closeModal}
+      onAISaved={()=>refresh()} onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
     {modal!=='import'&&message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}
   </div>;
 }

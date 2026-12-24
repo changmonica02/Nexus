@@ -121,10 +121,13 @@ window.dictionaryClient = {
     if(name==='search_dictionary_catalog')return catalogFixture(server.records.map(r=>({...r.snapshot.detail.entry,summary:r.snapshot.detail.senses.map(s=>s.gloss_zh_tw).join('；')})),args);
     if(["list_dictionary_admin_work","dictionary_admin_first_senses"].includes(name))return {error:{code:"42883",message:"function does not exist (pre-migration fixture)"}};
     window.calls.push({ name, ...structuredClone(args) });
+    if(name==='inspect_dictionary_import')return success([{similar:[]}]);
+    if(name==='apply_dictionary_drafts')return success({warnings:[]});
     if(name==="dictionary_v3_baselines")return success(server.records.filter(r=>args.entry_ids.includes(r.snapshot.detail.entry.id)));
     if(name==="dictionary_v3_enqueue"){
       const key=args.job_id+':'+args.job_kind;
       if(jobs.get(key)?.state==='done')return success(null);
+      if(args.job_kind==='preview'&&window.holdV3Preview)await new Promise(resolve=>{window.releaseV3Preview=resolve;});
       const result=args.job_kind==='preview'
         ?await this.rpc("dictionary_v3_preview_staged",{upload_id:args.job_id,batch_count:args.batch_count,operation_count:args.operation_count})
         :await this.rpc("dictionary_v3_commit_staged",{preview_token:args.job_id});
