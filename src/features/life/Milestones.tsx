@@ -78,7 +78,7 @@ export function MilestoneAppearance({details,placement,children}:{details:Milest
  },[details.image,crop.x,crop.y,crop.zoom]);
  const foreground=details.foreground??(details.image?(light?"#111111":"#ffffff"):undefined);
  const darkText=foreground?parseInt(foreground.slice(1,3),16)*.2126+parseInt(foreground.slice(3,5),16)*.7152+parseInt(foreground.slice(5,7),16)*.0722>155:false;
- return <div ref={ref} data-milestone-style={details.style} data-milestone-cover={!!details.image} data-milestone-custom={false} className={`milestone-appearance relative isolate h-full overflow-hidden rounded-xl ${details.image?"":"bg-[var(--theme-gold-bg)]"}`} style={{color:details.image?foreground:"var(--theme-gold-fg)"}}>
+ return <div ref={ref} data-milestone-cover={!!details.image} data-milestone-custom={false} className={`milestone-appearance relative isolate h-full overflow-hidden rounded-xl`} style={details.image?{color:foreground}:undefined}>
  {details.image&&<><div aria-hidden="true" className="absolute inset-0 -z-20" style={{backgroundImage:`url("${details.image}")`,backgroundSize:"cover",backgroundPosition:`${crop.x}% ${crop.y}%`,transform:`scale(${crop.zoom})`,transformOrigin:`${crop.x}% ${crop.y}%`}}/><div aria-hidden="true" className="absolute inset-0 -z-10" style={{background:darkText?"linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.22))":"linear-gradient(90deg,rgba(255,255,255,.76),rgba(255,255,255,.22))"}}/></>}
  {children}</div>;
 }
