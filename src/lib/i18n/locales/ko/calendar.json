@@ -1,0 +1,21 @@
+{
+  "life.title": "캘린더",
+  "life.overview": "개요",
+  "life.calendar": "캘린더",
+  "life.tasks": "할 일",
+  "life.lists": "내 목록",
+  "life.date": "선택한 날짜",
+  "life.newTitle": "새 할 일 제목",
+  "life.pendingCount": "미완료 할 일: {{n}}",
+  "life.filter.all": "전체",
+  "life.filter.today": "오늘",
+  "life.filter.upcoming": "예정",
+  "life.filter.completed": "완료",
+  "life.search": "할 일 검색",
+  "todo.title": "캘린더",
+  "todo.add": "할 일 추가",
+  "todo.empty": "할 일이 없습니다",
+  "todo.today": "오늘",
+  "todo.upcoming": "예정",
+  "todo.completed": "완료"
+}
