@@ -63,7 +63,8 @@
       "tests/dictionary/pwaDictionaryCache.test.cjs",
       "tests/dictionary/studyDictionary.test.cjs",
       "tests/dictionary/studyDictionaryEditor.browser.test.cjs",
-      "tests/dictionary/studyDictionaryPanel.browser.test.cjs"
+      "tests/dictionary/studyDictionaryPanel.browser.test.cjs",
+      "tests/dictionary/adminWorkPagination.test.cjs"
     ],
     "study": [
       "tests/study/binaryReviewPolicy.test.cjs",
@@ -146,7 +147,8 @@
       "tests/workspace/pwaWorkerVersion.browser.test.cjs",
       "tests/workspace/unifiedWorkspace.browser.test.cjs",
       "tests/workspace/workspaceDeployment.test.cjs",
-      "tests/workspace/workspaceSync.test.cjs"
+      "tests/workspace/workspaceSync.test.cjs",
+      "tests/workspace/retiredEditors.test.cjs"
     ],
     "shared": [
       "tests/shared/confirmDialog.test.cjs",
@@ -156,9 +158,6 @@
       "tests/shared/sharedPrimitives.browser.test.cjs",
       "tests/shared/uiInteractions.test.cjs",
       "tests/shared/unifiedUI.test.cjs"
-    ],
-    "score": [
-      "tests/score/score.test.cjs"
     ]
   },
   "tooling": [
