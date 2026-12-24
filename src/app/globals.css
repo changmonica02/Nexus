@@ -1187,7 +1187,7 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 :root[data-theme] .life-month-cell[data-selected="true"]{background:var(--theme-selected);color:var(--theme-selected-fg);}
 :root[data-theme] .life-month-cell[data-selected="true"] .life-month-date{color:var(--theme-selected-fg);}
 :root[data-theme] .life-month-date[aria-current="date"] span{background:var(--theme-accent);color:var(--theme-accent-fg);}
-:root[data-theme] .life-mobile-nav button[aria-current="page"]{color:var(--color-text);}
+:root[data-theme] .life-mobile-nav button[aria-current="page"]{color:var(--surface-bottom-nav-ink);}
 :root[data-theme] .life-mobile-nav button[aria-current="page"] .life-mobile-nav-icon{background:var(--theme-selected);color:var(--theme-selected-fg);}
 .life-day-details{background:var(--color-panel-bg);border:1px solid var(--color-border);border-radius:12px;padding:12px;}
 :root[data-theme] .life-month-cell .life-calendar-tasks{background:var(--theme-progress-bg);color:var(--theme-progress-fg);}
@@ -1388,24 +1388,24 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 }
 
 /* Decorations are confined to app chrome and explicitly opted-in UI cards. */
-:is(:root,.nexus-theme-preview)[data-theme="mist"] .workspace-topbar { background-image: linear-gradient(110deg,#fff5,transparent 70%); }
-:is(:root,.nexus-theme-preview)[data-theme="parchment"] .workspace-topbar { border-bottom: 1px double var(--color-border); }
-:is(:root,.nexus-theme-preview)[data-theme="parchment"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; }
-:is(:root,.nexus-theme-preview)[data-theme="candyland"] .workspace-topbar { background-image: linear-gradient(100deg,#DCD2FF66,#FFCEE366 55%,#C9F1DD66); }
-:is(:root,.nexus-theme-preview)[data-theme="dark"] .workspace-topbar { border-bottom: 1px solid var(--color-border); }
-:is(:root,.nexus-theme-preview):is([data-theme="midnight"],[data-theme="dark-colorful"]) .workspace-topbar { background-image: radial-gradient(ellipse at 85% 0%,#B4CBE71a,transparent 65%); }
-:is(:root,.nexus-theme-preview)[data-theme="dusk"] .workspace-topbar { background-image: linear-gradient(110deg,#80617D55,#E5B5B322 75%); }
-:is(:root,.nexus-theme-preview)[data-theme="terracotta"] .workspace-topbar { box-shadow: inset 0 -3px #A16D53; }
-:is(:root,.nexus-theme-preview)[data-theme="peach-soda"] .workspace-topbar { background-image: radial-gradient(circle at 92% 20%,#fff5 0 6px,transparent 7px),radial-gradient(circle at 86% 70%,#fff4 0 4px,transparent 5px); }
-:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .workspace-topbar { box-shadow: inset 0 -1px #D2AD65,inset 0 -4px #141411,inset 0 -5px #92713E; }
-:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; letter-spacing: .035em; }
-:is(:root,.nexus-theme-preview)[data-theme="showa"] .workspace-topbar { box-shadow: inset 0 -3px #8E3D32; }
-:is(:root,.nexus-theme-preview)[data-theme="showa"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; }
-:is(:root,.nexus-theme-preview)[data-theme="acid"] .workspace-topbar { background-image: repeating-linear-gradient(135deg,transparent 0 9px,#C5EF4914 9px 12px); border-bottom: 2px solid #C5EF49; }
-:is(:root,.nexus-theme-preview)[data-theme="orange-day"] .workspace-topbar { background-image: radial-gradient(circle at 96% 0%,#F49B3255 0 22px,transparent 23px),radial-gradient(circle at 96% 0%,#FFD18B22 0 30px,transparent 31px); }
-:is(:root,.nexus-theme-preview)[data-theme="reverberation"] .workspace-topbar { background-image: repeating-radial-gradient(ellipse at 95% 100%,transparent 0 12px,#E51D651c 13px 14px,transparent 15px 24px); }
-:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-surface-card { border-style: solid; border-width: 1px; }
-:is(:root,.nexus-theme-preview)[data-theme="acid"] .nexus-surface-card { border-style: solid; border-width: 1px; }
+:is(:root,.nexus-theme-preview)[data-theme="mist"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="mist"] .workspace-topbar { background-image: linear-gradient(110deg,#fff5,transparent 70%); }
+:is(:root,.nexus-theme-preview)[data-theme="parchment"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="parchment"] .workspace-topbar { border-bottom: 1px double var(--color-border); }
+:is(:root,.nexus-theme-preview)[data-theme="parchment"] .workspace-title:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="parchment"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; }
+:is(:root,.nexus-theme-preview)[data-theme="candyland"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="candyland"] .workspace-topbar { background-image: linear-gradient(100deg,#DCD2FF66,#FFCEE366 55%,#C9F1DD66); }
+:is(:root,.nexus-theme-preview)[data-theme="dark"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="dark"] .workspace-topbar { border-bottom: 1px solid var(--color-border); }
+:is(:root,.nexus-theme-preview):is([data-theme="midnight"],[data-theme="dark-colorful"]) .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview:is([data-theme="midnight"],[data-theme="dark-colorful"]) .workspace-topbar { background-image: radial-gradient(ellipse at 85% 0%,#B4CBE71a,transparent 65%); }
+:is(:root,.nexus-theme-preview)[data-theme="dusk"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="dusk"] .workspace-topbar { background-image: linear-gradient(110deg,#80617D55,#E5B5B322 75%); }
+:is(:root,.nexus-theme-preview)[data-theme="terracotta"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="terracotta"] .workspace-topbar { box-shadow: inset 0 -3px #A16D53; }
+:is(:root,.nexus-theme-preview)[data-theme="peach-soda"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="peach-soda"] .workspace-topbar { background-image: radial-gradient(circle at 92% 20%,#fff5 0 6px,transparent 7px),radial-gradient(circle at 86% 70%,#fff4 0 4px,transparent 5px); }
+:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .workspace-topbar { box-shadow: inset 0 -1px #D2AD65,inset 0 -4px #141411,inset 0 -5px #92713E; }
+:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .workspace-title:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; letter-spacing: .035em; }
+:is(:root,.nexus-theme-preview)[data-theme="showa"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="showa"] .workspace-topbar { box-shadow: inset 0 -3px #8E3D32; }
+:is(:root,.nexus-theme-preview)[data-theme="showa"] .workspace-title:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="showa"] .workspace-title { font-family: Georgia,"Noto Serif TC",serif; }
+:is(:root,.nexus-theme-preview)[data-theme="acid"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="acid"] .workspace-topbar { background-image: repeating-linear-gradient(135deg,transparent 0 9px,#C5EF4914 9px 12px); border-bottom: 2px solid #C5EF49; }
+:is(:root,.nexus-theme-preview)[data-theme="orange-day"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="orange-day"] .workspace-topbar { background-image: radial-gradient(circle at 96% 0%,#F49B3255 0 22px,transparent 23px),radial-gradient(circle at 96% 0%,#FFD18B22 0 30px,transparent 31px); }
+:is(:root,.nexus-theme-preview)[data-theme="reverberation"] .workspace-topbar:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="reverberation"] .workspace-topbar { background-image: repeating-radial-gradient(ellipse at 95% 100%,transparent 0 12px,#E51D651c 13px 14px,transparent 15px 24px); }
+:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-surface-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .nexus-surface-card { border-style: solid; border-width: 1px; }
+:is(:root,.nexus-theme-preview)[data-theme="acid"] .nexus-surface-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="acid"] .nexus-surface-card { border-style: solid; border-width: 1px; }
 :is(:root,.nexus-theme-preview):not([data-theme="light"]) .theme-primary { box-shadow: var(--shadow-control); }
 @media (forced-colors: active) {
   .workspace-topbar { background-image: none !important; box-shadow: none !important; }
@@ -1417,7 +1417,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
-:is(:root,.nexus-theme-preview):not([data-theme="light"]) .nexus-progress-card {
+:is(:root:not([data-theme="light"]) .nexus-progress-card:not(.nexus-theme-preview *),.nexus-theme-preview:not([data-theme="light"]) .nexus-progress-card) {
   background-image: var(--progress-decoration,none);
   background-repeat: no-repeat;
 }
@@ -1433,8 +1433,8 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :is(:root,.nexus-theme-preview)[data-theme="acid"] { --progress-decoration: repeating-linear-gradient(115deg,transparent 0 7px,#C5EF4926 7px 10px,transparent 10px 17px); }
 :is(:root,.nexus-theme-preview)[data-theme="orange-day"] { --progress-decoration: radial-gradient(circle at 100% 0%,#F49B32 0 23%,transparent 24%),radial-gradient(circle at 100% 100%,#367FB5 0 17%,transparent 18%); }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] { --progress-decoration: repeating-radial-gradient(circle at 100% 50%,transparent 0 10px,#E51D6533 11px 12px,transparent 13px 20px); }
-:is(:root,.nexus-theme-preview)[data-theme="acid"] .nexus-progress-card { background-size: 22% 100%; background-position: right; }
-:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-progress-card { border: 1px solid var(--color-border); }
+:is(:root,.nexus-theme-preview)[data-theme="acid"] .nexus-progress-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="acid"] .nexus-progress-card { background-size: 22% 100%; background-position: right; }
+:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-progress-card:not(.nexus-theme-preview *),.nexus-theme-preview[data-theme="gold-eclipse"] .nexus-progress-card { border: 1px solid var(--color-border); }
 :is(:root,.nexus-theme-preview):not([data-theme="light"]) [data-home-life] .life-nav-choice { border-radius: var(--radius-control); }
 :is(:root,.nexus-theme-preview):not([data-theme="light"]) [data-home-life] [data-planning-row] { border-radius: var(--radius-card); }
 @media (forced-colors: active) { .nexus-progress-card { background-image: none !important; } }
