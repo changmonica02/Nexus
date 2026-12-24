@@ -2536,3 +2536,9 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="gold-eclipse"] .life-month-cell {border-block-end-color:color-mix(in srgb,var(--theme-accent) 35%,transparent);}
 :root[data-theme="showa"] .life-month-cell {border-block-end-color:color-mix(in srgb,var(--color-text) 28%,transparent);}
 :root[data-theme="reverberation"] .life-calendar-layout:has(.life-month) {background-image:linear-gradient(125deg,color-mix(in srgb,var(--theme-accent) 7%,transparent),transparent 45%);}
+
+:root[data-theme="showa"] .study-start.theme-primary:not(.nexus-theme-preview *){background:#963d30;color:#fff0d6;}
+
+:root[data-theme="acid"] .study-start.theme-primary:not(.nexus-theme-preview *){background:#b0fa00;color:#10110f;}
+
+:root[data-theme="gold-eclipse"] .study-start.theme-primary:not(.nexus-theme-preview *){background:linear-gradient(115deg,#e8d19a,#bd9652 48%,#e0c58b);color:#241e13;}
