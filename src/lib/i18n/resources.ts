@@ -50,11 +50,26 @@ import es_preferences from "./locales/es/preferences.json";
 import es_quicknotes from "./locales/es/quicknotes.json";
 import es_study from "./locales/es/study.json";
 
+import ja_collections from "./locales/ja/collections.json";
+import ja_editor from "./locales/ja/editor.json";
+import ja_tools from "./locales/ja/tools.json";
+import ja_transfer from "./locales/ja/transfer.json";
+
+import ko_collections from "./locales/ko/collections.json";
+import ko_editor from "./locales/ko/editor.json";
+import ko_tools from "./locales/ko/tools.json";
+import ko_transfer from "./locales/ko/transfer.json";
+
+import es_collections from "./locales/es/collections.json";
+import es_editor from "./locales/es/editor.json";
+import es_tools from "./locales/es/tools.json";
+import es_transfer from "./locales/es/transfer.json";
+
 export type Dictionary = Record<string, string>;
 export const DICTIONARIES: Record<Language, Dictionary> = {
   "en": { ...en_account, ...en_calendar, ...en_collections, ...en_common, ...en_dictionary, ...en_editor, ...en_home, ...en_navigation, ...en_preferences, ...en_quicknotes, ...en_study, ...en_tools, ...en_transfer },
   "zh-TW": { ...zhTW_account, ...zhTW_calendar, ...zhTW_collections, ...zhTW_common, ...zhTW_dictionary, ...zhTW_editor, ...zhTW_home, ...zhTW_navigation, ...zhTW_preferences, ...zhTW_quicknotes, ...zhTW_study, ...zhTW_tools, ...zhTW_transfer },
-  "ja": { ...ja_account, ...ja_calendar, ...ja_common, ...ja_home, ...ja_navigation, ...ja_preferences, ...ja_quicknotes, ...ja_study },
-  "ko": { ...ko_account, ...ko_calendar, ...ko_common, ...ko_home, ...ko_navigation, ...ko_preferences, ...ko_quicknotes, ...ko_study },
-  "es": { ...es_account, ...es_calendar, ...es_common, ...es_home, ...es_navigation, ...es_preferences, ...es_quicknotes, ...es_study },
+  "ja": { ...ja_collections, ...ja_editor, ...ja_tools, ...ja_transfer, ...ja_account, ...ja_calendar, ...ja_common, ...ja_home, ...ja_navigation, ...ja_preferences, ...ja_quicknotes, ...ja_study },
+  "ko": { ...ko_collections, ...ko_editor, ...ko_tools, ...ko_transfer, ...ko_account, ...ko_calendar, ...ko_common, ...ko_home, ...ko_navigation, ...ko_preferences, ...ko_quicknotes, ...ko_study },
+  "es": { ...es_collections, ...es_editor, ...es_tools, ...es_transfer, ...es_account, ...es_calendar, ...es_common, ...es_home, ...es_navigation, ...es_preferences, ...es_quicknotes, ...es_study },
 };
