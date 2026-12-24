@@ -2607,3 +2607,25 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 @font-face{font-family:"Nexus Acid Race";src:url(data:font/woff2;base64,d09GMgABAAAAAAMsAAoAAAAABpQAAALiAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAASAqGKIRrATYCJAM4Cx4ABCAFgWcHXBsHBVGUzEEF4OdhbGxtKmk2tgnv3BMnpMHaaqJsKFT4IU3j4Wu/37m73wy3apaYPx0NFS+FkL0zpEQkNciWn0lzth0nPyA31qQc53s/QPBuyk65+fzvN9H+04ckLiGJR7HIe4fKxJp43l0yaTtLjzSVTFqGuvTdYIw5y7xaU7sfIMWeQKlI+fMbApUZVKcCgO6FCQoVIxEKOL7KVqgKU5trgxz5cQnCgfXoW79RTr/2g7KSbhuoQ9C84iAXin3GAp9IMk+UdGYMy2LISrbjNbV45Yo1B0UxpKvWK4pvik98ZwW0NG1Zh5+bxjg+iBNYoAQIIUlCkhnnleVu/YxXeeMq7GVv0wfS3qT37F6MDqPvkrChPvbmC3gshLEwdKZRjkLNgUAfESVhTYA2ApE9GSY8pmZSwIQjrgLag4HV0eUxmPAcheILXiMK0hLR5RIshPXuI1gt2A+l3vwgrLxjT0QYotrQvLuGVdL/lsjELM7dglbHP0XbZ0RpnF5dDyejvVoXF1+SwYxrOmfE1fMkPM6YsXAztl3ljcQjfJ3rNzlFfcuMj1VihlBPm4BzE/nc4H3B/z46xMZf8v+jtCli6GErodjNSqTA13vkF2amzZDo/objESUUF62Wsv8jbOydlGNf+KChVK9pc8rMmtwIPiDww6UQ73XVp9eEO8LHnqPYpMiNLV6pRYnNA32xiGGaEqa4iGqeUvF7mt6B5nzuNKkJU89TmT6LP/SX3vdWEvVu4r+W8zd8nf+c2zCRydKb5sx0vAyeUQSMLhAmdyeK7NnR1Ct/InBkMzHqjr+jmIjyH7hjo2NCGSSTVcM9Wy50WRuSqq4haxtll3C+yrEvi1JdmLXEhqSjb8gmnbBL7K3whuPl53kv9C+2i5+cO75+hsI0pv1rq27p4+muoG9ua6Hg3NTcUtvS2tPB1A3vFKeM4Zi+3SFS5ChFOSpRjVrUoxFNgwbU0iVPEBgCBQ0DSy4tHgA=) format("woff2");font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0025,U+002E-0039;}
 :root[data-theme="acid"] .nexus-home-shell :is(.life-nav-day,[data-home-ticket] .text-2xl,[data-progress-total]):not(.nexus-theme-preview *){font-family:"Nexus Acid Race",-apple-system,BlinkMacSystemFont,sans-serif;font-weight:400;font-synthesis:none;}
 :root[data-theme="gold-eclipse"] .nexus-home-shell :is(.life-nav-day,[data-home-ticket] .text-2xl,[data-progress-total],[data-eclipse-dial] text,.workspace-title):not(.nexus-theme-preview *),:root[data-theme="gold-eclipse"] [data-study-card][data-side="front"]{font-family:"Noto Serif Display",Georgia,serif;font-weight:500;}
+
+/* Records: folder and field share the same theme geometry. */
+:root[data-theme] [data-record-kind="folder"] > div:last-child,
+:root[data-theme] [data-record-kind="field"] > .records-field {
+  border-radius:var(--records-radius,var(--radius-field,8px));
+}
+:root[data-theme="acid"] {--records-radius:0px;--records-surface:#24291e;--records-border:#657b35;}
+:root[data-theme="gold-eclipse"] {--records-radius:2px;--records-surface:#252119;--records-border:#897344;}
+:root[data-theme="reverberation"] {--records-radius:12px;--records-surface:#392034;--records-border:#75435f;}
+:root:is([data-theme="acid"],[data-theme="gold-eclipse"],[data-theme="reverberation"]) [data-record-kind="folder"] > div:last-child,
+:root:is([data-theme="acid"],[data-theme="gold-eclipse"],[data-theme="reverberation"]) [data-record-kind="field"] > .records-field {
+  background:var(--records-surface);border:1px solid var(--records-border);min-height:56px;box-shadow:none;margin-top:0;
+}
+:root:is([data-theme="acid"],[data-theme="gold-eclipse"],[data-theme="reverberation"]) [data-record-kind="folder"] > div:last-child {
+  height:auto;position:relative;border-inline-start:3px solid var(--theme-accent);
+}
+:root:is([data-theme="acid"],[data-theme="gold-eclipse"],[data-theme="reverberation"]) [data-record-kind="field"] > .records-field {
+  position:relative;padding:20px 6px 2px;
+}
+:root:is([data-theme="acid"],[data-theme="gold-eclipse"],[data-theme="reverberation"]) [data-record-kind="field"] > .records-field > legend {
+  position:absolute;inset-block-start:6px;inset-inline-start:12px;max-inline-size:calc(100% - 24px);padding:0;background:transparent;color:var(--color-text);opacity:.68;font-size:11px;
+}
