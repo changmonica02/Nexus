@@ -1,19 +1,6 @@
-export type Language = "en" | "zh-TW" | "ja" | "ko" | "es";
-export const DEFAULT_LANGUAGE: Language = "en";
-export const SUPPORTED_LANGUAGES: { value: Language; label: string }[] = [
-  { value: "en", label: "English" },
-  { value: "zh-TW", label: "繁體中文" },
-  { value: "ja", label: "日本語" },
-  { value: "ko", label: "한국어" },
-  { value: "es", label: "Español" },
-];
-
-export function detectDefaultLanguage(): Language {
-  if (typeof navigator === "undefined") return DEFAULT_LANGUAGE;
-  const nav = navigator.language || "";
-  const base = nav.toLowerCase().split("-")[0];
-  return base === "zh" ? "zh-TW" : base === "ja" || base === "ko" || base === "es" ? base : "en";
-}
+import { DEFAULT_LANGUAGE, type Language } from "./i18n/registry";
+export { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, LANGUAGE_REGISTRY, detectDefaultLanguage, isLanguage, resolveLanguage, getLanguageDefinition } from "./i18n/registry";
+export type { Language } from "./i18n/registry";
 
 type Dictionary = Record<string, string>;
 
