@@ -58,7 +58,6 @@ function client(pg) {
     inspect_dictionary_exchange: ["drafts"],
     inspect_dictionary_review_context: ["drafts"],
     inspect_dictionary_import: ["drafts"],
-    apply_dictionary_import_batch: ["operations"],
     apply_dictionary_import_operation: ["operation"],
     preview_dictionary_bulk_publish: ["kind_filters", "query_text"],
     publish_dictionary_bulk: [
