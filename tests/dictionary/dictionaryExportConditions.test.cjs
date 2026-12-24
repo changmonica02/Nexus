@@ -60,3 +60,15 @@ test('filtered export freezes exact membership, resumes, preserves V3 shape and 
  await assert.rejects(continueExport({rpc:async()=>({data:{records:[],total:2,scope_version:'v2',has_more:false},error:null})},initial,()=>{}),/changed/);
  assert.ok(seen.slice(1).every(a=>a.expected_scope==='v1'));
 });
+
+test('hyphen marks reviewed unsplittable words and exempts nonsemantic segments from links',()=>{
+ const marked=structuredClone(plain);marked.snapshot.detail.entry.word_segments=[{id:id(901),text:'plain',hint:'-',relation_id:null}];
+ const mixed=structuredClone(word);mixed.snapshot.detail.entry.word_segments[1].hint='-';
+ const check=(r,f,o)=>matchesExportRule(r.snapshot.detail,rule(f,o),new Set());
+ assert.equal(check(marked,'split','present'),true);
+ assert.equal(check(marked,'hint','present'),true);
+ assert.equal(check(marked,'links','unlinked'),false);
+ assert.equal(check(mixed,'links','linked'),true);
+ assert.equal(check(mixed,'hint','partial'),false);
+ assert.equal(marked.snapshot.detail.entry.word_segments[0].hint,'-');
+});

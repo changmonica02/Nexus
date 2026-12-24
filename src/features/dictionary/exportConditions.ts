@@ -1,3 +1,4 @@
+import {isSkippedWordHint} from './wordSegments';
 import type { DictionaryDetail } from './dictionary';
 import type { ExchangeRecord } from './dictionaryExchange';
 import { effectiveMorphemeProfile, sourceLanguages } from './morphemeProfile';
@@ -71,9 +72,9 @@ export function fieldValues(d:DictionaryDetail,f:ExportField,reverse:ReadonlySet
   case 'pos':return senses.map(s=>s.part_of_speech);
   case 'meaning':return senses.map(s=>s.gloss_zh_tw);
   case 'ipa':return (d.pronunciations??[]).map(p=>p.ipa);
-  case 'split':return segments.length>1?segments.map(s=>s.text):[];
+  case 'split':return (segments.length>1||(segments.length===1&&isSkippedWordHint(segments[0].hint)))?segments.map(s=>s.text):[];
   case 'hint':return segments.map(s=>s.hint);
-  case 'links':return segments.map(s=>d.relations.some(r=>r.id===s.relation_id)?'linked':'');
+  case 'links':return segments.filter(s=>!isSkippedWordHint(s.hint)).map(s=>d.relations.some(r=>r.id===s.relation_id)?'linked':'');
   case 'derivedMeaning':return (d.derivations??[]).map(s=>s.gloss_zh_tw);
   case 'example':return pairs('body');
   case 'translation':return pairs('translation_zh_tw');
