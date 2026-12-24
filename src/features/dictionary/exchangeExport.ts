@@ -4,7 +4,7 @@ import {
   dictionaryJobDatabase,
   loadDictionaryJob,
   saveDictionaryJob,
-} from "./importSessionStore";
+} from "./dictionaryJobStore";
 import {
   exchangeFormat,
   parseExchangeV3,
