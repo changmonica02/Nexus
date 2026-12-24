@@ -10,7 +10,7 @@ import {importMaxBytes,inspectImportSource,type ImportFormat} from './importSour
 const secondary='min-h-11 rounded-lg px-4 py-2 text-sm hover:bg-zinc-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40';
 const primary='min-h-11 rounded-lg bg-[var(--color-text)] px-5 py-2 text-sm font-medium text-[var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40';
 type Mode='file'|'paste';
-export function DictionaryImportDialog({raw,sourceName,format,busy,onInput,onBusy,onClose,onSaved}:{raw:string;sourceName:string;format:ImportFormat;busy:boolean;onInput:(raw:string,name:string,format:ImportFormat)=>void;onBusy:(busy:boolean)=>void;onClose:()=>void;onSaved:()=>void|Promise<void>;onAISaved:()=>Promise<void>}){
+export function DictionaryImportDialog({raw,sourceName,format,busy,onInput,onBusy,onClose,onSaved}:{raw:string;sourceName:string;format:ImportFormat;busy:boolean;onInput:(raw:string,name:string,format:ImportFormat)=>void;onBusy:(busy:boolean)=>void;onClose:()=>void;onSaved:()=>void|Promise<void>}){
  const {t}=usePaginationLanguage();
  const [mode,setMode]=useState<Mode>('file'),[help,setHelp]=useState(false),[expanded,setExpanded]=useState(false),[analysis,setAnalysis]=useState(false),[readError,setReadError]=useState('');
  const fileInput=useRef<HTMLInputElement>(null),analyzeButton=useRef<HTMLButtonElement>(null),returned=useRef(false),reading=useRef(false);
@@ -34,9 +34,7 @@ export function DictionaryImportDialog({raw,sourceName,format,busy,onInput,onBus
    if(!file.name.toLowerCase().endsWith('.json'))throw Error('只接受 JSON 檔案。');
    if(file.size>importMaxBytes)throw Error('檔案超過 64 MiB。');
    const text=await file.text();
-   let detected:ImportFormat='json';
-   try{if(JSON.parse(text.replace(/^\uFEFF/,'')).format==='nexus-dictionary-ai')detected='ai';}catch{/* show the parser's format error in the file card */}
-   onInput(text,file.name,detected==='ai'?'json':detected);
+   onInput(text,file.name,'json');
   }catch(error){setReadError(error instanceof Error?error.message:String(error));}
   finally{reading.current=false;onBusy(false);}
  }

@@ -539,7 +539,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
     <Pagination compact label={t("ui.dictionaryPagination")} page={listing.data?.page??0} total={listing.data?.total} pageSize={adminPageSize} loading={loading} disabled={busy||!listing.data} onPageChange={p=>{setPage(p);}}/>
     {modal==='import'&&<DictionaryImportDialog raw={fileText} sourceName={sourceName} format={format} busy={busy}
       onInput={(raw,name,nextFormat)=>{setFileText(raw);setSourceName(name);setFormat(nextFormat);}} onBusy={setBusy} onClose={closeModal}
-      onAISaved={()=>refresh()} onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
+      onSaved={async()=>{setModal(null);setFileText('');setSourceName('');setFormat('json');setMessage('');setBusy(false);setImportSuccess(true);invalidateDictionary();await refresh();}}/>}
     {modal!=='import'&&message&&<p role="alert" className="whitespace-pre-wrap">{message}</p>}
   </div>;
 }

@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {parseExchangeV3,type ExchangeV3Document} from './dictionaryExchange';
 import type { ImportSession } from './importReview';
-import {type AIDocument} from './aiDictionary';
 import {v3ErrorText} from './v3ErrorText';
 
 export type ImportFormat='json'|'ai';
@@ -9,8 +8,7 @@ export const importMaxBytes=64*1024*1024;
 export type ImportSourceResult=
  | {state:'empty'}
  | {state:'invalid';error:string}
- | {state:'valid';format:'json';count:number;document:ExchangeV3Document}
- | {state:'valid';format:'ai';count:number;document:AIDocument};
+ | {state:'valid';format:'json';count:number;document:ExchangeV3Document};
 
 /** Local structural validation only; the server still validates versions, references and the final diff. */
 export function inspectImportSource(raw:string,format:ImportFormat):ImportSourceResult{
