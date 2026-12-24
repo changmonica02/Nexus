@@ -784,10 +784,62 @@ dialog[data-workspace-drawer]::backdrop {
 }
 [data-sidebar-brand]:focus { outline:none !important; }
 [data-sidebar-brand]:focus-visible { text-decoration:underline; text-underline-offset:4px; }
-[data-sidebar-nav] {
-  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
-  mask-image:linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
-  scroll-padding-block:12px;
+/* Let navigation scroll behind the fixed header and account controls. */
+.sidebar-scroll {
+  padding-block: 5.75rem 5.25rem;
+  scroll-padding-block: 5.75rem 5.25rem;
+  overscroll-behavior-y: contain;
+}
+.sidebar-floating-header, .sidebar-floating-footer {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+}
+.sidebar-floating-header { top: 0; }
+.sidebar-floating-footer { bottom: 0; }
+.sidebar-floating-header::before, .sidebar-floating-header::after,
+.sidebar-floating-footer::before, .sidebar-floating-footer::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.sidebar-floating-header::before {
+  inset-block: 0 -36px;
+  background: linear-gradient(to bottom, var(--color-sidebar-bg) 0%, color-mix(in srgb, var(--color-sidebar-bg) 90%, transparent) 52%, transparent 100%);
+}
+.sidebar-floating-footer::before {
+  inset-block: -36px 0;
+  background: linear-gradient(to top, var(--color-sidebar-bg) 0%, color-mix(in srgb, var(--color-sidebar-bg) 90%, transparent) 52%, transparent 100%);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sidebar-floating-header::before, .sidebar-floating-footer::before {
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+  .sidebar-floating-header::before {
+    -webkit-mask-image: linear-gradient(#000 55%, transparent);
+    mask-image: linear-gradient(#000 55%, transparent);
+  }
+  .sidebar-floating-footer::before {
+    -webkit-mask-image: linear-gradient(to top,#000 55%, transparent);
+    mask-image: linear-gradient(to top,#000 55%, transparent);
+  }
+  .sidebar-floating-header::after, .sidebar-floating-footer::after {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .sidebar-floating-header::after {
+    inset-block: 0 -12px;
+    -webkit-mask-image: linear-gradient(#000 45%, transparent);
+    mask-image: linear-gradient(#000 45%, transparent);
+  }
+  .sidebar-floating-footer::after {
+    inset-block: -12px 0;
+    -webkit-mask-image: linear-gradient(to top,#000 45%, transparent);
+    mask-image: linear-gradient(to top,#000 45%, transparent);
+  }
 }
 
 .study-frame {

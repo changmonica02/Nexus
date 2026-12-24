@@ -40,12 +40,12 @@ export default function Sidebar({ active, onOpen, ...account }: ComponentProps<t
     onOpen(id);
   }
   return (
-    <aside className="flex min-h-0 flex-1 flex-col select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--color-sidebar-bg)", borderColor: "var(--color-border)" }}>
-      <div data-sidebar-header className="flex shrink-0 items-center px-6 pb-5 pt-7">
+    <aside className="relative flex min-h-0 flex-1 flex-col select-none overflow-hidden w-full h-full" style={{ backgroundColor: "var(--color-sidebar-bg)", borderColor: "var(--color-border)" }}>
+      <div data-sidebar-header className="sidebar-floating-header flex shrink-0 items-center px-6 pb-5 pt-7">
         <button type="button" data-sidebar-brand onClick={() => open("home")} className="rounded-lg text-left text-2xl font-semibold tracking-tight" title={t("sidebar.logoGoHome")}>Nexus</button>
       </div>
 
-      <nav data-sidebar-nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-1" aria-label="功能導覽">
+      <nav data-sidebar-nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 space-y-1" aria-label="功能導覽">
         {items.map(id => (
           <button key={id} type="button" aria-current={active === id ? "page" : undefined}
             className="flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 text-left text-base font-normal hover:bg-zinc-500/10 aria-[current=page]:bg-zinc-500/10 aria-[current=page]:font-medium"
@@ -55,7 +55,7 @@ export default function Sidebar({ active, onOpen, ...account }: ComponentProps<t
           </button>
         ))}
       </nav>
-      <AccountSettingsRow {...account} />
+      <div data-sidebar-footer className="sidebar-floating-footer"><AccountSettingsRow {...account} /></div>
     </aside>
   );
 }
