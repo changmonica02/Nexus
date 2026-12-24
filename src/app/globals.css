@@ -496,7 +496,7 @@ html, body { overscroll-behavior: none; }
 .life-calendar-layout { display: grid; gap: 8px; grid-template-columns: minmax(0,1fr); min-width: 0; align-items: start; }
 .life-day-details { min-width: 0; border: 1px solid var(--color-border); border-radius: 8px; padding: 10px; background: var(--color-panel-bg); }
 [data-life-workspace] { --life-accent: #4b8062; }
-[data-life-workspace] :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid #458ac9; outline-offset: 2px; }
+[data-life-workspace] :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
 [data-life-workspace] :is(button, input, select, textarea) { max-width: 100%; }
 .finance-quick-add { position: fixed; z-index: 35; right: max(1rem,calc(env(safe-area-inset-right) + 1rem)); bottom: calc(61px + max(6px,env(safe-area-inset-bottom)) + 12px); }
 @media (min-width: 960px) and (orientation: landscape) {
@@ -671,7 +671,7 @@ dialog.life-finance-editor[data-keyboard-viewport] {
   color: transparent;
 }
 .nexus-outlined-field > :is(input,select,textarea):focus-visible {
-  outline: 2px solid #458ac9;
+  outline: 2px solid var(--color-text);
   outline-offset: 1px;
 }
 
@@ -1016,3 +1016,8 @@ dialog.life-finance-editor.finance-keypad {
   .finance-overview-chart { grid-template-columns: minmax(0,1fr); }
   .finance-overview-activity--two > .finance-overview-recent { border-inline-start: 1px solid var(--color-border); padding-inline-start: 1rem; }
 }
+
+/* Shared neutral focus treatment: keep keyboard navigation visible, not pointer focus. */
+:where(button, a, input, select, textarea, summary, [tabindex], [contenteditable]):focus:not(:focus-visible) { outline: none !important; }
+:where(button, a, input, select, textarea, summary, [tabindex], [contenteditable]):focus-visible { outline-color: var(--color-text) !important; }
+:where(h1,h2,h3,h4,h5,h6,[role="dialog"])[tabindex="-1"]:focus { outline: none !important; }
