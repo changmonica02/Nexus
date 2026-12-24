@@ -123,3 +123,17 @@ test('automatic discovery classifies existing suites without a manual inventory'
  assert.equal(testMode('tests/dictionary/dictionaryExchangeScale.test.cjs'),'performance');
  assert.equal(testMode('tests/dictionary/exchangeV3Atomic.test.cjs'),'node');
 });
+
+import {selectTests} from './run-tests.mjs';
+test('unified runner discovers each ordinary suite exactly once and separates performance',()=>{
+ const {groups}=discoverTests();
+ const all=Object.values(groups).flat();
+ const ordinary=selectTests();
+ const performance=selectTests({mode:'performance'});
+ assert.equal(new Set([...ordinary,...performance]).size,all.length);
+ assert.equal(ordinary.length+performance.length,all.length);
+ assert.deepEqual(selectTests({group:'dictionary',mode:'browser'}),groups.dictionary.filter(f=>testMode(f)==='browser'));
+ assert.ok(!selectTests({group:'dictionary',exclude:['tests/dictionary/exchangeV3Atomic.test.cjs']}).includes('tests/dictionary/exchangeV3Atomic.test.cjs'));
+ assert.throws(()=>selectTests({group:'unknown'}),/Unknown group/);
+ assert.throws(()=>selectTests({mode:'unknown'}),/Unknown mode/);
+});
