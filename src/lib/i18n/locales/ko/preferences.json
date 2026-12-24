@@ -1,12 +1,19 @@
 {
+  "settings.title": "설정",
+  "settings.close": "설정 닫기",
+  "settings.categories": "설정 범주",
+  "settings.一般": "일반",
+  "settings.字卡與學習": "카드 및 학습",
+  "settings.功能與導覽": "기능 및 탐색",
+  "settings.資料與備份": "데이터 및 백업",
+  "settings.使用建議": "팁",
+  "settings.使用說明": "도움말",
+  "settings.feedback": "의견 보내기",
+  "settings.關於 Nexus": "Nexus 정보",
   "preferences.title": "환경설정",
   "preferences.language": "언어",
   "preferences.theme": "테마",
   "preferences.theme.light": "라이트",
   "preferences.theme.dark": "다크",
-  "preferences.backup": "백업",
-  "settings.title": "설정",
-  "settings.close": "설정 닫기",
-  "settings.categories": "설정 분류",
-  "settings.feedback": "의견 보내기"
+  "preferences.backup": "백업"
 }
