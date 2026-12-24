@@ -11,7 +11,6 @@ import {
   previewExport,
   type ExportJob,
 } from "./exchangeExport";
-import { exchangeTransferAvailable } from "./persistentImport";
 const allKinds = ["word", "prefix", "root", "suffix"];
 export default function DictionaryExchangeExport({
   onBusy,
@@ -38,14 +37,11 @@ export default function DictionaryExchangeExport({
         const client = getSupabase()!;
         const { data, error } = await client.auth.getUser();
         if (error || !data.user) throw Error(t("transfer.signIn"));
-        const [saved, available] = await Promise.all([
-          loadExportJob(data.user.id),
-          exchangeTransferAvailable(client),
-        ]);
+        const saved = await loadExportJob(data.user.id);
         if (active) {
           setOwner(data.user.id);
           setJob(saved?.scope.pending_only ? null : saved);
-          setReady(available);
+          setReady(true);
         }
       } catch (e) {
         if (active) setError(String(e));
