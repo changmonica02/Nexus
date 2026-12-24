@@ -2651,3 +2651,25 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 @media(min-width:768px){
   [data-finance-workspace] .finance-bottom-nav {border-inline-end-color:var(--theme-accent,var(--color-border));}
 }
+
+/* Transaction editor: shared hierarchy, scoped to transaction forms. */
+.nexus-transaction-editor {background:var(--surface-page,var(--color-bg));}
+.nexus-transaction-editor .transaction-type-switch {background:var(--surface-field);padding:4px;border-radius:var(--radius-field);}
+.nexus-transaction-editor .transaction-type-switch button {border:0;box-shadow:none;}
+.nexus-transaction-editor .transaction-info-group {background:var(--surface-card);border-radius:var(--radius-card);padding:12px;}
+.nexus-transaction-editor .transaction-info-group > legend {font-size:.8rem;padding-inline:4px;}
+.nexus-transaction-editor .transaction-info-group > div {gap:0;}
+.nexus-transaction-editor .transaction-info-group > div > * + * {border-top:1px solid var(--color-border);}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-field {margin:0;padding:10px 4px;}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-field > .nexus-outlined-legend {position:static;transform:none;background:none;padding:0;display:block;font-size:.75rem;opacity:.75;}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-field > :is(input,select,textarea) {background:transparent;border:0;min-height:36px;padding:6px 0;color:inherit;}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-group {border:0;border-radius:0;padding:10px 4px;}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-group > legend {float:left;width:100%;padding:0;opacity:.75;}
+.nexus-transaction-editor .transaction-info-group .nexus-outlined-group > button {clear:both;background:transparent;padding-inline:0;min-height:36px;}
+.nexus-transaction-editor .transaction-amount {background:var(--surface-card);border:1px solid var(--surface-field-border);border-radius:var(--radius-card);padding:12px 16px;}
+.nexus-transaction-editor .transaction-amount > legend {float:left;width:100%;padding:0;opacity:.75;}
+.nexus-transaction-editor .transaction-amount > button {clear:both;background:transparent;padding:8px 0;}
+.nexus-transaction-editor .transaction-amount-number {font-size:2.5rem;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+:root[data-theme="gold-eclipse"] .nexus-transaction-editor .transaction-amount-number {font-family:"Noto Serif Display",Georgia,serif;font-weight:500;}
+:root[data-theme="acid"] .nexus-transaction-editor .transaction-amount-number {font-family:"Nexus Acid Race",sans-serif;font-weight:400;}
+.nexus-transaction-editor .transaction-attachment {background:var(--surface-card);border-radius:var(--radius-card);padding:12px;}
