@@ -58,3 +58,17 @@ test("completion-driven recurrence schedules relative to completion and resets t
   assert.equal(next.completed, false);
   assert.equal(next.task_steps[0].done, false);
 });
+
+const { holidayLabel, calendarDayLabel, defaultHolidayFilters } = require("../../src/features/life/calendarHolidays.ts");
+test("holiday filters and milestone priority retain one calendar label independently of schedules", () => {
+  const christmas = new Date(2026, 11, 25, 12);
+  const schedule = { source: "schedule", title: "Meeting" };
+  const milestone = { source: "milestones", title: "Birthday" };
+  assert.equal(holidayLabel(christmas), "聖誕節");
+  assert.equal(holidayLabel(christmas, { ...defaultHolidayFilters, general: false }), "行憲紀念日");
+  assert.equal(holidayLabel(christmas, { general: false, lunar: false, national: false }), undefined);
+  assert.equal(calendarDayLabel(christmas, [schedule]), "聖誕節");
+  assert.equal(calendarDayLabel(christmas, [schedule, milestone]), "Birthday");
+  assert.equal(calendarDayLabel(christmas, [milestone], { general: false, lunar: false, national: false }), "Birthday");
+  assert.equal(holidayLabel(new Date(2026, 1, 17, 12)), "春節");
+});
