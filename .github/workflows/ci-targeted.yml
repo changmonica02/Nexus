@@ -1,0 +1,100 @@
+name: Targeted regression
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Feature group
+        type: choice
+        options: [dictionary, study, note, life, workspace, shared]
+        default: dictionary
+      mode:
+        description: Test mode
+        type: choice
+        options: [all, node, browser]
+        default: all
+permissions:
+  contents: read
+concurrency:
+  group: targeted-${{ github.ref }}-${{ inputs.group }}-${{ inputs.mode }}
+  cancel-in-progress: true
+jobs:
+  targeted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GROUP: ${{ inputs.group }}
+      MODE: ${{ inputs.mode }}
+      NEXT_TELEMETRY_DISABLED: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://pwa-fixture.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-pwa-public-key
+      NEXUS_PWA_URL: http://127.0.0.1:32142
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Validate and list selected tests
+        run: |
+          node tests/tools/test-groups.mjs --check
+          node --test tests/tools/select-fast-tests.test.mjs
+          node tests/tools/run-tests.mjs --group "$GROUP" --mode "$MODE" --list
+      - name: Prepare browsers
+        if: inputs.mode != 'node'
+        run: |
+          bash tests/tools/prepare-playwright.sh chromium webkit
+          node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
+      - name: Build isolated production fixture
+        if: inputs.mode != 'node' && (inputs.group == 'dictionary' || inputs.group == 'workspace')
+        run: npm run build
+      - name: Start isolated production fixture
+        if: inputs.mode != 'node' && (inputs.group == 'dictionary' || inputs.group == 'workspace')
+        run: |
+          npx next start --hostname 127.0.0.1 --port 32142 >/tmp/nexus-targeted.log 2>&1 &
+          echo $! >/tmp/nexus-targeted.pid
+          for attempt in $(seq 1 60); do curl -fsS "$NEXUS_PWA_URL" >/dev/null && exit 0; sleep 1; done
+          cat /tmp/nexus-targeted.log
+          exit 1
+      - name: Start isolated PostgreSQL
+        if: inputs.mode != 'browser' && (inputs.group == 'dictionary' || inputs.group == 'study')
+        run: |
+          docker run -d --name nexus46-targeted --network none --label nexus.test=pr46-local -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          for attempt in $(seq 1 30); do docker exec nexus46-targeted pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker exec nexus46-targeted pg_isready -h 127.0.0.1 -U postgres
+          echo NEXUS_TEST_POSTGRES_CONTAINER=nexus46-targeted >> "$GITHUB_ENV"
+      - name: Run selected group
+        run: node tests/tools/run-tests.mjs --group "$GROUP" --mode "$MODE"
+      - name: Cross-browser safety checks
+        if: "!cancelled() && inputs.mode != 'node'"
+        run: |
+          case "$GROUP" in
+            dictionary)
+              TRANSFER_BROWSER=webkit node tests/dictionary/dictionaryTransfer.browser.test.cjs
+              for file in dictionaryMorphology morphemeEditor studyDictionaryPanel dictionaryEntryDeletion; do
+                STUDY_BROWSER=webkit node "tests/dictionary/$file.browser.test.cjs"
+              done ;;
+            study)
+              SPEECH_BROWSER=webkit node tests/study/studySpeech.browser.test.cjs
+              STUDY_BROWSER=webkit STUDY_STARTUP_PROFILE=webkit-smoke node tests/study/studyStartup.browser.test.cjs
+              STUDY_BROWSER=webkit node tests/study/studyVisibility.browser.test.cjs ;;
+            life)
+              LIFE_BROWSER=webkit node tests/tools/run-tests.mjs --group life --mode browser ;;
+            workspace)
+              NEXUS_STAGE_A=1 NEXUS_VIEWPORT_PROFILE=stage-a node tests/workspace/unifiedWorkspace.browser.test.cjs
+              STUDY_BROWSER=webkit NEXUS_STAGE_A=1 NEXUS_VIEWPORT_PROFILE=stage-a-webkit node tests/workspace/unifiedWorkspace.browser.test.cjs
+              NEXUS_PWA_AUTH_FIXTURE=1 node tests/workspace/pwa.production.browser.test.cjs ;;
+          esac
+      - name: Clean isolated resources
+        if: always()
+        run: |
+          docker rm -f nexus46-targeted || true
+          if test -f /tmp/nexus-targeted.pid; then kill "$(cat /tmp/nexus-targeted.pid)" || true; fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: targeted-${{ inputs.group }}-evidence
+          path: test-results/
+          retention-days: 1
+          if-no-files-found: ignore
