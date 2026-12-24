@@ -1,20 +1,5 @@
 require("../loadStudy.cjs");
-const test = require("node:test"),
-  assert = require("node:assert/strict"),
-  fs = require("node:fs"),
-  ts = require("typescript");
-require.extensions[".tsx"] = (m, f) =>
-  m._compile(
-    ts.transpileModule(fs.readFileSync(f, "utf8"), {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-        esModuleInterop: true,
-        jsx: ts.JsxEmit.ReactJSX,
-      },
-    }).outputText,
-    f,
-  );
+const test = require("node:test"), assert = require("node:assert/strict");
 const { formatEditedTime, localDate } = require("../../src/lib/editedTime.ts");
 const { isSupportedPage } = require("../../src/lib/types.ts");
 test("shared time formatting: minute/hour/local calendar days through day three, day four YYYY/MM/DD, future and invalid values", () => {
