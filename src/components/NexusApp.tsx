@@ -1278,7 +1278,6 @@ function NexusAppInner({
               }
             });
           }}
-          onUpdate={patchPage}
           onDelete={(id) => { void handleDeletePage(id); }}
           onSelectPage={handleSelectPage}
         />

@@ -269,8 +269,8 @@ export default function PageCollection({
             <article
               key={page.id}
               style={
-                visibleView === "cards" && page.kind === "quick_note"
-                  ? { backgroundColor: page.color || undefined }
+                visibleView === "cards" && (page.kind === "quick_note" || page.folder === "QuickNotes")
+                  ? { backgroundColor: "var(--theme-progress-bg)", color: "var(--theme-progress-fg)" }
                   : undefined
               }
               data-collection-row={visibleView}

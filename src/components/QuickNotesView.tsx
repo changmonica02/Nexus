@@ -9,14 +9,12 @@ import { useLanguage } from "../lib/LanguageContext";
 export default function QuickNotesView({
   pages,
   onCreate,
-  onUpdate,
   onDelete,
   onSelectPage,
   onRenamePage,onDuplicatePage,
 }: PageActions & {
   pages: Page[];
   onCreate: (text: string) => void;
-  onUpdate: (id: string, patch: Partial<Page>) => void;
   onDelete: (id: string) => void;
   onSelectPage: (id: string) => void;
 }) {
@@ -40,10 +38,10 @@ export default function QuickNotesView({
 
         <div className="mb-6 rounded-xl border shadow-sm p-3 flex gap-2" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}>
           <OutlinedField label={t("quickNote.placeholder")}><input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleAdd()} placeholder={t("quickNote.placeholder")} className="flex-1 bg-transparent outline-none text-sm" style={{ color: "var(--color-text)" }} /></OutlinedField>
-          <button onClick={handleAdd} className="rounded-md px-4 py-1.5 text-sm bg-zinc-800 text-white hover:bg-zinc-700">新增</button>
+          <button onClick={handleAdd} className="rounded-md px-4 py-1.5 text-sm theme-primary">新增</button>
         </div>
 
-        <PageCollection pages={quickNotes} viewStorageKey="nexus-quicknotes-view" onSelectPage={onSelectPage} onRenamePage={onRenamePage} onDuplicatePage={onDuplicatePage} onDeletePage={onDelete} renderCardFooter={note=><div className="flex gap-1">{["#fef3c7", "#dcfce7", "#dbeafe", "#fce7f3", "#f3e8ff"].map(color=><button type="button" key={color} aria-label={t('ui.noteColor',{color})} aria-pressed={note.color===color} onClick={()=>onUpdate(note.id,{color})} className="h-8 w-8 rounded-full border" style={{backgroundColor:color,borderColor:note.color===color?'var(--color-text)':'var(--color-border)'}}/>)}</div>}/>
+        <PageCollection pages={quickNotes} viewStorageKey="nexus-quicknotes-view" onSelectPage={onSelectPage} onRenamePage={onRenamePage} onDuplicatePage={onDuplicatePage} onDeletePage={onDelete}/>)}</div>}/>
 
       </div>
     </main>
