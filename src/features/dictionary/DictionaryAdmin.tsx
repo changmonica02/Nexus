@@ -13,7 +13,7 @@ import {useDictionaryAdminAccess} from './useDictionaryAdminAccess';
 import AutoTextarea from "./AutoTextarea";
 import EditorSection from "./EditorSection";
 import FeatureIcon from "../../components/FeatureIcon";
-import {ChevronLeft,ChevronRight,MoreVertical,ArrowLeft} from 'lucide-react';
+import {ChevronLeft,ChevronRight,MoreVertical,ArrowLeft,AudioLines,Lightbulb,History,NotebookPen} from 'lucide-react';
 import {PageHeader} from "../../components/WorkspaceNavigation";
 import {PersistentReviewPanel} from './PersistentImportReview';
 import {Pagination} from '../../components/pagination/Pagination';
@@ -146,18 +146,19 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     });
   };
   const fixedValue=(table:'dictionary_pronunciations'|'dictionary_learning_notes'|'dictionary_etymologies'|'dictionary_public_notes',key:'ipa'|'body')=>String(bundle[table]?.[0]?.[key]??'');
-  const fixedSection=(table:'dictionary_pronunciations'|'dictionary_learning_notes'|'dictionary_etymologies'|'dictionary_public_notes',title:string,key:'ipa'|'body',multiline=false)=>(
-      <div data-fixed-word-field={table} className="flex min-w-0 items-center gap-2">
+  const fixedSection=(table:'dictionary_pronunciations'|'dictionary_learning_notes'|'dictionary_etymologies'|'dictionary_public_notes',title:string,key:'ipa'|'body',multiline=false)=>{
+    const Icon=table==='dictionary_pronunciations'?AudioLines:table==='dictionary_learning_notes'?Lightbulb:table==='dictionary_etymologies'?History:NotebookPen;
+    return <div data-fixed-word-field={table} className="min-w-0 space-y-1 py-2"><div className="flex items-center gap-2 text-sm font-medium"><Icon size={16} className="opacity-60"/>{tr(title)}</div><div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
-          <Field label={tr(title)} value={fixedValue(table,key)} multiline={multiline} onChange={value=>setFixedField(table,key,value)}/>
+          {multiline?<AutoTextarea aria-label={tr(title)} className={control+' !border-transparent !bg-zinc-500/5'} value={fixedValue(table,key)} onChange={e=>setFixedField(table,key,e.target.value)}/>:<input aria-label={tr(title)} className={control+' !border-transparent !bg-zinc-500/5'} value={fixedValue(table,key)} onChange={e=>setFixedField(table,key,e.target.value)}/>}
         </div>
-        {key==='body'&&<button type="button" className={addButton+' min-w-11 shrink-0'}
+        {<button type="button" className={addButton+' min-w-11 shrink-0'}
           aria-label={tr('清空')+tr(title)} disabled={!fixedValue(table,key)||bundle[table]?.length!==1}
           onClick={()=>setFixedField(table,key,'')}>
           <FeatureIcon feature="delete" size={16}/>
         </button>}
-      </div>
-  );
+      </div></div>;
+  };
   // Keep both inputs mounted even if the last save removed an empty example.
   const examplesFor=(derivation:Row):Row[]=>{
     const linked=bundle.dictionary_examples.filter(x=>x.derivation_id===derivation.id);
