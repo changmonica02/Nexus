@@ -22,6 +22,9 @@ import { planPeople, settlementPeriods } from "../features/life/finance/settleme
 import { money } from "../features/life/finance/money";
 import { recurringTerms } from "../features/life/finance/ledger";
 import { FINANCE_SYNC_EVENT, financeSyncStatus, type FinanceSyncStatus } from "../features/life/finance/financeSyncStatus";
+import FinanceEditor from '../features/life/finance/FinanceEditor';
+import {defaultPreferences,financeRows} from '../features/life/finance/model';
+import {financeCategories} from '../features/life/finance/categories';
 import FinanceWorkspace,{type FinanceHeaderSlots,type FinanceTab} from '../features/life/finance/FinanceWorkspace';
 import {isDebt} from '../features/life/finance/model';
 import { automaticBilling } from '../features/life/finance/recurringWorkspace';
@@ -75,6 +78,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
  const [healthFocus,setHealthFocus]=useState<string>();
  const [healthOccurrence,setHealthOccurrence]=useState<{day:string;time?:string}>();
  const [healthTask,setHealthTask]=useState<{id:string;kind:TaskHealthKind}>();
+ const [quickFinance,setQuickFinance]=useState(false);
+ const [quickFinanceSaved,setQuickFinanceSaved]=useState(false);
+ useEffect(()=>{if(!homeEmbedded)return;const open=()=>{setQuickFinanceSaved(false);setQuickFinance(true);};window.addEventListener('nexus-home-quick-finance',open);return()=>window.removeEventListener('nexus-home-quick-finance',open);},[homeEmbedded]);
  const [finances,setFinances]=useState<FinanceRecord[]>([]);
  const [recurringPayment,setRecurringPayment]=useState<FinanceRecord<"subscription">>();
  const [financeRead,setFinanceRead]=useState<{owner:string|null;ready:boolean;error:string}>();
@@ -504,6 +510,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
     <div className={formalPlanning?'mx-auto flex min-h-0 min-w-0 flex-1 w-full max-w-7xl flex-col':state.tab==='calendar'?'min-w-0 space-y-2':'mx-auto max-w-7xl space-y-4'}>
      {achievementPage?.task_plan&&<TaskAchievements title={achievementPage.title} history={executionHistory(achievementPage.task_plan,executionByTask.get(achievementPage.id)??[],todayInput,slot=>projectHealth(achievementPage.id,slot))} close={()=>setAchievementTask(undefined)}/>}
      {eventError&&<p role="alert">{eventError}</p>}
+     {homeEmbedded&&quickFinance&&repository&&!financeHidden&&financeRead?.owner===owner&&financeRead?.ready===true&&(()=>{const records=finances.filter(row=>row.workspace_owner_id===owner);const prefs=financeRows(records,"preferences")[0]?.payload??defaultPreferences;return <FinanceEditor editor={{kind:"transaction",quick:true,preset:{type:"expense",date:todayInput}}} records={records} base={prefs.currency} categories={prefs.categories} categorySettings={financeCategories(prefs,records)} categoryFolders={prefs.categoryFolders} date={today} repository={repository} owner={owner} hideAmounts={financeHide} close={()=>setQuickFinance(false)} onSaved={()=>setQuickFinanceSaved(true)} upload={uploadFinanceFile} download={downloadFinanceFile}/>;})()}
+     {homeEmbedded&&quickFinance&&(!repository||financeHidden||financeRead?.owner!==owner||financeRead?.ready!==true)&&<div role="status" className="rounded-xl border border-[var(--color-border)] p-3 text-sm">{financeHidden?"財務功能已停用":financeRead?.error||"財務資料尚未就緒"} <button type="button" onClick={()=>setQuickFinance(false)}>關閉</button></div>}
+     {homeEmbedded&&quickFinanceSaved&&<div role="status" className="rounded-xl border border-[var(--color-border)] p-2 text-sm">已儲存財務紀錄 <button type="button" onClick={()=>setQuickFinanceSaved(false)}>關閉</button></div>}
      {recurringPayment&&repository&&recurringPayment.workspace_owner_id===owner&&<RecurringPaymentDialog key={recurringPayment.id+recurringPayment.payload.next} row={recurringPayment} records={finances.filter(row=>row.workspace_owner_id===owner)} repository={repository} hidden={financeHide} close={()=>setRecurringPayment(undefined)}/>}
      {taskLink&&repository&&<TaskLinkRunner {...taskLink} owner={owner} sources={linkSources}
       hideAmounts={financeHide} repository={repository} close={()=>setTaskLink(undefined)}/>}

@@ -27,9 +27,9 @@ type OfficialQuote = {symbol:string; name:string; price:string; date:string; mar
 
 type EditScope = "single" | "future" | "later" | "all";
 
-export default function FinanceEditor({ editor, records, base, categories, categorySettings, categoryFolders, date, repository, owner, close, upload, download, hideAmounts, saveLinked }: {
+export default function FinanceEditor({ editor, records, base, categories, categorySettings, categoryFolders, date, repository, owner, close, upload, download, hideAmounts, saveLinked, onSaved }: {
   editor: FinanceEdit; records: FinanceRecord[]; base: string; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinancePayloads["preferences"]["categoryFolders"]; date: Date;
-  repository: LifeRepository; owner: string | null; saveLinked?:(row:FinanceRecord)=>Promise<void>; close: () => void; hideAmounts?: boolean;
+  repository: LifeRepository; owner: string | null; saveLinked?:(row:FinanceRecord)=>Promise<void>; close: () => void; hideAmounts?: boolean; onSaved?:()=>void;
   upload?: (file: File) => Promise<string>; download?: (id: string) => Promise<void>;
 }) {
   const { kind, row, preset, occurrence, quick, priceOnly } = editor;
@@ -218,6 +218,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         else await repository.saveFinance(next);
       }
       discardWorkspaceDraft(draftKey);
+      onSaved?.();
       close();
     } catch (error) { setProblem(error instanceof Error ? error.message : "儲存失敗"); }
     finally { saving.current = false; setBusy(false); }
