@@ -24,7 +24,7 @@ export function selectFastTests(paths){
   const p=raw.replaceAll('\\','/'),add=(...g)=>g.forEach(x=>affected.add(x));
   if(p.startsWith('docs/')||/^(?:README|HISTORY|SPEC|HANDOFF|ARCHITECTURE)\.md$/.test(p))continue;
   // These exact CI files have their routing/inventory checks run unconditionally.
-  if(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','.github/workflows/ci-finance.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs','tests/config/test-groups.json'].includes(p)){reasons.push('CI routing checks: '+p);continue;}
+  if(['.github/workflows/ci-fast.yml','.github/workflows/ci-full.yml','.github/workflows/ci-targeted.yml','.github/workflows/performance-manual.yml','.github/workflows/ci-finance.yml','.github/workflows/ci-manual-full.yml','.github/workflows/ci-manual-dictionary.yml','.github/workflows/dictionary-v3-transaction.yml','tests/tools/select-fast-tests.mjs','tests/tools/select-fast-tests.test.mjs','tests/config/test-groups.json'].includes(p)){reasons.push('CI routing checks: '+p);continue;}
   if(p.startsWith('supabase/migrations/')||/exchangeV3|DictionaryV3|v3ErrorText|morphemeDatabase/i.test(p)){nativeV3=true;add('dictionary');}
   if(p.startsWith('src/features/life/finance/')||['tests/life/lifeFinance.browser.test.cjs','tests/fixtures/lifeLists.jsx','tests/life/navigation.cjs'].includes(p)){add('life');for(const file of ['lifeFinance.test.cjs','sharedBalance.test.cjs','recurringOverview.test.cjs','lifeFinance.browser.test.cjs'])selected.add('tests/life/'+file);}
   if(p==='vercel.json'){add('workspace');continue;}
