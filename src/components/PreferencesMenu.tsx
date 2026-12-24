@@ -66,11 +66,13 @@ export default function PreferencesMenu(props: PreferencesProps) {
         <button type="button" className={buttonClass} aria-expanded={false} onClick={() => setPanel("backup")}><span>{t("preferences.backup")}</span><span>›</span></button>
         {props.onSignOut&&<button type="button" className={buttonClass+" text-red-600 dark:text-red-400"} onClick={()=>{close();props.onSignOut?.();}}><span>{t('auth.signOut')}</span><LogOut size={18}/></button>}
       </div>}
-      {panel && <div aria-label={panel === "theme" ? "主題選項" : panel === "language" ? "語言選項" : "備份選項"} role="region" className="max-h-[70dvh] overflow-y-auto nexus-surface-overlay border p-2" style={{ ...surface, width: position.width, maxHeight: `min(70dvh, calc(100dvh - ${position.bottom + 8}px))` }}>
-        <div className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 text-xs font-semibold" style={{backgroundColor:surface.backgroundColor}}><button type="button" aria-label={t("preferences.title")} onClick={()=>setPanel(null)} className="rounded p-1 hover:bg-zinc-500/10"><ChevronLeft size={18}/></button>{t(panel === "theme" ? "preferences.theme" : panel === "language" ? "preferences.language" : "preferences.backup")}</div>
+      {panel && <div aria-label={panel === "theme" ? "主題選項" : panel === "language" ? "語言選項" : "備份選項"} role="region" className="flex min-h-0 max-h-[70dvh] flex-col overflow-hidden nexus-surface-overlay border" style={{ ...surface, width: position.width, maxHeight: `min(70dvh, calc(100dvh - ${position.bottom + 8}px))` }}>
+        <div className="relative z-10 flex shrink-0 items-center gap-2 px-5 py-3 text-xs font-semibold" style={{backgroundColor:surface.backgroundColor}}><button type="button" aria-label={t("preferences.title")} onClick={()=>setPanel(null)} className="rounded p-1 hover:bg-zinc-500/10"><ChevronLeft size={18}/></button>{t(panel === "theme" ? "preferences.theme" : panel === "language" ? "preferences.language" : "preferences.backup")}</div>
+        <div className="min-h-0 overflow-y-auto px-2 pb-2">
         {panel === "theme" && <ThemePicker theme={props.theme} onThemeChange={props.onThemeChange}/>}
         {panel === "language" && SUPPORTED_LANGUAGES.map((option) => <button key={option.value} type="button" className={buttonClass} aria-pressed={language === option.value} onClick={() => setLanguage(option.value)}><span>{option.label}</span>{language === option.value && <span>✓</span>}</button>)}
         {panel === "backup" && <><button type="button" className={buttonClass} onClick={() => { close(); props.onExportBackup(); }}>匯出備份</button><button type="button" className={buttonClass} onClick={() => { close(); props.onImportBackup(); }}>匯入備份</button></>}
+        </div>
       </div>}
     </div>, portalRoot ?? document.body)}
     {settings && <SettingsDialog {...props} onClose={() => { setSettings(false); anchor.current?.focus(); }} />}
