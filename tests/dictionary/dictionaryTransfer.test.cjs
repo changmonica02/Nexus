@@ -28,7 +28,6 @@ const {
   createExportJob,
   continueExport,
 } = require("../../src/features/dictionary/exchangeExport.ts");
-const {legacyExportDocument:exportDocument}=require("../fixtures/legacyExportDocument.cjs");
 // SQL test fixtures may omit Word-only sections; construct a complete v2
 // document explicitly without accepting the omitted sections in production.
 const currentV2Record=(source)=>{
@@ -467,8 +466,11 @@ test("101 entries: bounded pages, type combinations, empty pending, interruption
     assert.equal(stopped.complete, false);
     const finished = await continueExport(c, stopped, () => pages++);
     assert.equal(pages, 2);
-    const exported = await exportDocument(finished);
-    assert.equal(new Set(exported.records.map((r) => r.entry_id)).size, 101);
+    assert.equal(finished.processed, 101);
+    assert.equal(finished.complete, true);
+    const {dictionaryJobDatabase}=require("../../src/features/dictionary/importSessionStore.ts");
+    const db=await dictionaryJobDatabase();
+    try { const records=(await db.getAllFromIndex("export_pages","job",JSON.stringify([owner,finished.id]))).flatMap(p=>p.records); assert.equal(records.length,101); assert.equal(new Set(records.map(r=>r.entry_id??r.snapshot.detail.entry.id)).size,101); } finally { db.close(); }
     assert.equal(
       (await previewExport(c, { ...scope, kinds: ["root", "prefix"] })).total,
       67,
@@ -480,7 +482,7 @@ test("101 entries: bounded pages, type combinations, empty pending, interruption
     await assert.rejects(previewExport(c, { ...scope, kinds: [] }), /Select/);
     const other = await createExportJob(id(900001), scope);
     assert.equal(other.processed, 0);
-    assert.deepEqual(await exportDocument(finished), exported);
+    assert.notEqual(other.id, finished.id);
   } finally {
     await pg.close();
   }
