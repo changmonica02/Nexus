@@ -1197,3 +1197,64 @@ html[data-input-modality="pointer"] [data-sidebar-brand]:focus { text-decoration
 :root[data-theme="candyland"] .life-month-cell .life-calendar-schedule{background:#C9F1DD;color:#30263F;}
 :root[data-theme="candyland"] .life-month-cell .life-calendar-milestones{background:#E8D5FF;color:#30263F;}
 :root[data-theme="candyland"] .life-month-cell .life-calendar-finance{background:#FFCEE3;color:#30263F;}
+
+/* Shared visual roles. Defaults preserve the existing geometry; presets may override each independently. */
+:root {
+  --surface-page: var(--color-bg);
+  --surface-topbar: var(--color-bg);
+  --surface-topbar-ink: var(--color-text);
+  --surface-sidebar: var(--color-sidebar-bg);
+  --surface-sidebar-ink: var(--color-text);
+  --surface-bottom-nav: var(--color-panel-bg);
+  --surface-bottom-nav-ink: var(--color-text);
+  --surface-content: var(--color-editor-bg);
+  --surface-reading: var(--color-editor-bg);
+  --surface-reading-ink: var(--color-text);
+  --surface-card: var(--color-panel-bg);
+  --surface-card-ink: var(--color-text);
+  --surface-card-border: var(--color-border);
+  --surface-overlay: var(--color-bg);
+  --surface-overlay-ink: var(--color-text);
+  --surface-overlay-border: var(--color-border);
+  --surface-field: var(--color-bg);
+  --surface-field-ink: var(--color-text);
+  --surface-field-border: var(--color-border);
+  --surface-control: transparent;
+  --surface-control-ink: currentColor;
+  --surface-control-border: var(--color-border);
+  --surface-hover: color-mix(in srgb, currentColor 10%, transparent);
+  --surface-focus: var(--color-text);
+  --radius-card: 12px;
+  --radius-overlay: 12px;
+  --radius-control: 12px;
+  --radius-field: 8px;
+  --shadow-card: none;
+  --shadow-overlay: 0 8px 24px #0002;
+  --shadow-control: none;
+  --overlay-scrim: rgb(0 0 0 / .3);
+}
+:root[data-theme="light"] { --surface-sidebar: #fff; --surface-bottom-nav: #fff; }
+.nexus-surface-page { background-color: var(--surface-page); }
+.nexus-surface-content { background-color: var(--surface-content); }
+.nexus-surface-reading { background-color: var(--surface-reading); color: var(--surface-reading-ink); }
+.nexus-surface-card { background-color: var(--surface-card); color: var(--surface-card-ink); border-color: var(--surface-card-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.nexus-surface-overlay { background-color: var(--surface-overlay); color: var(--surface-overlay-ink); border-color: var(--surface-overlay-border); border-radius: var(--radius-overlay); box-shadow: var(--shadow-overlay); }
+dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
+.nexus-surface-control { background-color: var(--surface-control); color: var(--surface-control-ink); border-color: var(--surface-control-border); border-radius: var(--radius-control); box-shadow: var(--shadow-control); }
+.nexus-surface-control:not(:disabled):hover { background-color: var(--surface-hover); }
+.nexus-surface-control:focus-visible, .theme-primary:focus-visible { outline: 2px solid var(--surface-focus); outline-offset: 2px; }
+.workspace-topbar { background: var(--surface-topbar); color: var(--surface-topbar-ink); }
+.finance-bottom-nav, .life-mobile-nav { background: var(--surface-bottom-nav); color: var(--surface-bottom-nav-ink); }
+.finance-bottom-nav { box-shadow: 0 32px 0 32px var(--surface-bottom-nav); }
+.life-month, .life-day-details { background: var(--surface-card); color: var(--surface-card-ink); border-color: var(--surface-card-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.life-month-grid { background: var(--surface-card); }
+.life-header-options, .life-calendar-filter-panel { background: var(--surface-overlay); color: var(--surface-overlay-ink); border-color: var(--surface-overlay-border); border-radius: var(--radius-overlay); box-shadow: var(--shadow-overlay); }
+.nexus-outlined-field > :is(input,select,textarea) { background: var(--surface-field); color: var(--surface-field-ink); border-color: var(--surface-field-border); border-radius: var(--radius-field); }
+.nexus-outlined-field > .nexus-outlined-legend { background: var(--surface-field); }
+.nexus-outlined-field:has(> :is(input,textarea):placeholder-shown):not(:focus-within) > .nexus-outlined-legend { background: transparent; }
+.nexus-outlined-group { border-color: var(--surface-field-border); border-radius: var(--radius-field); }
+.nexus-outlined-field > :is(input,select,textarea):focus-visible { outline-color: var(--surface-focus); }
+.theme-primary { border-radius: var(--radius-control); }
+[data-sidebar-nav] > button { border-radius: var(--radius-control); }
+[data-sidebar-nav] > button:hover { background: var(--surface-hover); }
+[data-sidebar-nav] > button[aria-current="page"] { background: var(--theme-selected); color: var(--theme-selected-fg); }
