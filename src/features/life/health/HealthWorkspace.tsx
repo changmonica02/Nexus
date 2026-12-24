@@ -1,3 +1,4 @@
+import { optimizeWorkspaceImage } from "../../../lib/optimizeWorkspaceImage";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { useLifeViewPreference } from "../useLifeViewPreference";
 import { OutlinedField } from "../../../components/OutlinedField";
@@ -235,10 +236,9 @@ export function HealthEditor({row,rows,save,close,tasks,habits,preferences,optio
      {element("加入手動食品",()=>{if(manual.title&&Number(amount)>0){const item:Item={title:String(manual.title),amount:Number(amount),unit,values:Object.fromEntries(Object.keys(nutrition).flatMap(key=>num(manual,key)===null?[]:[[key,num(manual,key)!]]))};
        write("items",[...items,item]);setManual({});}})} {element("清除手動輸入",()=>setManual({}))}</details>
    </fieldset>}
-   {kind==="meal"&&<label className="grid gap-1">餐點圖片（最多 128 KiB）<input className={control} type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>{
-    const file=event.target.files?.[0];if(!file)return;if(file.size>131072||!["image/png","image/jpeg","image/webp"].includes(file.type)){setError("圖片格式或大小不符");return;}
-    setBusy(true);const reader=new FileReader();reader.onload=()=>write("image",String(reader.result));reader.onerror=()=>setError("圖片讀取失敗");reader.onloadend=()=>setBusy(false);
-    reader.readAsDataURL(file);
+   {kind==="meal"&&<label className="grid gap-1">餐點圖片（自動最佳化）<input className={control} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||options?.readOnly} onChange={async event=>{
+    const file=event.target.files?.[0];event.target.value="";if(!file)return;
+    setError("");setBusy(true);try{write("image",await optimizeWorkspaceImage(file));}catch(error){setError(error instanceof Error?error.message:"圖片處理失敗");}finally{setBusy(false);}
    }}/></label>}
    {draft.image&&element("移除餐點圖片",()=>write("image",undefined))}
    <OutlinedField className="grid gap-1" label={"備註"}><textarea className={control} readOnly={options?.readOnly} value={String(draft.notes??"")} onChange={event=>write("notes",event.target.value)}/></OutlinedField>
