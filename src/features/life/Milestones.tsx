@@ -1,3 +1,4 @@
+import { CalendarDays, Heart, Star, Sparkles, Cake, Gift, Flower2, Gem, Camera, Music, Sun, Moon, Coffee, Cat, Plane, House, GraduationCap, BookOpen, Trophy, Target, Flag, Clock, Briefcase, Bookmark, Ticket, Wallet, Rocket, Ban, ChevronDown } from "lucide-react";
 import { optimizeWorkspaceImage } from "../../lib/optimizeWorkspaceImage";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "./workspaceSession";
 import { OutlinedField } from "../../components/OutlinedField";
@@ -17,8 +18,37 @@ const defaultDetails: Milestone = { yearly: false, mode: "remaining", style: "gr
 const styles = { green: "bg-emerald-500/10", sand: "bg-amber-500/10", plain: "bg-[var(--color-panel-bg)]" };
 
 const colors = { green: "#10b981", sand: "#f59e0b", plain: "#888888" };
-const markers = { dot: "●", heart: "♥", star: "★", cake: "🎂", flag: "⚑", calendar: "▦", none: "" };
-const markerLabels = { dot: "圓點", heart: "愛心", star: "星星", cake: "生日蛋糕", flag: "旗幟", calendar: "行事曆", none: "無圖示" };
+const markers = {
+  calendar: { Icon: CalendarDays, label: "行事曆" },
+  heart: { Icon: Heart, label: "愛心" },
+  star: { Icon: Star, label: "星星" },
+  sparkles: { Icon: Sparkles, label: "星芒" },
+  cake: { Icon: Cake, label: "生日" },
+  gift: { Icon: Gift, label: "禮物" },
+  flower: { Icon: Flower2, label: "花朵" },
+  gem: { Icon: Gem, label: "寶石" },
+  camera: { Icon: Camera, label: "回憶" },
+  music: { Icon: Music, label: "音樂" },
+  sun: { Icon: Sun, label: "太陽" },
+  moon: { Icon: Moon, label: "月亮" },
+  coffee: { Icon: Coffee, label: "日常" },
+  cat: { Icon: Cat, label: "寵物" },
+  plane: { Icon: Plane, label: "旅行" },
+  house: { Icon: House, label: "家庭" },
+  graduation: { Icon: GraduationCap, label: "學業" },
+  book: { Icon: BookOpen, label: "學習" },
+  trophy: { Icon: Trophy, label: "成就" },
+  target: { Icon: Target, label: "目標" },
+  flag: { Icon: Flag, label: "里程碑" },
+  clock: { Icon: Clock, label: "時間" },
+  briefcase: { Icon: Briefcase, label: "工作" },
+  bookmark: { Icon: Bookmark, label: "紀念" },
+  ticket: { Icon: Ticket, label: "活動" },
+  wallet: { Icon: Wallet, label: "財務" },
+  rocket: { Icon: Rocket, label: "計畫" },
+  none: { Icon: Ban, label: "無圖示" },
+};
+const markerKey = (marker: Milestone["marker"]): keyof typeof markers => !marker || marker === "dot" || !Object.prototype.hasOwnProperty.call(markers,marker) ? "calendar" : marker;
 
 export function newMilestone(owner: string | null, anchor: Date): ScheduleEvent {
   return { ...newScheduleEvent(owner, anchor), starts_at: civilDay(anchor), ends_at: civilDay(anchor), all_day: true, milestone: defaultDetails };
@@ -26,10 +56,11 @@ export function newMilestone(owner: string | null, anchor: Date): ScheduleEvent 
 
 export function MilestoneRow({ event, anchor, open }: { event: ScheduleEvent; anchor: Date; open: () => void }) {
   const details = event.milestone ?? defaultDetails;
+  const Marker = markers[markerKey(details.marker)].Icon;
   return <button type="button" className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl p-3 text-left ${details.color ? "" : styles[details.style]}`} style={details.color ? { backgroundColor: `${details.color}26` } : undefined} onClick={open}>
     {/* Images come from a validated local upload and have no remote URL. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {details.image ? <img alt="" src={details.image} className="size-12 shrink-0 rounded-lg object-cover"/> : <span aria-hidden="true" className="shrink-0 text-lg" style={{color: details.color}}>{markers[details.marker ?? "dot"]}</span>}
+    {details.image ? <img alt="" src={details.image} className="size-12 shrink-0 rounded-lg object-cover"/> : markerKey(details.marker) !== "none" ? <Marker aria-hidden="true" size={24} strokeWidth={1.75} className="shrink-0 opacity-80" style={{color: details.color ?? colors[details.style]}}/> : null}
     <span className="min-w-0 break-words"><strong>{event.title}</strong><span className="block text-sm opacity-75">{milestoneText(event, anchor)}</span></span>
   </button>;
 }
@@ -63,6 +94,8 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
   const initialDate = new Date(initial.starts_at).toISOString().slice(0, 10);
   const [date, setDate] = useState(temporary?.date ?? initialDate);
   const [busy, setBusy] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const SelectedMarker = markers[markerKey(details.marker)].Icon;
   const [error, setError] = useState("");
   const dirty = name !== initial.title || date !== initialDate || JSON.stringify(details) !== JSON.stringify(initial.milestone) || JSON.stringify(repeat) !== JSON.stringify(initial.repeat_rule);
   useUnsavedDraft(dirty, busy, undefined, draftKey ? () => stashWorkspaceDraft(draftKey,{details,repeat,name,date}) : undefined);
@@ -105,9 +138,12 @@ function MilestoneFields({ initial, close, single, scopeOptions, persist }: {
           {["#10b981","#f59e0b","#3b82f6","#a855f7","#ec4899","#888888"].map(color=><button key={color} type="button" aria-label={color} aria-pressed={(details.color??colors[details.style])===color} className="size-7 rounded-full border border-black/10" style={{backgroundColor:color,outline:(details.color??colors[details.style])===color?"2px solid currentColor":undefined,outlineOffset:2}} onClick={()=>setDetails({...details,color})}/>)}
           <input aria-label="自訂卡片顏色" type="color" className="size-8 cursor-pointer bg-transparent" value={details.color??colors[details.style]} onChange={event=>setDetails({...details,color:event.target.value})}/>
         </div></div>
-        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2"><span>卡片圖示</span><div className="flex flex-wrap items-center gap-1">
-          {(Object.keys(markers) as (keyof typeof markers)[]).map(marker=><button key={marker} type="button" aria-label={markerLabels[marker]} aria-pressed={(details.marker??"dot")===marker} className={`size-9 rounded-lg text-lg ${(details.marker??"dot")===marker?"bg-[var(--color-sidebar-bg)] ring-1 ring-current":""}`} onClick={()=>setDetails({...details,marker})}>{markers[marker]||"∅"}</button>)}
-        </div></div>
+        <div className="relative flex min-h-12 items-center justify-between gap-2 py-2"><span>卡片圖示</span>
+          <button type="button" aria-label="選擇卡片圖示" aria-expanded={pickerOpen} className="flex items-center gap-2 rounded-lg p-2 hover:bg-[var(--color-sidebar-bg)]" onClick={()=>setPickerOpen(!pickerOpen)}><SelectedMarker size={24} strokeWidth={1.75}/><ChevronDown size={16}/></button>
+          {pickerOpen&&<><button type="button" tabIndex={-1} aria-label="關閉圖示選擇器" className="fixed inset-0 z-10 cursor-default" onClick={()=>setPickerOpen(false)}/><div className="absolute right-0 top-full z-20 grid w-[min(17rem,75vw)] grid-cols-6 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-2 shadow-lg" onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();setPickerOpen(false);}}}>
+          {(Object.keys(markers) as (keyof typeof markers)[]).map(marker=>{const {Icon,label}=markers[marker];return <button key={marker} type="button" title={label} aria-label={label} aria-pressed={markerKey(details.marker)===marker} className={`flex aspect-square items-center justify-center rounded-lg hover:bg-[var(--color-sidebar-bg)] ${markerKey(details.marker)===marker?"bg-[var(--color-sidebar-bg)] ring-1 ring-current":""}`} onClick={()=>{setDetails(current=>({...current,marker}));setPickerOpen(false);}}><Icon size={24} strokeWidth={1.75}/></button>;})}
+          </div></>}
+        </div>
       </div>
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] p-4 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
