@@ -1,0 +1,12 @@
+{
+  "preferences.title": "設定",
+  "preferences.language": "言語",
+  "preferences.theme": "テーマ",
+  "preferences.theme.light": "ライト",
+  "preferences.theme.dark": "ダーク",
+  "preferences.backup": "バックアップ",
+  "settings.title": "設定",
+  "settings.close": "設定を閉じる",
+  "settings.categories": "設定カテゴリ",
+  "settings.feedback": "フィードバック"
+}
