@@ -2261,3 +2261,53 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="showa"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *){background:transparent;border:0;box-shadow:none}
 :root[data-theme="showa"] .nexus-home-shell [data-learning-home] .theme-primary{background:#963d30;color:#fff0d6;border-radius:6px;box-shadow:inset 0 0 0 4px #963d30,inset 0 0 0 5px #e8c6a0}
 @media(prefers-reduced-motion:reduce){:root[data-theme="showa"] .nexus-home-shell :is(.life-nav-choice,[data-showa-punches] span){animation:none}}
+
+
+/* Acid dashboard: approved black/lime angular composition. */
+[data-acid-segments]{display:none}
+:root[data-theme="acid"] .nexus-home-shell {
+ --home-canvas:#10110f;--home-week:transparent;--surface-content:#10110f!important;
+ --theme-accent:#b0fa00!important;--theme-accent-fg:#10110f!important;
+ --theme-progress-bg:#b0fa00!important;--theme-progress-fg:#10110f!important;--theme-progress-muted:#354319!important;
+ --theme-gold-bg:#080908!important;--theme-gold-fg:#f0f0ed!important;--theme-gold-muted:#f0f0ed!important;
+ --shadow-card:none;--color-text:#f0f0ed!important;
+ color:#f0f0ed;background:#10110f;
+}
+:root[data-theme="acid"] .workspace-topbar:not(.nexus-theme-preview *){background:#22251e;border-bottom:1px solid #b0fa00}
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-content{background:transparent}
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview *){background:transparent;border:0;box-shadow:none;padding:0}
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week .life-nav-choice{position:relative;border-radius:0;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%)}
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-pressed="true"]{background:#b0fa00;color:#10110f}
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"]:not([aria-pressed="true"]){background:#242721;color:#b0fa00}
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"]:not([aria-pressed="true"])::after{content:"";position:absolute;inset:0;background:#b0fa00;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%,12% 0,calc(12% + 1px) 1px,1px calc(100% - 1px),calc(88% - 1px) calc(100% - 1px),calc(100% - 1px) 1px,calc(12% + 1px) 1px);pointer-events:none}
+:root[data-theme="acid"] .nexus-home-shell .nexus-home-week .life-nav-choice .life-nav-day{background:transparent;color:inherit;box-shadow:none;font-weight:800}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)!important;gap:7px;align-items:stretch;--acid-cut:clamp(9px,3vw,20px)}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>*{min-width:0;min-height:130px;position:relative;box-shadow:none;border-radius:0}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>.nexus-progress-card:not(.nexus-theme-preview *){background:#b0fa00;color:#10110f;border:0;padding:12px calc(var(--acid-cut) + 8px) 12px 12px;clip-path:polygon(0 0,100% 0,calc(100% - var(--acid-cut)) 100%,0 100%);isolation:isolate}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>.nexus-progress-card::after{content:"";position:absolute;inset:0 0 0 auto;width:calc(var(--acid-cut) + 12px);background:repeating-linear-gradient(120deg,transparent 0 6px,#10110f22 6px 9px);transform:skewX(-9deg);pointer-events:none;z-index:-1}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card .text-2xl{font-size:clamp(2rem,10vw,3rem);font-weight:900;line-height:1.05}
+:root[data-theme="acid"] .nexus-home-shell [data-progress-total]{font-size:.52em}
+:root[data-theme="acid"] .nexus-home-shell [data-home-progress-ring]{display:none}
+:root[data-theme="acid"] .nexus-home-shell [data-acid-segments]{display:flex;gap:3px;margin-top:9px}
+:root[data-theme="acid"] .nexus-home-shell [data-acid-segments]>span{flex:1;min-width:0;height:12px;background:#10110f;opacity:.2;clip-path:polygon(20% 0,100% 0,80% 100%,0 100%);transition:opacity .18s}
+:root[data-theme="acid"] .nexus-home-shell [data-acid-segments]>span[data-filled="true"]{opacity:1}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview *){margin-inline-start:calc(-1 * var(--acid-cut));background:#080908;color:#f0f0ed!important;border:0;clip-path:polygon(var(--acid-cut) 0,100% 0,100% 100%,0 100%);isolation:isolate}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"])::before,
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"])::after{content:"";position:absolute;background:#eeeeea;pointer-events:none;z-index:2;clip-path:polygon(var(--acid-cut) 0,100% 0,100% 100%,0 100%,var(--acid-cut) 0,calc(var(--acid-cut) + var(--acid-line)) var(--acid-line),var(--acid-line) calc(100% - var(--acid-line)),calc(100% - var(--acid-line)) calc(100% - var(--acid-line)),calc(100% - var(--acid-line)) var(--acid-line),calc(var(--acid-cut) + var(--acid-line)) var(--acid-line))}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"])::before{inset:0;--acid-line:2.5px}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"])::after{inset:5px;--acid-line:.7px}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>.nexus-date-card,:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]>button{padding:13px 12px 12px calc(var(--acid-cut) + 8px);text-align:left}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance) .text-sm:first-child svg{display:none}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]) .text-2xl{color:#b0fa00;font-size:clamp(1.65rem,8vw,2.65rem);font-weight:900;line-height:1.1;text-align:right}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>:is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]) .break-words{border-top:1px solid #eeeeea40;margin-top:6px;padding-top:5px;color:#f0f0ed}
+:root[data-theme="acid"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview *){border:0;background:transparent;padding-block:4px 12px}
+:root[data-theme="acid"] .nexus-home-shell [data-planning-day]>div:first-child{background:linear-gradient(#b0fa00,#b0fa00) right top/100% 1px no-repeat}
+:root[data-theme="acid"] .nexus-home-shell [data-planning-day] h3{background:#b0fa00;color:#10110f;font-weight:800;padding:5px 22px 5px 10px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+:root[data-theme="acid"] .nexus-home-shell [data-planning-row]:not(.nexus-theme-preview *){background:#20221e;border:0;border-inline-start:3px solid #b0fa00;border-radius:0;box-shadow:none}
+:root[data-theme="acid"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview *){background:transparent;border:0;box-shadow:none}
+:root[data-theme="acid"] .nexus-home-shell [data-learning-home] :is(.theme-primary,.nexus-surface-control){position:relative;height:56px;min-height:56px;border:0;border-radius:0;box-shadow:none;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+:root[data-theme="acid"] .nexus-home-shell [data-learning-home] .theme-primary{background:#b0fa00;color:#10110f;font-weight:800}
+:root[data-theme="acid"] .nexus-home-shell [data-learning-home] .nexus-surface-control{background:#20221e;color:#b0fa00}
+:root[data-theme="acid"] .nexus-home-shell [data-learning-home] .nexus-surface-control::after{content:"";position:absolute;inset:0;background:#b0fa00;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%,7px 0,8px 1px,1px calc(100% - 1px),calc(100% - 8px) calc(100% - 1px),calc(100% - 1px) 1px,8px 1px);pointer-events:none}
+@media(min-width:640px){:root[data-theme="acid"] .nexus-home-shell [data-learning-home] :is(.theme-primary,.nexus-surface-control){height:64px;min-height:64px}}
+@media(prefers-reduced-motion:reduce){:root[data-theme="acid"] .nexus-home-shell [data-acid-segments]>span{transition:none}}
