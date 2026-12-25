@@ -90,9 +90,9 @@ test(
       const help=source.getByRole('button',{name:'匯入格式說明',exact:true});
       const close=source.getByRole('button',{name:'關閉',exact:true});
       assert.equal((await help.boundingBox()).width,(await close.boundingBox()).width);
-      assert.equal(await source.getByText('交換檔僅接受 Nexus JSON Exchange v3',{exact:false}).count(),0);
+      assert.equal(await source.getByText('交換檔格式為 Nexus JSON Exchange v3',{exact:false}).count(),0);
       await help.click();
-      await source.getByText('交換檔僅接受 Nexus JSON Exchange v3',{exact:false}).waitFor();
+      await source.getByText('交換檔格式為 Nexus JSON Exchange v3',{exact:false}).waitFor();
       await help.click();
       await source.getByLabel('匯入檔案').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{')});
       await source.getByRole('alert').waitFor();
