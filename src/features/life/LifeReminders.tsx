@@ -222,7 +222,7 @@ export default function LifeReminders({owner,day,items,open,synced,saveSynced,ta
         <OutlinedField className="grid gap-1" label={"幣別"}><select className={control} required value={draft.currency??""} onChange={event=>setDraft({...draft,currency:event.target.value})}>
           <option value="">請選擇</option>{currencies.map(currency=><option key={currency}>{currency}</option>)}
         </select></OutlinedField>
-        <OutlinedField className="grid gap-1" label={"預估金額"}><FinanceNumericField className={control} digits={currencyDigits(draft.currency || "TWD")} required
+        <OutlinedField className="grid gap-1" label={"預估金額"}><FinanceNumericField aria-label="預估金額" className={control} digits={currencyDigits(draft.currency || "TWD")} required
           value={draft.amount??""} onValueChange={amount=>setDraft({...draft,amount})}/></OutlinedField>
       </>}
       {draft.action==="relation"&&<>
