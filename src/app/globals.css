@@ -1479,7 +1479,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :is(:root,.nexus-theme-preview)[data-theme="mist"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview:where(:not([data-theme="mist"])) *){ padding-bottom: 6px; }
 .nexus-progress-card { background-color: var(--theme-progress-bg); color: var(--theme-progress-fg); }
 .nexus-date-card { background-color: var(--theme-gold-bg); color: var(--theme-gold-fg); }
-:is(:root,.nexus-theme-preview)[data-theme="orange-day"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview:where(:not([data-theme="orange-day"])) *){ padding: 6px; color: #104574; }
+:is(:root,.nexus-theme-preview)[data-theme="orange-day"] .nexus-home-shell .nexus-home-week:not(.nexus-theme-preview:where(:not([data-theme="orange-day"])) *){ padding: 8px 6px; grid-auto-rows: minmax(max-content, auto); color: #104574; }
 :is(:root,.nexus-theme-preview)[data-theme="orange-day"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview:where(:not([data-theme="orange-day"])) *){ color: #103E60; }
 :is(:root,.nexus-theme-preview)[data-theme="orange-day"] .nexus-home-shell [data-planning-day] input:where(:not(.nexus-theme-preview:where(:not([data-theme="orange-day"])) *))::placeholder{ color: #103E60; opacity: .75; }
 :is(:root,.nexus-theme-preview)[data-theme="orange-day"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview:where(:not([data-theme="orange-day"])) *){ color: #FFFFFF; }
