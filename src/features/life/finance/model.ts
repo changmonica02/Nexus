@@ -130,6 +130,12 @@ const categoryFolderTemplate: FinanceFolder[] = [
     "color": categoryColor
   },
   {
+    "id": "default-folder-social",
+    "name": "人際交際",
+    "type": "expense",
+    "color": categoryColor
+  },
+  {
     "id": "default-folder-gift",
     "name": "饋贈",
     "type": "income",
@@ -287,6 +293,30 @@ const categorySettingsTemplate: FinanceCategory[] = [
     "color": categoryColor,
     "archived": false,
     "folder": "default-folder-leisure"
+  },
+  {
+    "id": "送禮",
+    "name": "送禮",
+    "type": "expense",
+    "color": categoryColor,
+    "archived": false,
+    "folder": "default-folder-social"
+  },
+  {
+    "id": "請客",
+    "name": "請客",
+    "type": "expense",
+    "color": categoryColor,
+    "archived": false,
+    "folder": "default-folder-social"
+  },
+  {
+    "id": "禮金",
+    "name": "禮金",
+    "type": "expense",
+    "color": categoryColor,
+    "archived": false,
+    "folder": "default-folder-social"
   },
   {
     "id": "彩票",
