@@ -23,6 +23,8 @@ import type { StudyStyle } from "../studyStyles";
 
 type Data={session:StudySession;snapshot:StudySnapshot};
 const presentedKey=(value:Data)=>{const cardId=value.session.queue[0];return JSON.stringify([value.session.id,cardId,value.snapshot.states.find(s=>s.id===cardId)?.head,value.snapshot.cards.find(c=>c.id===cardId)?.content_revision]);};
+function studyRoman(value:number){let n=Math.max(1,Math.floor(value));let result="";for(const [amount,symbol] of [[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],[50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]] as const){while(n>=amount){result+=symbol;n-=amount;}}return result;}
+
 export default function ScheduledStudySession({repository,deckId,readingStyle,onProgress,registerExit}:{repository:StudyRepository;deckId:string;onExit:()=>void;readingStyle?:StudyStyle;onProgress?:(done:number,total:number)=>void;registerExit?:(exit:()=>Promise<void>)=>void}) {
   const {t,language}=useLanguage();
   const [data,setData]=useState<Data|null>(null),[revealed,setRevealed]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[hasAttempt,setHasAttempt]=useState(false);
@@ -241,7 +243,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
     {card&&state?<>
       <article className="relative h-[65dvh] w-full select-none rounded-3xl border bg-[var(--color-sidebar-bg)] text-center shadow-sm" style={space.height?{height:Math.max(160,space.height-32)}:undefined} onPointerDown={e=>{cardGesture.current={x:e.clientX,y:e.clientY,at:Date.now()};}} onPointerCancel={()=>{cardGesture.current=null;}} onClick={e=>{if((e.target as HTMLElement).closest('button,a,input,textarea,select,[role="button"]'))return;const selection=window.getSelection();if(selection&&!selection.isCollapsed)return;const g=cardGesture.current;if(!g||Date.now()-g.at>450||Math.hypot(e.clientX-g.x,e.clientY-g.y)>10)return;flip();}} data-study-card data-side={revealed?'back':'front'}>
         {!revealed&&<>
-          <div aria-hidden="true" data-study-theme-detail="paper">NEXUS / LEXICON<br/><span style={{fontSize:9,letterSpacing:'.12em'}}>ACADEMIC MANUSCRIPT</span></div>
+          <div aria-hidden="true" data-study-theme-detail="paper"><div data-study-paper-heading><span data-study-paper-title>Notes on Language</span><span>No. {String(Math.min(status?.slots??1,(status?.completed??0)+1)).padStart(3,'0')}</span></div><div data-study-paper-footer>— {studyRoman(Math.min(status?.slots??1,(status?.completed??0)+1))} —</div></div>
           <div aria-hidden="true" data-study-theme-detail="terminal">
             <div className="study-terminal-heading"><span>NEXUS / LEXICON<br/><small>VOCABULARY TERMINAL</small></span><span>{String(Math.min(status?.slots??1,(status?.completed??0)+1)).padStart(3,'0')}</span></div>
             <div className="study-terminal-progress">STUDY PROGRESS<div className="study-terminal-track">{Array.from({length:20},(_,i)=><i key={i}><b style={{width:`${Math.max(0,Math.min(1,((status?.completed??0)/Math.max(1,status?.slots??0))*20-i))*100}%`}}/></i>)}</div></div>
@@ -261,7 +263,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
                 {frontExamples.map(example=><li key={example.id} className="whitespace-pre-wrap [overflow-wrap:anywhere]">{example.english}</li>)}
               </ul>}
               <div hidden={!revealed}>
-                {revealed&&<p className="select-text mb-3 mt-1 whitespace-pre-wrap text-3xl font-semibold [overflow-wrap:anywhere] sm:text-5xl" lang={card.direction==='en-zh'?'zh':undefined}>{card.back}</p>}
+                {revealed&&<p data-study-definition className="select-text mb-3 mt-1 whitespace-pre-wrap text-3xl font-semibold [overflow-wrap:anywhere] sm:text-5xl" lang={card.direction==='en-zh'?'zh':undefined}>{card.back.split(/([；;])/).map((part,i,parts)=>i%2===0?<span key={i} data-study-definition-part>{part}{parts[i+1]??""}</span>:null)}</p>}
               </div>
               {revealed&&card.dictionary_entry_id&&<div className="select-text"><StudyDictionaryBack key={`${session!.id}:${card.id}:${session!.answers}`} detail={dictionary} front={card.front}/></div>}
             </div>
