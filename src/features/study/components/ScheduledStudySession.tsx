@@ -240,6 +240,13 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
     <div className="flex w-full flex-col items-center justify-center gap-4 py-3" style={{minHeight:space.height||'65dvh'}} data-study-card-space>
     {card&&state?<>
       <article className="relative h-[65dvh] w-full select-none rounded-3xl border bg-[var(--color-sidebar-bg)] text-center shadow-sm" style={space.height?{height:Math.max(160,space.height-32)}:undefined} onPointerDown={e=>{cardGesture.current={x:e.clientX,y:e.clientY,at:Date.now()};}} onPointerCancel={()=>{cardGesture.current=null;}} onClick={e=>{if((e.target as HTMLElement).closest('button,a,input,textarea,select,[role="button"]'))return;const selection=window.getSelection();if(selection&&!selection.isCollapsed)return;const g=cardGesture.current;if(!g||Date.now()-g.at>450||Math.hypot(e.clientX-g.x,e.clientY-g.y)>10)return;flip();}} data-study-card data-side={revealed?'back':'front'}>
+        {!revealed&&<>
+          <div aria-hidden="true" data-study-theme-detail="paper">NEXUS / LEXICON<br/><span style={{fontSize:9,letterSpacing:'.12em'}}>ACADEMIC MANUSCRIPT</span></div>
+          <div aria-hidden="true" data-study-theme-detail="terminal">
+            <div className="study-terminal-heading"><span>NEXUS / LEXICON<br/><small>VOCABULARY TERMINAL</small></span><span>{String(Math.min(status?.slots??1,(status?.completed??0)+1)).padStart(3,'0')}</span></div>
+            <div className="study-terminal-progress">STUDY PROGRESS<div className="study-terminal-track">{Array.from({length:20},(_,i)=><i key={i}><b style={{width:`${Math.max(0,Math.min(1,((status?.completed??0)/Math.max(1,status?.slots??0))*20-i))*100}%`}}/></i>)}</div></div>
+          </div>
+        </>}
         <div ref={scroll} className="absolute inset-x-0 bottom-8 top-0 overflow-y-auto overscroll-contain rounded-t-3xl" data-study-card-scroll>
           <div className="relative flex min-h-full flex-col px-5 pb-4 pt-5 sm:px-10 sm:pt-5">
             <button ref={revealButton} type="button" className="absolute inset-y-0 left-0 w-5 rounded-l-3xl focus-visible:outline-2 focus-visible:-outline-offset-4" aria-label={t(revealed?'study.flipFront':'study.flipBack')} aria-pressed={revealed} disabled={saving||!!error||dictionaryEditing} onClick={e=>{if(e.detail===0){flip();return;}const g=cardGesture.current;if(g&&Date.now()-g.at<=450&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<=10&&window.getSelection()?.isCollapsed!==false)flip();}}/>
