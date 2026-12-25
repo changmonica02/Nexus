@@ -272,6 +272,14 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "folder": "default-folder-leisure"
   },
   {
+    "id": "運動",
+    "name": "運動",
+    "type": "expense",
+    "color": "#B84B43",
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
     "id": "旅遊",
     "name": "旅遊",
     "type": "expense",
