@@ -479,7 +479,7 @@ test(
         await opener.click();await drawer.waitFor();
         assert.equal(await learningHome.evaluate(el=>el.getBoundingClientRect().width),initialWidth,'drawer overlays rather than resizing content');
         assert.deepEqual((await drawer.locator('nav button').allTextContents()).sort(),['首頁','垃圾桶','行事曆','健康','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
-        assert.equal(await drawer.getByRole('button',{name:'關閉導覽',exact:true}).count(),1);
+        assert.equal(await drawer.getByRole('button',{name:'關閉導覽',exact:true}).count(),0);
         await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
         assert.ok(await opener.evaluate(el=>el===document.activeElement),'closing drawer returns focus');
 
