@@ -113,7 +113,7 @@ test('Word Sense rows keep stable identities and blank legacy values; basic info
  const basic=html.slice(html.indexOf('data-editor-section="基本資料"'),html.indexOf('data-editor-section="義項"'));
  assert.ok(!basic.includes('詞性'));assert.ok(!html.includes('分類 · 義項'));
  assert.equal((html.match(/data-word-sense-row=/g)||[]).length,2);
- assert.ok(html.includes('data-word-sense-row="blank-sense"'));assert.equal((html.match(/>詞性<\/span>/g)||[]).length,2);
+ assert.ok(html.includes('data-word-sense-row="blank-sense"'));assert.equal((html.match(/aria-label="詞性"/g)||[]).length,2);
  const bundle={dictionary_entries:[detail.entry],dictionary_senses:senses};
  assert.deepEqual(require('../../src/features/dictionary/DictionaryAdmin.tsx').prepareEditorBundle(bundle).dictionary_senses.map(({id,part_of_speech,gloss_zh_tw})=>({id,part_of_speech,gloss_zh_tw})),senses.map(({id,part_of_speech,gloss_zh_tw})=>({id,part_of_speech,gloss_zh_tw})));
 });
