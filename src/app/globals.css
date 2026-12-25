@@ -2828,3 +2828,30 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 @font-face{font-family:"Nexus Theme Serif Latin";src:local("Georgia"),local("Times New Roman");unicode-range:U+0020-007E,U+00A0-024F,U+1E00-1EFF;font-weight:400;}
 @font-face{font-family:"Nexus Theme Serif Latin";src:local("Georgia Bold"),local("Times New Roman Bold");unicode-range:U+0020-007E,U+00A0-024F,U+1E00-1EFF;font-weight:600 900;}
 @font-face{font-family:"Nexus Theme Display Latin";src:local("Noto Serif Display"),local("Georgia"),local("Times New Roman");unicode-range:U+0020-007E,U+00A0-024F,U+1E00-1EFF;font-weight:400 900;}
+
+/* Calendar filters use a lightweight overlay across all themes. */
+.life-calendar-filter > .life-calendar-filter-panel {
+  top:calc(100% + 10px);
+  min-width:12rem;
+  max-width:calc(100vw - 32px);
+  padding:12px;
+  gap:8px;
+  border:1px solid color-mix(in srgb,var(--surface-overlay-ink) 18%,transparent);
+  border-radius:12px;
+  box-shadow:0 6px 20px rgb(0 0 0 / .18);
+}
+.life-calendar-filter-panel .life-calendar-repeat-filter {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:2px 0 10px;
+  border-bottom:1px solid color-mix(in srgb,var(--surface-overlay-ink) 16%,transparent);
+}
+.life-calendar-filter-panel .life-calendar-repeat-filter > span {opacity:.8;white-space:nowrap;}
+.life-calendar-filter-panel .life-calendar-repeat-filter > select {
+  width:auto;min-width:0;max-width:60%;padding:4px 2px;
+  border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit;
+}
+.life-calendar-filter-panel .life-calendar-repeat-filter > select:focus-visible {outline:2px solid var(--theme-accent);outline-offset:2px;}
+.life-calendar-filter-panel .life-calendar-repeat-filter > select option {background:var(--surface-overlay);color:var(--surface-overlay-ink);}
+.life-calendar-filter-panel > label:not(.life-calendar-repeat-filter) {min-height:24px;gap:10px;cursor:pointer;}
+.life-calendar-filter-panel input[type="checkbox"] {width:16px;height:16px;flex:none;}
+.life-calendar-filter-panel > hr {border-color:color-mix(in srgb,var(--surface-overlay-ink) 16%,transparent);}
