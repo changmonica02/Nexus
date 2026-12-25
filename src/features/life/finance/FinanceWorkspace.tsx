@@ -895,9 +895,9 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
         {transactionSummary.missingRates&&<p role="status" className="text-xs opacity-75">部分交易缺少匯率，未納入合計。</p>}
       </div>
       {transactionGroups.size ? [...transactionGroups].slice(0, visibleDays).map(([date, day]) =>
-        <section key={date} className="min-w-0 border-t border-[var(--color-border)] py-2">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] py-2"><div className="flex items-center gap-2"><strong className="text-2xl tabular-nums">{date.slice(8)}</strong><span className="text-xs opacity-65">{new Date(date+"T12:00:00").toLocaleDateString("zh-TW",{weekday:"long"})}<br/>{date.slice(0,7)}</span></div><p className="text-sm tabular-nums">{(()=>{const s=cashFlowSummary(day);return (s.missingRates?"約 ":"")+write(s.income-s.expense)+(s.reimbursements>BigInt(0)?" · 返還 "+write(s.reimbursements):"")})()}</p></header>
-          <ul className="divide-y divide-[var(--color-border)]">{day.map(row => {
+        <section key={date} className="min-w-0 space-y-2 pb-2">
+          <header className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><strong className="text-2xl tabular-nums">{date.slice(8)}</strong><span className="text-xs opacity-65">{new Date(date+"T12:00:00").toLocaleDateString("zh-TW",{weekday:"long"})}</span></div><p className="text-right text-xs tabular-nums opacity-65">當日淨額 {(()=>{const s=cashFlowSummary(day);return (s.missingRates?"約 ":"")+write(s.income-s.expense)+(s.reimbursements>BigInt(0)?" · 返還 "+write(s.reimbursements):"")})()}</p></header>
+          <ul className="divide-y divide-[color-mix(in_srgb,var(--surface-card-border)_45%,transparent)] rounded-xl bg-[var(--surface-card)] px-3 text-[var(--surface-card-ink)]">{day.map(row => {
             return <li key={row.id} className="flex items-center gap-2">
               {transactionLine(row)}
             </li>;
