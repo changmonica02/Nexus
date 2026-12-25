@@ -1370,8 +1370,8 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] {
   --radius-card: 4px 18px 4px 18px;
-  --radius-overlay: 6px 20px 6px 20px;
-  --radius-control: 4px 14px 4px 14px;
+  --radius-control: 12px;
+  --radius-overlay: var(--radius-control);
   --radius-field: 4px;
   --shadow-card: 0 4px 16px #E51D651a;
   --shadow-overlay: 0 12px 32px #0008;
@@ -1742,7 +1742,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 }
 [data-reverb-waves] { display:none; }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] .nexus-home-shell :is(.workspace-topbar,.nexus-home-content,.nexus-home-week):not(.nexus-theme-preview:where(:not([data-theme="reverberation"])) *){ background:transparent; box-shadow:none; border-color:transparent; }
-:is(:root,.nexus-theme-preview)[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice:not(.nexus-theme-preview:where(:not([data-theme="reverberation"])) *){ border-radius:11px; position:relative; }
+:is(:root,.nexus-theme-preview)[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice:not(.nexus-theme-preview:where(:not([data-theme="reverberation"])) *){ border-radius:var(--radius-control); position:relative; }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"]:not([aria-pressed="true"]):not(.nexus-theme-preview:where(:not([data-theme="reverberation"])) *){ background:#692344; color:#ffb4d5; }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-pressed="true"]:not(.nexus-theme-preview:where(:not([data-theme="reverberation"])) *){ background:#ff398e; color:#301020; }
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-current="date"] .life-nav-day:not(.nexus-theme-preview:where(:not([data-theme="reverberation"])) *){ color:inherit; box-shadow:none; background:transparent; }
