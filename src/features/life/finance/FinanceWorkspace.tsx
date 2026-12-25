@@ -252,14 +252,12 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
   });
   const [budgetManage,setBudgetManage]=useState(false);
   const [visibleDays, setVisibleDays] = useLifeViewPreference(owner, "finance.visibleDays", 30);
-  const [selectedTransactions,setSelectedTransactions]=useState<string[]|undefined>();
   const [transactionMonth,setTransactionMonth]=useLifeViewPreference(owner,"finance.transactionMonth",localDateInput(new Date()).slice(0,7));
   const [structureOpen,setStructureOpen]=useState(false);
   const [overviewDirection,setOverviewDirection]=useLifeViewPreference<"expense"|"income">(owner,"finance.overviewDirection","expense");
   const [structureDirection,setStructureDirection]=useState<"expense"|"income">("expense");
   const [structureSelection,setStructureSelection]=useState<{id:string;label:string;direction:"expense"|"income"}>();
   const [structureMonth,setStructureMonth]=useState(localDateInput(new Date()).slice(0,7));
-  const [batchCategory, setBatchCategory] = useState("");
   const [editor, setEditor] = useState<FinanceEdit | undefined>(() => {
     const row=records.find(item=>item.id===focusId);
     return row&&row.kind!=="subscription"&&row.kind!=="preferences"&&row.kind!=="shared_event"&&!(row.kind==="asset"&&row.payload.type!=="liability")?{kind:row.kind,row,occurrence: undefined}:focusId==="new-transaction"?{kind:"transaction"}:undefined;
@@ -437,8 +435,6 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     }
     return groups;
   },[tab,actualRows,transactionFrom,transactionTo,structureSelection,categories,folders]);
-  const selectedRows = selectedTransactions?.length
-    ? [...transactionGroups.values()].flat().filter(row => selectedTransactions.includes(row.id)) : [];
   const cashFlowSummary = (rows: FinanceRecord<"transaction">[]) => {
     const summary = { income: BigInt(0), expense: BigInt(0), reimbursements: BigInt(0) };
     let missingRates = false;
@@ -457,7 +453,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     return { ...summary, missingRates };
   };
   const transactionSummary = cashFlowSummary([...transactionGroups.values()].flat());
-  const stepTransactionMonth=(offset:number)=>{setTransactionMonth(civilAdvance(transactionFrom,"month",offset).slice(0,7));setSelectedTransactions(undefined);};
+  const stepTransactionMonth=(offset:number)=>{setTransactionMonth(civilAdvance(transactionFrom,"month",offset).slice(0,7));};
   const openStructure=(direction:"income"|"expense",initialMonth:string)=>{setStructureDirection(direction);setStructureMonth(initialMonth);setStructureOpen(true);};
   const structureRows=structureOpen?actualRows.filter(row=>row.payload.date.startsWith(structureMonth)&&matchesStructure(row,structureDirection)):[];
   const structureTotals=useMemo(()=>structureOpen?financeTotals(records,structureMonth+"-01",civilAdvance(civilAdvance(structureMonth+"-01","month",1),"day",-1)):undefined,[records,structureMonth,structureOpen]);
@@ -465,30 +461,15 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
   const structureMissing=!!structureTotals?.missing.length;
   const structureBreakdown=categoryBreakdown(structureValues??new Map<string,bigint>(),categories,folders,categoryLevel);
   const structureTotal=structureDirection==="expense"?structureTotals?.expense??BigInt(0):structureTotals?.income??BigInt(0);
-  const selectStructure=(id:string,label:string,direction:"income"|"expense",m:string)=>{setStructureSelection({id,label,direction});setTransactionMonth(m);setSelectedTransactions(undefined);setStructureOpen(false);navigate("transaction");};
+  const selectStructure=(id:string,label:string,direction:"income"|"expense",m:string)=>{setStructureSelection({id,label,direction});setTransactionMonth(m);setStructureOpen(false);navigate("transaction");};
   const transactionAmount = (row: FinanceRecord<"transaction">) => {
     const p = row.payload, currency = accountsById.get(p.account)?.payload.currency;
     const sign = p.type === "expense" ? "−" : p.type === "income" ? "+" : "";
     return (hide ? "" : sign) + write(BigInt(p.amount), currency);
   };
-  const batchType = selectedRows[0]?.payload.type;
-  const batchAvailable = (batchType === "expense" || batchType === "income") &&
-    selectedRows.every(row => row.payload.type === batchType && !row.payload.settlement);
   const duplicateTransaction = (row: FinanceRecord<"transaction">) => {
     const draft = populateDraft(row, prefs.currency, anchor, records, prefs.categories);
     setEditor({ kind: "transaction", preset: { ...draft, source: "", attachment: "" } });
-  };
-  const updateCategories = async () => {
-    if (busy || !batchAvailable || !await confirmDialog({
-      title: "批次修改分類", message: `要更新 ${selectedRows.length} 筆交易的分類嗎？`,
-    })) return;
-    setBusy(true);
-    setProblem("");
-    try {
-      await repository.setTransactionCategories(selectedRows, batchCategory);
-      setSelectedTransactions(undefined);
-    } catch (error) { setProblem(error instanceof Error ? error.message : "批次儲存失敗"); }
-    finally { setBusy(false); }
   };
   const pending = useMemo(() => {
     if (tab !== "overview") return [];
@@ -905,7 +886,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
         <strong className="text-lg tabular-nums">{transactionFrom?transactionFrom.slice(0,7).replace("-"," 年 ")+" 月":"全部期間"}</strong>
         <button type="button" className="grid size-10 place-items-center" aria-label="下一個月" onClick={()=>stepTransactionMonth(1)}><ChevronRight size={20}/></button>
       </div>
-      {structureSelection&&<div className="flex items-center gap-2"><button type="button" className={control} onClick={()=>{setStructureSelection(undefined);setSelectedTransactions(undefined)}}><ArrowLeft size={16} className="inline"/> 全部交易</button><strong>{structureSelection.label}</strong></div>}
+      {structureSelection&&<div className="flex items-center gap-2"><button type="button" className={control} onClick={()=>{setStructureSelection(undefined)}}><ArrowLeft size={16} className="inline"/> 全部交易</button><strong>{structureSelection.label}</strong></div>}
       <div className={financeSoft+" space-y-2"}>
         <dl className="grid grid-cols-3 gap-2">
           {([["收入",transactionSummary.income],["支出",transactionSummary.expense],["結餘",transactionSummary.income-transactionSummary.expense]] as const).map(([label,value])=><div key={label} className="min-w-0"><dt className="text-sm opacity-70">{label}</dt><dd className={moneyValue+" mt-1 text-lg sm:text-2xl "+(label==="支出"?expenseColor:label==="收入"?incomeColor:"")}>{write(value)}</dd></div>)}
@@ -913,26 +894,11 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
         {transactionSummary.reimbursements>BigInt(0)&&<p className="text-xs opacity-75">另已收返還 {write(transactionSummary.reimbursements)}</p>}
         {transactionSummary.missingRates&&<p role="status" className="text-xs opacity-75">部分交易缺少匯率，未納入合計。</p>}
       </div>
-      <div className="flex justify-end"><button type="button" className={financeLink} onClick={()=>{setBatchCategory("");setSelectedTransactions(selectedTransactions?undefined:[])}}>{selectedTransactions?"結束多選":"多選"}</button></div>
-      {selectedTransactions && <div className="flex flex-wrap items-center gap-2">
-        <span>已選 {selectedRows.length} 筆</span>
-        <OutlinedField label="批次分類"><select className={control} disabled={!batchAvailable || busy} value={batchCategory}
-          onChange={event => setBatchCategory(event.target.value)}>
-          <option value="">未指定</option>
-          {categories.filter(item => !item.archived && item.type === batchType).map(item =>
-            <option key={item.id} value={item.id}>{categoryLabel(item.id)}</option>)}
-        </select></OutlinedField>
-        <button className={control} type="button" disabled={!batchAvailable || busy} onClick={() => void updateCategories()}>批次修改分類</button>
-      </div>}
       {transactionGroups.size ? [...transactionGroups].slice(0, visibleDays).map(([date, day]) =>
         <section key={date} className="min-w-0 border-t border-[var(--color-border)] py-2">
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] py-2"><div className="flex items-center gap-2"><strong className="text-2xl tabular-nums">{date.slice(8)}</strong><span className="text-xs opacity-65">{new Date(date+"T12:00:00").toLocaleDateString("zh-TW",{weekday:"long"})}<br/>{date.slice(0,7)}</span></div><p className="text-sm tabular-nums">{(()=>{const s=cashFlowSummary(day);return (s.missingRates?"約 ":"")+write(s.income-s.expense)+(s.reimbursements>BigInt(0)?" · 返還 "+write(s.reimbursements):"")})()}</p></header>
           <ul className="divide-y divide-[var(--color-border)]">{day.map(row => {
-            const p = row.payload;
             return <li key={row.id} className="flex items-center gap-2">
-              {selectedTransactions && !p.settlement && <input type="checkbox" aria-label={"選取 " + p.title}
-                checked={selectedTransactions.includes(row.id)} onChange={event => setSelectedTransactions(event.target.checked
-                  ? [...selectedTransactions, row.id] : selectedTransactions.filter(id => id !== row.id))}/>}
               {transactionLine(row)}
             </li>;
           })}</ul>
