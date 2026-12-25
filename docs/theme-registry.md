@@ -1,17 +1,20 @@
-# 全域主題註冊規格
+# 全域主題註冊與視覺隔離
 
-`src/lib/appTheme.ts` 的 `themeRegistry` 是基本主題色票、名稱、分類及識別碼的唯一來源。新增主題時新增一筆具名物件，使用唯一且穩定的 id，填寫 name、group（light/dark/style）、dark（系統明暗分類）及完整 tokens。既有 21 個 CSS 變數必須齊全；不得在 globals.css 再宣告同一套色票。預覽透過 appThemes 相容投影自動取得資料。
+正式美學依 ORDO-DOCS [產品規格／全域主題美學](https://github.com/changmonica02/ORDO-DOCS/blob/520df52/NEXUS/規格/產品規格.md#全域主題美學)；本文件維護工程契約，不另定義設計。經典不新增裝飾，維持白底與原有字卡。
 
-`applyAppTheme` 將註冊變數套用到 HTML 根元素；`globals.css` 保留初始回退值及現有功能專屬樣式。新增樣式變數時須同步補齊所有註冊項目與初始回退值。功能專屬事件色與裝飾不屬於本次基本色票整合範圍。
+## 唯一色票來源
+- `src/lib/appTheme.ts` 的 `themeRegistry` 提供 14 款主題的穩定 ID、名稱、明暗分類與 CSS 變數。基本色票一律在此維護；功能層的局部語意色、造型、響應式規則與裝飾仍在 CSS。
+- 原先十款主題的全域 `!important` 色票已移入註冊表，沿用生效值而非重新選色。各主題至少保留相同的 36 個基本變數；額外角色與裝飾可選填，切換時只清除前一主題遺留的註冊變數。
+- `applyAppTheme` 將註冊色票套用根元素；ThemePicker 使用同一筆 tokens。保留 `forest → candyland`、`system` 明暗偏好及未知值回退；`dark-colorful` 保留舊識別碼、實際舊色票與月光風格，不新增選單項目。
+- 不在 CSS 另行覆寫註冊表的全域色票；共用角色預設保留初始回退值。功能區塊可在自身容器定義局部角色，不覆蓋使用者自訂內容。
 
-偏好相容：forest 轉為 candyland；dark-colorful 保留識別碼與既有專屬事件樣式，基本色票取自 midnight；system 依系統明暗及 localStorage 的既有變體偏好解析。不得任意變更既有 id 或儲存鍵。未知偏好使用既有預設值。
+## 實際畫面與主題預覽
+- 同一條主題元件規則使用 `:is(:root,.nexus-theme-preview)[data-theme="…"]`；後段的 `:not(.nexus-theme-preview:where(:not([data-theme="…"])) *)` 排除不同主題的縮圖，避免活躍主題污染其他預覽。原來較低優先權的規則以 `:where(...)` 保持優先權。僅限實際功能的規則不進入預覽。
+- 預覽根元素重設非共用的選用裝飾變數；實際首頁與預覽繼續使用 HomeProgressCards / MilestoneHomeFace。縮圖只縮放容器，不另指定卡片材質、圓角、內距或首頁背景。
+- 共用視覺角色涵蓋框架、頁面、閱讀、卡片、欄位、浮層、操作、radius、shadow、focus、hover、scrim。使用 nexus-surface-* 或角色變數，避免無範圍覆蓋所有 button、article、dialog 或自訂內容。
 
-驗收：執行 lint、build，逐款切換並重新載入，驗證系統明暗切換、舊偏好、浮層及字典路由；確認預覽與實際色票一致。
-
-## 共用視覺角色
-
-`globals.css` 的 Shared visual roles 定義框架、頁面、內容、閱讀、卡片、浮層、欄位、操作等獨立 surface 變數，以及 radius、shadow、focus、hover、scrim。各主題可在 `:root[data-theme="識別碼"]` 覆寫這些角色，不必改寫元件。使用 `nexus-surface-*` 類別或明確的角色變數；避免全域覆寫所有 button、article、dialog 或使用者自訂內容。經典主題框架保持白底。現階段已接入共用側欄、頂欄、財務與行事曆導覽、行事曆容器、共用欄位、浮層、首頁、字典閱讀及部分學習管理介面；其他功能專屬容器須於全站整合階段核對。尚未執行建置及視覺驗收。
-
-## 主題造型與裝飾
-
-14 款主題的造型與材質由 globals.css 的 Preset visual identities 區段控制；色票仍由 appTheme.ts 管理。各主題獨立指定卡片、浮層、操作、欄位圓角及陰影。裝飾目前限於 workspace-topbar 與明確採用 nexus-surface-card 的元件，不覆寫使用者封面或字卡內容。經典不增加裝飾，dark-colorful 沿用月光造型。新增主題時應補充獨立造型規則，並驗證強制色彩模式、焦點及跨裝置顯示。全站功能元件接入、實際預覽與建置測試仍待完成。
+## 驗證
+- `BROWSER_EXECUTABLE=/path/to/chromium node tests/shared/themeVisual.browser.test.cjs`：三種視窗尺寸與全部 14 款主題；比較每個預覽在切換其餘主題時的計算樣式，核對實際卡片與縮圖共同樣式、經典白底／無裝飾、糖果雙卡幾何、昭和字卡材質及正反面操作。
+- 設定 `NEXUS_THEME_SCREENSHOTS` 可產生圖像證據；留存方式依共用測試規則。
+- 以歷史規格及歷次設計提交為預期：`487a7232`、`556ba0c1`、`50cc2a5a`、`01baf60d`。重構前的瀏覽器計算樣式只供差異診斷，不是已核准視覺基準。裝飾、色彩與功能流程不因架構調整重設。
+- 完整產品驗收仍需檢查實際固定測試站（需登入）、各功能介面、系統明暗、重新整理、真實裝置與完整回歸；測試 fixture 的通過不等同所有實際頁面或裝置通過。

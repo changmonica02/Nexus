@@ -10,7 +10,7 @@ function ThemePreview({preset}:{preset:typeof themeRegistry[number]}){
   useEffect(()=>{const el=ref.current;if(!el)return;const update=()=>setScale(el.clientWidth/360);update();const observer=new ResizeObserver(update);observer.observe(el);return()=>observer.disconnect();},[]);
   return <div ref={ref} aria-hidden="true" className="nexus-theme-preview" data-theme={preset.id} style={{...preset.tokens,aspectRatio:"3 / 2",display:"block",position:"relative",overflow:"hidden"} as CSSProperties}>
     <div className="nexus-home-shell" style={{display:"block",position:"absolute",width:360,height:240,transform:`scale(${scale})`,transformOrigin:"top left",padding:12,boxSizing:"border-box"}}>
-      <div className="nexus-home-content"><div className="space-y-4 pb-3"><div data-home-ticket className="grid grid-cols-2 gap-3"><HomeProgressCards completed={3} total={8} today={new Date(2026,11,24)}/><MilestoneHomeFace details={{yearly:false,mode:"remaining",style:"green",image:null}} title="學測" value={<>28 <span className="text-xs font-normal">天</span></>}/></div></div>
+      <div className="nexus-home-content nexus-surface-content text-[var(--color-text)]"><div className="space-y-4 pb-3"><div data-home-ticket className="grid grid-cols-2 gap-3"><HomeProgressCards completed={3} total={8} today={new Date(2026,11,24)}/><MilestoneHomeFace details={{yearly:false,mode:"remaining",style:"green",image:null}} title="學測" value={<>28 <span className="text-xs font-normal">天</span></>}/></div></div>
       <div data-learning-home className="block"><div className="theme-primary flex items-center justify-center h-9 rounded-lg">開始學習</div></div></div>
     </div>
   </div>;
