@@ -1405,7 +1405,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 }
 
 /* Planning dashboard: decorate existing cards, never replace the progress indicator. */
-:is(:root,.nexus-theme-preview):not([data-theme="light"]) :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]) {
+:root:not(:is([data-theme="light"],[data-theme="candyland"])) :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview *), .nexus-theme-preview:not(:is([data-theme="light"],[data-theme="candyland"])) :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]) {
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
@@ -1415,7 +1415,6 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 }
 :is(:root,.nexus-theme-preview)[data-theme="mist"] { --progress-decoration: linear-gradient(125deg,#fff5,transparent 65%); }
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] { --progress-decoration: linear-gradient(90deg,#79563822 0 3px,transparent 3px); }
-:is(:root,.nexus-theme-preview)[data-theme="candyland"] { --progress-decoration: radial-gradient(circle at 100% 0%,#FFCEE3 0 22%,transparent 23%),radial-gradient(circle at 92% 100%,#C9F1DD 0 13%,transparent 14%); }
 :is(:root,.nexus-theme-preview):is([data-theme="midnight"],[data-theme="dark-colorful"]) { --progress-decoration: radial-gradient(circle at 100% 0%,#B4CBE726 0 20%,transparent 21%),radial-gradient(circle at 100% 0%,#B4CBE71a 0 32%,transparent 33%); }
 :is(:root,.nexus-theme-preview)[data-theme="dusk"] { --progress-decoration: linear-gradient(125deg,#80617D44,transparent 70%); }
 :is(:root,.nexus-theme-preview)[data-theme="terracotta"] { --progress-decoration: linear-gradient(90deg,transparent 89%,#D6601D 89%); }
@@ -1608,17 +1607,17 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   --theme-accent-fg: #30263F !important;
   --theme-selected: #FFF0B0 !important;
   --theme-selected-fg: #49345B !important;
-  --theme-progress-bg: #DCD2FF !important;
-  --theme-progress-fg: #49345B !important;
-  --theme-progress-muted: #49345B !important;
+  --theme-progress-bg: #ded0fa !important;
+  --theme-progress-fg: #55416f !important;
+  --theme-progress-muted: #55416f !important;
   --theme-progress-track: color-mix(in srgb, #49345B 28%, #DCD2FF) !important;
   --theme-progress-accent: #49345B !important;
-  --theme-gold-bg: #C9F1DD !important;
-  --theme-gold-fg: #365F58 !important;
-  --theme-gold-muted: #365F58 !important;
+  --theme-gold-bg: #b5eddf !important;
+  --theme-gold-fg: #286c60 !important;
+  --theme-gold-muted: #286c60 !important;
   --theme-green-bg: #C9F1DD !important;
   --theme-green-fg: #365F58 !important;
-  --progress-decoration: radial-gradient(circle at 100% 0%,#FFCEE3 0 22%,transparent 23%),radial-gradient(circle at 92% 100%,#FFF0B0 0 13%,transparent 14%) !important;
+  --progress-decoration: radial-gradient(circle at 100% 0%,#f8bddf 0 27%,transparent 27.5%),radial-gradient(circle at 100% 100%,#fff0a9 0 24%,transparent 24.5%) !important;
 }
 :is(:root,.nexus-theme-preview)[data-theme="dark"] {
   --color-bg: #202020 !important;
@@ -2358,43 +2357,42 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 
 
 /* Candyland: equal dashboard cards; scope live and preview independently. */
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket]:not(.nexus-theme-preview *),
-.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket]{
-  grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch;
+:root[data-theme="candyland"] [data-home-ticket]:not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme="candyland"] [data-home-ticket]{
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch;
 }
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance):not(.nexus-theme-preview *),
-.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance){
-  transform:none; margin-block:0; min-width:0; min-height:124px; align-self:stretch; overflow:hidden;
+:root[data-theme="candyland"] [data-home-ticket] > :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance):not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > :is(.nexus-progress-card,.nexus-date-card,.milestone-appearance){
+  transform:none; margin:0; min-width:0; min-height:124px; align-self:stretch; overflow:hidden;
   border-radius:18px; box-shadow:none; border:0;
 }
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-progress-card:not(.nexus-theme-preview *),
-.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-progress-card{
-  --progress-decoration:radial-gradient(circle at 100% 0%,#f8bddf 0 27%,transparent 27.5%),radial-gradient(circle at 100% 100%,#fff0a9 0 24%,transparent 24.5%);
-  background:var(--progress-decoration),#ded0fa; color:#55416f;
+:root[data-theme="candyland"] [data-home-ticket] > .nexus-progress-card:not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > .nexus-progress-card{
+  background:var(--progress-decoration),var(--theme-progress-bg); color:var(--theme-progress-fg);
 }
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview *),
-.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]){
+:root[data-theme="candyland"] [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]){
   background:#b5eddf; color:#286c60; border:0; box-shadow:none;
 }
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] > [data-milestone-home-face]:not(.nexus-theme-preview *),
-.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] > [data-milestone-home-face]{
+:root[data-theme="candyland"] [data-home-ticket] > .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] > [data-milestone-home-face]:not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"] > [data-milestone-home-face]{
   background:none; border:0; box-shadow:none; color:inherit;
 }
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-date-card:not(.nexus-theme-preview *),
-.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-date-card { --theme-gold-muted:#286c60; }
+:root[data-theme="candyland"] [data-home-ticket] > .nexus-date-card:not(.nexus-theme-preview *),
+.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > .nexus-date-card { --theme-gold-muted:#286c60; }
 
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-date-card:not(.nexus-theme-preview *),
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .milestone-appearance > :is(button,[data-milestone-home-face]):not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .nexus-date-card,
-.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > .milestone-appearance > :is(button,[data-milestone-home-face]){
+:root[data-theme="candyland"] [data-home-ticket] > .nexus-date-card:not(.nexus-theme-preview *),
+:root[data-theme="candyland"] [data-home-ticket] > .milestone-appearance > :is(button,[data-milestone-home-face]):not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > .nexus-date-card,
+.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > .milestone-appearance > :is(button,[data-milestone-home-face]){
   display:flex; flex-direction:column; justify-content:flex-start;
 }
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance) .text-sm:first-child:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance) .text-sm:first-child{width:100%}
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] .text-2xl:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] .text-2xl{
+:root[data-theme="candyland"] [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance) .text-sm:first-child:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance) .text-sm:first-child{width:100%}
+:root[data-theme="candyland"] [data-home-ticket] .text-2xl:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] .text-2xl{
   font-size:clamp(1.75rem,4.5vw,2.4rem); line-height:1.15; font-weight:800; font-variant-numeric:tabular-nums;
 }
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] .nexus-progress-card .text-2xl:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] .nexus-progress-card .text-2xl{font-weight:900;color:#49345f}
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] [data-progress-total]:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] [data-progress-total]{font-size:.65em}
-:root[data-theme="candyland"] .nexus-home-shell [data-home-ticket] [data-home-progress-ring]:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] .nexus-home-shell [data-home-ticket] [data-home-progress-ring]{width:clamp(32px,13vw,64px);height:auto;align-self:center}
+:root[data-theme="candyland"] [data-home-ticket] .nexus-progress-card .text-2xl:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] .nexus-progress-card .text-2xl{font-weight:900;color:#49345f}
+:root[data-theme="candyland"] [data-home-ticket] [data-progress-total]:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] [data-progress-total]{font-size:.65em}
+:root[data-theme="candyland"] [data-home-ticket] [data-home-progress-ring]:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="candyland"] [data-home-ticket] [data-home-progress-ring]{width:clamp(32px,13vw,64px);height:auto;align-self:center}
 
 
 /* Gold Eclipse: unified double-frame celestial dashboard. */
