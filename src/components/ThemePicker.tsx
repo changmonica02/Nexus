@@ -1,22 +1,17 @@
 "use client";
-import {useEffect,useState,type CSSProperties} from "react";
+import {useEffect,useState,useRef,type CSSProperties} from "react";
 import {themeRegistry,readThemeVariant,saveThemeVariant,type AppTheme} from "../lib/appTheme";
 
+import {HomeProgressCards} from "../features/life/PlanningView";
+import {MilestoneHomeFace} from "../features/life/Milestones";
+
 function ThemePreview({preset}:{preset:typeof themeRegistry[number]}){
-  return <span aria-hidden="true" className="nexus-theme-preview" data-theme={preset.id} style={{...preset.tokens,aspectRatio:"3 / 2",containerType:"inline-size"} as CSSProperties}>
-    <span style={{display:"grid",height:"100%",gridTemplateRows:"minmax(0,1fr) 24%",gap:"6cqw",padding:"8cqw",boxSizing:"border-box"}}>
-      <span style={{display:"grid",gridTemplateColumns:"1.25fr 1fr",gap:"5cqw",minHeight:0}}>
-        <span className="nexus-progress-card" style={{display:"flex",flexDirection:"column",justifyContent:"center",gap:"2cqw",padding:"6cqw",borderRadius:"min(var(--radius-card), 10cqw)"}}>
-          <span style={{fontSize:"7cqw",whiteSpace:"nowrap"}}>進度</span>
-          <span style={{fontSize:"15cqw",lineHeight:1,fontWeight:600,whiteSpace:"nowrap"}}>3/8</span>
-          <span style={{display:"block",height:"2cqw",width:"100%",borderRadius:99,background:"var(--theme-progress-track)"}}><span style={{display:"block",width:"37.5%",height:"100%",borderRadius:99,background:"var(--theme-progress-accent)"}}/></span>
-        </span>
-        <span className="nexus-date-card" style={{display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"center",gap:"2cqw",padding:"3cqw",borderRadius:"min(var(--radius-card), 10cqw)"}}>
-          <span style={{fontSize:"7cqw",whiteSpace:"nowrap"}}>12月</span>
-          <span style={{fontSize:"17cqw",lineHeight:1,fontWeight:600}}>24</span>
-        </span>
-      </span>
-      <span className="preview-action theme-primary" style={{display:"flex",alignItems:"center",justifyContent:"center",padding:0,fontSize:"7cqw",whiteSpace:"nowrap",borderRadius:"min(var(--radius-control), 8cqw)"}}>開始學習</span>
+  const ref=useRef<HTMLSpanElement>(null);const [scale,setScale]=useState(.4);
+  useEffect(()=>{const el=ref.current;if(!el)return;const update=()=>setScale(el.clientWidth/360);update();const observer=new ResizeObserver(update);observer.observe(el);return()=>observer.disconnect();},[]);
+  return <span ref={ref} aria-hidden="true" className="nexus-theme-preview" data-theme={preset.id} style={{...preset.tokens,aspectRatio:"3 / 2",display:"block",position:"relative",overflow:"hidden"} as CSSProperties}>
+    <span className="nexus-home-shell" style={{display:"block",position:"absolute",width:360,height:240,transform:`scale(${scale})`,transformOrigin:"top left",padding:12,boxSizing:"border-box"}}>
+      <span data-home-ticket className="grid grid-cols-2 gap-3"><HomeProgressCards completed={3} total={8} today={new Date(2026,11,24)}/><MilestoneHomeFace details={{yearly:false,mode:"remaining",style:"green",image:null}} title="學測" value={<>28 <span className="text-xs font-normal">天</span></>}/></span>
+      <span data-learning-home className="block mt-2"><span className="theme-primary flex items-center justify-center h-9 rounded-lg">開始學習</span></span>
     </span>
   </span>;
 }
