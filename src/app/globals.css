@@ -2707,3 +2707,18 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="acid"] [data-study-card][data-side="front"]{background:linear-gradient(#bcf330,#bcf330) left top/20% 2px no-repeat,linear-gradient(#bcf330,#bcf330) left top/2px 30px no-repeat,linear-gradient(#bcf330,#bcf330) right bottom/20% 2px no-repeat,linear-gradient(#bcf330,#bcf330) right bottom/2px 30px no-repeat,repeating-linear-gradient(126deg,transparent 0 12px,#a9d62d30 12px 13px) right/14% 100% no-repeat,#242a20;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));}
 :root[data-theme="parchment"] [data-study-card][data-side="front"]{background:linear-gradient(90deg,#c4ae83 0 14px,#e4d3ad 14px 16px,transparent 16px),linear-gradient(#a88d61,#a88d61) center top 48px/82% 1px no-repeat,linear-gradient(#a88d61,#a88d61) center bottom 48px/82% 1px no-repeat,#f4e7c9;}
 }
+
+/* Acid industrial information label */
+[data-acid-label],[data-acid-industrial]{display:none}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>.nexus-progress-card:not(.nexus-theme-preview *){display:flex;flex-direction:column;gap:4px;letter-spacing:normal}
+:root[data-theme="acid"] .nexus-home-shell [data-home-ticket]>.nexus-progress-card::after{content:none}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card [data-progress-heading]{display:flex;align-items:center;justify-content:space-between;gap:4px;border-bottom:1px solid #26380066;padding-bottom:5px;color:#182000;font-weight:700}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card [data-acid-label]{display:inline;font-size:8px;white-space:nowrap}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card .text-2xl:not(.nexus-theme-preview *),:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card [data-progress-total]:not(.nexus-theme-preview *){font-family:system-ui,sans-serif;font-weight:900;font-synthesis:weight;letter-spacing:-.04em}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card [data-progress-total]{font-size:.58em}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card [data-acid-segments]{display:none}
+:root[data-theme="acid"] .nexus-home-shell .nexus-progress-card [data-acid-industrial]{display:grid;gap:5px;margin-top:auto;padding-top:5px}
+:root[data-theme="acid"] .nexus-home-shell [data-acid-track]{height:7px;background:#85bd00;overflow:hidden}
+:root[data-theme="acid"] .nexus-home-shell [data-acid-track]>span{display:block;height:100%;background:#182000}
+:root[data-theme="acid"] .nexus-home-shell [data-acid-completion]{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:9px;font-weight:700;color:#182000}
+:root[data-theme="acid"] .nexus-home-shell [data-acid-completion]>strong{font-size:12px}
