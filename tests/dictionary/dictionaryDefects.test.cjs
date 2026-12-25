@@ -49,10 +49,10 @@ test('C1 deletion diagnostics preserve RPC evidence while user messages identify
  }
 });
 
-test('C3 pending routes retain editor/import separation and original management context',()=>{
+test('C3 editor routes retain original management context after legacy review retirement',()=>{
  const {adminWorkHref}=require('../../src/features/dictionary/adminNavigation.ts'),filter={kinds:['word'],statuses:[],query:'word',work:'red',page:3};
  const editor=adminWorkHref({id:id(1),work_status:'red',pending_count:2,import_pending_count:0,editor_pending_count:2},filter);assert.equal(new URL(editor,'https://nexus.invalid').searchParams.get('entry'),id(1));assert.ok(new URL(editor,'https://nexus.invalid').searchParams.get('from').includes('page=3'));
- assert.equal(adminWorkHref({id:id(2),work_status:'red',pending_count:3,import_pending_count:1,editor_pending_count:2},filter),'/dictionary/admin/reviews?entry='+id(2));
+ const imported=new URL(adminWorkHref({id:id(2),work_status:'red',pending_count:3,import_pending_count:1,editor_pending_count:2},filter),'https://nexus.invalid');assert.equal(imported.pathname,'/dictionary/admin');assert.equal(imported.searchParams.get('entry'),id(2));assert.ok(imported.searchParams.get('from').includes('page=3'));
 });
 
 test('C migration is repeatable without data changes; unknown installed return contract rolls back preceding query replacement',async()=>{
