@@ -2675,6 +2675,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   overflow:hidden; text-overflow:ellipsis;
 }
 .nexus-outlined-field > .nexus-outlined-legend > label {cursor:text;}
+.nexus-outlined-field:has(> :is(input,textarea):placeholder-shown):not(:focus-within) > .nexus-outlined-legend {pointer-events:none;}
 .nexus-transaction-editor .transaction-info-group .nexus-outlined-field {
   border:0; background:transparent; border-radius:0;
 }
