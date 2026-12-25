@@ -1,12 +1,11 @@
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
-import { ChevronDown, ChevronRight, MoreHorizontal, Plus, Palette, Folder, FolderOpen } from "lucide-react";
+import { ChevronDown, ChevronRight, MoreHorizontal, Plus, Folder, FolderOpen } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { confirmDialog } from "../../../lib/confirmDialog";
 import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { control, surface } from "../dashboard/styles";
-import CategoryAppearanceFields from "../CategoryAppearanceFields";
 import type { LifeRepository } from "../LifeRepository";
 import { categoryColor, categoryReferences, categoryPath, recolorFinanceCategories, financeCategoryGradient } from "./categories";
 import { financeRow, preferencesId, type FinanceCategory, type FinanceFolder, type FinancePayloads, type FinanceRecord } from "./model";
@@ -53,6 +52,10 @@ export default function CategoryManager({ categories, records, prefs, row, owner
     setBusy(true);
     setProblem("");
     try {
+      const expense = recolorFinanceCategories(next, nextFolders, "expense");
+      const income = recolorFinanceCategories(expense.categories, expense.folders, "income");
+      next = income.categories;
+      nextFolders = income.folders;
       const payload = { ...prefs, categories: next.filter(category => !category.archived).map(category => category.id), categorySettings: next, categoryFolders: nextFolders };
       await repository.saveFinanceCategories(row ? { ...row, payload } : financeRow(owner, "preferences", payload, preferencesId(owner)), row, operation);
       discardWorkspaceDraft(draftKey);
@@ -107,7 +110,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
     
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="分類類型">
       {(["expense","income"] as const).map(key=><button type="button" key={key} className={control+(type===key?" bg-zinc-500/15 font-semibold":"")} aria-pressed={type===key} disabled={busy} onClick={()=>setType(key)}>{key==="expense"?"支出分類":"收入分類"}</button>)}
-      <div className="ml-auto flex items-center gap-2"><button type="button" className={control+" inline-flex items-center gap-2"} disabled={busy||(!visible.length&&!visibleFolders.length)} onClick={async()=>{if(await confirmDialog({title:"覆蓋分類顏色？",message:"將覆蓋所有"+(type==="expense"?"支出":"收入")+"分類及資料夾的顏色。原有自訂顏色將被取代，其他資料不受影響。"})){const next=recolorFinanceCategories(categories,folders,type);void save(next.categories,undefined,next.folders)}}}><Palette size={16}/>一鍵配色</button><button type="button" className="grid size-10 shrink-0 place-items-center" aria-label="新增" disabled={busy} onClick={()=>setMenu({id:"",folder:false})}><Plus size={22}/></button></div></div><div className="flex items-center justify-between"><span className="text-sm opacity-60">{visibleFolders.filter(f=>!f.parent).length+visible.filter(c=>!c.folder).length} 個主分類</span><button type="button" className="ml-auto text-sm" onClick={()=>setExpanded(visibleFolders.some(f=>expanded.includes(f.id))?[]:visibleFolders.map(f=>f.id))}>{visibleFolders.some(f=>expanded.includes(f.id))?"全部收合":"全部展開"}</button>
+      <div className="ml-auto flex items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center" aria-label="新增" disabled={busy} onClick={()=>setMenu({id:"",folder:false})}><Plus size={22}/></button></div></div><div className="flex items-center justify-between"><span className="text-sm opacity-60">{visibleFolders.filter(f=>!f.parent).length+visible.filter(c=>!c.folder).length} 個主分類</span><button type="button" className="ml-auto text-sm" onClick={()=>setExpanded(visibleFolders.some(f=>expanded.includes(f.id))?[]:visibleFolders.map(f=>f.id))}>{visibleFolders.some(f=>expanded.includes(f.id))?"全部收合":"全部展開"}</button>
     </div>
     {!visible.length&&!visibleFolders.length&&<p>尚無分類。</p>}
     <div className="w-full min-w-0 overflow-hidden">{tree("",0)}</div>
@@ -136,7 +139,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
       <form className="space-y-3 p-4" onSubmit={event=>{event.preventDefault();const item={...folderDraft,name:folderDraft.name.trim()};if(!item.name)return;void save(categories,undefined,folders.some(f=>f.id===item.id)?folders.map(f=>f.id===item.id?item:f):[...folders,item]);if(item.parent)setExpanded(old=>[...old,item.parent!])}}>
         <h4 className="font-semibold">資料夾</h4>
         <OutlinedField label="名稱"><input className={control} maxLength={160} required value={folderDraft.name} onChange={e=>setFolderDraft({...folderDraft,name:e.target.value})}/></OutlinedField>
-        <CategoryAppearanceFields color={folderDraft.color} disabled={busy} onChange={patch=>setFolderDraft({...folderDraft,...patch})}/>
+
         {problem&&<p role="alert">{problem}</p>}
         <button className={control} disabled={busy}>儲存</button>
       </form>
@@ -165,7 +168,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         <h4 className="font-semibold">編輯分類</h4>
         <OutlinedField className="grid gap-1" label={"名稱"}><input className={control} required maxLength={160} value={draft.name} disabled={busy}
           onChange={event => setDraft({ ...draft, name: event.target.value })}/></OutlinedField>
-        <CategoryAppearanceFields color={draft.color} disabled={busy} onChange={patch=>setDraft({ ...draft, ...patch })}/>
+
         {problem && <p role="alert">{problem}</p>}
         </div>
         <FinancePanelActions>

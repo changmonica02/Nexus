@@ -8,7 +8,7 @@ import {browseHref,entryHref} from "./browseRelations";
 import {sourceLanguages,effectiveMorphemeProfile} from './morphemeProfile';
 import {semanticDomains} from './semanticDomains';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
-import {validateWordSegments} from './wordSegments';
+import {validateWordSegments,displayWordHint} from './wordSegments';
 import {SafeMarkdown} from './SafeMarkdown';
 const kinds={word:"單字",prefix:"字首",root:"字根",suffix:"字尾"};
 function DetailSection({title,children}:{title?:ReactNode;children:ReactNode}){return <section className="min-w-0 space-y-1">{title&&<h2 className="text-lg font-semibold">{title}</h2>}{children}</section>;}
@@ -19,7 +19,7 @@ function WordComposition({data,from}:{data:PublishedDetail;from:string}) {
     const relation=data.relations.find(r=>r.id===segment.relation_id);
     const related=relation?data.related.find(r=>r.id===relation.target_entry_id&&r.sense_id===relation.target_sense_id):null;
     return <div key={segment.id} data-composition-tile className="min-w-0 rounded-lg border border-[var(--color-border)] p-3 text-sm [overflow-wrap:anywhere]">
-      <h3 className="font-semibold">{segment.text}{segment.hint&&' · '+segment.hint}</h3>
+      <h3 className="font-semibold">{segment.text}{displayWordHint(segment.hint)&&' · '+displayWordHint(segment.hint)}</h3>
       {related&&<Link className="block underline" href={entryHref(related.id,from,related.sense_id)}>{related.headword}</Link>}
       {related?.gloss_zh_tw.trim()&&<p data-composition-overview className="whitespace-pre-wrap">{related.gloss_zh_tw}</p>}
       {related&&<Link className="block text-xs underline" href={browseHref('word',{component:related.id,sense:related.sense_id},from)}>{tr('查看使用')}{related.headword} {tr('的單字')}</Link>}

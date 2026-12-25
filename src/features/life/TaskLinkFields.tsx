@@ -17,7 +17,7 @@ export default function TaskLinkFields({action,change,sources}:{action?:TaskActi
   type={numeric?"number":"text"} min={numeric?"0.01":undefined} step={numeric?"any":undefined} value={action[key]??""} onChange={event=>set(key,event.target.value)}/></OutlinedField>;
  const accountRows=financeRows(rows,"account");
  const financeAmount=(label:string,key:"amount"|"targetAmount",account?:string)=>action&&<OutlinedField label={label}>
-  <FinanceNumericField className={control} digits={currencyDigits(accountRows.find(row=>row.id===account)?.payload.currency
+  <FinanceNumericField aria-label={label} className={control} digits={currencyDigits(accountRows.find(row=>row.id===account)?.payload.currency
    ?? financeRows(rows,"preferences")[0]?.payload.currency ?? defaultPreferences.currency)}
    min={0.01} value={action[key]??""} onValueChange={value=>set(key,value)}/>
  </OutlinedField>;

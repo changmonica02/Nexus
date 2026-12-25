@@ -1,4 +1,5 @@
 "use client";
+import {applyAppTheme,normalizeTheme,saveThemeVariant,type AppTheme} from "../lib/appTheme";
 import {healthTabFromUrl,financeTabFromUrl,initialLifeView,type LifeViewState} from "../features/life/navigation";
 
 import { nextTaskId } from "../features/life/taskRepeat";
@@ -34,7 +35,7 @@ import type { StorageAdapter } from "../infrastructure/storage/StorageAdapter";
 import { pageToMarkdown } from "../lib/markdown";
 import { extractWikilinks } from "../lib/wikilinks";
 import { downloadTextFile, safeFileName, downloadJsonFile, formatBackupFileName } from "../lib/fileDownload";
-import { DEFAULT_LANGUAGE, detectDefaultLanguage, type Language } from "../lib/i18n";
+import { DEFAULT_LANGUAGE, detectDefaultLanguage, isLanguage, type Language } from "../lib/i18n";
 import { LanguageProvider, useLanguage } from "../lib/LanguageContext";
 import { getSupabase, isSupabaseConfigured } from "../infrastructure/supabase/client";
 import { SyncEngine, type SyncState } from "../infrastructure/sync/syncEngine";
@@ -75,7 +76,7 @@ function getWorkspaceEntryPage(pages: Page[], preferredId?: string | null): Page
 
 export default function NexusApp({initialFeature="home",externalContent,onLeaveExternal,onOpenDictionary,trashRoute=false,onOpenTrash,onLeaveTrash}:{initialFeature?:"home"|"study";externalContent?:React.ReactNode;onLeaveExternal?:()=>void;onOpenDictionary?:()=>void;trashRoute?:boolean;onOpenTrash?:()=>void;onLeaveTrash?:()=>void}={}) {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<AppTheme>("light");
   const storageRef = useRef<StorageAdapter | null>(null);
 
   const handleLanguageChange = useCallback((lang: Language) => {
@@ -84,10 +85,13 @@ export default function NexusApp({initialFeature="home",externalContent,onLeaveE
   }, []);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    const media=window.matchMedia("(prefers-color-scheme: dark)");
+    const apply=()=>applyAppTheme(document.documentElement,theme,media.matches);
+    apply();media.addEventListener("change",apply);window.addEventListener("nexus-theme-variant",apply);return()=>{media.removeEventListener("change",apply);window.removeEventListener("nexus-theme-variant",apply);};
   }, [theme]);
 
-  const handleThemeChange = useCallback((newTheme: "light" | "dark") => {
+  const handleThemeChange = useCallback((newTheme: AppTheme) => {
+    saveThemeVariant(newTheme);
     setTheme(newTheme);
     void storageRef.current?.setThemePreference(newTheme);
   }, []);
@@ -120,8 +124,8 @@ function NexusAppInner({
   initialFeature: "home"|"study";
   storageRef: MutableRefObject<StorageAdapter | null>;
   onLanguageLoaded: (lang: Language) => void;
-  theme: "light" | "dark";
-  onThemeChange: (t: "light" | "dark") => void;
+  theme: AppTheme;
+  onThemeChange: (t: AppTheme) => void;
 }) {
   const { t } = useLanguage();
 
@@ -278,10 +282,11 @@ function NexusAppInner({
       setPages(allPages);
       setAttachments(allAttachments);
 
-      if (savedLanguage === "en" || savedLanguage === "zh-TW") onLanguageLoaded(savedLanguage);
+      if (isLanguage(savedLanguage)) onLanguageLoaded(savedLanguage);
       else onLanguageLoaded(detectDefaultLanguage());
 
-      if (savedTheme === "dark" || savedTheme === "light") onThemeChange(savedTheme);
+      const normalizedTheme = normalizeTheme(savedTheme);
+      if (normalizedTheme) onThemeChange(normalizedTheme);
 
       if (savedNightAdapt === true) setIsPageNightAdapt(true);
 
@@ -1145,13 +1150,13 @@ function NexusAppInner({
   }
   const switcherFromTitle = isAppLauncherOpen && launcherFromTitle;
   const workspaceActions=(<div className="relative flex items-center gap-1">
-            {isTodoMode&&lifeState.tab==="planning"&&<><button type="button" aria-label="規劃使用說明" title="規劃使用說明" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-zinc-500/10" onClick={()=>setPlanningHelp(true)}><CircleHelp size={19}/></button><FloatingPanel open={planningHelp} onClose={()=>setPlanningHelp(false)} label="規劃使用說明" corner><div className="fixed left-1/2 top-1/2 w-[min(90vw,24rem)] -translate-x-1/2 -translate-y-1/2 space-y-3 rounded-xl bg-[var(--color-bg)] p-5 text-[var(--color-text)]"><h2 className="font-semibold">規劃使用說明</h2><p>調整順序：拖曳六點把手至其他事項的上緣。</p><p>建立子任務：拖曳至可接收的事項中央，出現移入提示後放開。</p><p>解除從屬：向左拖至日期區域左側，出現獨立任務提示後放開。</p><p>變更日期：拖曳至其他日期的空白處。</p><p className="text-xs opacity-70">點擊外側關閉</p></div></FloatingPanel></>}
+            {isTodoMode&&lifeState.tab==="planning"&&<><button type="button" aria-label="規劃使用說明" title="規劃使用說明" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-zinc-500/10" onClick={()=>setPlanningHelp(true)}><CircleHelp size={19}/></button><FloatingPanel open={planningHelp} onClose={()=>setPlanningHelp(false)} label="規劃使用說明" corner><div className="fixed left-1/2 top-1/2 w-[min(90vw,24rem)] -translate-x-1/2 -translate-y-1/2 space-y-3 nexus-surface-overlay p-5"><h2 className="font-semibold">規劃使用說明</h2><p>調整順序：拖曳六點把手至其他事項的上緣。</p><p>建立子任務：拖曳至可接收的事項中央，出現移入提示後放開。</p><p>解除從屬：向左拖至日期區域左側，出現獨立任務提示後放開。</p><p>變更日期：拖曳至其他日期的空白處。</p><p className="text-xs opacity-70">點擊外側關閉</p></div></FloatingPanel></>}
             <button type="button" onClick={event=>openWorkspaceSwitcher(event.currentTarget)} className="grid h-10 w-10 grid-cols-2 gap-1 rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" style={{opacity:isAppLauncherOpen&&!switcherFromTitle?0:undefined}} aria-expanded={isAppLauncherOpen} aria-haspopup="dialog" aria-label={t("ui.overview")} title={t("ui.overview")}>
               <i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" /><i className="rounded-sm bg-current opacity-70" />
             </button>
             <FloatingPanel open={isAppLauncherOpen} onClose={()=>setIsAppLauncherOpen(false)} label={t('ui.overview')} corner>
               {launcherBounds&&!switcherFromTitle&&<button type="button" aria-label={t('ui.overview')} aria-expanded="true" onClick={()=>setIsAppLauncherOpen(false)} className="fixed grid grid-cols-2 gap-1 rounded-full p-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]" style={{left:launcherBounds.left,top:launcherBounds.top,width:launcherBounds.width,height:launcherBounds.height}}><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/><i className="rounded-sm bg-current opacity-70"/></button>}
-              <div className="fixed grid w-[min(320px,calc(100vw-24px))] grid-cols-2 gap-1 overflow-y-auto rounded-xl bg-[var(--color-bg)] p-3" style={{left:Math.max(12,Math.min(launcherFromTitle?(launcherBounds?.left??12):(launcherBounds?.right??(typeof window==='undefined'?332:window.innerWidth))-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24),(typeof window==='undefined'?344:window.innerWidth)-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24)-12)),top:(launcherBounds?.bottom??48)+8,maxHeight:'calc(100dvh - '+((launcherBounds?.bottom??48)+20)+'px)'}}>
+              <div className="fixed grid w-[min(320px,calc(100vw-24px))] grid-cols-2 gap-1 overflow-y-auto nexus-surface-overlay p-3" style={{left:Math.max(12,Math.min(launcherFromTitle?(launcherBounds?.left??12):(launcherBounds?.right??(typeof window==='undefined'?332:window.innerWidth))-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24),(typeof window==='undefined'?344:window.innerWidth)-Math.min(320,typeof window==='undefined'?320:window.innerWidth-24)-12)),top:(launcherBounds?.bottom??48)+8,maxHeight:'calc(100dvh - '+((launcherBounds?.bottom??48)+20)+'px)'}}>
                 {[
                   {id:'calendar',action:handleShowTodoList},
                   {id:'finance',action:handleShowFinance},
@@ -1168,7 +1173,7 @@ function NexusAppInner({
   return (
 
     <WorkspaceNavigationProvider goHome={()=>navigate(handleShowHome)} goStudy={()=>navigate(handleShowStudySets)} onHeaderPresenceChange={pageHeaderChanged} actions={workspaceActions} openSwitcher={openWorkspaceSwitcher} titleSwitcherOpen={switcherFromTitle} open={()=>{setIsNavigationOpen(true);setIsAppLauncherOpen(false);}}>
-    <div className="relative flex h-[100dvh] w-screen overflow-hidden" style={{ backgroundColor: "var(--color-bg)", paddingBottom: isHomeMode ? 0 : "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
+    <div className={`relative flex h-[100dvh] w-screen overflow-hidden nexus-surface-page ${isHomeMode&&!managementActive&&!externalContent&&!trashRoute?"nexus-home-shell":""}`} style={{ paddingBottom: isHomeMode ? 0 : "env(safe-area-inset-bottom)" }} onTouchStartCapture={beginGlobalPull} onTouchMoveCapture={moveGlobalPull} onTouchEndCapture={endGlobalPull} onTouchCancelCapture={cancelGlobalPull} onPointerDownCapture={closeMobilePanelsWhenEditing}>
       {refreshError && <div role="alert" className="fixed inset-x-4 top-4 z-[100] rounded-xl bg-red-100 p-3 text-sm text-red-900" onClick={() => setRefreshError("")}>{refreshError}</div>}
       <div className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center text-xs font-medium transition-opacity" style={{ opacity: globalPullDistance > 20 || isGlobalRefreshing ? 1 : 0, color: "var(--color-text)" }}>{isGlobalRefreshing ? "正在重新載入…" : refreshReady ? "放開以重新載入" : "繼續下拉以重新載入"}</div>
       <input ref={backupInputRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportBackupFile} />
@@ -1182,8 +1187,8 @@ function NexusAppInner({
             }):undefined}
             standaloneTitle={isHomeMode ? <div className="home-date-header w-full min-w-0" ref={setHomeDateHeader}/> : undefined} feature={isFinanceMode ? t("ui.feature.finance") : isHealthMode ? t("ui.feature.health") : isTodoMode ? t("ui.feature.calendar") : !isHomeMode && overviewFeature ? t("ui.feature."+overviewFeature) : undefined}
             title={isFinanceMode ? <div className="w-full" ref={setFinanceHeaderTitle}/> : isHealthMode ? undefined : isTodoMode ? <div id="life-header-navigation"/> : undefined}
-            actions={isFinanceMode || isTodoMode && lifeState.tab==="calendar" ? <div className="flex items-center gap-1" ref={setLifeHeaderActions}/> : isStudySetMode && <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
-              aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button>}/>
+            actions={isFinanceMode || isTodoMode && lifeState.tab==="calendar" ? <div className="flex items-center gap-1" ref={setLifeHeaderActions}/> : isStudySetMode && <><Link href="/dictionary" className="inline-flex min-h-10 items-center justify-center rounded-lg px-2 text-sm hover:bg-zinc-500/10" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();window.dispatchEvent(new Event("nexus-open-dictionary"));}}>{t("ui.dictionary")}</Link><button type="button" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-zinc-500/10"
+              aria-label={t("ui.create.study")} aria-haspopup="dialog" onClick={()=>setStudyCreateOpen(true)}><Plus size={20}/></button></>}/>
         </div>
       )}
 
@@ -1274,7 +1279,6 @@ function NexusAppInner({
               }
             });
           }}
-          onUpdate={patchPage}
           onDelete={(id) => { void handleDeletePage(id); }}
           onSelectPage={handleSelectPage}
         />

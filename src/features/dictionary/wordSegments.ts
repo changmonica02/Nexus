@@ -1,5 +1,7 @@
 /** Display spelling and semantic links are distinct. Links reuse canonical relation IDs. */
 export interface WordSegment {id:string;text:string;hint:string;relation_id:string|null}
+export const isSkippedWordHint=(hint:string)=>hint.trim()==='-';
+export const displayWordHint=(hint:string)=>isSkippedWordHint(hint)?'':hint;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function wordSpelling(segments:WordSegment[]):string{return segments.map(s=>s.text).join('');}
 export function legacyWordSegments(id:string,headword:string,segments?:WordSegment[]|null):WordSegment[]{

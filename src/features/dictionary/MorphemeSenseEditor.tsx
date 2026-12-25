@@ -1,11 +1,12 @@
 "use client";
+import {NotebookPen} from 'lucide-react';
 import {useRef,useState,type ReactNode} from 'react';
 import {OutlinedField} from '../../components/OutlinedField';
 import type {MorphemeSenseFields,MorphemeVariant} from './morphemeContract';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
 import AutoTextarea from './AutoTextarea';
 import FeatureIcon from '../../components/FeatureIcon';
-const control='w-full min-w-0 min-h-11 rounded-lg border border-[var(--color-border)] bg-transparent p-2 text-sm';
+const control='w-full min-w-0 min-h-11 rounded-lg border border-transparent bg-zinc-500/5 focus:border-[var(--color-border)] p-2 text-sm';
 const button='flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40';
 type History={id:string;body:unknown;data_source?:unknown};
 
@@ -29,12 +30,12 @@ export default function MorphemeSenseEditor({sense,histories,onChange,onVariants
  const [input,setInput]=useState<string|null>(null);
  const update=(id:string,patch:Partial<MorphemeVariant>)=>onVariants(rows=>rows.map(v=>v.id===id?{...v,...patch}:v));
  const note=[...histories].sort((a,b)=>a.id.localeCompare(b.id)).map(h=>String(h.body??'')).filter(Boolean).join('\n');
- return <section data-morpheme-sense={sense.id} className="@container min-w-0 space-y-2 rounded-lg border border-[var(--color-border)] p-3">
+ return <section data-morpheme-sense={sense.id} className="@container min-w-0 space-y-2 border-b border-[var(--color-border)] pb-4 last:border-b-0">
   <div className="flex min-w-0 items-start gap-1">
-   <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-2 gap-y-1 @min-[560px]:grid-cols-2 @min-[1000px]:grid-cols-[minmax(0,2fr)_minmax(0,3.5fr)_minmax(0,4.5fr)]">
+   <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-2 gap-y-1 @min-[400px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
     <OutlinedField className="min-w-0 text-sm" label={label('字形','Form')}><input aria-label={label('字形','Form')} className={control} value={input??variants.map(v=>v.form).join(' / ')} placeholder={label('字形一 / 字形二','Form 1 / Form 2')} onFocus={()=>{snapshot.current=variants.map(v=>({...v}));setInput(variants.map(v=>v.form).join(' / '));}} onChange={e=>{const value=e.target.value;setInput(value);const next=reconcileForms(variants,snapshot.current,value);onVariants(()=>next);}} onBlur={()=>setInput(null)}/></OutlinedField>
     <OutlinedField className="min-w-0 text-sm" label={label('義項','Meaning')}><input aria-label={label('義項','Meaning')} className={control} value={sense.gloss_zh_tw} onChange={e=>onChange({gloss_zh_tw:e.target.value})}/></OutlinedField>
-    <div className="flex min-w-0 items-start gap-1 @min-[560px]:col-span-2 @min-[1000px]:col-span-1"><OutlinedField className="min-w-0 flex-1" label={label('筆記（選填）','Note (optional)')}><AutoTextarea aria-label={label('筆記','Note')} placeholder=" " className={control} value={note} onChange={e=>onNote(e.target.value)}/></OutlinedField><button type="button" className={button+' mt-2'} aria-label={label('清空筆記','Clear note')} disabled={!note} onClick={()=>onNote('')}><FeatureIcon feature="delete" size={16}/></button></div>
+    <div className="flex min-w-0 items-start gap-1 @min-[400px]:col-span-2"><NotebookPen size={16} className="mt-3 shrink-0 opacity-60"/><div className="min-w-0 flex-1"><AutoTextarea aria-label={label('筆記','Note')} placeholder={label('新增筆記','Add note')} className="w-full min-w-0 resize-none rounded-md bg-transparent px-2 py-2 text-sm focus:bg-zinc-500/5" value={note} onChange={e=>onNote(e.target.value)}/></div><button type="button" className={button+' mt-2'} aria-label={label('清空筆記','Clear note')} disabled={!note} onClick={()=>onNote('')}><FeatureIcon feature="delete" size={16}/></button></div>
    </div>
    <button type="button" className={button+' mt-2'} aria-label={label('刪除衍生構詞','Delete derived form')} onClick={onRemove}><FeatureIcon feature="delete" size={16}/></button>
   </div>

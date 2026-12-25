@@ -81,7 +81,7 @@ test('fixed Word etymology edits retain its identity and source without exposing
  const supabase=require('../../src/infrastructure/supabase/client.ts'),original=supabase.getSupabase;let payload;
  supabase.getSupabase=()=>({rpc:async(name,args)=>{payload=args.drafts[0].bundle;return {error:null,data:{}};}});
  try{await withEditorState({detail:d,entries:[],senses:[],onSaved:async()=>{}},async render=>{
-  let tree=render();pick(tree,n=>n.props.label==='詞源').props.onChange('updated');tree=render();buttonNamed(tree,'儲存／重試').props.onClick();await new Promise(r=>setImmediate(r));
+  let tree=render();pick(tree,n=>n.props['aria-label']==='詞源').props.onChange({target:{value:'updated'}});tree=render();buttonNamed(tree,'儲存／重試').props.onClick();await new Promise(r=>setImmediate(r));
  });assert.equal(payload.dictionary_etymologies[0].id,row.id);assert.equal(payload.dictionary_etymologies[0].body,'updated');assert.equal(payload.dictionary_etymologies[0].revision,1);assert.equal(payload.dictionary_etymologies[0].data_source,'old source');assert.equal(payload.dictionary_etymologies[0].verification,undefined);assert.equal(payload.dictionary_etymologies[0].verification_note,undefined);assert.equal(payload.dictionary_etymologies[0].source_id,undefined);assert.equal(payload.dictionary_sources,undefined);
  }finally{supabase.getSupabase=original;}
 });
@@ -96,14 +96,14 @@ test('clearing fixed Word fields keeps an editable empty control and unrelated S
   const row={id:'00000000-0000-4000-8000-000000000004',entry_id:detail.entry.id,[field]:'content',...extra};
   for(const saved of [true])await withEditorState({detail:{...detail,[key]:[{...row,...(saved?{revision:1}:{})}]},entries:[],senses:[],onSaved:async()=>{}},async render=>{
    let tree=render();pick(tree,n=>n.props.label==='中文意思').props.onChange('待補');tree=render();
-   pick(tree,n=>n.props.label===title).props.onChange('');tree=render();
-   assert.equal(pick(tree,n=>n.props.label===title).props.value,'');
+   pick(tree,n=>n.props['aria-label']===title).props.onChange({target:{value:''}});tree=render();
+   assert.equal(pick(tree,n=>n.props['aria-label']===title).props.value,'');
    assert.equal(pick(tree,n=>n.props.label==='中文意思').props.value,'待補');
    assert.ok(!nodes(tree).some(n=>n.props['aria-label']===`刪除 ${title}`));
    // A cleared field can be populated again without an add button or another row.
-   pick(tree,n=>n.props.label===title).props.onChange('replacement');tree=render();
-   assert.equal(nodes(tree).filter(n=>n.props.label===title).length,1);
-   assert.equal(pick(tree,n=>n.props.label===title).props.value,'replacement');
+   pick(tree,n=>n.props['aria-label']===title).props.onChange({target:{value:'replacement'}});tree=render();
+   assert.equal(nodes(tree).filter(n=>n.props['aria-label']===title).length,1);
+   assert.equal(pick(tree,n=>n.props['aria-label']===title).props.value,'replacement');
   });
  }}finally{supabase.getSupabase=original;}
 });
@@ -113,7 +113,7 @@ test('Word Sense rows keep stable identities and blank legacy values; basic info
  const basic=html.slice(html.indexOf('data-editor-section="基本資料"'),html.indexOf('data-editor-section="義項"'));
  assert.ok(!basic.includes('詞性'));assert.ok(!html.includes('分類 · 義項'));
  assert.equal((html.match(/data-word-sense-row=/g)||[]).length,2);
- assert.ok(html.includes('data-word-sense-row="blank-sense"'));assert.equal((html.match(/>詞性<\/span>/g)||[]).length,2);
+ assert.ok(html.includes('data-word-sense-row="blank-sense"'));assert.equal((html.match(/aria-label="詞性"/g)||[]).length,2);
  const bundle={dictionary_entries:[detail.entry],dictionary_senses:senses};
  assert.deepEqual(require('../../src/features/dictionary/DictionaryAdmin.tsx').prepareEditorBundle(bundle).dictionary_senses.map(({id,part_of_speech,gloss_zh_tw})=>({id,part_of_speech,gloss_zh_tw})),senses.map(({id,part_of_speech,gloss_zh_tw})=>({id,part_of_speech,gloss_zh_tw})));
 });

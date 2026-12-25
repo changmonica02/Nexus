@@ -45,3 +45,9 @@ test('post-commit revalidation waits for an older in-flight detail before cachin
  assert.deepEqual(await before,old);assert.deepEqual(await after,updated);assert.equal(calls,2);
  const {readPublicCache}=require('../../src/features/dictionary/publicCache.ts');assert.deepEqual(await readPublicCache('entry:'+id(1)),updated);
 });
+
+test('hyphen hint is hidden without mutating stored composition',()=>{
+ const d=detail();d.entry.word_segments=[{id:id(100),text:'pre',hint:'-',relation_id:null},{id:id(101),text:'view',hint:'觀看',relation_id:null}];
+ assert.deepEqual(studyComposition(d,'preview').parts,[{name:'pre',meaning:''},{name:'view',meaning:'觀看'}]);
+ assert.equal(d.entry.word_segments[0].hint,'-');
+});

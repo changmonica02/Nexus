@@ -33,7 +33,7 @@ function changedFields(before:unknown,after:unknown):string[]{
 }
 /** Pure plan: the caller must supply fresh server snapshots, never file baselines.
  * No writes, no implicit cross-entry transfers and no cascading deletion. */
-export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string,ExchangeRecord>):V3PlanItem[]{
+export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string,ExchangeRecord>,offset=0):V3PlanItem[]{
   const plans:V3PlanItem[]=doc.records.map((record,index)=>{
     const id=record.entry_id;
     const stored=current.get(id);
@@ -41,7 +41,7 @@ export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string
       throw Error("V3 entry version conflict: "+id);
     if(stored&&(stored.reviews.length||stored.import_reviews?.length))
       throw Error("V3 entry has active review: "+id);
-    const before=stored?draftFromExchange(stored,index+1):null;
+    const before=stored?draftFromExchange(stored,offset+index+1):null;
     const changes:V3Change[]=[];
     const add=(collection:V3Change["collection"],operation:V3Change["operation"],rowId:string,old:unknown,next:unknown)=>changes.push({entry_id:id,collection,operation,id:rowId,before:old,after:next,fields:changedFields(old,next)});
     if(record.operation==="delete"){
@@ -53,7 +53,7 @@ export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string
       return {entry_id:id,version:record.version,operation:record.operation,before,after:null,changes};
     }
     const {operation,replace_collections,...payload}=record;
-    const incoming=draftFromExchange({...payload,reviews:[]},index+1);
+    const incoming=draftFromExchange({...payload,reviews:[]},offset+index+1);
     const replace=new Set(replace_collections??[]);
     const after=structuredClone(incoming);
     if(before){
@@ -64,7 +64,8 @@ export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string
         const old=(before[section]??[]) as DraftRow[];
         const next=(incoming[section]??[]) as DraftRow[];
         const byId=new Map(old.map(r=>[r.id,r]));
-        const nextIds=new Set(next.map(r=>r.id));
+        const nextById=new Map(next.map(r=>[r.id,r]));
+        const nextIds=new Set(nextById.keys());
         if(nextIds.size!==next.length)throw Error("Duplicate V3 child: "+section);
         for(const row of next){
           const previous=byId.get(row.id);
@@ -73,7 +74,7 @@ export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string
         }
         const retained=old.filter(r=>!nextIds.has(r.id));
         if(replace.has(section))for(const row of retained)add(section,"delete",row.id,content(row),null);
-        const result=replace.has(section)?next:[...old.map(r=>next.find(n=>n.id===r.id)??r),...next.filter(r=>!byId.has(r.id))];
+        const result=replace.has(section)?next:[...old.map(r=>nextById.get(r.id)??r),...next.filter(r=>!byId.has(r.id))];
         if(incoming[section]!==undefined||before[section]!==undefined)
           Object.assign(after,{[section]:result});
       }

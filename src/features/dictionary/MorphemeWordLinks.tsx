@@ -1,4 +1,5 @@
 "use client";
+import {Link2,ChevronDown} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import {OutlinedField} from '../../components/OutlinedField';
 import {getSupabase} from '../../infrastructure/supabase/client';
@@ -24,5 +25,5 @@ export default function MorphemeWordLinks({entryId,senseId,beforeWrite,afterWrit
   <p className="text-xs opacity-60">{text('已發布單字的變更會儲存至草稿，仍需人工發布。','Changes to published words are saved as drafts for manual publication.')}</p>
   {error&&<p role="alert" className="whitespace-pre-wrap text-sm">{error}</p>}
  </div>;
- return embedded?<div data-morpheme-links>{content}</div>:<details data-morpheme-links className="min-w-0" onToggle={e=>setOpen(e.currentTarget.open)}><summary className="cursor-pointer py-1 text-sm font-medium">{text('連結單字','Linked words')}</summary>{open&&content}</details>;
+ return embedded?<div data-morpheme-links>{content}</div>:<details data-morpheme-links className="group min-w-0" onToggle={e=>setOpen(e.currentTarget.open)}><summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 py-1 text-sm [&::-webkit-details-marker]:hidden"><Link2 size={16} className="opacity-60"/><span>{text('連結單字','Linked words')}</span><ChevronDown size={16} className="ml-auto opacity-60 group-open:rotate-180"/></summary>{open&&content}</details>;
 }

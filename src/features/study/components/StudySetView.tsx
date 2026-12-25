@@ -1,6 +1,5 @@
 "use client";
-import { OutlinedField } from "../../../components/OutlinedField";
-import {Eye,EyeOff,History,Play} from "lucide-react";
+import {Eye,EyeOff,History,Play,Search,ListFilter} from "lucide-react";
 import {useOfficialContent} from "../useOfficialContent";
 import ModalDialog from "../../../components/ModalDialog";
 import {isOfficialLinked,resolveOfficialContent} from "../officialContent";
@@ -77,7 +76,6 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
   const [visibilityBusy,setVisibilityBusy]=useState<string|null>(null);
   const viewOwner = deckId ? owner : null;
   const [query,setQuery]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:query`, "");
-  const [order,setOrder]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:order`, "az");
   const [filter,setFilter]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:filter`, "all");
   const [page,setPage]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:page`, 0);
   const filtered=useMemo(()=>{
@@ -92,8 +90,8 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
         default: return true;
       }
     });
-    const sorted=displayStudyCards(matches,order==='custom'?'custom':'az');return order==='za'?sorted.reverse():sorted;
-  },[studyItems,query,order,filter]);
+    return displayStudyCards(matches,'az');
+  },[studyItems,query,filter]);
   const currentPage=validDataPage(page,filtered.length,50),visible=filtered.slice(currentPage*50,(currentPage+1)*50);
   return <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -103,10 +101,16 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
         <button onClick={onAddCard} className="rounded-md border px-3 py-1.5 text-sm">{t("studySet.addCard")}</button>
       </div>}
     </div>
-    <div className="flex flex-wrap gap-2">
-      <OutlinedField className="flex-1" label={t('deck.searchCards')}><input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="min-h-11 min-w-0 flex-1 rounded border bg-transparent px-3" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/></OutlinedField>
-      <OutlinedField label={t('deck.sortCards')}><select aria-label={t('deck.sortCards')} value={order} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setOrder(event.target.value);setPage(0);}}><option value="az">A–Z</option><option value="za">Z–A</option><option value="custom">{t('deck.originalOrder')}</option></select></OutlinedField>
-      <OutlinedField label={t('deck.filterCards')}><select aria-label={t('deck.filterCards')} value={filter} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked','hidden','visible'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select></OutlinedField>
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded border border-[var(--color-border)] bg-[var(--color-editor-bg)] px-3">
+        <Search size={17} className="shrink-0 opacity-60" aria-hidden="true"/>
+        <input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-none" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/>
+      </div>
+      <div className="relative flex size-11 shrink-0 items-center justify-center rounded border border-[var(--color-border)] bg-[var(--color-editor-bg)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--theme-accent)]">
+        <ListFilter size={20} aria-hidden="true"/>
+        {filter!=='all'&&<span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[var(--theme-accent)]"/>}
+        <select aria-label={t('deck.filterCards')} title={t('deck.filterCards')} value={filter} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked','hidden','visible'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select>
+      </div>
     </div>
     {filtered.length === 0 ? <div className="rounded-xl border border-dashed py-12 text-center text-sm opacity-50">{t("studySet.emptyCards")}</div> :
       <div className="overflow-hidden rounded-lg border" style={{ borderColor: "var(--color-border)" }}>
@@ -167,7 +171,7 @@ function CsvImportDialog({ onImport, onClose }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.25)" }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl" style={{ backgroundColor: "var(--color-bg)", border: "1px solid var(--color-border)" }}>
+      <div className="w-full max-w-lg nexus-surface-overlay border overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--color-border)" }}>
           <span className="text-sm font-semibold" style={{ color: "var(--color-text)" }}>? {t("studySet.importCsv")}</span>
           <button onClick={onClose} className="text-sm opacity-40 hover:opacity-100 px-1.5 py-0.5 rounded" style={{ border: "1px solid var(--color-border)" }}></button>
@@ -302,9 +306,9 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
   };
   const deckFeature=t("study.cards");
   if(!snapshot)return <main className="flex-1"><PageHeader feature={deckFeature} title={page.title} onFeatureClick={goStudy?()=>void leave(true):undefined} onBack={()=>void leave()}/>{error||t("study.loadingCards")}</main>;
-  const startButton=<button aria-label={t('study.start')} title={t('study.start')} className="study-start flex h-10 min-w-10 items-center justify-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"  disabled={!snapshot.settings.direction_confirmed||startingStudy} onClick={()=>{if(starting.current)return;starting.current=true;setStartingStudy(true);prepareStudySpeech();void settingsFlush.current().then(()=>setMode('scheduled')).catch(e=>setError(String(e))).finally(()=>{starting.current=false;setStartingStudy(false);});}}><Play size={18} aria-hidden="true"/><span>{t('study.start')}</span></button>;
+  const startButton=<button aria-label={t('study.start')} title={t('study.start')} className="study-start theme-primary flex h-10 min-w-10 items-center justify-center rounded-lg px-3 text-sm font-semibold disabled:opacity-40"  disabled={!snapshot.settings.direction_confirmed||startingStudy} onClick={()=>{if(starting.current)return;starting.current=true;setStartingStudy(true);prepareStudySpeech();void settingsFlush.current().then(()=>setMode('scheduled')).catch(e=>setError(String(e))).finally(()=>{starting.current=false;setStartingStudy(false);});}}><Play size={18} aria-hidden="true"/><span>{t('study.start')}</span></button>;
   const historyButton=<button aria-label={t('study.history')} title={t('study.history')} className="study-history flex h-10 min-w-10 items-center justify-center rounded-lg px-2 text-sm hover:bg-zinc-500/10"  onClick={()=>setMode('history')}><History size={18} aria-hidden="true"/><span>{t('study.history')}</span></button>;
-  return <main data-study-management={managementOnly?page.id:undefined} className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto" style={{backgroundColor:"var(--color-editor-bg)",color:"var(--color-text)"}}>
+  return <main data-study-management={managementOnly?page.id:undefined} className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto" style={{backgroundColor:"var(--surface-content)",color:"var(--color-text)"}}>
     <PageHeader backDisabled={exiting} autoFocusBack={managementOnly} globalActions={mode!=='scheduled'} feature={deckFeature} title={page.title} onFeatureClick={goStudy?()=>void leave(true):undefined} onBack={(onBackToInterface||(managementOnly&&showCards)||mode==='scheduled')?()=>void leave():undefined} backLabel={managementOnly&&showCards?t('deck.backSettings'):backLabel??t('study.backToStudySets')} actions={showingCards?<>{historyButton}{startButton}</>:mode==='scheduled'?<span aria-label={t('study.batchProgress')} aria-live="polite">{sessionProgress.done}／{sessionProgress.total}</span>:mode==='history'?<button className="min-h-11 rounded border border-red-400 px-3 text-sm text-red-600" onClick={()=>setShowClear(true)}>{t('study.clearHistory')}</button>:undefined}/>
     <div className="study-frame mx-auto w-full">
       {!showingCards&&mode!=='scheduled'&&<div data-study-actions className="my-3 flex flex-wrap items-center gap-2">{mode==='manage'?<>
@@ -328,7 +332,7 @@ function StudySetWorkspace({ page, repository, onBackToInterface, initialMode = 
     {showClear&&<ClearStudyHistoryDialog repository={repository} deckId={page.id} title={page.title} owner={page.workspace_owner_id??null} beforeClear={()=>settingsFlush.current()} onClose={()=>setShowClear(false)} onCleared={()=>{setClearStatus(t('study.clearDone'));setHistoryEvents([]);setSessionProgress({done:0,total:0});refresh.current();}}/>}
     {showLinkSuggestions&&<StudyLinkSuggestions cards={cards} onClose={()=>setShowLinkSuggestions(false)} onEdit={card=>{setShowLinkSuggestions(false);setEditingCard(card);}} onLink={async(card,id)=>{const client=getSupabase();if(!client)throw Error('請先登入');const {data:{user}}=await client.auth.getUser();if(!user)throw Error('請先登入');await syncStudy(repository,client,user.id);await setCardDictionaryLink(client,card.id,id);await repository.updateCard(card.id,{dictionary_entry_id:id});refresh.current();}}/>}
     {showCsvImport&&<CsvImportDialog onClose={()=>setShowCsvImport(false)} onImport={pairs=>void act(()=>repository.addCards(page.id,pairs))}/>}
-    {editingCard&&editingCard.id&&isOfficialLinked(cards.find(c=>c.id===editingCard.id))?<ModalDialog busy={customizing} onDismiss={()=>setEditingCard(null)} aria-label={t('official.customize')} className="fixed inset-8 z-50 rounded-xl border bg-[var(--color-bg)] p-5"><p>{t('official.linked')}</p><button disabled={customizing} className="min-h-11 rounded border px-3" onClick={()=>void customize()}>{t('official.customize')}</button><button disabled={customizing} className="min-h-11 rounded border px-3" onClick={()=>setEditingCard(null)}>{t('common.cancel')}</button></ModalDialog>:editingCard&&<StudyCardEditor key={editingCard.id??"new"} card={editingCard} officialSource={!!page.official_pack_id} lockDictionaryLink={!!page.official_pack_id&&!privateOfficialEditing}
+    {editingCard&&editingCard.id&&isOfficialLinked(cards.find(c=>c.id===editingCard.id))?<ModalDialog busy={customizing} onDismiss={()=>setEditingCard(null)} aria-label={t('official.customize')} className="fixed inset-8 z-50 nexus-surface-overlay border p-5"><p>{t('official.linked')}</p><button disabled={customizing} className="min-h-11 rounded border px-3" onClick={()=>void customize()}>{t('official.customize')}</button><button disabled={customizing} className="min-h-11 rounded border px-3" onClick={()=>setEditingCard(null)}>{t('common.cancel')}</button></ModalDialog>:editingCard&&<StudyCardEditor key={editingCard.id??"new"} card={editingCard} officialSource={!!page.official_pack_id} lockDictionaryLink={!!page.official_pack_id&&!privateOfficialEditing}
       requiresScheduleChoice={!!editingCard.id&&hasLearningData(snapshot.states.find(state=>state.id===editingCard.id),snapshot.sessions)}
       onSave={saveCard} onClose={()=>setEditingCard(null)} onCopy={()=>setEditingCard({front:editingCard.front,back:editingCard.back})}/>}
   </main>;

@@ -1,0 +1,19 @@
+{
+  "settings.title": "設定",
+  "settings.close": "設定を閉じる",
+  "settings.categories": "設定カテゴリ",
+  "settings.一般": "一般",
+  "settings.字卡與學習": "カードと学習",
+  "settings.功能與導覽": "機能とナビゲーション",
+  "settings.資料與備份": "データとバックアップ",
+  "settings.使用建議": "ヒント",
+  "settings.使用說明": "ヘルプ",
+  "settings.feedback": "フィードバック",
+  "settings.關於 Nexus": "Nexusについて",
+  "preferences.title": "環境設定",
+  "preferences.language": "言語",
+  "preferences.theme": "テーマ",
+  "preferences.theme.light": "ライト",
+  "preferences.theme.dark": "ダーク",
+  "preferences.backup": "バックアップ"
+}

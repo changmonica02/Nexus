@@ -198,7 +198,7 @@ test(
           assert.equal(await topbar.evaluate(el=>el.getBoundingClientRect().height),56);
           assert.equal(await topbar.getByRole('button',{name:'返回',exact:true}).count(),0);
           assert.ok(!(await topbar.innerText()).includes('▾'));
-          assert.equal(await page.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
+          assert.equal(await topbar.getByRole('link',{name:'字典',exact:true}).getAttribute('href'),'/dictionary');
           await topbar.getByRole('button',{name:'建立學習集',exact:true}).click();
           const chooser=page.getByRole('dialog',{name:'建立學習集'});
           assert.ok(await chooser.getByRole('button',{name:'新建空白學習集',exact:true}).isVisible());
@@ -347,8 +347,8 @@ test(
           }
           await management.getByRole('button',{name:'返回學習組選擇',exact:true}).click();await sheet.getByRole('radio',{name:'Sample study_set',exact:true}).waitFor();assert.equal(await sheet.getByRole('radio',{name:'Sample study_set',exact:true}).isChecked(),true);await page.keyboard.press('Escape');assert.equal(await page.getByRole('button',{name:'切換學習組',exact:true}).evaluate(el=>document.activeElement===el),true);
           await page.getByRole('button',{name:'日曆與待辦',exact:true}).click();const calendar=page.getByRole('dialog',{name:'日曆與待辦',exact:true});await calendar.getByRole('button',{name:'Sample todo',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.keyboard.press('Escape');
-          await page.getByRole('button',{name:'功能總覽',exact:true}).click();await page.getByRole('button',{name:'字卡',exact:true}).click();await page.getByRole('heading',{name:'我的學習集',exact:true}).waitFor();
-          const studyCollection=page.getByRole('heading',{name:'我的學習集',exact:true}).locator('xpath=ancestor::section[1]');
+          await page.getByRole('button',{name:'功能總覽',exact:true}).click();await page.getByRole('button',{name:'字卡',exact:true}).click();await topbar.getByRole('link',{name:'字典',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'我的學習集',exact:true}).count(),0);
+          const studyCollection=page.locator('main section').filter({has:page.getByRole('button',{name:'列表',exact:true})});
           assert.equal(await studyCollection.getByLabel('搜尋項目',{exact:true}).count(),0);
           assert.equal(await studyCollection.getByRole('button',{name:'排序',exact:true}).count(),0);
           const listView=studyCollection.getByRole('button',{name:'列表',exact:true});
@@ -479,7 +479,7 @@ test(
         await opener.click();await drawer.waitFor();
         assert.equal(await learningHome.evaluate(el=>el.getBoundingClientRect().width),initialWidth,'drawer overlays rather than resizing content');
         assert.deepEqual((await drawer.locator('nav button').allTextContents()).sort(),['首頁','垃圾桶','行事曆','健康','財務','字卡','隨手記','資料簿','截圖','工具'].sort());
-        assert.equal(await drawer.getByRole('button',{name:'關閉導覽',exact:true}).count(),1);
+        assert.equal(await drawer.getByRole('button',{name:'關閉導覽',exact:true}).count(),0);
         await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
         assert.ok(await opener.evaluate(el=>el===document.activeElement),'closing drawer returns focus');
 
@@ -515,7 +515,7 @@ test(
           `http://127.0.0.1:${server.address().port}/dictionary/admin`,
         );
         await page
-          .getByRole("checkbox", { name: "🔴 待審核", exact: true })
+          .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
           .waitFor();
         const navs = page.getByRole("navigation", { name: "管理詞條分頁" });
         assert.equal(await navs.count(), 2);
@@ -525,11 +525,9 @@ test(
           .getByRole("button", { name: "編輯第 2 頁", exact: true })
           .waitFor();
         await page
-          .getByRole("checkbox", { name: "🔴 待審核", exact: true })
+          .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
           .check();
-        await page
-          .getByRole("checkbox", { name: "🟢 新發布", exact: true })
-          .check();
+        await page.getByRole("checkbox", { name: "🟢 新發布", exact: true }).uncheck();
         await page.waitForFunction(
           () =>
             document.querySelectorAll("[data-dictionary-list] li").length ===
@@ -553,9 +551,9 @@ test(
         const filter = page.locator("[data-dictionary-filters]");
         assert.equal(await page.getByRole('tablist').getByRole('tab').count(), 3);
         assert.equal(await page.getByRole('tab', {name:'全部',exact:true}).getAttribute('aria-selected'),'true');
-        assert.equal(await filter.getByRole('checkbox').count(),3);
+        assert.equal(await filter.getByRole('checkbox').count(),2);
         assert.ok(await filter.evaluate(e=>e.getBoundingClientRect().right<=innerWidth));
-        assert.ok(await page.locator('[data-dictionary-list]').getByRole('img', {name:'🔴 待審核',exact:true}).count());
+        assert.ok(await page.locator('[data-dictionary-list]').getByRole('img', {name:'🟡 有草稿',exact:true}).count());
         await navs
           .first()
           .getByRole("button", { name: "編輯第 2 頁", exact: true })
@@ -576,7 +574,7 @@ test(
         );
         assert.equal(
           await page
-            .getByRole("checkbox", { name: "🔴 待審核", exact: true })
+            .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
             .isChecked(),
           true,
         );
@@ -599,29 +597,25 @@ test(
           await drawer
             .getByRole("button", { name: "偏好設定", exact: true })
             .click();
-          await page.getByRole("button", { name: "設定", exact: true }).click();
-          const settingsDialog = page.getByRole("dialog", {
-            name: "設定",
-            exact: true,
-          });
-          await settingsDialog
-            .getByRole("combobox", { name: "語言", exact: true })
-            .selectOption("en");
-          await page
-            .getByRole("button", { name: "Close settings", exact: true })
-            .click();
+          const preferences = page.getByRole("dialog", { name: "偏好設定", exact: true });
+          await preferences.getByRole("button", { name: /^語言/ }).click();
+          const languages = preferences.getByRole("region", { name: "語言選項", exact: true });
+          await languages.getByRole("button", { name: "English", exact: true }).click();
+          await page.getByRole("dialog", { name: "Preferences", exact: true }).getByRole("region", { name: "語言選項", exact: true }).getByRole("button", { name: /^English/, pressed: true }).waitFor();
+          await page.keyboard.press("Escape");
+          await page.keyboard.press("Escape");
           await page.keyboard.press("Escape");
           await page
             .getByRole("checkbox", {
-              name: "🔴 Pending review",
+              name: "🟡 Draft exists",
               exact: true,
             })
             .waitFor();
           const more = page.locator("[data-page-header]").getByRole("button", { name: "More actions", exact: true });
           await more.click();
           await page
-            .getByRole("link", {
-              name: "Open unreviewed entries",
+            .getByRole("button", {
+              name: "Import data",
               exact: true,
             })
             .waitFor();

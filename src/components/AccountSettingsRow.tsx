@@ -1,4 +1,5 @@
 "use client";
+import type {AppTheme} from "../lib/appTheme";
 import { OutlinedField } from "./OutlinedField";
 import FeatureIcon from "./FeatureIcon";
 import {useLanguage} from "../lib/LanguageContext";
@@ -6,6 +7,7 @@ import { useState } from "react";
 import type { SyncState } from "../infrastructure/sync/syncEngine";
 import PreferencesMenu from "./PreferencesMenu";
 import DeleteAccount from "./DeleteAccount";
+import ModalDialog from "./ModalDialog";
 import { getSupabase, isSupabaseConfigured } from "../infrastructure/supabase/client";
 
 
@@ -17,8 +19,8 @@ export default function AccountSettingsRow({
   syncState,
   accountEmail,onSignOut,
 }: {
-  theme: "light" | "dark";
-  onThemeChange: (theme: "light" | "dark") => void;
+  theme: AppTheme;
+  onThemeChange: (theme: AppTheme) => void;
   onExportBackup: () => void;
   onImportBackup: () => void;
   syncState?: SyncState;
@@ -59,20 +61,20 @@ export default function AccountSettingsRow({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-1.5 px-2.5 py-2.5 border-t shrink-0 select-none" style={{ borderColor: "var(--color-border)" }}>
+      <div className="flex items-center justify-between gap-2 px-3 py-3 shrink-0 select-none" style={{ borderColor: "var(--color-border)" }}>
         {/* 左側帳號按鈕（登入／登出與同步狀態） */}
         <button
           type="button"
           aria-label={t("ui.account")}
           onClick={() => setIsAccountOpen(true)}
-          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors truncate max-w-[170px]"
-          style={{ color: "var(--color-text)" }}
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-zinc-500/10 transition-colors min-w-0 flex-1"
+          style={{ color: "inherit" }}
           title={accountEmail ? `${t("ui.account")}: ${accountEmail}` : t("ui.account")}
         >
-          <FeatureIcon feature="account"/>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-500/15 text-sm font-semibold">{accountEmail ? accountEmail.charAt(0).toUpperCase() : <FeatureIcon feature="account"/>}</span>
           <div className="flex flex-col items-start min-w-0 text-left">
             <span className="truncate w-full font-semibold">{accountEmail ? accountEmail.split("@")[0] : t("auth.signIn")}</span>
-            <span className="text-[10px] opacity-60 leading-none">{syncLabel}</span>
+            <span className="text-xs opacity-60 leading-normal">{syncLabel}</span>
           </div>
         </button>
 
@@ -81,8 +83,7 @@ export default function AccountSettingsRow({
 
       {/* 帳號登入/註冊/登出 Modal */}
       {isAccountOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4" onMouseDown={() => setIsAccountOpen(false)}>
-          <div className="w-full max-w-sm rounded-2xl border p-5 shadow-2xl" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)", color: "var(--color-text)" }} onMouseDown={(event) => event.stopPropagation()}>
+        <ModalDialog aria-label={t("ui.account")} dismissOnBackdrop busy={isAuthenticating} onDismiss={() => setIsAccountOpen(false)} className="m-auto max-h-[90dvh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border p-5 shadow-2xl backdrop:bg-black/35" style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)", color: "var(--color-text)" }}>
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h2 className="font-semibold text-base">{t("ui.account")}</h2>
@@ -98,7 +99,7 @@ export default function AccountSettingsRow({
               <div>
                 <div className="rounded-lg border p-3 text-sm" style={{ borderColor: "var(--color-border)" }}>
                   <div className="text-xs opacity-60 mb-1">{t("ui.account")}</div>
-                  <div className="font-semibold truncate">{accountEmail}</div>
+                  <div className="font-semibold break-all">{accountEmail}</div>
                 </div>
                 <button onClick={handleSignOut} className="mt-4 w-full rounded-lg border px-3 py-2 text-sm font-medium hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 transition-colors" style={{ borderColor: "var(--color-border)" }}>
                   {t("auth.signOut")}
@@ -119,8 +120,7 @@ export default function AccountSettingsRow({
                 {authMessage && <p className="text-xs leading-5 opacity-70 text-amber-600 dark:text-amber-400">{authMessage}</p>}
               </div>
             )}
-          </div>
-        </div>
+        </ModalDialog>
       )}
     </>
   );

@@ -23,7 +23,7 @@ export default function FloatingPanel({
       className={
         corner
           ? "m-0 h-dvh max-h-dvh w-screen max-w-none border-0 bg-transparent p-0 text-[var(--color-text)] backdrop:bg-black/30"
-          : wide ? "m-auto w-[min(94vw,840px)] max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/30" : "m-auto w-[min(94vw,420px)] max-h-[85dvh] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] backdrop:bg-black/30"
+          : wide ? "m-auto w-[min(94vw,840px)] max-h-[90dvh] overflow-y-auto nexus-surface-overlay border p-5 backdrop:bg-black/30" : "m-auto w-[min(94vw,420px)] max-h-[85dvh] overflow-y-auto nexus-surface-overlay border p-5 backdrop:bg-black/30"
       }
     >
       {children}

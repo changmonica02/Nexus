@@ -31,12 +31,12 @@ test('learning home: actual IDB and study session, responsive layout, preview qu
       }
       if(inset)await safeArea.send('Emulation.setSafeAreaInsets',{insets:{bottom:0}});await safeArea.detach();
       await page.setViewportSize({width,height:1000});
-      const deckTrigger=page.getByRole('button',{name:'切換學習組',exact:true}),calendarTrigger=page.getByRole('button',{name:'日曆與待辦',exact:true});
+      const deckTrigger=page.getByRole('button',{name:'切換學習組',exact:true});
       await deckTrigger.click();let panel=page.getByRole('dialog');await panel.getByRole('radio',{name:'English words',exact:true}).waitFor();await page.mouse.click(3,3);await panel.waitFor({state:'detached'});assert.equal(await deckTrigger.evaluate(el=>document.activeElement===el),true);
-      await calendarTrigger.click();panel=page.getByRole('dialog');await panel.getByRole('button',{name:'Task 3',exact:true}).waitFor();assert.equal(await panel.getByRole('button',{name:'關閉',exact:true}).count(),1);assert.equal(await panel.getByRole('button',{name:'關閉',exact:true}).innerText(),'');await panel.getByRole('button',{name:'生活',exact:true}).waitFor();
-      const selected=await panel.locator('div[aria-label="日曆與待辦"] button').last().getAttribute('aria-label');await panel.getByRole('button',{name:selected,exact:true}).click();const chosen=await panel.locator('h3').innerText();await page.mouse.click(3,3);await panel.waitFor({state:'detached'});assert.equal(await calendarTrigger.evaluate(el=>document.activeElement===el),true);await calendarTrigger.click();panel=page.getByRole('dialog');assert.equal(await panel.locator('h3').innerText(),chosen);await page.keyboard.press('Escape');await panel.waitFor({state:'detached'});assert.equal(await calendarTrigger.evaluate(el=>document.activeElement===el),true);
-
-      await calendarTrigger.click();await page.getByRole('dialog').getByRole('button',{name:'生活',exact:true}).click();await page.locator('.life-month-grid').waitFor();assert.equal(await page.getByRole('tab',{name:'行事曆',exact:true,includeHidden:true}).getAttribute('aria-selected'),'true');assert.match(await page.locator('.life-month-cell[data-selected=true] [data-calendar-day]').getAttribute('aria-label'),new RegExp('^'+chosen+' · '));assert.equal(await page.evaluate(()=>new Date(window.openedHomeLifeDate).toLocaleDateString('zh-TW')),chosen);await page.getByRole('button',{name:'Nexus Home',exact:true}).click();
+      await page.evaluate(()=>{window.quickFinanceRequests=0;window.addEventListener('nexus-home-quick-finance',()=>window.quickFinanceRequests++);});
+      await page.getByRole('button',{name:'快速記帳',exact:true}).click();
+      assert.equal(await page.evaluate(()=>window.quickFinanceRequests),1);
+      assert.ok(await page.evaluate(async()=> (await window.homeStorage.listPages()).some(p=>p.title==='Task 3'&&p.kind==='todo')));
       await page.reload();await home.waitFor();await page.getByText('新卡 2｜學習中 0｜待複習 0',{exact:true}).waitFor();
       await context.setOffline(true);await page.getByRole('button',{name:'開始學習',exact:true}).click();await page.getByRole('button',{name:'翻至答案',exact:true}).waitFor();
       const session=await page.evaluate(async()=>{const pages=await window.homeStorage.listPages();return window.homeStorage.getStudyRepository().readDeck(pages.find(p=>p.title==='English words').id,true);});

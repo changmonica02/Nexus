@@ -68,7 +68,7 @@ function grouped(expression: string) {
   });
 }
 
-export const financePrimary = "bg-[#42685a] text-white dark:bg-[#a4c8b5] dark:text-[#162b22]";
+export const financePrimary = "theme-primary";
 
 export function FinanceKeypad({ title = "輸入金額", initial, replaceInitial = true, digits, maxWholeDigits = 18, required, min, max, onDismiss, onConfirm }:
   { title?: string; initial: string; replaceInitial?: boolean; digits: number; maxWholeDigits?: number; required?: boolean; min?: number; max?: number;
@@ -149,7 +149,7 @@ export function FinanceKeypad({ title = "輸入金額", initial, replaceInitial 
       <div className="finance-keypad-grid grid shrink-0 grid-cols-4">
         {keys.map((key, index) => <button key={key} type="button" autoFocus={key === "✓"} aria-label={keyNames[key] ?? key} disabled={busy}
           className={"grid place-items-center text-xl font-medium focus-visible:z-10 active:brightness-90 disabled:opacity-50 " +
-            (key === "✓" ? financePrimary : index < 4 || index % 4 === 3 ? "bg-zinc-500/10 text-[#42685a] dark:text-[#a4c8b5]" : "")}
+            (key === "✓" ? financePrimary : index < 4 || index % 4 === 3 ? "bg-zinc-500/10 text-[var(--color-text)]" : "")}
           onClick={() => void press(key)}>
           {key === "✓" ? <Check size={25}/> : key === "⌫" ? <Delete size={22}/> : key}
         </button>)}

@@ -54,16 +54,8 @@ interface TiptapEditorProps {
   formatToolbarTarget?: HTMLElement | null;
   showLineNumbers?: boolean;
   lineNumberStart?: number;
-  paneId?: string;
-  pageIndex?: number;
-  focusRequest?: CursorAnchor & { targetPageIndex: number; revision: number };
-  onFocusRequestHandled?: (revision: number) => void;
   margins?: any;
   onMarginsChange?: (margins: any) => void;
-  /** 是否運作在分頁模式（PaginatedEditorView 底下）。分頁模式下，本頁找不到
-   *  錨點 block 代表它已被搬到別頁，應讓那一頁自己用 block id 精準接手，
-   *  而不是在本頁用文字前綴誤判「找到了」。 */
-  paginated?: boolean;
 }
 
 interface CursorAnchor {
@@ -132,82 +124,6 @@ function MenuItem({ label, icon, active, disabled, onClick, danger }: {
   );
 }
 
-// 全域游標錨點：分頁模式下 block 被搬移到另一頁編輯器時，游標跨編輯器跟隨
-// （每頁是獨立 TiptapEditor，游標無法直接轉移，用模組級變數記錄「最近游標所在 block」，
-//   任一編輯器 setContent 後若發現該 block 在自己文件內 → 放置游標並聚焦）
-let globalCursorAnchor: { id: string; offset: number; prefix?: string; paneId?: string } | null = null;
-// 主人機制：誰的 doc 握有 anchor block，誰就是游標主人（防止焦點被其他頁搶走）
-let anchorOwnerEl: HTMLElement | null = null;
-
-// 安全取得 editor.view.dom，避免在 unmount/destroy 後觸發 Tiptap view error
-function getEditorDom(editor: Editor | null | undefined): HTMLElement | null {
-  if (!editor || editor.isDestroyed) return null;
-  try {
-    return (editor.view?.dom as HTMLElement) || null;
-  } catch {
-    return null;
-  }
-}
-
-function canClaimCursorAnchor(editorEl: HTMLElement | null | undefined, anchor: NonNullable<typeof globalCursorAnchor>): boolean {
-  if (!editorEl) return false;
-  if (!anchorOwnerEl || anchorOwnerEl === editorEl || !anchorOwnerEl.isConnected || !anchor.id) return true;
-  return !Array.from(anchorOwnerEl.querySelectorAll<HTMLElement>("[data-id]")).some(
-    (element) => element.dataset.id === anchor.id,
-  );
-}
-// 依「block 文字前綴」在 doc 中定位（id 遺失時的跨頁 fallback）
-function findPosByPrefix(doc: any, prefix: string, preferAfter = false): number {
-  if (!prefix) return -1;
-  const fullText = doc.textBetween(0, doc.content.size, "\n", " ");
-  const idx = fullText.lastIndexOf(prefix);
-  if (idx === -1) return -1;
-  const targetChar = preferAfter ? idx + prefix.length : idx;
-  let charAcc = 0, bestPos = -1, bestDiff = Infinity;
-  doc.descendants((node: any, nodePos: number) => {
-    if (node.isText) {
-      const txt = node.text || "";
-      const ns = charAcc, ne = charAcc + txt.length;
-      charAcc = ne;
-      if (targetChar >= ns && targetChar <= ne) {
-        const candidate = nodePos + Math.max(0, targetChar - ns);
-        const len = doc.textBetween(0, candidate, "\n", " ").length;
-        const diff = Math.abs(len - targetChar);
-        if (diff < bestDiff) { bestDiff = diff; bestPos = candidate; }
-        return false;
-      }
-    } else if (node.isInline && !node.isText) {
-      charAcc += 1;
-    }
-    return true;
-  });
-  return bestPos;
-}
-
-// 在 block 內容範圍內，依「字元偏移」找出對應的 doc pos。
-// 保持在 component 外，讓跨頁焦點交接 callback 不會因為每次 render 都
-// 取得新的函式參考而重複執行。
-function posAtCharOffset(doc: any, from: number, to: number, targetChar: number): number {
-  let acc = 0;
-  let result = from;
-  doc.nodesBetween(from, to, (node: any, nodePos: number) => {
-    if (acc >= targetChar) return false;
-    if (node.isText) {
-      const len = (node.text || "").length;
-      if (acc + len >= targetChar) {
-        result = nodePos + (targetChar - acc);
-        acc = targetChar;
-        return false;
-      }
-      acc += len;
-    } else if (node.isInline && !node.isText) {
-      acc += 1;
-      if (acc >= targetChar) result = nodePos + 1;
-    }
-    return true;
-  });
-  return result;
-}
 
 type LineNumber = { number: number; top: number };
 
@@ -288,7 +204,7 @@ function LineNumberGutter({ editorRootRef, startAt }: { editorRootRef: React.Ref
   );
 }
 
-export default function TiptapEditor({ readOnly = false, content, onChange, variant = "rich", toolbarTarget, onFocus, showToolbar = true, editToolbarTarget, insertToolbarTarget, formatToolbarTarget, showLineNumbers = false, lineNumberStart = 1, margins, onMarginsChange, paneId = "primary", pageIndex = 0, focusRequest, onFocusRequestHandled, paginated = false, lessonDocument, onNavigateLesson }: TiptapEditorProps) {
+export default function TiptapEditor({ readOnly = false, content, onChange, variant = "rich", toolbarTarget, onFocus, showToolbar = true, editToolbarTarget, insertToolbarTarget, formatToolbarTarget, showLineNumbers = false, lineNumberStart = 1, margins, onMarginsChange, lessonDocument, onNavigateLesson }: TiptapEditorProps) {
   const lessonDocumentRef = useRef(lessonDocument);
   lessonDocumentRef.current = lessonDocument;
   const navigateLessonRef = useRef(onNavigateLesson);
@@ -312,7 +228,6 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
     return () => document.removeEventListener("keydown", close);
   }, [blockMenu, slashMenu]);
   const [marginsPanelOpen, setMarginsPanelOpen] = useState(false);
-  const handledFocusRevisionRef = useRef<number | null>(null);
   const [marginsPos, setMarginsPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const marginsBtnRef = useRef<HTMLButtonElement | null>(null);
   const marginsPanelRef = useRef<HTMLDivElement | null>(null);
@@ -580,24 +495,6 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
       onTransaction() { refreshToolbarState(); },
       onFocus() {
         onFocus?.();
-        // 使用者主動聚焦本頁 → 更新 anchor 與 owner（避免別頁搶焦點）
-        try {
-          const { state } = editor;
-          const sel = state.selection;
-          if (sel && typeof sel.anchor === "number" && sel.anchor > 0) {
-            const pos = Math.min(sel.anchor, state.doc.content.size);
-            const $pos = state.doc.resolve(pos);
-            for (let d = $pos.depth; d > 0; d--) {
-              const node = $pos.node(d);
-              if (node.type.isBlock && node.attrs && typeof node.attrs.id === "string" && node.attrs.id) {
-                const off = state.doc.textBetween($pos.start(d), pos, "\n", " ").length;
-                globalCursorAnchor = { id: node.attrs.id, offset: off, paneId };
-                anchorOwnerEl = getEditorDom(editor);
-                break;
-              }
-            }
-          }
-        } catch { /* ignore */ }
       },
       onUpdate({ editor }) {
         refreshToolbarState();
@@ -634,38 +531,7 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
     editorRef.current = editor;
     setIsReady(true);
     refreshToolbarState();
-    // 新 mount 時檢查全域錨點：分頁搬移把 block 送來本頁時，游標跟隨（延遲至其他 effect 設定 anchor 後）
-    setTimeout(() => {
-      const ed = editorRef.current;
-      if (!ed || ed.isDestroyed || !globalCursorAnchor) return;
-      const anchor = globalCursorAnchor;
-      if (anchor.paneId !== paneId) return;
-      let found = -1;
-      ed.state.doc.descendants((n: any, np: number) => {
-        if (n.attrs && n.attrs.id === anchor.id) { found = np; return false; }
-        return true;
-      });
-      const edDom = getEditorDom(ed);
-      if (found >= 0 && edDom && canClaimCursorAnchor(edDom, anchor)) {
-        try {
-          const block = ed.state.doc.nodeAt(found);
-          if (block) {
-            const s = found + 1, e = found + block.nodeSize - 1;
-            const tp = posAtCharOffset(ed.state.doc, s, e, anchor.offset);
-            anchorOwnerEl = edDom;
-            ed.commands.setTextSelection(Math.min(Math.max(tp, s), Math.max(e, s)));
-            ed.commands.focus();
-            setTimeout(() => {
-              const currentDom = getEditorDom(ed);
-              currentDom?.closest?.("[data-page]")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-            }, 30);
-          }
-        } catch { /* ignore */ }
-      }
-    }, 0);
     return () => {
-      const currentDom = getEditorDom(editor);
-      if (currentDom && anchorOwnerEl === currentDom) anchorOwnerEl = null;
       editor.destroy();
       editorRef.current = null;
       setIsReady(false);
@@ -688,238 +554,22 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
     };
   }, []);
 
-  // The paginated parent calculates the page containing a moved cursor block.
-  // Apply each hand-off exactly once.  The target editor can already be mounted
-  // with its old content, so this helper is also called immediately after a
-  // content replacement below.
-  const applyFocusRequest = useCallback((editor = editorRef.current): boolean => {
-    if (!editor || !isReady || !focusRequest || focusRequest.targetPageIndex !== pageIndex) return false;
-    if (handledFocusRevisionRef.current === focusRequest.revision) return false;
-
-    let blockPos = -1;
-    editor.state.doc.descendants((node: any, nodePos: number) => {
-      if (node.attrs?.id === focusRequest.id) { blockPos = nodePos; return false; }
-      return true;
-    });
-    const block = blockPos >= 0 ? editor.state.doc.nodeAt(blockPos) : null;
-    if (!block) return false;
-
-    const from = blockPos + 1;
-    const to = blockPos + block.nodeSize - 1;
-    const target = posAtCharOffset(editor.state.doc, from, to, focusRequest.offset);
-    anchorOwnerEl = getEditorDom(editor);
-    editor.commands.setTextSelection(Math.min(Math.max(target, from), Math.max(to, from)));
-    editor.commands.focus();
-    handledFocusRevisionRef.current = focusRequest.revision;
-    onFocusRequestHandled?.(focusRequest.revision);
-    return true;
-  }, [focusRequest, isReady, onFocusRequestHandled, pageIndex]);
-
-  // The request effect covers a newly-mounted target page.  Existing target
-  // pages are covered by the post-setContent call in the sync effect.
-  useEffect(() => {
-    applyFocusRequest();
-  }, [applyFocusRequest]);
-
+  // Synchronize only this editor; never transfer focus between workspaces.
   useEffect(() => {
     const editor = editorRef.current;
-    if (!editor || !content) return;
-    const currentJson = JSON.stringify(editor.getJSON());
-    const targetJson = JSON.stringify(editor.schema.nodeFromJSON(content).toJSON());
-    if (currentJson !== targetJson) {
-      // IME composition 期間不覆寫（避免打斷中文輸入）
-      if (editor.isFocused && compositionRef.current) return;
-      // 游標保留（分頁重排修復）：block id + block 內字元偏移精確定位
-      const { state } = editor;
-      const sel = state.selection;
-      let cursorPrefix = "";
-      let cursorBlockId: string | null = null;
-      let cursorBlockOffset = 0;
-      if (sel && typeof sel.anchor === "number" && sel.anchor > 0) {
-        const pos = Math.min(sel.anchor, state.doc.content.size);
-        cursorPrefix = state.doc.textBetween(Math.max(0, pos - 300), pos, "\n", " ");
-        try {
-          const $pos = state.doc.resolve(pos);
-          for (let d = $pos.depth; d > 0; d--) {
-            const node = $pos.node(d);
-            if (node.type.isBlock && node.attrs && typeof node.attrs.id === "string" && node.attrs.id) {
-              cursorBlockId = node.attrs.id;
-              const blockContentStart = $pos.start(d);
-              cursorBlockOffset = state.doc.textBetween(blockContentStart, pos, "\n", " ").length;
-              break;
-            }
-          }
-        } catch { /* ignore */ }
-      }
-      // 更新全域游標錨點（供跨頁編輯器跟隨）
-      // 只有聚焦中的編輯器才能更新錨點（避免其他頁的舊游標覆蓋）
-      if (editor.isFocused) {
-        if (cursorBlockId) {
-          globalCursorAnchor = { id: cursorBlockId, offset: cursorBlockOffset, prefix: cursorPrefix, paneId };
-        } else if (cursorPrefix) {
-          // id 遺失（舊資料/新段落尚未補 id）→ 用前綴錨點
-          globalCursorAnchor = { id: "", offset: cursorBlockOffset, prefix: cursorPrefix.slice(-60), paneId };
-        }
-      }
-      editor.commands.setContent(content, { emitUpdate: false });
-      const newDoc = editor.state.doc;
-      // If this editor was already mounted before the block crossed the page
-      // boundary, it only contains the moved block after setContent().
-      // Handling the request here prevents the focus effect from racing the
-      // content synchronization step.
-      if (applyFocusRequest(editor)) {
-        refreshToolbarState();
-        return;
-      }
-      // 1) 全域錨點定位：block 可能在「這個編輯器」或「被搬到另一頁編輯器」
-      //    僅同 paneId（雙開分離）才接管
-      const anchor = globalCursorAnchor && globalCursorAnchor.paneId === paneId ? globalCursorAnchor : null;
-      if (anchor) {
-        let foundBlockPos = -1;
-        if (anchor.id) {
-          newDoc.descendants((node: any, nodePos: number) => {
-            if (node.attrs && node.attrs.id === anchor.id) {
-              foundBlockPos = nodePos;
-              return false;
-            }
-            return true;
-          });
-        }
-        if (foundBlockPos >= 0) {
-          try {
-            const block = newDoc.nodeAt(foundBlockPos);
-            if (block) {
-              const innerStart = foundBlockPos + 1;
-              const innerEnd = foundBlockPos + block.nodeSize - 1;
-              const targetPos = posAtCharOffset(newDoc, innerStart, innerEnd, anchor.offset);
-              const edDom = getEditorDom(editor);
-              if (!canClaimCursorAnchor(edDom, anchor)) {
-                // Sibling page effects can run before the previous owner has
-                // received its new content. Retry after that owner relinquishes
-                // the moved block instead of leaving focus at its page tail.
-                setTimeout(() => {
-                  const ed = editorRef.current;
-                  if (!ed || ed.isDestroyed) return;
-                  const latestAnchor = globalCursorAnchor;
-                  const retryDom = getEditorDom(ed);
-                  if (
-                    !latestAnchor ||
-                    latestAnchor.id !== anchor.id ||
-                    latestAnchor.paneId !== paneId ||
-                    !retryDom ||
-                    !canClaimCursorAnchor(retryDom, latestAnchor)
-                  ) return;
-
-                  let retryPos = -1;
-                  ed.state.doc.descendants((node: any, nodePos: number) => {
-                    if (node.attrs?.id === latestAnchor.id) { retryPos = nodePos; return false; }
-                    return true;
-                  });
-                  const retryBlock = retryPos >= 0 ? ed.state.doc.nodeAt(retryPos) : null;
-                  if (!retryBlock) return;
-
-                  const retryStart = retryPos + 1;
-                  const retryEnd = retryPos + retryBlock.nodeSize - 1;
-                  anchorOwnerEl = retryDom;
-                  ed.commands.setTextSelection(posAtCharOffset(ed.state.doc, retryStart, retryEnd, latestAnchor.offset));
-                  ed.commands.focus();
-                }, 0);
-                return;
-              }
-              anchorOwnerEl = edDom;
-              editor.commands.setTextSelection(Math.min(Math.max(targetPos, innerStart), Math.max(innerEnd, innerStart)));
-              // block 在此編輯器內 → 聚焦（跨頁搬移時讓使用者可繼續打字）
-              if (!editor.isFocused) editor.commands.focus();
-              // 滾動到該頁（Word 行為：畫面跟隨游標）
-              setTimeout(() => {
-                const currentDom = getEditorDom(editorRef.current);
-                currentDom?.closest?.("[data-page]")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-              }, 30);
-            } else {
-              editor.commands.setTextSelection(foundBlockPos + 1);
-            }
-            refreshToolbarState();
-            return;
-          } catch { /* fallthrough */ }
-        }
-        // 錨點 block 不在這個編輯器（被搬到別頁）
-        // 分頁模式下，交由 block 實際落腳的那一頁自己用 id 精準接手（它的
-        // content-diff effect 會在 setContent 後用同一個 globalCursorAnchor
-        // 找到這個 block）。這裡若仍用「文字前綴比對」在本頁復原，前綴文字
-        // 幾乎都還完整存在於本頁——因為真正被搬走的往往只是 Enter 新分出的
-        // 空段落，前綴剛好就是「移走前，本頁最後那段文字」——於是永遠會
-        // 假性比對成功，把游標留在來源頁、搶在目標頁之前。這正是「游標一碰
-        // 到第二頁，不管是斷行還是在尾端加行，都被拉回原行行首」的成因。
-        // 非分頁模式（單一編輯器、沒有別頁可接手）才需要這個前綴 fallback。
-        if (!paginated && anchor.prefix) {
-          const p = findPosByPrefix(newDoc, anchor.prefix, true);
-          if (p > 0) {
-            const edDom = getEditorDom(editor);
-            if (!canClaimCursorAnchor(edDom, anchor)) return;
-            anchorOwnerEl = edDom;
-            editor.commands.setTextSelection(p);
-            if (!editor.isFocused) editor.commands.focus();
-            setTimeout(() => {
-              const currentDom = getEditorDom(editorRef.current);
-              currentDom?.closest?.("[data-page]")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-            }, 30);
-            refreshToolbarState();
-            return;
-          }
-        }
-        refreshToolbarState();
-        return;
-      }
-      // 2) 前綴定位 fallback（含 tail 遞減）
-      if (cursorPrefix) {
-        try {
-          const restoreAt = (prefix: string): boolean => {
-            const fullText = newDoc.textBetween(0, newDoc.content.size, "\n", " ");
-            const idx = fullText.lastIndexOf(prefix);
-            if (idx === -1) return false;
-            // 游標應放在「前綴結尾」（原本游標在前綴之後），不是前綴開頭
-            const targetChar = idx + prefix.length;
-            let charAcc = 0;
-            let bestPos = -1;
-            let bestDiff = Infinity;
-            newDoc.descendants((node: any, nodePos: number) => {
-              if (node.isText) {
-                const txt = node.text || "";
-                const nodeStart = charAcc;
-                const nodeEnd = charAcc + txt.length;
-                charAcc = nodeEnd;
-                if (targetChar >= nodeStart && targetChar <= nodeEnd) {
-                  const candidate = nodePos + Math.max(0, targetChar - nodeStart);
-                  const len = newDoc.textBetween(0, candidate, "\n", " ").length;
-                  const diff = Math.abs(len - targetChar);
-                  if (diff < bestDiff) { bestDiff = diff; bestPos = candidate; }
-                  return false;
-                }
-              } else if (node.isInline && !node.isText) {
-                charAcc += 1;
-              }
-              return true;
-            });
-            if (bestPos > 0) { editor.commands.setTextSelection(bestPos); return true; }
-            return false;
-          };
-          if (!restoreAt(cursorPrefix)) {
-            const tail = cursorPrefix.slice(-80);
-            if (!restoreAt(tail)) restoreAt(cursorPrefix.slice(-30));
-          }
-        } catch { /* 保留失敗就維持預設 */ }
-      }
-      refreshToolbarState();
+    if (!editor || editor.isDestroyed || !content) return;
+    if (JSON.stringify(editor.getJSON()) === JSON.stringify(editor.schema.nodeFromJSON(content).toJSON())) return;
+    if (editor.isFocused && compositionRef.current) return;
+    const { from, to } = editor.state.selection;
+    const focused = editor.isFocused;
+    editor.commands.setContent(content, { emitUpdate: false });
+    if (focused) {
+      const max = editor.state.doc.content.size;
+      editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
     }
+    refreshToolbarState();
   }, [content]);
 
-  useEffect(() => {
-    const handler = () => {
-      editorRef.current?.chain().focus().setPageBreak().run();
-    };
-    window.addEventListener("nexus-insert-page-break", handler as any);
-    return () => window.removeEventListener("nexus-insert-page-break", handler as any);
-  }, []);
 
   // Right-click table context menu
   useEffect(() => {
@@ -1461,13 +1111,6 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
   // 插入（表格 / 連結 / 圖片 / 提示框 / 公式 / 分頁符）
   const insertTools = (
     <>
-      {variant === "rich" && <>
-        <div className="px-3 py-1 text-xs opacity-60">教學內容</div>
-        {([['definition', '定義'], ['example', '例題'], ['exercise', '練習'], ['answer', '解答']] as const).map(([kind, label]) => <MenuItem key={kind} label={label} disabled={disabled} onClick={() => editorRef.current?.chain().focus().insertContent([{ type: "lessonBlock", attrs: { kind, collapsed: false }, content: [{ type: "paragraph" }] }, { type: "paragraph" }]).run()} />)}
-        {[3, 5, 8].map((lines) => <MenuItem key={lines} label={`${lines} 行作答留白`} disabled={disabled} onClick={() => editorRef.current?.chain().focus().insertContent([{ type: "answerSpace", attrs: { lines } }, { type: "paragraph" }]).run()} />)}
-        <MenuItem label="自動目錄" disabled={disabled} onClick={() => editorRef.current?.chain().focus().insertContent([{ type: "lessonToc" }, { type: "paragraph" }]).run()} />
-        <MenuSep />
-      </>}
       <div className="px-3 py-1 text-[10px] font-semibold tracking-wider uppercase opacity-50" style={{ color: "var(--color-text)" }}>表格</div>
       <div className="px-2 pb-1"><TableGridPicker editor={editorRef.current} disabled={disabled} /></div>
       <MenuSep />
@@ -1480,8 +1123,6 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
       }} />
       <MenuItem icon="x²" label={t("tiptap.label.inlineMath") || "行內公式"} disabled={disabled} onClick={handleInsertInlineMath} />
       <MenuItem icon="∑" label={t("tiptap.label.blockMath") || "區塊公式"} disabled={disabled} onClick={handleInsertBlockMath} />
-      <MenuSep />
-      <MenuItem icon="⛶" label="分頁符" disabled={disabled} onClick={() => (editorRef.current as any)?.chain().focus().setPageBreak().run()} />
     </>
   );
 
@@ -1490,9 +1131,6 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
     <>
       {variant === "rich" && (<>
         <div className="px-3 py-1 text-[10px] font-semibold tracking-wider uppercase opacity-50" style={{ color: "var(--color-text)" }}>樣式</div>
-        <MenuItem label="圖說" disabled={disabled} onClick={() => editorRef.current?.chain().focus().setParagraph().updateAttributes("paragraph", { lessonStyle: "caption" }).run()} />
-        <MenuItem label="重點" disabled={disabled} onClick={() => editorRef.current?.chain().focus().setParagraph().updateAttributes("paragraph", { lessonStyle: "key" }).run()} />
-        <MenuItem label="一般正文" disabled={disabled} onClick={() => editorRef.current?.chain().focus().setParagraph().updateAttributes("paragraph", { lessonStyle: null }).run()} />
         <MenuItem icon="¶" label={t("tiptap.style.normal") || "內文"} active={!toolbarState.h1 && !toolbarState.h2 && !toolbarState.h3} disabled={disabled} onClick={() => { const ed = editorRef.current; if (!ed) return; if (ed.isActive("heading")) ed.chain().focus().toggleHeading({ level: (ed.getAttributes("heading").level || 1) }).run(); }} />
         <MenuItem icon="H1" label={t("tiptap.h1") || "標題 1"} active={toolbarState.h1} disabled={disabled} onClick={() => { const ed = editorRef.current; if (!ed) return; if (!ed.isActive("heading", { level: 1 })) ed.chain().focus().toggleHeading({ level: 1 }).run(); }} />
         <MenuItem icon="H2" label={t("tiptap.h2") || "標題 2"} active={toolbarState.h2} disabled={disabled} onClick={() => { const ed = editorRef.current; if (!ed) return; if (!ed.isActive("heading", { level: 2 })) ed.chain().focus().toggleHeading({ level: 2 }).run(); }} />

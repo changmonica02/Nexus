@@ -27,7 +27,7 @@ test('isolated desktop/mobile editor: dirty/revert, same-page save/publish, fail
     const fixed=page.locator('[data-fixed-word-field="'+table+'"]');
     assert.equal(await fixed.count(),1,'fixed field '+label);
     assert.equal(await fixed.getByLabel(label,{exact:true}).count(),1);
-    assert.equal(await fixed.getByRole('button').count(),table==='dictionary_pronunciations'?0:1,'clear controls '+label);
+    assert.equal(await fixed.getByRole('button',{name:'清空'+label,exact:true}).count(),1,'clear controls '+label);
   }
   assert.equal(await page.getByRole('button',{name:/新增讀音|刪除讀音|新增記憶法|刪除記憶法|新增詞源|刪除詞源|新增公共筆記|刪除公共筆記/}).count(),0);
   assert.equal(await page.locator('[data-editor-section="構詞關聯"]').count(),0);

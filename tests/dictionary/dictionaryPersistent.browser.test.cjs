@@ -61,7 +61,7 @@ test(
           let raw = "";
           for await (const part of req) raw += part;
           const { name, args } = JSON.parse(raw);
-          const result = await v3Client(pg,name === 'search_dictionary_catalog' ? catalogClient(pg) : client(pg)).rpc(name,args);
+          const result = await v3Client(pg,name === 'search_dictionary_catalog' || name.startsWith('dictionary_v3_') ? catalogClient(pg) : client(pg)).rpc(name,args);
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify(result));
         } catch (e) {
@@ -127,10 +127,10 @@ test(
             mimeType: "application/json",
             buffer: Buffer.from(raw),
           });
-        const preview=page.getByRole("button",{name:"預覽 V3 變更",exact:true});
+        const preview=page.getByRole("button",{name:"分析",exact:true});
         await preview.click();
-        const dialog=page.getByRole("dialog",{name:"確認字典變更",exact:true});
-        await dialog.waitFor();
+        const dialog=page.getByRole("dialog",{name:"匯入分析",exact:true});
+        await dialog.getByRole("button",{name:"確認全部變更",exact:true}).waitFor().catch(async error=>{throw new Error(`${error.message}\n${await dialog.innerText().catch(()=>page.locator("body").innerText())}`);});
         assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),1);
         await dialog.getByRole("button",{name:"取消",exact:true}).click();
         assert.equal(await sql(pg,"select count(*)::int v from dictionary_senses where entry_id=$1",[d.entry_id]),1);

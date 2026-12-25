@@ -1,35 +1,35 @@
 "use client";
-import {useState,useRef} from 'react';
+import {useCallback,useEffect,useState,useRef} from 'react';
 import {getSupabase} from '../../infrastructure/supabase/client';
-import {parseExchangeV3,type ExchangeRecord} from './dictionaryExchange';
-import {planExchangeV3,type V3PlanItem} from './exchangeV3Plan';
+import {prepareV3Bulk,type V3BulkPreview,type V3Progress} from './exchangeV3Bulk';
+import type {ExchangeV3Document} from './dictionaryExchange';
 import {DictionaryV3Transaction} from './DictionaryV3Transaction';
+import {DictionaryModal} from './DictionaryModal';
 import {v3ErrorText} from './v3ErrorText';
 
-export function DictionaryImportReview({raw,format,onBusy,onSaved}:{sourceName:string;raw:string;format:string;onBusy:(busy:boolean)=>void;onSaved:()=>void|Promise<void>}){
- const [plan,setPlan]=useState<V3PlanItem[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const running=useRef(false);
- async function prepare(){
+export function DictionaryImportReview({document,sourceName,onBusy,onClose,onSaved}:{document:ExchangeV3Document;sourceName:string;onBusy:(busy:boolean)=>void;onClose:()=>void;onSaved:()=>void|Promise<void>}){
+ const [preview,setPreview]=useState<V3BulkPreview|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState('');
+ const [progress,setProgress]=useState<V3Progress|null>(null);
+ const running=useRef(false),started=useRef(false);
+ const changeBusy=useCallback((value:boolean)=>{setBusy(value);onBusy(value);},[onBusy]);
+ const prepare=useCallback(async()=>{
   if(running.current)return;
-  running.current=true;setBusy(true);onBusy(true);setError('');
+  running.current=true;changeBusy(true);setError('');setProgress(null);
   try{
-   if(format!=='json')throw Error('僅接受 V3 JSON 交換檔');
-   const doc=parseExchangeV3(raw),client=getSupabase();
+   const client=getSupabase();
    if(!client)throw Error('無法連線至字典資料庫');
-   const current=new Map<string,ExchangeRecord>();
-   const ids=doc.records.map(r=>r.entry_id);
-   for(let i=0;i<ids.length;i+=200){
-    const {data,error}=await client.rpc('dictionary_v3_baselines',{entry_ids:ids.slice(i,i+200)});
-    if(error)throw Error(error.message);
-    if(!Array.isArray(data))throw Error('無效的伺服器詞條資料');
-    for(const r of data as ExchangeRecord[])current.set(r.snapshot.detail.entry.id,r);
-   }
-   setPlan(planExchangeV3(doc,current));
-  }catch(e){setError(v3ErrorText(e));}finally{running.current=false;setBusy(false);onBusy(false);}
- }
- return <section className="space-y-2">
- <button type="button" disabled={busy||!raw.trim()||!!plan} onClick={()=>void prepare()} className="rounded border px-3 py-2 disabled:opacity-40">{busy?'正在讀取正式字典…':'預覽 V3 變更'}</button>
- {error&&<p role="alert">{error}</p>}
- {plan&&<DictionaryV3Transaction plan={plan} onBusy={onBusy} onClose={()=>setPlan(null)} onCommitted={()=>{setPlan(null);void onSaved();}}/>}
- </section>;
+   setPreview(await prepareV3Bulk(client,document,setProgress));
+  }catch(e){setError(v3ErrorText(e));}finally{running.current=false;changeBusy(false);}
+ },[document,changeBusy]);
+ useEffect(()=>{if(started.current)return;started.current=true;void prepare();},[prepare]);
+ return <DictionaryModal title="匯入分析" busy={busy} onClose={onClose} iconClose>
+ <div className="min-w-0 text-sm"><p className="break-words font-medium">{sourceName||'貼上內容'}</p><p className="opacity-70">Nexus JSON Exchange v3 · {document.records.length.toLocaleString()} 個詞條</p></div>
+ {!preview&&busy&&<section role="status" aria-live="polite" className="space-y-2 rounded-lg bg-[var(--color-panel-bg)] p-3 text-sm">
+  <div className="flex items-center justify-between gap-2"><span>{!progress?'準備分析…':progress.phase==='validate'?'驗證整批資料':progress.phase==='upload'?'處理並上傳詞條':'讀取變更預覽'}</span>{progress&&progress.phase!=='validate'&&<span className="shrink-0 tabular-nums">{progress.done.toLocaleString()} / {progress.total.toLocaleString()}</span>}</div>
+  {progress&&progress.phase!=='validate'?<progress aria-label="分析進度" className="block w-full accent-[var(--color-text)]" value={progress.done} max={progress.total||1}/>:<progress aria-label="分析進度" className="block w-full accent-[var(--color-text)]"/>}
+  <p className="text-xs opacity-70">{progress?.phase==='validate'?`正在驗證 ${progress.total.toLocaleString()} 個詞條，尚未寫入正式字典。`:'分析不會寫入正式字典。'}</p>
+ </section>}
+ {error&&<><p role="alert" className="whitespace-pre-wrap break-words text-sm text-red-600 dark:text-red-400">{error}</p><div className="flex justify-end gap-2"><button type="button" className="rounded-lg px-4 py-2 hover:bg-zinc-500/10" onClick={onClose}>返回</button><button type="button" className="rounded-lg bg-[var(--color-text)] px-4 py-2 text-[var(--color-bg)]" onClick={()=>void prepare()}>重新分析</button></div></>}
+ {preview&&<DictionaryV3Transaction preview={preview} onBusy={changeBusy} onClose={onClose} onCommitted={()=>{void onSaved();}}/>}
+ </DictionaryModal>;
 }

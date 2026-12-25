@@ -114,7 +114,7 @@ export default function FloatingSidebar({open,onOpen,onClose,children}:{
     };
   },[open]);
   return <ModalDialog dialogRef={drawer} returnFocusRef={swipeReturnFocus} open={open} onDismiss={onClose} dismissOnBackdrop
-    aria-label={t("ui.navigation")} data-workspace-drawer=""
+    aria-label={t("ui.navigation")} data-workspace-drawer="" autoFocus
     className="m-0 h-dvh max-h-dvh w-[min(360px,88vw)] max-w-none border-0 bg-transparent p-0 text-[var(--color-text)]">
     <div className="flex h-full min-h-0 flex-col bg-[var(--color-sidebar-bg)] pb-[env(safe-area-inset-bottom)]">
       {children}

@@ -4,7 +4,7 @@ import {
   dictionaryJobDatabase,
   loadDictionaryJob,
   saveDictionaryJob,
-} from "./importSessionStore";
+} from "./dictionaryJobStore";
 import {
   exchangeFormat,
   parseExchangeV3,
@@ -12,6 +12,16 @@ import {
   type ExchangeRecord,
   type ExchangeScope,
 } from "./dictionaryExchange";
+export interface ExportMatch {
+  /** IDs frozen from the same versioned source pages used to count the results. */
+  ids: string[];
+  kinds: string[];
+}
+export interface ExportPreview {
+  scope_version: string;
+  total: number;
+  largePages?: boolean;
+}
 export interface ExportJob {
   id: string;
   owner_id: string;
@@ -25,13 +35,17 @@ export interface ExportJob {
   complete: boolean;
   transfer?: boolean;
   largePages?: boolean;
+  match?: ExportMatch;
+  scanned?: number;
+  sourceTotal?: number;
 }
 export const loadExportJob = (owner: string) =>
   loadDictionaryJob<ExportJob>(owner, "export");
 export async function createExportJob(
   owner: string,
   scope: ExchangeScope,
-  preview?: {scope_version:string;total:number;largePages?:boolean},
+  preview?: ExportPreview,
+  match?: ExportMatch,
 ): Promise<ExportJob> {
   const job: ExportJob = {
     id: crypto.randomUUID(),
@@ -42,7 +56,8 @@ export async function createExportJob(
     scope_version: preview?.scope_version??null,
     pages: 0,
     processed: 0,
-    total: preview?.total??0,
+    total: match?.ids.length??preview?.total??0,
+    ...(match?{match:structuredClone(match),scanned:0,sourceTotal:preview?.total}:{}),
     complete: false,
     transfer: !!preview,
     largePages: preview?.largePages === true,
@@ -57,41 +72,24 @@ export async function continueExport(
   signal?: AbortSignal,
 ): Promise<ExportJob> {
   let job = { ...saved };
+  const matched=job.match?new Set(job.match.ids):null;
   while (!job.complete && !signal?.aborted) {
-    const { data, error } = await client.rpc(
-      job.largePages ? "export_dictionary_exchange_large_page" : "export_dictionary_exchange_page",
-      {
-        kind_filters: job.scope.kinds,
-        status_filters: job.scope.statuses,
-        query_text: job.scope.query,
-        after_id: job.cursor,
-        expected_scope: job.scope_version,
-        ...(job.transfer?{pending_only:!!job.scope.pending_only,preview_only:false}:{}),
-      },
-    );
-    if (error) throw Error(error.message);
-    if (
-      !data ||
-      !Array.isArray(data.records) ||
-      data.records.length > (job.largePages ? 300 : 100) ||
-      !Number.isSafeInteger(data.total) ||
-      typeof data.scope_version !== "string" ||
-      (job.scope_version !== null &&
-        data.scope_version !== job.scope_version) ||
-      (data.has_more &&
-        (!data.cursor || data.cursor === job.cursor || !data.records.length))
-    )
-      throw Error("Invalid or changed export page; restart export");
+    const data = await readExportPage(client,job.scope,job.cursor,job.scope_version,!!job.largePages,!!job.transfer);
+    if (signal?.aborted) break;
+    const records = job.match ? data.records.filter(r=>matched!.has(r.snapshot?.detail.entry.id??'')) : data.records;
     const next = {
       ...job,
       cursor: data.cursor ?? job.cursor,
       scope_version: data.scope_version,
-      total: data.total,
-      processed: job.processed + data.records.length,
+      total: job.match?job.match.ids.length:data.total,
+      processed: job.processed + records.length,
       pages: job.pages + 1,
       complete: !data.has_more,
+      ...(job.match?{scanned:(job.scanned??0)+data.records.length,sourceTotal:data.total}:{}),
     };
-    if (next.complete && next.processed !== next.total)
+    if (job.match && data.total!==job.sourceTotal)
+      throw Error("Export scope changed; restart export");
+    if (next.complete && (next.processed !== next.total || (job.match && next.scanned!==next.sourceTotal)))
       throw Error("Export membership changed; restart export");
     const db = await dictionaryJobDatabase();
     try {
@@ -105,7 +103,7 @@ export async function continueExport(
           key: JSON.stringify([job.owner_id, job.id, job.pages]),
           job_id: JSON.stringify([job.owner_id, job.id]),
           page: job.pages,
-          records: data.records,
+          records,
         });
         await tx
           .objectStore("jobs")
@@ -155,7 +153,7 @@ export async function exportDocument(
     format: exchangeFormat,
     schema_version: 3,
     exported_at: job.exported_at,
-    scope: {kinds: job.scope.kinds, query: job.scope.query},
+    scope: {kinds: job.match?.kinds??job.scope.kinds, query: job.scope.query},
     records: records.map(record => {
       if (!record.snapshot || record.snapshot.detail.entry.status !== "published" || !record.version || record.reviews?.length || record.import_reviews?.length || record.import_candidate !== undefined)
         throw Error("V3 export requires a formal entry without pending reviews");
@@ -172,8 +170,48 @@ export function downloadDictionaryJSON(value: unknown, name: string) {
 /** Freeze the same membership/version used by the paginated export, without exporting a page. */
 export async function previewExport(client:Pick<SupabaseClient,"rpc">,scope:ExchangeScope){
  if(!scope.kinds.length)throw Error("Select at least one entry type");
- const {data,error}=await client.rpc("export_dictionary_exchange_page",{kind_filters:scope.kinds,status_filters:[],query_text:"",after_id:null,expected_scope:null,pending_only:!!scope.pending_only,preview_only:true});
+ const {data,error}=await client.rpc("export_dictionary_exchange_page",{kind_filters:scope.kinds,status_filters:scope.statuses,query_text:scope.query,after_id:null,expected_scope:null,pending_only:!!scope.pending_only,preview_only:true});
  if(error)throw Error(error.message);
  if(!data||!Number.isSafeInteger(data.total)||typeof data.scope_version!=="string")throw Error("Invalid export preview");
  return {total:data.total as number,scope_version:data.scope_version as string,...(data.large_pages===true?{largePages:true}:{})};
+}
+
+
+interface ExportPage extends ExportPreview {
+ records: ExchangeRecord[];
+ cursor: string|null;
+ has_more: boolean;
+}
+async function readExportPage(client:Pick<SupabaseClient,"rpc">,scope:ExchangeScope,cursor:string|null,version:string|null,large:boolean,transfer:boolean):Promise<ExportPage>{
+ const {data,error}=await client.rpc(large?"export_dictionary_exchange_large_page":"export_dictionary_exchange_page",{
+  kind_filters:scope.kinds,status_filters:scope.statuses,query_text:scope.query,after_id:cursor,expected_scope:version,
+  ...(transfer?{pending_only:!!scope.pending_only,preview_only:false}:{}),
+ });
+ if(error)throw Error(error.message);
+ if(!data||!Array.isArray(data.records)||data.records.length>(large?300:100)||!Number.isSafeInteger(data.total)||typeof data.scope_version!=="string"||
+  (version!==null&&data.scope_version!==version)||(data.has_more&&(!data.cursor||data.cursor===cursor||!data.records.length)))
+  throw Error("Invalid or changed export page; restart export");
+ return data;
+}
+/** Read once per source scope, not per condition. The caller reuses the snapshot for local condition changes. */
+export async function readExportCandidates(client:Pick<SupabaseClient,"rpc">,scope:ExchangeScope,preview:ExportPreview,signal:AbortSignal,onProgress:(done:number,total:number)=>void){
+ const records:ExchangeRecord[]=[];
+ const seen=new Set<string>();
+ let cursor:string|null=null;
+ for(;;){
+  if(signal.aborted)throw new DOMException("Aborted","AbortError");
+  const page=await readExportPage(client,scope,cursor,preview.scope_version,!!preview.largePages,true);
+  if(signal.aborted)throw new DOMException("Aborted","AbortError");
+  if(page.total!==preview.total)throw Error("Export scope changed; restart export");
+  for(const record of page.records){
+   const id=record.entry_id??record.snapshot?.detail.entry.id;
+   if(!id||seen.has(id))throw Error("Invalid or duplicate export entry");
+   seen.add(id);records.push(record);
+  }
+  onProgress(records.length,preview.total);
+  if(!page.has_more)break;
+  cursor=page.cursor;
+ }
+ if(records.length!==preview.total)throw Error("Export membership changed; restart export");
+ return records;
 }

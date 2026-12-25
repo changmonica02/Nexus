@@ -3,7 +3,6 @@ import catalogFixture from './catalogFixture.cjs';
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { DictionaryWorkspace } from "../../src/features/dictionary/DictionaryAdmin";
-import { PersistentReviewPanel } from "../../src/features/dictionary/PersistentImportReview";
 import ConfirmDialogHost from "../../src/components/ConfirmDialog";
 import { LanguageProvider } from "../../src/lib/LanguageContext";
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -55,7 +54,7 @@ const success = (data) => ({ data: structuredClone(data), error: null });
 const failure = (message, code) => ({ data: null, error: { message, code } });
 const persist = () =>
   localStorage.setItem("fixture-server", JSON.stringify(server));
-const receipts=new Map();
+const receipts=new Map(),uploads=new Map(),jobs=new Map();
 window.calls = [];
 window.fixtureState = () => structuredClone(server);
 window.failExport = false;
@@ -121,7 +120,43 @@ window.dictionaryClient = {
     if(name==='search_dictionary_catalog')return catalogFixture(server.records.map(r=>({...r.snapshot.detail.entry,summary:r.snapshot.detail.senses.map(s=>s.gloss_zh_tw).join('；')})),args);
     if(["list_dictionary_admin_work","dictionary_admin_first_senses"].includes(name))return {error:{code:"42883",message:"function does not exist (pre-migration fixture)"}};
     window.calls.push({ name, ...structuredClone(args) });
+    if(name==='inspect_dictionary_import')return success([{similar:[]}]);
+    if(name==='apply_dictionary_drafts')return success({warnings:[]});
     if(name==="dictionary_v3_baselines")return success(server.records.filter(r=>args.entry_ids.includes(r.snapshot.detail.entry.id)));
+    if(name==="dictionary_v3_enqueue"){
+      const key=args.job_id+':'+args.job_kind;
+      if(jobs.get(key)?.state==='done')return success(null);
+      if(args.job_kind==='preview'&&window.holdV3Preview)await new Promise(resolve=>{window.releaseV3Preview=resolve;});
+      const result=args.job_kind==='preview'
+        ?await this.rpc("dictionary_v3_preview_staged",{upload_id:args.job_id,batch_count:args.batch_count,operation_count:args.operation_count})
+        :await this.rpc("dictionary_v3_commit_staged",{preview_token:args.job_id});
+      jobs.set(key,result.error?{state:'failed',error:result.error.message}:{state:'done',result:result.data});
+      return success(null);
+    }
+    if(name==="dictionary_v3_job_status")return success(jobs.get(args.job_id+':'+args.job_kind));
+    if(name==="dictionary_v3_stage_batch"){
+      const chunks=uploads.get(args.upload_id)??[];
+      chunks[args.batch_no]=structuredClone(args.operations);uploads.set(args.upload_id,chunks);
+      return success(args.operations.length);
+    }
+    if(name==="dictionary_v3_preview_staged"){
+      const chunks=uploads.get(args.upload_id)??[];
+      if(chunks.length!==args.batch_count||chunks.flat().length!==args.operation_count)return failure("Incomplete V3 upload");
+      const result=await this.rpc("confirm_dictionary_exchange_v3",{operations:chunks.flat()});
+      if(result.error)return result;
+      uploads.delete(args.upload_id);
+      return success({preview_token:result.data.preview_token,change_count:result.data.changes.length});
+    }
+    if(name==="dictionary_v3_preview_page"){
+      const receipt=receipts.get(args.preview_token);
+      return receipt?success(receipt.changes.slice(args.page_offset,args.page_offset+1000)):failure("Invalid or stale preview token");
+    }
+    if(name==="dictionary_v3_commit_staged"){
+      const receipt=receipts.get(args.preview_token);
+      if(!receipt)return failure("Invalid or stale preview token");
+      const result=await this.rpc("confirm_dictionary_exchange_v3",{operations:receipt.operations,expected_changes:receipt.changes,preview_token:args.preview_token});
+      return result.error?result:success({change_count:result.data.changes.length});
+    }
     if(name==="confirm_dictionary_exchange_v3"){
       const next=structuredClone(server.records),changes=[];
       for(const op of args.operations){
@@ -410,7 +445,7 @@ createRoot(document.getElementById("root")).render(
     }
   >
     <main className="mx-auto max-w-5xl p-4">
-      {location.pathname === "/dictionary/admin/reviews" ? <PersistentReviewPanel /> : <DictionaryWorkspace
+      {<DictionaryWorkspace
         embedded={new URLSearchParams(location.search).has("embedded")}
         entryId={new URLSearchParams(location.search).get("entry") ?? undefined}
       />}

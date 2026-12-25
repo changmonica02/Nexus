@@ -2,8 +2,8 @@ require('../loadStudy.cjs')
 const test=require('node:test'),assert=require('node:assert/strict')
 const {adminListHref,adminWorkHref,adminReturnPath,adminContext}=require('../../src/features/dictionary/adminNavigation.ts')
 const {clearCatalogPages,catalogPage}=require('../../src/features/dictionary/catalogMemory.ts')
-test('editor and import review return to the same filtered page',()=>{
- const filter={catalog:true,kinds:['word'],scope:'word',work:['red','yellow'],statuses:['published'],query:'water & 水',page:17,domain:'nature',subdomain:null}
+test('editor entries return to the same filtered page',()=>{
+ const filter={catalog:true,kinds:['word'],scope:'word',work:['yellow'],statuses:['published'],query:'water & 水',page:17,domain:'nature',subdomain:null}
  for(const import_pending_count of [0,1]){
   const link=adminWorkHref({id:'id',work_status:'red',import_pending_count},filter)
   const from=new URL(link,'https://nexus.invalid').searchParams.get('from')

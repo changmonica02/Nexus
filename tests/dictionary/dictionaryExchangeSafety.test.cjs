@@ -16,7 +16,7 @@ const {
 } = require("../../src/features/dictionary/draftPipeline.ts");
 const {
   loadDictionaryJob,
-} = require("../../src/features/dictionary/importSessionStore.ts");
+} = require("../../src/features/dictionary/dictionaryJobStore.ts");
 const {
   createExportJob,
   continueExport,

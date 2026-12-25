@@ -1,7 +1,9 @@
+import type { HolidayFilters } from "./calendarHolidays";
+import { MilestoneHomeCard } from "./Milestones";
 import { CalendarHeart, Ellipsis } from 'lucide-react';
-import { CalendarPeriod } from './CalendarPeriod';
+import { CalendarPeriod, CalendarSourceIcon } from './CalendarPeriod';
 import { PlanningDragHandle, type PlanningDrop } from './PlanningDrag';
-import { useState, useRef, useEffect, type ReactNode, type Dispatch, type SetStateAction } from 'react';
+import { useState, useRef, useEffect, useId, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import type { Page } from '../../lib/types';
 import { localDateKey, localDateInput } from '../../lib/todoCalendar';
 import { calendarEventKey, sortCalendarEvents, type LifeCalendarEvent } from './calendarSources';
@@ -13,19 +15,20 @@ import { civilDay, milestoneTarget } from './milestoneDates';
 import type { ScheduleEvent } from './syncRecords';
 
 type Props={
+ financeActions?:(item:LifeCalendarEvent)=>ReactNode;
  compact?:boolean;dateHeader?:HTMLElement|null;milestones?:ScheduleEvent[];
  period:"day"|"week";setPeriod:(period:"day"|"week")=>void;
  canScheduleTask:(item:LifeCalendarEvent)=>boolean;scheduleTask:(item:LifeCalendarEvent,start:number,end:number)=>unknown;
  adjustTimeline:(item:LifeCalendarEvent,start:number,end:number)=>void;
  todos:Page[];dates:Map<string,LifeCalendarEvent[]>;navigationDates:Map<string,LifeCalendarEvent[]>;browseMonth?:Date;onBrowse:(month:Date|undefined)=>void;gridDays:Date[];selected:Date;today:Date;language:string;
- tasksHidden:boolean;scheduleHidden:boolean;milestonesHidden:boolean;hasRepository:boolean;
+ holidayFilters?:HolidayFilters;showMilestoneLabels?:boolean;tasksHidden:boolean;scheduleHidden:boolean;milestonesHidden:boolean;hasRepository:boolean;
  planningBusy:boolean;setPlanningBusy:Dispatch<SetStateAction<boolean>>;planningDrag?:string;setPlanningDrag:Dispatch<SetStateAction<string|undefined>>;
  setDate:(day:Date)=>void;createTask:(day:Date)=>void;createSchedule:(day:Date)=>void;createMilestone:(day:Date)=>void;
  openEvent:(item:LifeCalendarEvent)=>void;completeCalendarItem:(item:LifeCalendarEvent)=>void;adjustAmount:(item:LifeCalendarEvent,delta:number)=>void;achievementButton:(id:string)=>ReactNode;renderHabit:(id:string,day:Date)=>ReactNode;
  onCreate:(title:string,due:number)=>unknown;onUpdate:(id:string,patch:Partial<Page>)=>unknown;openTaskEditor:(id:string)=>void;setEventError:(error:string)=>void;
  changePlanningParent:(id:string,parent:PlanningParent|undefined,day:Date)=>unknown;movePlanningTask:(id:string,day:Date,target?:string)=>unknown;
 };
-export default function PlanningView({compact=false,dateHeader,milestones=[],todos,dates,navigationDates,browseMonth,onBrowse,gridDays,selected,today,language,tasksHidden,scheduleHidden,milestonesHidden,hasRepository,planningBusy,setPlanningBusy,planningDrag,setPlanningDrag,setDate,createTask,createSchedule,createMilestone,openEvent,completeCalendarItem,adjustAmount,achievementButton,renderHabit,onCreate,onUpdate,openTaskEditor,setEventError,changePlanningParent,movePlanningTask,period,setPeriod,canScheduleTask,scheduleTask,adjustTimeline}:Props){
+export default function PlanningView({holidayFilters,showMilestoneLabels,financeActions,compact=false,dateHeader,milestones=[],todos,dates,navigationDates,browseMonth,onBrowse,gridDays,selected,today,language,tasksHidden,scheduleHidden,milestonesHidden,hasRepository,planningBusy,setPlanningBusy,planningDrag,setPlanningDrag,setDate,createTask,createSchedule,createMilestone,openEvent,completeCalendarItem,adjustAmount,achievementButton,renderHabit,onCreate,onUpdate,openTaskEditor,setEventError,changePlanningParent,movePlanningTask,period,setPeriod,canScheduleTask,scheduleTask,adjustTimeline}:Props){
  const [planningCollapsed,setPlanningCollapsed]=useState<Record<string,boolean>>({});
  const [planningDraft,setPlanningDraft]=useState<Record<string,string>>({});
  const movablePlanningTask=(id:string)=>findMovablePlanningTask(todos,id);
@@ -51,13 +54,18 @@ export default function PlanningView({compact=false,dateHeader,milestones=[],tod
  const daily=dates.get(localDateKey(today))??[];
  const tasks=daily.filter(item=>item.source==="tasks");
  const completed=tasks.filter(item=>item.completed).length;
+ const ringId=useId();
+ const previousCompleted=useRef(completed);
+ const [pulse,setPulse]=useState(0);
+ useEffect(()=>{if(completed>previousCompleted.current)setPulse(value=>value+1);previousCompleted.current=completed;},[completed]);
  const next=milestones.map(event=>({event,days:(milestoneTarget({...event,milestone:{...event.milestone!,mode:"remaining"}},today)-civilDay(today))/86400000})).filter(row=>row.days>=0).sort((a,b)=>a.days-b.days)[0];
  return <section aria-label={compact?"今日規劃":"規劃"} className={compact?"space-y-2":"life-planning-view"}>
  {<div className={compact?"space-y-4 pb-3":"life-planning-dates"}>
- <PlanningDateNavigation compact={compact} headerTarget={dateHeader} selected={selected} today={today} locale={language} dates={dates} navigationDates={navigationDates} browseMonth={browseMonth} onBrowse={onBrowse} onSelect={setDate}/>
- {compact&&<div className="grid grid-cols-2 gap-3">
- <div className="min-w-0 rounded-2xl bg-[#edf2fa] p-3 text-[#324d75] sm:p-4"><p className="text-sm text-[#59708f]">今日進度</p><div className="mt-2 flex items-center justify-between gap-1"><div className="min-w-0"><p className="text-2xl font-semibold tabular-nums">{completed}/{tasks.length}</p><p className="text-xs text-[#59708f]">已完成任務</p></div><svg className="size-12 shrink-0 sm:size-16" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="31" fill="none" stroke="#d6e0ef" strokeWidth="7"/><circle cx="40" cy="40" r="31" fill="none" stroke="#7292c4" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${tasks.length?completed/tasks.length*194.78:0} 194.78`} transform="rotate(-90 40 40)"/></svg></div></div>
- <button type="button" disabled={!next} className="min-w-0 rounded-2xl bg-[#f4efe7] p-3 text-left text-[#69543b] sm:p-4" onClick={()=>{if(next)openEvent({source:"milestones",sourceId:next.event.id,date:today.getTime(),title:next.event.title,completed:false,allDay:true});}}><div className="flex items-center justify-between gap-1 text-sm text-[#8c7962]">重要日期<CalendarHeart size={17}/></div><p className="mt-2 text-2xl font-semibold tabular-nums">{next?next.days:"—"} <span className="text-xs font-normal">天</span></p><p className="break-words text-sm">{next?next.event.title:"尚無重要日期"}</p></button>
+ <PlanningDateNavigation holidayFilters={holidayFilters} showMilestoneLabels={showMilestoneLabels} compact={compact} headerTarget={dateHeader} selected={selected} today={today} locale={language} dates={dates} navigationDates={navigationDates} browseMonth={browseMonth} onBrowse={onBrowse} onSelect={setDate}/>
+ {compact&&<div data-home-ticket className="grid grid-cols-2 gap-3">
+ <div className="nexus-progress-card min-w-0 rounded-2xl bg-[var(--theme-progress-bg)] p-3 text-[var(--theme-progress-fg)] sm:p-4"><p className="text-sm text-[var(--theme-progress-muted)]" data-progress-heading>今日進度<span data-acid-label aria-hidden="true">TASK / 01</span></p><div className="mt-2 flex items-center justify-between gap-1"><div className="min-w-0"><p className="text-2xl font-semibold tabular-nums">{completed}<span data-progress-total>/{tasks.length}</span></p><p className="text-xs text-[var(--theme-progress-muted)]">{tasks.length>0&&completed===tasks.length?"今日任務全數完成":"已完成任務"}</p></div><svg data-home-progress-ring className="size-12 shrink-0 sm:size-16" viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id={ringId}><stop stopColor="#ff398e"/><stop offset="1" stopColor="#ffc0dd"/></linearGradient></defs><g data-reverb-waves>{[37,49,61,73,85].map((radius,index)=><circle key={radius} cx="40" cy="40" r={radius} fill="none" stroke="#ff92c1" strokeOpacity={.19-index*.03} strokeWidth="1.2"/>)}{pulse>0&&<circle key={pulse} data-reverb-pulse cx="40" cy="40" r="32" fill="none" stroke="#ffc0dd" strokeWidth="2"/>}</g><circle cx="40" cy="40" r="31" fill="none" stroke="var(--theme-progress-track)" strokeWidth="7"/><circle cx="40" cy="40" r="31" fill="none" data-home-progress-arc style={{"--reverb-ring":`url(#${ringId})`} as React.CSSProperties} stroke="var(--theme-progress-accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${tasks.length?completed/tasks.length*194.78:0} 194.78`} transform="rotate(-90 40 40)"/>{tasks.length>0&&completed===tasks.length&&<path data-home-progress-check d="M27 40 L36 49 L53 31" fill="none" stroke="var(--theme-progress-accent)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}</svg></div><div data-acid-segments aria-hidden="true">{Array.from({length:8},(_,i)=><span key={i} data-filled={tasks.length>0&&i<Math.floor(completed/tasks.length*8)}/>)}</div><div data-acid-industrial><div data-acid-track role="progressbar" aria-label="今日任務完成率" aria-valuenow={tasks.length?Math.round(completed/tasks.length*100):0}><span style={{width:`${tasks.length?completed/tasks.length*100:0}%`}}/></div><div data-acid-completion><span>COMPLETION</span><strong>{tasks.length?Math.round(completed/tasks.length*100):0}%</strong></div></div><div data-showa-punches aria-hidden="true">{Array.from({length:Math.min(tasks.length||8,8)},(_,i)=>{const count=Math.min(tasks.length||8,8);const filled=tasks.length>0&&i<Math.floor(completed/tasks.length*count);return <span key={i} data-filled={filled}>{filled?"✓":""}</span>;})}</div><div data-showa-record aria-hidden="true"><span>日々の記録</span><span>{today.getMonth()+1}.{today.getDate()}</span></div></div>
+ <div data-eclipse-dial aria-hidden="true" className="hidden"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="51" fill="#171510" stroke="#806a43"/><circle cx="55" cy="55" r="46" fill="none" stroke="#a78a51" strokeDasharray="1 6"/><circle cx="55" cy="55" r="37" fill="none" stroke="#51452e" strokeWidth="4"/><circle cx="55" cy="55" r="37" fill="none" stroke="#d9b975" strokeWidth="4" strokeDasharray={`${tasks.length?completed/tasks.length*232.48:0} 232.48`} transform="rotate(-90 55 55)" strokeLinecap="round"/><text x="55" y="55" dominantBaseline="central" textAnchor="middle" fill="#eddbad" fontSize="23" fontFamily="Georgia,serif">{tasks.length?Math.round(completed/tasks.length*100):0}%</text></svg></div>
+ {next?<MilestoneHomeCard event={next.event} days={next.days} open={()=>openEvent({source:"milestones",sourceId:next.event.id,date:today.getTime(),title:next.event.title,completed:false,allDay:true})}/>:<button type="button" disabled className="nexus-date-card min-w-0 rounded-2xl bg-[var(--theme-gold-bg)] p-3 text-left text-[var(--theme-gold-fg)] sm:p-4"><div className="flex items-center justify-between gap-1 text-sm text-[var(--theme-gold-muted)]">重要日期<CalendarHeart size={17}/></div><p className="mt-2 text-2xl font-semibold tabular-nums">— <span className="text-xs font-normal">天</span></p><p className="break-words text-sm">尚無重要日期</p></button>}
  </div>}</div>}
       {!compact&&<div className="life-planning-toolbar">
         <div className="min-w-0 flex-1 text-sm font-semibold tabular-nums"><span className="block truncate">{display==="timeline"&&period==="week"?`${gridDays[0].toLocaleDateString(language,{month:"numeric",day:"numeric"})}–${gridDays.at(-1)!.toLocaleDateString(language,{month:"numeric",day:"numeric"})}`:selected.toLocaleDateString(language,{month:"numeric",day:"numeric"})}</span><span className="block text-xs font-normal opacity-60">{display==="timeline"&&period==="week"?(gridDays.some(day=>localDateKey(day)===localDateKey(today))?"本週":"週檢視"):selected.toLocaleDateString(language,{weekday:"long"})}</span></div>
@@ -92,6 +100,14 @@ export default function PlanningView({compact=false,dateHeader,milestones=[],tod
        const ordered=items.map(item=>orderedTask(item)?movable[cursor++]:item);
        const {roots,childrenOf}=planningTree(ordered,todos);
        const renderItem=(item:LifeCalendarEvent,depth=0):import('react').ReactNode=>{
+         if(item.source==="finance"||item.source==="health"){
+          const match=item.source==="finance"?/^(預計扣款|預計收入|預計轉帳|待確認|待結算|已跳過|已入帳|貸款到期|信用卡繳款|負債到期|目標日期) · (.+)$/.exec(item.title):null;
+          const time=!item.allDay&&item.startsAt!=null?new Intl.DateTimeFormat(language,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(item.startsAt):null;
+          return <details key={calendarEventKey(item)} className={"life-day-event "+(item.source==="finance"?"life-calendar-finance":"life-calendar-health")}>
+           <summary className="life-day-event-summary"><span className="life-day-event-icon"><CalendarSourceIcon item={item}/></span><span className="min-w-0 flex-1"><span className="block break-words font-medium">{match?.[2]??item.title}</span><span className="block text-xs opacity-65">{[time,item.source==="finance"?"財務":"健康",match?.[1]].filter(Boolean).join(" · ")}</span></span><Ellipsis size={18} className="shrink-0 opacity-60"/></summary>
+           <div className="life-day-event-expanded"><div className="life-day-event-actions"><button type="button" onClick={()=>openEvent(item)}>開啟來源</button>{financeActions?.(item)}</div></div>
+          </details>;
+         }
          const isTask=item.source==='tasks'||item.source==='taskStart';
          const task=isTask?todos.find(row=>row.id===item.sourceId):undefined;
          const habit=item.source==='habits';
@@ -131,7 +147,7 @@ export default function PlanningView({compact=false,dateHeader,milestones=[],tod
             <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{localDateKey(day)===localDateKey(today)?"今日進度":"當日進度"}</span><span className="text-xs tabular-nums opacity-75">{completedTasks}/{uniqueTasks.length} 已完成</span></div>
             <progress className="life-planning-progress-bar" aria-label="任務完成進度" value={completedTasks} max={uniqueTasks.length}/>
           </div>:<span className="flex-1"/>}
-          {display==="items"&&<div className="relative"><button type="button" aria-label="清單操作" aria-expanded={menu} className="p-2" onClick={()=>setMenu(!menu)}><Ellipsis size={19}/></button>{menu&&<div className="absolute right-0 z-30 w-36 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1 shadow-lg"><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed({});setMenu(false);}}>全部展開</button><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed(Object.fromEntries([...todos.map(task=>task.id),...Array.from(dates.values()).flat().map(item=>item.sourceId)].map(id=>[id,true])));setMenu(false);}}>全部收合</button></div>}</div>}
+          {display==="items"&&<div className="relative"><button type="button" aria-label="清單操作" aria-expanded={menu} className="p-2" onClick={()=>setMenu(!menu)}><Ellipsis size={19}/></button>{menu&&<div className="absolute right-0 z-30 w-36 nexus-surface-overlay border p-1"><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed({});setMenu(false);}}>全部展開</button><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed(Object.fromEntries([...todos.map(task=>task.id),...Array.from(dates.values()).flat().map(item=>item.sourceId)].map(id=>[id,true])));setMenu(false);}}>全部收合</button></div>}</div>}
         </div>}
         {!!labels.length&&<div className="flex flex-wrap gap-2 py-2">{labels.map(item=><button key={calendarEventKey(item)} type="button" onClick={()=>openEvent(item)} className="rounded-md bg-violet-500/10 px-2 py-1 text-sm text-violet-600 dark:text-violet-300">{item.title}</button>)}</div>}
         {compact?roots.map(item=>renderItem(item)):["當日事項","時間安排"].map((label,index)=>{const group=roots.filter(item=>(!!item.allDay||item.startsAt==null)===(index===0));return group.length>0?<section key={label} className="life-planning-group"><h4 className="text-sm font-medium opacity-75">{label}</h4>{group.map(item=>renderItem(item))}</section>:null;})}{!roots.length&&!labels.length&&<p className={compact?"py-2 text-sm opacity-60":"life-calendar-empty"}>尚無安排事項</p>}

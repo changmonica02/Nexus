@@ -89,8 +89,8 @@ test('PWA stage 2: account data, offline edits/review/PDF, reconnect, conflicts 
   };
   const openQuickNote = async name => { await showQuickNotes();await page.locator('main').getByText(name,{exact:true}).first().click(); };
   const openLife = async () => {
-    await page.getByRole('button',{name:'Calendar and todos',exact:true}).click();
-    await page.getByRole('button',{name:'Life',exact:true}).click();
+    await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+    await page.locator('[data-workspace-drawer]').getByRole('button',{name:'Calendar',exact:true}).click();
     const life=page.locator('[data-life-workspace]:not([data-home-life])');
     await life.locator('.life-month-grid').waitFor();
     return life;

@@ -1,13 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
 const {build}=require('esbuild'),{chromium}=require('playwright');
-test('dictionary safe publication revalidates list, stats and exact pages; preserves filters and active Review, cross-tab/focus refresh',{timeout:120000},async()=>{
+test('dictionary safe publication revalidates list, stats and exact pages; preserves filters and new drafts, cross-tab/focus refresh',{timeout:120000},async()=>{
  const root=path.resolve(__dirname,'../..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'nexus-refresh-'));
  await build({entryPoints:['tests/fixtures/persistentImport.jsx'],outfile:path.join(tmp,'fixture.js'),bundle:true,format:'esm',jsx:'automatic',define:{'process.env':JSON.stringify({NODE_ENV:'development'})},plugins:[{name:'isolated',setup(b){b.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`import React from '${root}/node_modules/react/index.js';export default function Link(props){return React.createElement('a',props)}`,loader:'js',resolveDir:root}));b.onLoad({filter:/infrastructure\/supabase\/client\.ts$/},()=>({contents:'export const getSupabase=()=>window.dictionaryClient;export const isSupabaseConfigured=()=>true;',loader:'js'}));}}]});
- let completed=false,red=false,batches=0,interrupted=false;const calls=[];
+ let completed=false,newDraft=false,batches=0,interrupted=false;const calls=[];
  const server=http.createServer(async(req,res)=>{if(req.url==='/fixture.js'){res.setHeader('content-type','application/javascript');res.end(fs.readFileSync(path.join(tmp,'fixture.js')));return;}if(req.url==='/rpc'){
  let body='';for await(const chunk of req)body+=chunk;const {name,args}=JSON.parse(body);calls.push({name,args});let result;
  if(name==='list_dictionary_admin_work'||name==='search_dictionary_catalog'){
- let rows=Array.from({length:103},(_,i)=>({id:'entry'+i,headword:'item'+String(i).padStart(3,'0'),kind:'word',status:completed?'published':'draft',work_status:red&&i===0?'red':!completed||i===102?'yellow':'green',pending_count:red&&i===0?1:0}));
+ let rows=Array.from({length:103},(_,i)=>({id:'entry'+i,headword:'item'+String(i).padStart(3,'0'),kind:'word',status:completed?'published':'draft',work_status:!completed||i===102||(newDraft&&i===0)?'yellow':'green',pending_count:0}));
  if(name==='search_dictionary_catalog'){result=require('../fixtures/catalogFixture.cjs')(rows.map(x=>({...x,summary:'(v.) first meaning'})),args);}else {
  rows=rows.filter(x=>(!args.query_text||x.headword.includes(args.query_text))&&(!args.kind_filters.length||args.kind_filters.includes(x.kind)));
  const stats={red:0,yellow:0,green:0};for(const row of rows)stats[row.work_status]++;
@@ -41,9 +41,8 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  await page.keyboard.press('Escape')
  assert.equal(await more.getAttribute('aria-expanded'),'false')
  await more.tap()
- await header.getByRole('button',{name:'重新分析待審核',exact:true}).tap()
- const sync=page.getByRole('dialog',{name:'重新分析待審核'})
- await sync.getByRole('button',{name:'關閉'}).click()
+ assert.equal(await header.getByRole('button',{name:'重新分析待審核',exact:true}).count(),0)
+ await page.keyboard.press('Escape')
  assert.equal(await more.getAttribute('aria-expanded'),'false')
  await page.getByRole("button", { name: "更多操作", exact: true }).click();
  await page.getByRole('button',{name:'發布全部草稿',exact:true}).click()
@@ -71,10 +70,10 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  assert.equal(await page.getByRole('textbox',{name:'搜尋單字或構詞'}).inputValue(),'item');assert.equal(await page.getByRole('tab',{name:'單字',exact:true}).getAttribute('aria-selected'),'true');assert.equal(await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).isChecked(),true);
  assert.ok(calls.filter(c=>c.name==='search_dictionary_catalog').some(c=>c.args.page_number===0&&c.args.work_filters.includes('yellow')&&c.args.query_text==='item'));
  await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).uncheck();await page.getByRole('link',{name:/item000.*新發布/}).waitFor();
- red=true;const tab=await context.newPage();await tab.goto(url);await tab.evaluate(()=>localStorage.setItem('nexus-dictionary-invalidation',crypto.randomUUID()));await page.getByRole('link',{name:/item000.*待審核/}).waitFor();
+ newDraft=true;const tab=await context.newPage();await tab.goto(url);await tab.evaluate(()=>localStorage.setItem('nexus-dictionary-invalidation',crypto.randomUUID()));await page.getByRole('link',{name:/item000.*有草稿/}).waitFor();
  const before=calls.length;await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('pageshow'));});await page.waitForTimeout(150);assert.equal(calls.filter(c=>c.name==='search_dictionary_catalog').length,calls.slice(0,before).filter(c=>c.name==='search_dictionary_catalog').length+1,'coalesce lifecycle signals');
  const card=page.locator('[data-dictionary-list] li').first().getByRole('link');assert.match(await card.innerText(),/item000/);assert.match(await card.innerText(),/first meaning/);
- assert.equal(await page.locator('[data-dictionary-list] li').first().locator('[role=img]').innerText(),'🔴');
+ assert.equal(await page.locator('[data-dictionary-list] li').first().locator('[role=img]').innerText(),'🟡');
  assert.ok(!/待審核|有草稿|新發布/.test(await page.locator('[data-dictionary-list] li').first().innerText()));
  assert.deepEqual(errors,[]);await context.close();
  }finally{await browser.close();await new Promise(r=>server.close(r));fs.rmSync(tmp,{recursive:true,force:true});}

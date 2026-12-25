@@ -2,7 +2,7 @@ import { useState, type ComponentProps, type ReactNode, type CSSProperties } fro
 import { control } from "../dashboard/styles";
 import ModalDialog from "../../../components/ModalDialog";
 
-const surface = "life-finance-editor open:flex open:flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)] backdrop:bg-black/40";
+const surface = "life-finance-editor open:flex open:flex-col overflow-hidden nexus-surface-overlay";
 const widths = { compact: "28rem", small: "32rem", standard: "35rem", wide: "42rem", editor: "46rem" } as const;
 
 export function FinancePanel({ size = "standard", className = "", style, ...props }:

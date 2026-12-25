@@ -1,12 +1,6 @@
-import {openDB} from 'idb';
+import {dictionaryJobDatabase,saveDictionaryJob} from './dictionaryJobStore';
+export {dictionaryJobDatabase,loadDictionaryJob,saveDictionaryJob} from './dictionaryJobStore';
 import type {ImportItem,ImportSession} from './importReview';
-/** Owner-partitioned local admin checkpoints. Item writes keep 6,300-row resumes bounded. */
-export const dictionaryJobDatabase=()=>openDB('nexus-dictionary-import-review',2,{upgrade(db){
- if(!db.objectStoreNames.contains('sessions'))db.createObjectStore('sessions',{keyPath:'owner_id'});
- const items=db.createObjectStore('items',{keyPath:'key'});items.createIndex('session','session_key');
- db.createObjectStore('jobs',{keyPath:'key'});
- const pages=db.createObjectStore('export_pages',{keyPath:'key'});pages.createIndex('job','job_id');
-}});
 export async function loadImportSession(owner:string):Promise<ImportSession|null>{
  const db=await dictionaryJobDatabase();try{const saved=await db.get('sessions',owner);if(!saved)return null;
  // v1 sessions survive upgrade without changing operation UUIDs or historical progress.
@@ -30,8 +24,6 @@ export async function persistImportSession(session:ImportSession,changed?:Import
  }catch(error){try{tx.abort();}catch{}await done.catch(()=>{});throw error;}
  }finally{db.close();}
 }
-export async function loadDictionaryJob<T>(owner:string,type:string):Promise<T|null>{const db=await dictionaryJobDatabase();try{return (await db.get('jobs',JSON.stringify([owner,type])))?.value??null;}finally{db.close();}}
-export async function saveDictionaryJob(owner:string,type:string,value:unknown){const db=await dictionaryJobDatabase();try{await db.put('jobs',{key:JSON.stringify([owner,type]),value});}finally{db.close();}}
 /** Archive only metadata: item rows retain their original IDs and are never removed on replacement. */
 export async function archiveImportSession(session:ImportSession){
  await persistImportSession(session);const {items,...metadata}=session;

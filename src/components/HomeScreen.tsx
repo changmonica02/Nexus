@@ -1,7 +1,7 @@
 "use client";
 import {prepareStudySpeech} from "../features/study/prepareStudySpeech";
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CalendarDays, Play, Check, X } from 'lucide-react';
+import { BookOpen, Wallet, Play, Check, X } from 'lucide-react';
 import type { Page } from '../lib/types';
 import { useLanguage } from '../lib/LanguageContext';
 import { calendarDaysForMonth, localDateKey, todosForDay } from '../lib/todoCalendar';
@@ -76,11 +76,11 @@ export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPa
     {monthDays.map(date => <button key={localDateKey(date)} type="button" onClick={() => {calendarDate.current=date;setPreviewDate(date);}}
       aria-label={date.toLocaleDateString(language) + (taskDates.has(localDateKey(date)) ? ` · ${t('home.hasTasks')}` : '')}
       aria-current={localDateKey(date) === localDateKey(today) ? 'date' : undefined}
-      className={`${expanded ? 'min-h-11' : 'min-h-8'} relative min-w-0 rounded-lg text-xs hover:bg-zinc-500/10 ${date.getMonth() !== month.getMonth() ? 'opacity-35' : ''} ${localDateKey(date) === localDateKey(today) ? 'bg-blue-600 font-semibold text-white' : ''}`}>
+      className={`${expanded ? 'min-h-11' : 'min-h-8'} relative min-w-0 rounded-lg text-xs hover:bg-zinc-500/10 ${date.getMonth() !== month.getMonth() ? 'opacity-35' : ''} ${localDateKey(date) === localDateKey(today) ? 'theme-primary font-semibold' : ''}`}>
       {date.getDate()}{taskDates.has(localDateKey(date)) && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 text-center leading-none">·</span>}
     </button>)}
   </div>;
-  return <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-editor-bg)] text-[var(--color-text)]">
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col nexus-home-content nexus-surface-content text-[var(--color-text)]">
       {preferenceError && <p role="status" className="w-full text-right text-xs">{t('home.preferenceError')}</p>}
     <main data-pull-refresh className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <h1 className="sr-only">{t('home.learning')}</h1>
@@ -91,9 +91,9 @@ export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPa
           {counts?t('home.counts',{fresh:counts.new,learning:counts.learning,review:counts.review}):deck&&!current?.error?t('study.loadingCards'):t('home.chooseHint')}
         </p>
         <div className="flex items-center justify-center gap-3 sm:gap-6">
-          <button ref={pickerTrigger} aria-label={t('home.chooseDeck')} title={t('home.chooseDeck')} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] hover:bg-zinc-500/10 sm:h-14 sm:w-14" onClick={()=>setPicker(true)}><BookOpen aria-hidden="true" size={23}/></button>
-          <button disabled={!snapshot?.settings.direction_confirmed||cardCount===0} onClick={()=>{if(deck){prepareStudySpeech();onStudy(deck.id,'scheduled');}}} className="flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-4 text-base font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-500 disabled:opacity-40 sm:min-h-16 sm:text-xl"><Play aria-hidden="true" size={22}/>{t('study.start')}</button>
-          <button ref={calendarTrigger} aria-label={t('home.calendar')} title={t('home.calendar')} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] hover:bg-zinc-500/10 sm:h-14 sm:w-14" onClick={()=>setPreviewDate(calendarDate.current)}><CalendarDays aria-hidden="true" size={23}/></button>
+          <button ref={pickerTrigger} aria-label={t('home.chooseDeck')} title={t('home.chooseDeck')} className="flex h-12 w-12 shrink-0 items-center justify-center nexus-surface-control border sm:h-14 sm:w-14" onClick={()=>setPicker(true)}><BookOpen aria-hidden="true" size={23}/></button>
+          <button disabled={!snapshot?.settings.direction_confirmed||cardCount===0} onClick={()=>{if(deck){prepareStudySpeech();onStudy(deck.id,'scheduled');}}} className="flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl theme-primary px-3 py-4 text-base font-semibold shadow-sm focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[var(--theme-accent)] disabled:opacity-40 sm:min-h-16 sm:text-xl"><Play aria-hidden="true" size={22}/>{t('study.start')}</button>
+          <button ref={calendarTrigger} aria-label={language==="en"?"Quick transaction":"快速記帳"} title={language==="en"?"Quick transaction":"快速記帳"} className="flex h-12 w-12 shrink-0 items-center justify-center nexus-surface-control border sm:h-14 sm:w-14" onClick={()=>window.dispatchEvent(new Event("nexus-home-quick-finance"))}><Wallet aria-hidden="true" size={23}/></button>
         </div>
 
       </section>
@@ -102,7 +102,7 @@ export default function HomeScreen({ owner, pages, repository, onStudy, onOpenPa
       <header className="mb-4 flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">{t('home.chooseDeck')}</h2><button className={button} aria-label={t('home.close')} onClick={()=>setPicker(false)}><X aria-hidden="true" size={20}/></button></header>
       <div role="radiogroup" aria-label={t('home.chooseDeck')} className="space-y-2">{decks.map(item=><div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--color-border)] p-2">
         <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 p-1">
-          <span className="relative flex shrink-0"><input type="radio" autoFocus={item.id===deck?.id} name="home-study-set" checked={item.id===deck?.id} onChange={()=>change({deckId:item.id})} aria-label={item.title||t('common.untitled')} className="peer h-5 w-5 appearance-none rounded border border-[var(--color-border)] checked:border-blue-600 checked:bg-blue-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"/><Check aria-hidden="true" size={17} className="pointer-events-none absolute left-0.5 top-0.5 hidden text-white peer-checked:block"/></span>
+          <span className="relative flex shrink-0"><input type="radio" autoFocus={item.id===deck?.id} name="home-study-set" checked={item.id===deck?.id} onChange={()=>change({deckId:item.id})} aria-label={item.title||t('common.untitled')} className="peer h-5 w-5 appearance-none rounded border border-[var(--color-border)] checked:border-[var(--theme-accent)] checked:bg-[var(--theme-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-accent)]"/><Check aria-hidden="true" size={17} className="pointer-events-none absolute left-0.5 top-0.5 hidden text-white peer-checked:block"/></span>
           <span className="min-w-0"><span className="block break-words font-medium">{item.title||t('common.untitled')}</span><span className="text-xs opacity-60">{item.official_pack_id?t('ui.officialVersion',{n:item.official_pack_version??0}):t('deck.private')}</span></span>
         </label>
         <button className={button+' shrink-0'} aria-label={t('deck.manageNamed',{name:item.title||t('common.untitled')})} onClick={()=>onStudy(item.id,'manage')}>{t('deck.manage')}</button>

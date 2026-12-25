@@ -14,51 +14,15 @@ const {
 const {
   mapDictionaryDraft,
 } = require("../../src/features/dictionary/draftPipeline.ts");
-const {
-  loadImportSession,
-  persistImportSession,
-} = require("../../src/features/dictionary/importSessionStore.ts");
-const { openDB, deleteDB } = require("idb");
-test(
-  "v1 IndexedDB upgrade preserves all pending operations; item checkpoints retain owner boundaries and stop/reopen",
-  { timeout: 30000 },
-  async () => {
-    await deleteDB("nexus-dictionary-import-review");
-    const old = await openDB("nexus-dictionary-import-review", 1, {
-      upgrade(db) {
-        db.createObjectStore("sessions", { keyPath: "owner_id" });
-      },
-    });
-    const items = Array.from({ length: 60 }, (_, i) => ({
-      id: id(100 + i),
-      draft: draft(1000 + i * 10),
-      bucket: "safe",
-      safeAction: "new",
-      issues: [],
-      status: "pending",
-      operation: { operation_id: id(300 + i) },
-    }));
-    const s = {
-      owner_id: owner,
-      id: id(400),
-      source_type: "json",
-      preview_at: new Date().toISOString(),
-      items,
-    };
-    await old.put("sessions", s);
-    old.close();
-    const saved = await loadImportSession(owner);
-    assert.equal(saved.items.length, 60);
-    saved.items[0].status = "applied";
-    await persistImportSession(saved, [saved.items[0]]);
-    assert.equal((await loadImportSession(owner)).items.length, 60);
-    assert.equal(
-      (await loadImportSession(owner)).items[59].operation.operation_id,
-      items[59].operation.operation_id,
-    );
-    assert.equal(await loadImportSession(id(900001)), null);
-  },
-);
+const {loadDictionaryJob,saveDictionaryJob}=require("../../src/features/dictionary/dictionaryJobStore.ts");
+test("current job checkpoints survive reopen and isolate owners",async()=>{
+ const checkpoint={processed:100,complete:false};
+ await saveDictionaryJob(owner,"export",checkpoint);
+ assert.deepEqual(await loadDictionaryJob(owner,"export"),checkpoint);
+ assert.equal(await loadDictionaryJob(id(900001),"export"),null);
+ await saveDictionaryJob(owner,"export",{processed:101,complete:true});
+ assert.deepEqual(await loadDictionaryJob(owner,"export"),{processed:101,complete:true});
+});
 test("V3 parser validates explicit deletion and rejects retired formats", () => {
   const {parseVersionedExchange, parseExchangeV3} = require("../../src/features/dictionary/dictionaryExchange.ts");
   const base = {format:"nexus-dictionary-exchange", schema_version:3,

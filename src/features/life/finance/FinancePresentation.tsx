@@ -1,8 +1,8 @@
 import { Inbox, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
-export const financeSurface = "min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4";
-export const financeSoft = "min-w-0 rounded-xl bg-zinc-500/[0.06] p-4";
-export const financeNet = "min-w-0 rounded-xl bg-[#e8efea] p-5 text-[#30463d] dark:bg-[#263d34] dark:text-[#d6e6dc]";
+export const financeSurface = "min-w-0 nexus-surface-card border p-4";
+export const financeSoft = "min-w-0 nexus-soft-card p-4";
+export const financeNet = "min-w-0 nexus-metric-card theme-net p-5";
 export const moneyValue = "break-words font-semibold tabular-nums";
 export const incomeColor = "text-[#527a67] dark:text-[#9ebfae]";
 export const expenseColor = "text-[#a66c73] dark:text-[#d5a1a6]";

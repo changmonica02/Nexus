@@ -82,3 +82,79 @@ test('V3 native transaction: preview, create, update, stale rejection, rewire, d
   assert.equal(await snapshot(id(7500)),null);
  }finally{await pg.close();}
 });
+
+test('V3 queued batches: one preview and confirmation, bound actor, stale commit rolls back and retry is idempotent',async()=>{
+ const pg=await v3Database();
+ const actor=id(900001);
+ const create=d=>({operation:'create',entry_id:d.entry_id,version:null,draft:mapDictionaryDraft(d)});
+ const stage=(job,n,ops)=>sql(pg,'select dictionary_v3_stage_batch($1::uuid,$2::int,$3::jsonb) v',[job,n,JSON.stringify(ops)]);
+ const enqueue=(job,kind,batches=null,count=null)=>sql(pg,'select dictionary_v3_enqueue($1::uuid,$2::text,$3::int,$4::int) v',[job,kind,batches,count]);
+ const status=(job,kind)=>sql(pg,'select dictionary_v3_job_status($1::uuid,$2::text) v',[job,kind]);
+ const page=token=>sql(pg,'select dictionary_v3_preview_page($1::uuid,0) v',[token]);
+ async function worker(){await pg.exec('reset role');try{await pg.exec('select dictionary_v3_run_job()');}finally{await pg.exec('set role authenticated');}}
+ async function switchActor(value){await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[value]);}
+ async function completePreview(job,ops){
+  await stage(job,0,ops.slice(0,1));await stage(job,1,ops.slice(1));
+  await enqueue(job,'preview',2,ops.length);
+  assert.equal((await status(job,'preview')).state,'pending');
+  await worker();
+  const done=await status(job,'preview');assert.equal(done.state,'done',done.error);return done.result;
+ }
+ try{
+  await assert.rejects(sql(pg,'select dictionary_v3_run_job() v'),/permission denied/i);
+  const root=draft(8200,'root'),word=draft(8100);
+  word.relations=[{id:id(8102),sense_id:id(8101),target_entry_id:root.entry_id,target_sense_id:id(8201)}];
+  const ops=[create(word),create(root)];
+  const job=id(8400);
+  await stage(job,0,[ops[0]]);await enqueue(job,'preview',2,2);await worker();
+  assert.match((await status(job,'preview')).error,/incomplete/i);
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_entries'),0);
+  const p=await completePreview(id(8401),ops);
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_entries'),0);
+  const changes=await page(p.preview_token);
+  assert.equal(changes.length,p.change_count);
+  assert.ok(changes.some(c=>c.collection==='relations'&&c.after.target_entry_id===root.entry_id));
+  await pg.exec('reset role');await pg.query('insert into dictionary_admins values($1)',[actor]);await pg.exec('set role authenticated');
+  await switchActor(actor);
+  await assert.rejects(page(p.preview_token),/expired|invalid/i);
+  await assert.rejects(enqueue(p.preview_token,'commit'),/expired|invalid/i);
+  await assert.rejects(status(id(8401),'preview'),/not found/i);
+  await switchActor(owner);
+  await enqueue(p.preview_token,'commit');await enqueue(p.preview_token,'commit');
+  await worker();
+  assert.equal((await status(p.preview_token,'commit')).state,'done');
+  await enqueue(p.preview_token,'commit'); // lost-response retry does not write again
+  assert.equal((await status(p.preview_token,'commit')).state,'done');
+  assert.equal(await sql(pg,"select count(*)::int v from dictionary_entries where status='published'"),2);
+  await assert.rejects(page(p.preview_token),/expired|invalid/i);
+
+  // An intervening transaction creates the last candidate. Revalidation must
+  // reject the entire queued transaction, including the previously valid row.
+  const first=create(draft(8500)),last=create(draft(8600));
+  const stale=await completePreview(id(8402),[first,last]);
+  const raced=await v3Request(pg,[last]);await v3Request(pg,[last],raced.changes,raced.preview_token);
+  await enqueue(stale.preview_token,'commit');await worker();
+  const rejected=await status(stale.preview_token,'commit');
+  assert.equal(rejected.state,'failed');assert.match(rejected.error,/version conflict|identity conflict/i);
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_entries where id=$1',[first.entry_id]),0);
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_entries where id=$1',[last.entry_id]),1);
+  // Production ORDO additionally checks auth.jwt()->>'session_id' against
+  // auth.sessions. Exercise a revoked session after enqueue without touching production.
+  await pg.exec('reset role');
+  await pg.exec(`create table public.fixture_active_sessions(id text primary key);
+   insert into public.fixture_active_sessions values('${id(900010)}');
+   create or replace function public.is_dictionary_admin() returns boolean language sql stable security definer set search_path='' as $$
+    select exists(select 1 from public.dictionary_admins where user_id=auth.uid())
+     and exists(select 1 from public.fixture_active_sessions where id=auth.jwt()->>'session_id')
+   $$;`);
+  await pg.exec('set role authenticated');
+  const revocable=await completePreview(id(8403),[create(draft(8700)),create(draft(8800))]);
+  await enqueue(revocable.preview_token,'commit');
+  await pg.exec('reset role');
+  await pg.exec('delete from public.fixture_active_sessions');
+  await pg.exec('select dictionary_v3_run_job()');
+  assert.equal(await sql(pg,"select state v from dictionary_v3_jobs where job_kind='commit' and job_id=$1",[revocable.preview_token]),'failed');
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_entries where id=$1',[id(8700)]),0);
+
+ }finally{await pg.close();}
+});

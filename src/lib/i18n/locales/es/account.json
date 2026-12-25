@@ -1,0 +1,23 @@
+{
+  "account.guestName": "Invitado",
+  "account.comingSoon": "El inicio de sesión aún no está disponible.",
+  "auth.signIn": "Iniciar sesión",
+  "auth.signUp": "Registrarse",
+  "auth.signInSubtitle": "Inicia sesión para sincronizar entre dispositivos",
+  "auth.signUpSubtitle": "Crea una cuenta para empezar",
+  "auth.emailPlaceholder": "Correo electrónico",
+  "auth.passwordPlaceholder": "Contraseña (mínimo 6 caracteres)",
+  "auth.noAccount": "¿No tienes cuenta? Regístrate",
+  "auth.hasAccount": "¿Ya tienes cuenta? Inicia sesión",
+  "auth.checkEmail": "Confirma tu cuenta por correo electrónico y luego inicia sesión.",
+  "auth.offlineNote": "Puedes usar Nexus sin cuenta, pero los datos no se sincronizarán entre dispositivos.",
+  "auth.useOffline": "Continuar sin sincronizar",
+  "auth.signOut": "Cerrar sesión",
+  "sync.syncing": "Sincronizando…",
+  "sync.synced": "Sincronizado",
+  "sync.error": "Error de sincronización",
+  "sync.offline": "Modo sin conexión",
+  "storage.unavailable": "No se pudo abrir el espacio de trabajo local",
+  "storage.keepData": "Cierra las otras pestañas de Nexus y vuelve a abrir la versión más reciente. No borres los datos del sitio: se conservan los cambios sin sincronizar.",
+  "storage.reload": "Recargar Nexus"
+}

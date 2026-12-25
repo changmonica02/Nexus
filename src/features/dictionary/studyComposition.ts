@@ -1,5 +1,5 @@
 import type { PublishedDetail } from './reader';
-import {validateWordSegments} from './wordSegments';
+import {validateWordSegments,displayWordHint} from './wordSegments';
 export interface StudyComposition { parts:{name:string;meaning:string}[]; concept:string|null }
 /** Read-only projection of explicit, published relations. Never infer morphology. */
 export function studyComposition(detail:PublishedDetail|null,front:string):StudyComposition|null {
@@ -9,7 +9,7 @@ export function studyComposition(detail:PublishedDetail|null,front:string):Study
   if(segments&&validateWordSegments(segments,detail.entry.headword,'word',detail.relations))return null;
   // A linked target's headword (ab-) is not the display spelling (ab). Never infer it.
   let offset=0;
-  const parts=segments?.map(s=>{const name=front.trim().slice(offset,offset+s.text.length);offset+=s.text.length;return {name,meaning:s.hint};})??[{name:front,meaning:''}];
+  const parts=segments?.map(s=>{const name=front.trim().slice(offset,offset+s.text.length);offset+=s.text.length;return {name,meaning:displayWordHint(s.hint)};})??[{name:front,meaning:''}];
   const stored=detail.learning_notes.find(note=>note.kind==='core_concept'&&scoped(note.sense_id)&&note.body.trim())?.body.trim();
   const concept=stored??null;
   return {parts,concept};
