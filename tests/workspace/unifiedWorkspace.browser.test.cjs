@@ -515,7 +515,7 @@ test(
           `http://127.0.0.1:${server.address().port}/dictionary/admin`,
         );
         await page
-          .getByRole("checkbox", { name: "🔴 待審核", exact: true })
+          .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
           .waitFor();
         const navs = page.getByRole("navigation", { name: "管理詞條分頁" });
         assert.equal(await navs.count(), 2);
@@ -525,11 +525,9 @@ test(
           .getByRole("button", { name: "編輯第 2 頁", exact: true })
           .waitFor();
         await page
-          .getByRole("checkbox", { name: "🔴 待審核", exact: true })
+          .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
           .check();
-        await page
-          .getByRole("checkbox", { name: "🟢 新發布", exact: true })
-          .check();
+        await page.getByRole("checkbox", { name: "🟢 新發布", exact: true }).uncheck();
         await page.waitForFunction(
           () =>
             document.querySelectorAll("[data-dictionary-list] li").length ===
@@ -553,9 +551,9 @@ test(
         const filter = page.locator("[data-dictionary-filters]");
         assert.equal(await page.getByRole('tablist').getByRole('tab').count(), 3);
         assert.equal(await page.getByRole('tab', {name:'全部',exact:true}).getAttribute('aria-selected'),'true');
-        assert.equal(await filter.getByRole('checkbox').count(),3);
+        assert.equal(await filter.getByRole('checkbox').count(),2);
         assert.ok(await filter.evaluate(e=>e.getBoundingClientRect().right<=innerWidth));
-        assert.ok(await page.locator('[data-dictionary-list]').getByRole('img', {name:'🔴 待審核',exact:true}).count());
+        assert.ok(await page.locator('[data-dictionary-list]').getByRole('img', {name:'🟡 有草稿',exact:true}).count());
         await navs
           .first()
           .getByRole("button", { name: "編輯第 2 頁", exact: true })
@@ -576,7 +574,7 @@ test(
         );
         assert.equal(
           await page
-            .getByRole("checkbox", { name: "🔴 待審核", exact: true })
+            .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
             .isChecked(),
           true,
         );
