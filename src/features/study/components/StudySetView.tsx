@@ -1,6 +1,5 @@
 "use client";
-import { OutlinedField } from "../../../components/OutlinedField";
-import {Eye,EyeOff,History,Play} from "lucide-react";
+import {Eye,EyeOff,History,Play,Search,ListFilter} from "lucide-react";
 import {useOfficialContent} from "../useOfficialContent";
 import ModalDialog from "../../../components/ModalDialog";
 import {isOfficialLinked,resolveOfficialContent} from "../officialContent";
@@ -77,7 +76,6 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
   const [visibilityBusy,setVisibilityBusy]=useState<string|null>(null);
   const viewOwner = deckId ? owner : null;
   const [query,setQuery]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:query`, "");
-  const [order,setOrder]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:order`, "az");
   const [filter,setFilter]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:filter`, "all");
   const [page,setPage]=useLifeViewPreference(viewOwner, `study.cards:${deckId}:page`, 0);
   const filtered=useMemo(()=>{
@@ -92,8 +90,8 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
         default: return true;
       }
     });
-    const sorted=displayStudyCards(matches,order==='custom'?'custom':'az');return order==='za'?sorted.reverse():sorted;
-  },[studyItems,query,order,filter]);
+    return displayStudyCards(matches,'az');
+  },[studyItems,query,filter]);
   const currentPage=validDataPage(page,filtered.length,50),visible=filtered.slice(currentPage*50,(currentPage+1)*50);
   return <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -103,10 +101,16 @@ export function CardManageList({ studyItems, owner = null, deckId, onAddCard, on
         <button onClick={onAddCard} className="rounded-md border px-3 py-1.5 text-sm">{t("studySet.addCard")}</button>
       </div>}
     </div>
-    <div className="flex flex-wrap gap-2">
-      <OutlinedField className="flex-1" label={t('deck.searchCards')}><input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="min-h-11 min-w-0 flex-1 rounded border bg-transparent px-3" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/></OutlinedField>
-      <OutlinedField label={t('deck.sortCards')}><select aria-label={t('deck.sortCards')} value={order} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setOrder(event.target.value);setPage(0);}}><option value="az">A–Z</option><option value="za">Z–A</option><option value="custom">{t('deck.originalOrder')}</option></select></OutlinedField>
-      <OutlinedField label={t('deck.filterCards')}><select aria-label={t('deck.filterCards')} value={filter} className="min-h-11 max-w-full rounded border bg-[var(--color-editor-bg)] px-2" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked','hidden','visible'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select></OutlinedField>
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded border border-[var(--color-border)] bg-[var(--color-editor-bg)] px-3">
+        <Search size={17} className="shrink-0 opacity-60" aria-hidden="true"/>
+        <input type="search" aria-label={t('deck.searchCards')} placeholder={t('deck.searchCards')} className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-none" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/>
+      </div>
+      <div className="relative flex size-11 shrink-0 items-center justify-center rounded border border-[var(--color-border)] bg-[var(--color-editor-bg)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--theme-accent)]">
+        <ListFilter size={20} aria-hidden="true"/>
+        {filter!=='all'&&<span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[var(--theme-accent)]"/>}
+        <select aria-label={t('deck.filterCards')} title={t('deck.filterCards')} value={filter} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={event=>{setFilter(event.target.value);setPage(0);}}>{['all','linked','unlinked','hidden','visible'].map(value=><option key={value} value={value}>{t('deck.filter.'+value)}</option>)}</select>
+      </div>
     </div>
     {filtered.length === 0 ? <div className="rounded-xl border border-dashed py-12 text-center text-sm opacity-50">{t("studySet.emptyCards")}</div> :
       <div className="overflow-hidden rounded-lg border" style={{ borderColor: "var(--color-border)" }}>
