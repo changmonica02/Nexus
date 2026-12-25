@@ -2037,7 +2037,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="peach-soda"] .nexus-home-week:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] .nexus-home-week { padding:10px; }
 :root[data-theme="peach-soda"] .workspace-title:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] .workspace-title { font-family:inherit; letter-spacing:0; }
 :root[data-theme="peach-soda"] .nexus-progress-card:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] .nexus-progress-card { font-variant-numeric:tabular-nums; letter-spacing:0; }
-:root[data-theme="peach-soda"] :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]) { font-variant-numeric:tabular-nums; background-image:radial-gradient(circle at 92% 15%,#fff7 0 8px,transparent 9px),radial-gradient(circle at 80% 30%,#fff5 0 4px,transparent 5px); }
+:root[data-theme="peach-soda"] :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]) { font-variant-numeric:tabular-nums; background-image:radial-gradient(circle at 92% 15%,#F5B7A6 0 8px,transparent 9px),radial-gradient(circle at 80% 30%,#A8DCCB 0 4px,transparent 5px); }
 :root[data-theme="peach-soda"] [data-planning-row]:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] [data-planning-row] { border:1px solid #E3C7BE; border-radius:var(--radius-card); }
 :root[data-theme="peach-soda"] .nexus-surface-overlay:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] .nexus-surface-overlay { border:1px solid var(--surface-overlay-border); }
 :root[data-theme="peach-soda"] .nexus-surface-reading:not(.nexus-theme-preview *), .nexus-theme-preview[data-theme="peach-soda"] .nexus-surface-reading { font-variant-numeric:tabular-nums; }
@@ -2546,7 +2546,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="light"] .nexus-home-shell {--home-task-done:#4279BE;--home-task-radius:5px;--home-task-check:#ffffff;}
 :root[data-theme="light"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#4279BE!important;--theme-progress-track:#DCE5F0!important;}
 :root[data-theme="mist"] .nexus-home-shell {--home-task-done:#479EAB;--home-task-radius:7px;--home-task-check:#202020;}
-:root[data-theme="mist"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#479EAB!important;--theme-progress-track:#CDE3E6!important;}
+:root[data-theme="mist"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#007D8C!important;--theme-progress-track:#87BCC4!important;}
 :root[data-theme="parchment"] .nexus-home-shell {--home-task-done:#967342;--home-task-radius:2px;--home-task-check:#ffffff;}
 :root[data-theme="parchment"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#967342!important;--theme-progress-track:#D9C9AB!important;}
 :root[data-theme="candyland"] .nexus-home-shell {--home-task-done:#A68AE8;--home-task-radius:7px;--home-task-check:#202020;}
@@ -2560,7 +2560,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="dusk"] .nexus-home-shell {--home-task-done:#B99AD2;--home-task-radius:6px;--home-task-check:#202020;}
 :root[data-theme="dusk"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#B99AD2!important;--theme-progress-track:#66546E!important;}
 :root[data-theme="peach-soda"] .nexus-home-shell {--home-task-done:#65AA94;--home-task-radius:7px;--home-task-check:#202020;}
-:root[data-theme="peach-soda"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#65AA94!important;--theme-progress-track:#EAC4B6!important;}
+:root[data-theme="peach-soda"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#267B6B!important;--theme-progress-track:#E58F80!important;}
 :root[data-theme="gold-eclipse"] .nexus-home-shell {--home-task-done:#D2AA60;--home-task-radius:2px;--home-task-check:#202020;}
 :root[data-theme="gold-eclipse"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) {--theme-progress-accent:#D2AA60!important;--theme-progress-track:#51432C!important;}
 :root[data-theme="showa"] .nexus-home-shell {--home-task-done:#963F32;--home-task-radius:2px;--home-task-check:#ffffff;}
