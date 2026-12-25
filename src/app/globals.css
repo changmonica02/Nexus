@@ -2086,7 +2086,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 
 
 /* Dashboard composition: theme-specific geometry, planning and action surfaces. */
-:root[data-theme="parchment"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) , planning and action surfaces. */
+:root[data-theme="parchment"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card):not(.nexus-theme-preview *) ,
 .nexus-theme-preview[data-theme="parchment"] .nexus-home-shell .nexus-home-content :has(> .nexus-progress-card):has(> .nexus-date-card){ grid-template-columns:1fr 1fr; }
 :root[data-theme="parchment"] .nexus-home-shell .nexus-progress-card:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="parchment"] .nexus-home-shell .nexus-progress-card{ border-inline-start:4px double #8B6847; border-radius:2px 8px 8px 2px; background-image:repeating-linear-gradient(0deg,transparent 0 23px,#8B68470b 23px 24px); }
 :root[data-theme="parchment"] .nexus-home-shell .nexus-date-card:not(.nexus-theme-preview *), :root[data-theme="parchment"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]:not(.nexus-theme-preview *) ,.nexus-theme-preview[data-theme="parchment"] .nexus-home-shell .nexus-date-card, .nexus-theme-preview[data-theme="parchment"] .nexus-home-shell .milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]{ border-radius:2px 8px 8px 2px; border-inline-start:4px solid #8B6847; }
