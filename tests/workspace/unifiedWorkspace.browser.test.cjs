@@ -601,21 +601,21 @@ test(
           await preferences.getByRole("button", { name: /^語言/ }).click();
           const languages = preferences.getByRole("region", { name: "語言選項", exact: true });
           await languages.getByRole("button", { name: "English", exact: true }).click();
-          await languages.getByRole("button", { name: /^English/, pressed: true }).waitFor();
+          await page.getByRole("dialog", { name: "Preferences", exact: true }).getByRole("region", { name: "語言選項", exact: true }).getByRole("button", { name: /^English/, pressed: true }).waitFor();
           await page.keyboard.press("Escape");
           await page.keyboard.press("Escape");
           await page.keyboard.press("Escape");
           await page
             .getByRole("checkbox", {
-              name: "🔴 Pending review",
+              name: "🟡 Draft exists",
               exact: true,
             })
             .waitFor();
           const more = page.locator("[data-page-header]").getByRole("button", { name: "More actions", exact: true });
           await more.click();
           await page
-            .getByRole("link", {
-              name: "Open unreviewed entries",
+            .getByRole("button", {
+              name: "Import data",
               exact: true,
             })
             .waitFor();
