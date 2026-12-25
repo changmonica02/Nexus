@@ -12,8 +12,8 @@ const entries = Array.from({ length: 241 }, (_, i) => ({
   headword: "entry " + String(i).padStart(4, "0"),
   kind: i % 2 ? "word" : "root",
   status: i % 3 ? "published" : "draft",
-  work_status: ["red", "yellow", "green"][i % 3],
-  pending_count: i % 3 === 0 ? 1 : 0,
+  work_status: i % 3 === 2 ? "green" : "yellow",
+  pending_count: 0,
 }));
 window.rpcCalls = [];
 window.authListeners = new Set();
