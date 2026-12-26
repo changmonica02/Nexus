@@ -1,4 +1,5 @@
 "use client";
+import { X } from "lucide-react";
 import ModalDialog from "./ModalDialog";
 import FeatureIcon from "./FeatureIcon";
 import { useState, useEffect } from "react";
@@ -102,7 +103,7 @@ export default function NewPageDialog({ isOpen, onClose, onConfirm, initialKind 
           <span className="text-sm font-semibold" style={{ color: "var(--color-text)" }}>
             {showFormatStep ? t("newPage.formatTitle") : t("newPage.title")}
           </span>
-          <button onClick={handleClose} className="text-sm opacity-40 hover:opacity-100 px-1.5 py-0.5 rounded" style={{ border: "1px solid var(--color-border)" }}>{t("commandPalette.esc")}</button>
+          <button type="button" onClick={handleClose} aria-label={t("home.close")} className="grid size-11 shrink-0 place-items-center border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2"><X size={20}/></button>
         </div>
         <div className="p-4 space-y-2">
           {showKindStep && kindOptions.map((option) => (
