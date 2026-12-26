@@ -13,15 +13,17 @@ export default function AutoTextarea(
       node.style.height = node.scrollHeight + "px";
     };
     resize();
+    let frame = 0;
     const observer = new ResizeObserver(() => {
       if (node.clientWidth !== width) {
         width = node.clientWidth;
-        resize();
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(resize);
       }
     });
     let width = node.clientWidth;
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [props.value]);
   return (
     <textarea
