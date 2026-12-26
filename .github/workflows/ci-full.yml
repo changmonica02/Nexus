@@ -91,6 +91,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('package-lock.json') }}
       - name: Prepare browsers
+        timeout-minutes: 15
         run: |
           bash tests/tools/prepare-playwright.sh chromium webkit
           node -e 'require("fs").appendFileSync(process.env.GITHUB_ENV,"BROWSER_EXECUTABLE="+require("playwright").chromium.executablePath()+"\n")'
