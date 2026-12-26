@@ -33,7 +33,7 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
    const {data,error}=await getSupabase()!.auth.getUser();
    if(error||!data.user)throw Error(t('transfer.signIn'));
    const saved=await loadExportJob(data.user.id);
-   if(active){setOwner(data.user.id);if(saved&&!saved.scope.pending_only&&saved.scope.statuses.length===1&&saved.scope.statuses[0]==='published'&&!saved.complete)setJob(saved);}
+   if(active){setOwner(data.user.id);if(saved&&saved.reviews&&!saved.scope.pending_only&&saved.scope.statuses.length===1&&saved.scope.statuses[0]==='published'&&!saved.complete)setJob(saved);}
   }catch(e){if(active)setError(String(e));}})();
   return()=>{active=false;controller.current?.abort();};
  },[t]);

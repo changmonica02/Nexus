@@ -65,7 +65,7 @@ window.newDocument = (count = 52) => ({
   exported_at: new Date().toISOString(),
   scope: { kinds: [], query: "" },
   records: Array.from({ length: count }, (_, i) => ({
-    operation:"create", entry_id:id(100000+i),
+    operation:"create", review:{marked:false,issue_types:[],note:'',revision:null}, entry_id:id(100000+i),
     snapshot:record(100000+i).snapshot, version:null,
   })),
 });
@@ -77,7 +77,7 @@ window.dictionaryClient = {
     let rows =
         table === "dictionary_entries"
           ? server.records.map((r) => r.snapshot.detail.entry)
-          : table === "dictionary_import_review_items" ? server.imports : [],
+          : table === "dictionary_import_review_items" ? server.imports : table==="dictionary_revision_flags" ? (server.flags??[]) : [],
       count = false,
       range = [0, 99];
     const q = {
@@ -103,6 +103,8 @@ window.dictionaryClient = {
       order() {
         return q;
       },
+      limit(n){range=[0,n-1];return q;},
+      gt(k,v){rows=rows.filter(r=>r[k]>v);return q;},
       range(a, b) {
         range = [a, b];
         return q;
@@ -178,7 +180,7 @@ window.dictionaryClient = {
       const receipt=receipts.get(args.preview_token);
       if(!receipt||JSON.stringify(args.operations)!==JSON.stringify(receipt.operations)||JSON.stringify(args.expected_changes)!==JSON.stringify(receipt.changes)||receipt.baseline!==JSON.stringify(server.records))return failure("Invalid or stale preview token");
       if(window.failV3Commit)return failure("fixture transaction failure");
-      server.records=receipt.next;receipts.delete(args.preview_token);persist();return success({changes:receipt.changes});
+      server.records=receipt.next;server.flags=(server.flags??[]).filter(f=>!receipt.operations.some(op=>op.entry_id===f.entry_id&&op.review_revision===f.revision&&receipt.changes.some(c=>c.entry_id===f.entry_id)));receipts.delete(args.preview_token);persist();return success({changes:receipt.changes});
     }
     if (name === "dictionary_import_review_capabilities") return success({ version: 1 });
     if (name === "get_dictionary_entry")

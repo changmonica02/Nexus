@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {v3Database,v3Client,id,sql}=require('../fixtures/morphemeDatabase.cjs');
 const {prepareV3Bulk,commitV3Bulk}=require('../../src/features/dictionary/exchangeV3Bulk.ts');
 const stamp='2026-12-24T00:00:00Z';
-const record=(n)=>({operation:'create',entry_id:id(n*10),version:null,snapshot:{metadata:null,detail:{
+const record=(n)=>({operation:'create',review:{marked:false,issue_types:[],note:'',revision:null},entry_id:id(n*10),version:null,snapshot:{metadata:null,detail:{
  entry:{id:id(n*10),kind:'word',headword:'bulk-word-'+n,status:'draft',published_at:null,revision:1,updated_at:stamp},
  senses:[{id:id(n*10+1),entry_id:id(n*10),part_of_speech:'noun',gloss_zh_tw:'詞義'+n,revision:1,updated_at:stamp}],
  relations:[],etymologies:[],learning_notes:[],pronunciations:[],examples:[],derivations:[],public_notes:[]

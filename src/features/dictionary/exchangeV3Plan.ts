@@ -52,7 +52,7 @@ export function planExchangeV3(doc:ExchangeV3Document,current:ReadonlyMap<string
       }
       return {entry_id:id,version:record.version,operation:record.operation,before,after:null,changes};
     }
-    const {operation,replace_collections,...payload}=record;
+    const {operation,replace_collections,review: _review,...payload}=record;
     const incoming=draftFromExchange({...payload,reviews:[]},offset+index+1);
     const replace=new Set(replace_collections??[]);
     const after=structuredClone(incoming);

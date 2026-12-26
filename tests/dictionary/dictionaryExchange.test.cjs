@@ -27,13 +27,18 @@ test("V3 parser validates explicit deletion and rejects retired formats", () => 
   const {parseVersionedExchange, parseExchangeV3} = require("../../src/features/dictionary/dictionaryExchange.ts");
   const base = {format:"nexus-dictionary-exchange", schema_version:3,
     exported_at:"2026-12-23T00:00:00Z",scope:{kinds:["root"],query:""},records:[]};
-  const deletion = {operation:"delete",entry_id:id(10),version:"a".repeat(32)};
+  const deletion = {operation:"delete",entry_id:id(10),version:"a".repeat(32),review:{marked:false,issue_types:[],note:'',revision:null}};
   const raw = records => JSON.stringify({...base,records});
   assert.deepEqual(parseVersionedExchange(raw([deletion])).records,[deletion]);
   assert.throws(()=>parseExchangeV3(raw([deletion,deletion])),/duplicate/);
   assert.throws(()=>parseExchangeV3(raw([{...deletion,version:null}])),/version/);
   assert.throws(()=>parseExchangeV3(raw([{...deletion,snapshot:{}}])),/unsupported field/);
   assert.throws(()=>parseExchangeV3(raw([{...deletion,operation:"merge"}])),/operation/);
+  const {review,...oldV3}=deletion;
+  assert.throws(()=>parseExchangeV3(raw([oldV3])),/V3 review/);
+  const marked={marked:true,issue_types:[1,3],note:'example',revision:id(99)};
+  assert.deepEqual(parseExchangeV3(raw([{...deletion,review:marked}])).records[0].review,marked);
+  for(const invalid of [{...marked,issue_types:[1,1]},{...marked,issue_types:[9]},{...marked,issue_types:[]},{...marked,revision:null},{...review,note:'residue'}])assert.throws(()=>parseExchangeV3(raw([{...deletion,review:invalid}])),/V3 review/);
   const v2 = {...base,schema_version:2,scope:{...base.scope,statuses:[]}};
   assert.throws(()=>parseVersionedExchange(JSON.stringify({...v2,schema_version:1})),/schema version/);
   assert.throws(()=>parseVersionedExchange(JSON.stringify(v2)),/schema version/);

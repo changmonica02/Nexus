@@ -289,7 +289,7 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
     seen.add(id.toLowerCase());
     const review = value.review;
     keys(review, ["marked","issue_types","note","revision"], "V3 review");
-    if(typeof review.marked!=="boolean" || !Array.isArray(review.issue_types) || review.issue_types.some(n=>!Number.isInteger(n)||n<1||n>8) || new Set(review.issue_types).size!==review.issue_types.length || typeof review.note!=="string" || review.note.length>4000 || (review.marked ? !review.issue_types.length||typeof review.revision!=="string"||!exchangeUuid.test(review.revision) : review.issue_types.length!==0||review.note!==""||review.revision!==null)) throw Error("Invalid V3 review");
+    if(typeof review.marked!=="boolean" || !Array.isArray(review.issue_types) || review.issue_types.some(n=>typeof n!=='number'||!Number.isInteger(n)||n<1||n>8) || new Set(review.issue_types).size!==review.issue_types.length || typeof review.note!=="string" || review.note.length>4000 || (review.marked ? !review.issue_types.length||typeof review.revision!=="string"||!exchangeUuid.test(review.revision) : review.issue_types.length!==0||review.note!==""||review.revision!==null)) throw Error("Invalid V3 review");
     const validatedReview=review as unknown as ExchangeV3Review;
     if (operation === "delete") {
       keys(value, ["operation", "entry_id", "version","review"], "V3 delete");
