@@ -2428,3 +2428,8 @@ progress.nexus-progress[style]::-webkit-progress-value{background:currentColor;}
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: normal;
 }
+
+/* Gold Eclipse: selected date uses a full circular gold seal, distinct from today's ornament. */
+:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-pressed="true"] .life-nav-day:not(.nexus-theme-preview:where(:not([data-theme="gold-eclipse"])) *) {
+  border-radius:50%; background:#d7b976; color:#241e13; box-shadow:0 0 0 2px #1c1a15,0 0 0 3px #b99b60; font-weight:600;
+}
