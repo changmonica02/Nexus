@@ -2270,7 +2270,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root[data-theme="peach-soda"] aside:has(> [data-sidebar-nav]):not(.nexus-theme-preview *) [data-sidebar-nav] > button { color:#694B43; }
 :root[data-theme="peach-soda"] aside:has(> [data-sidebar-nav]):not(.nexus-theme-preview *) [data-sidebar-nav] > button[aria-current="page"] { position:relative; background:#FFF3E8; color:#694B43; font-weight:600; }
 :root[data-theme="peach-soda"] aside:has(> [data-sidebar-nav]):not(.nexus-theme-preview *) [data-sidebar-nav] > button[aria-current="page"] > svg { color:#A76553; }
-:root[data-theme="peach-soda"] aside:has(> [data-sidebar-nav]):not(.nexus-theme-preview *) [data-sidebar-nav] > button[aria-current="page"]::after { content:""; position:absolute; inset-inline-end:8px; top:50%; transform:translateY(-50%); width:3px; height:20px; border-radius:999px; background:#A76553; pointer-events:none; }
+:root[data-theme="peach-soda"] aside:has(> [data-sidebar-nav]):not(.nexus-theme-preview *) [data-sidebar-nav] > button[aria-current="page"]::after { content:none; }
 
 /* Refined study reading palettes and manuscript details. */
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] [data-scheduled-study][data-revealed="true"]:where(:not(.nexus-theme-preview:not([data-theme="reverberation"]) *)){--study-back-bg:#482239;--study-back-text:#f6deec;--study-back-muted:#c69ab6;--study-back-border:#75405e;--study-back-divider:#75405e;--study-footer-bg:#301b2b;--study-forget-bg:#49283f;--study-remember-bg:#b96696;--study-remember-fg:#24101e;--study-back-accent:#a95a88;--study-back-radius:18px;background:#21121e;}
