@@ -36,6 +36,7 @@ export async function prepareV3Bulk(client:Client,raw:string|ExchangeV3Document,
  const uploadId=crypto.randomUUID();
  const names:Record<string,string>={};
  let batchCount=0,operationCount=0;
+ const issues:string[]=[];
  for(let offset=0;offset<doc.records.length;offset+=batchSize){
   const records=doc.records.slice(offset,offset+batchSize);
   const current=new Map<string,ExchangeRecord>();
@@ -48,7 +49,31 @@ export async function prepareV3Bulk(client:Client,raw:string|ExchangeV3Document,
    if(!Array.isArray(data))throw Error('無效的伺服器詞條資料');
    for(const r of data as ExchangeRecord[])current.set(r.snapshot.detail.entry.id,r);
   }
-  const plan=planExchangeV3({...doc,records},current,offset);
+  const plan:ReturnType<typeof planExchangeV3>=[];
+  for(const [index,record] of records.entries()){
+   try{
+    const items=planExchangeV3({...doc,records:[record]},current,offset+index);
+    for(const item of items){
+     for(const section of ['derivations','examples'] as const){
+      const old=new Map((item.before?.[section]??[]).map(row=>[row.id,row] as const));
+      for(const row of item.after?.[section]??[]){
+       const prior=old.get(row.id);
+       if(!prior)continue;
+       const a=prior as unknown as Record<string,unknown>,b=row as unknown as Record<string,unknown>;
+       for(const field of section==='examples'?['sense_id','derivation_id']:['sense_id']){
+        if(a[field]!==b[field])issues.push(`${item.after?.headword??record.entry_id} | ${section} | ${row.id} | ${field}: ${a[field]} → ${b[field]} (ownership immutable)`);
+       }
+      }
+     }
+    }
+    plan.push(...items);
+   }catch(error){
+    issues.push(`${record.snapshot.detail.entry.headword} | ${record.entry_id} | ${error instanceof Error?error.message:String(error)}`);
+   }
+  }
+  try{planExchangeV3({...doc,records},current,offset);}catch(error){
+   issues.push(`Batch ${offset+1}–${offset+records.length}: ${error instanceof Error?error.message:String(error)}`);
+  }
   let operations:unknown[]=[],bytes=2;
   async function flush(){
    if(!operations.length)return;
@@ -69,6 +94,7 @@ export async function prepareV3Bulk(client:Client,raw:string|ExchangeV3Document,
   await flush();
   progress({phase:'upload',done:offset+records.length,total:doc.records.length});
  }
+ if(issues.length)throw Error([...new Set(issues)].join('\n'));
  if(!operationCount)return {token:null,changes:[],names};
  progress({phase:'validate',done:0,total:operationCount});
  const data=await runJob(client,uploadId,'preview',{batch_count:batchCount,operation_count:operationCount});
