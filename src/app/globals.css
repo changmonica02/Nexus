@@ -2393,7 +2393,9 @@ dialog:focus,dialog:focus-visible{outline:none!important;}
 
 /* Dictionary-specific surfaces; other theme surfaces remain unchanged. */
 .dictionary-result-card {background-color:var(--dictionary-card-bg,transparent);border-color:var(--dictionary-card-border,var(--color-border));}
-.dictionary-result-card:hover {background-color:var(--dictionary-card-hover,var(--color-panel-bg));}
+@media (hover: hover) and (pointer: fine) {
+  .dictionary-result-card:hover {background-color:var(--dictionary-card-hover,var(--color-panel-bg));}
+}
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] {--dictionary-card-bg:#FBF6EC;--dictionary-card-border:color-mix(in srgb,#C9B79D 55%,transparent);}
 :is(:root,.nexus-theme-preview)[data-theme="dark"] {--dictionary-card-bg:#292929;--dictionary-card-border:color-mix(in srgb,#494949 30%,transparent);}
 :is(:root,.nexus-theme-preview)[data-theme="midnight"] {--dictionary-card-bg:#29394E;--dictionary-card-border:color-mix(in srgb,#536B87 40%,transparent);}
