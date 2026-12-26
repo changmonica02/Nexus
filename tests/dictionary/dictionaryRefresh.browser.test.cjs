@@ -3,6 +3,8 @@ const {build}=require('esbuild'),{chromium}=require('playwright');
 test('dictionary safe publication revalidates list, stats and exact pages; preserves filters and new drafts, cross-tab/focus refresh',{timeout:120000},async()=>{
  const root=path.resolve(__dirname,'../..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'nexus-refresh-'));
  await build({entryPoints:['tests/fixtures/persistentImport.jsx'],outfile:path.join(tmp,'fixture.js'),bundle:true,format:'esm',jsx:'automatic',define:{'process.env':JSON.stringify({NODE_ENV:'development'})},plugins:[{name:'isolated',setup(b){b.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`import React from '${root}/node_modules/react/index.js';export default function Link(props){return React.createElement('a',props)}`,loader:'js',resolveDir:root}));b.onLoad({filter:/infrastructure\/supabase\/client\.ts$/},()=>({contents:'export const getSupabase=()=>window.dictionaryClient;export const isSupabaseConfigured=()=>true;',loader:'js'}));}}]});
+ const statusStyles=fs.readFileSync(path.join(root,'src/app/globals.css'),'utf8').split('\n').filter(line=>line.startsWith('.dictionary-status-dot')).join('\n');
+ assert.ok(statusStyles.includes('width:8px')&&statusStyles.includes('[data-status="yellow"]'),'production status styles must be available');
  let completed=false,newDraft=false,batches=0,interrupted=false;const calls=[];
  const server=http.createServer(async(req,res)=>{if(req.url==='/fixture.js'){res.setHeader('content-type','application/javascript');res.end(fs.readFileSync(path.join(tmp,'fixture.js')));return;}if(req.url==='/rpc'){
  let body='';for await(const chunk of req)body+=chunk;const {name,args}=JSON.parse(body);calls.push({name,args});let result;
@@ -27,7 +29,7 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  }
  }else result={error:{code:'42883',message:'fixture unavailable '+name}};
  res.setHeader('content-type','application/json');res.end(JSON.stringify(result));return;
- }res.end('<html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="/fixture.js"></script></html>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ }res.end('<html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+statusStyles+'</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>');});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});const errors=[];
  try{const context=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true}),page=await context.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});const url='http://127.0.0.1:'+server.address().port;
  await page.goto(url);await page.getByRole('link',{name:/item000/}).waitFor();
@@ -73,7 +75,7 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  newDraft=true;const tab=await context.newPage();await tab.goto(url);await tab.evaluate(()=>localStorage.setItem('nexus-dictionary-invalidation',crypto.randomUUID()));await page.getByRole('link',{name:/item000.*有草稿/}).waitFor();
  const before=calls.length;await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('pageshow'));});await page.waitForTimeout(150);assert.equal(calls.filter(c=>c.name==='search_dictionary_catalog').length,calls.slice(0,before).filter(c=>c.name==='search_dictionary_catalog').length+1,'coalesce lifecycle signals');
  const card=page.locator('[data-dictionary-list] li').first().getByRole('link');assert.match(await card.innerText(),/item000/);assert.match(await card.innerText(),/first meaning/);
- const statusDot=page.locator('[data-dictionary-list] li').first().getByRole('img',{name:'🟡 有草稿',exact:true});assert.ok(await statusDot.isVisible());assert.equal(await statusDot.getAttribute('data-status'),'yellow');assert.equal(await statusDot.innerText(),'');
+ const statusDot=page.locator('[data-dictionary-list] li').first().getByRole('img',{name:'🟡 有草稿',exact:true});await statusDot.waitFor({state:'visible'});assert.ok(await statusDot.isVisible());assert.equal(await statusDot.getAttribute('data-status'),'yellow');assert.equal(await statusDot.innerText(),'');
  assert.ok(!/待審核|有草稿|新發布/.test(await page.locator('[data-dictionary-list] li').first().innerText()));
  assert.deepEqual(errors,[]);await context.close();
  }finally{await browser.close();await new Promise(r=>server.close(r));fs.rmSync(tmp,{recursive:true,force:true});}
