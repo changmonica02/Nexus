@@ -8,7 +8,10 @@ for engine in "$@"; do
 done
 
 echo "::group::Install lockfile-pinned browser binaries (cached when available)"
-npx --no-install playwright install "$@"
+if ! timeout --kill-after=10s 180s npx --no-install playwright install "$@"; then
+  echo "::error::Playwright browser installation failed or exceeded 180 seconds"
+  exit 1
+fi
 echo "::endgroup::"
 
 probe() {
@@ -67,7 +70,10 @@ if [ -r /etc/os-release ]; then
   fi
 fi
 if [ "${#missing[@]}" -gt 0 ]; then
-  npx --no-install playwright install-deps "${missing[@]}"
+  if ! timeout --kill-after=10s 300s npx --no-install playwright install-deps "${missing[@]}"; then
+    echo "::error::Playwright system dependency installation failed or exceeded 300 seconds"
+    exit 1
+  fi
 fi
 echo "::endgroup::"
 

@@ -169,9 +169,10 @@ test(`Life daily flows, persistent settings and responsive calendar (${engine})`
     assert.match(await quick.getByLabel('開始',{exact:true}).inputValue(),/T10:00$/);
     await quick.getByRole('button',{name:'取消',exact:true}).click();
     const scheduled=page.locator('.life-timeline-event').filter({hasText:'下午討論'});
-    await scheduled.scrollIntoViewIfNeeded();
+    await scheduled.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));
     const handle=scheduled.locator('[data-move]');
     const bounds=await handle.boundingBox();
+    assert.ok(await handle.evaluate((el)=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;}),'move handle is reachable');
     await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
     await page.mouse.down();
     await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2+48,{steps:8});

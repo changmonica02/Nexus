@@ -636,9 +636,9 @@ export default function TodoView({pages,onCreate,onUpdate,onDelete,onSelectPage,
       <div className="life-calendar-toolbar">
        <DateNavigationHeader date={month} level="month" locale={language} onToday={()=>selectCalendarDate(today)} onMove={movePeriod}/>
        <details ref={filterPopover} className="life-calendar-filter"><summary><SlidersHorizontal size={17} aria-hidden="true"/><span>篩選</span></summary><div className="life-calendar-filter-panel" aria-label="事件來源">
-        <OutlinedField className="flex items-center gap-2" label={"重複類型"}><select value={calendarFilter} onChange={event=>setCalendarFilter(event.target.value)}>
+        <label className="life-calendar-repeat-filter"><span>重複類型</span><select aria-label="重複類型" value={calendarFilter} onChange={event=>setCalendarFilter(event.target.value)}>
          <option value="all">全部</option><option value="once">單次</option><option value="recurring">週期性</option><option value="tracked">追蹤任務</option>
-        </select></OutlinedField>
+        </select></label>
         {([
          ['tasks','任務',!tasksHidden],['schedule','行程',!scheduleHidden&&repository],['milestones','重要日期',!milestonesHidden&&repository],
          ['health','健康事項',!healthHidden&&repository&&(healthSettings?.calendar||healthSettings?.calendarCycle||healthSettings?.calendarMedication||healthSettings?.calendar_body||healthSettings?.calendar_diet||healthSettings?.calendar_sleep)],

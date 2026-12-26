@@ -1,3 +1,4 @@
+import { categoryColor, recolorFinanceCategories } from "./categories";
 import { isSharedBilling, decodeSharedSettings, validateSharedSettings, type StoredSharedSettings, type StoredSharedEvent } from "./sharedBalance";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import type { TaskLink } from "../taskLink";
@@ -97,57 +98,63 @@ export function settlementPlan(row: FinanceRecord<"subscription">): FinanceRecor
 export const financeKinds: FinanceKind[] = ["account", "transaction", "estimate", "preferences", "budget", "subscription", "asset", "goal", "contribution", "instrument", "trade", "shared_event"];
 export const preferencesId = (owner: string | null) => "finance-preferences:" + JSON.stringify(owner);
 // Initial template only: saved user preferences retain their own hierarchy and colors.
-export const defaultCategoryFolders: FinanceFolder[] = [
+const categoryFolderTemplate: FinanceFolder[] = [
   {
     "id": "default-folder-food",
     "name": "餐飲",
     "type": "expense",
-    "color": "#E8C34A"
+    "color": categoryColor
   },
   {
     "id": "default-folder-essential",
     "name": "必需品",
     "type": "expense",
-    "color": "#ECA43B"
+    "color": categoryColor
   },
   {
     "id": "default-folder-study",
     "name": "學習",
     "type": "expense",
-    "color": "#ED8437"
+    "color": categoryColor
   },
   {
     "id": "default-folder-medical",
     "name": "醫療",
     "type": "expense",
-    "color": "#E96142"
+    "color": categoryColor
   },
   {
     "id": "default-folder-leisure",
     "name": "休閒娛樂",
     "type": "expense",
-    "color": "#D94343"
+    "color": categoryColor
+  },
+  {
+    "id": "default-folder-social",
+    "name": "人際交際",
+    "type": "expense",
+    "color": categoryColor
   },
   {
     "id": "default-folder-gift",
     "name": "饋贈",
     "type": "income",
-    "color": "#50CFD5"
+    "color": categoryColor
   },
   {
     "id": "default-folder-salary",
     "name": "薪資",
     "type": "income",
-    "color": "#3887D7"
+    "color": categoryColor
   }
 ];
-export const defaultCategorySettings: FinanceCategory[] = [
-  { id: "調整", name: "調整", type: "expense", color: "#748399", archived: false },
+const categorySettingsTemplate: FinanceCategory[] = [
+  { id: "調整", name: "調整", type: "expense", color: categoryColor, archived: false },
   {
     "id": "正餐",
     "name": "正餐",
     "type": "expense",
-    "color": "#EDD78C",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-food"
   },
@@ -155,7 +162,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "點心",
     "name": "點心",
     "type": "expense",
-    "color": "#DFB734",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-food"
   },
@@ -163,7 +170,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "飲品",
     "name": "飲品",
     "type": "expense",
-    "color": "#967817",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-food"
   },
@@ -171,7 +178,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "交通",
     "name": "交通",
     "type": "expense",
-    "color": "#EDC38C",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -179,7 +186,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "居住",
     "name": "居住",
     "type": "expense",
-    "color": "#E4A451",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -187,7 +194,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "日用品",
     "name": "日用品",
     "type": "expense",
-    "color": "#D18421",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -195,7 +202,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "通訊",
     "name": "通訊",
     "type": "expense",
-    "color": "#965F17",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-essential"
   },
@@ -203,7 +210,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "書籍",
     "name": "書籍",
     "type": "expense",
-    "color": "#EDB18C",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-study"
   },
@@ -211,7 +218,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "課程",
     "name": "課程",
     "type": "expense",
-    "color": "#DF7634",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-study"
   },
@@ -219,7 +226,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "文具",
     "name": "文具",
     "type": "expense",
-    "color": "#964817",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-study"
   },
@@ -227,7 +234,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "就醫",
     "name": "就醫",
     "type": "expense",
-    "color": "#EDA08C",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-medical"
   },
@@ -235,7 +242,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "藥品",
     "name": "藥品",
     "type": "expense",
-    "color": "#963117",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-medical"
   },
@@ -243,7 +250,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "課金",
     "name": "課金",
     "type": "expense",
-    "color": "#ED918C",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -251,7 +258,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "訂閱",
     "name": "訂閱",
     "type": "expense",
-    "color": "#E66760",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -259,7 +266,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "娛樂",
     "name": "娛樂",
     "type": "expense",
-    "color": "#DF3D34",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -267,7 +274,15 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "購物",
     "name": "購物",
     "type": "expense",
-    "color": "#C2261E",
+    "color": categoryColor,
+    "archived": false,
+    "folder": "default-folder-leisure"
+  },
+  {
+    "id": "運動",
+    "name": "運動",
+    "type": "expense",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-leisure"
   },
@@ -275,15 +290,39 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "旅遊",
     "name": "旅遊",
     "type": "expense",
-    "color": "#961E17",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-leisure"
+  },
+  {
+    "id": "送禮",
+    "name": "送禮",
+    "type": "expense",
+    "color": categoryColor,
+    "archived": false,
+    "folder": "default-folder-social"
+  },
+  {
+    "id": "請客",
+    "name": "請客",
+    "type": "expense",
+    "color": categoryColor,
+    "archived": false,
+    "folder": "default-folder-social"
+  },
+  {
+    "id": "禮金",
+    "name": "禮金",
+    "type": "expense",
+    "color": categoryColor,
+    "archived": false,
+    "folder": "default-folder-social"
   },
   {
     "id": "彩票",
     "name": "彩票",
     "type": "income",
-    "color": "#8CE7ED",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-gift"
   },
@@ -291,7 +330,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "生活費",
     "name": "生活費",
     "type": "income",
-    "color": "#34D4DF",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-gift"
   },
@@ -299,7 +338,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "利息",
     "name": "利息",
     "type": "income",
-    "color": "#178E96",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-gift"
   },
@@ -307,7 +346,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "正職",
     "name": "正職",
     "type": "income",
-    "color": "#8CB5ED",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-salary"
   },
@@ -315,7 +354,7 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "兼職",
     "name": "兼職",
     "type": "income",
-    "color": "#174C96",
+    "color": categoryColor,
     "archived": false,
     "folder": "default-folder-salary"
   },
@@ -323,24 +362,28 @@ export const defaultCategorySettings: FinanceCategory[] = [
     "id": "投資",
     "name": "投資",
     "type": "expense",
-    "color": "#B72D3E",
+    "color": categoryColor,
     "archived": false
   },
   {
     "id": "其他",
     "name": "其他",
     "type": "expense",
-    "color": "#801C30",
+    "color": categoryColor,
     "archived": false
   },
   {
     "id": "income-other",
     "name": "其他",
     "type": "income",
-    "color": "#293580",
+    "color": categoryColor,
     "archived": false
   }
 ];
+const expenseDefaults = recolorFinanceCategories(categorySettingsTemplate, categoryFolderTemplate, "expense");
+const coloredDefaults = recolorFinanceCategories(expenseDefaults.categories, expenseDefaults.folders, "income");
+export const defaultCategorySettings = coloredDefaults.categories;
+export const defaultCategoryFolders = coloredDefaults.folders;
 export const defaultCategories = defaultCategorySettings.map(category => category.id);
 export const defaultPreferences: FinancePayloads["preferences"] = { currency: "TWD", rates: {}, categories: defaultCategories, categorySettings: defaultCategorySettings, categoryFolders: defaultCategoryFolders };
 

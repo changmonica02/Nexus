@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Great_Vibes } from "next/font/google";
+const manuscriptFont = Great_Vibes({weight:"400",subsets:["latin"],variable:"--study-manuscript-font",display:"swap"});
 import WorkspaceRoot from "../components/WorkspaceRoot";
 import ConfirmDialogHost from "../components/ConfirmDialog";
 import InputModality from "../components/InputModality";
@@ -18,7 +20,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-TW">
-      <body className="h-full antialiased"><InputModality/><WorkspaceRoot>{children}</WorkspaceRoot><ConfirmDialogHost/><PWARegister/></body>
+      <body className={`h-full antialiased ${manuscriptFont.variable}`}><InputModality/><WorkspaceRoot>{children}</WorkspaceRoot><ConfirmDialogHost/><PWARegister/></body>
     </html>
   );
 }
