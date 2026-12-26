@@ -97,7 +97,7 @@ export default function LifeRecordSummary({fields,items,categories,open,presets,
     <p className="my-2">{filtered.length} 筆 · 日期來源：{dateField?.name??"建立日期"}</p>
     {mode==="stats"?<>
       {numbers.length>0&&<p>加總 {sum.toLocaleString()} · 平均 {(sum/numbers.length).toLocaleString()} · 最小 {numbers.reduce((a,b)=>Math.min(a,b))} · 最大 {numbers.reduce((a,b)=>Math.max(a,b))}</p>}
-      {represented>0&&<p>完成 {checked} / {represented} · {Math.round(checked/represented*100)}% <progress value={checked} max={represented} aria-label="完成比例"/></p>}
+      {represented>0&&<p>完成 {checked} / {represented} · {Math.round(checked/represented*100)}% <progress className="nexus-progress" value={checked} max={represented} aria-label="完成比例"/></p>}
       <div className="my-2 flex flex-wrap gap-2">
         <OutlinedField label={"分組"}><select className={control} value={group} onChange={event=>setGroup(event.target.value)}>
           <option value="day">日</option><option value="week">週</option><option value="month">月</option><option value="year">年</option><option value="category">分類</option>
