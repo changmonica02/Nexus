@@ -1,8 +1,9 @@
 "use client";
+import ModalDialog from "../../../components/ModalDialog";
 import { OutlinedField } from "../../../components/OutlinedField";
 import {confirmDialog} from '../../../lib/confirmDialog';
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { StudyCard } from "../studyFSRS";
 import DictionaryLinkPicker from "../../dictionary/DictionaryLinkPicker";
 
@@ -14,7 +15,6 @@ export default function StudyCardEditor({ card, requiresScheduleChoice, onSave, 
   onClose: () => void;
   onCopy: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const formId=useId();
   const saving = useRef(false);
   const [front, setFront] = useState(card.front);
@@ -25,11 +25,6 @@ export default function StudyCardEditor({ card, requiresScheduleChoice, onSave, 
   const [error, setError] = useState("");
   const confirmDiscard=async ()=>front===card.front&&back===card.back&&dictionaryEntryId===undefined||await confirmDialog("有尚未儲存的修改，確定關閉並捨棄修改？");
   const close=async()=>{if(!saving.current&&await confirmDiscard())onClose();};
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
   const save = async (reset: boolean) => {
     if (saving.current) return;
     saving.current = true;
@@ -45,8 +40,7 @@ export default function StudyCardEditor({ card, requiresScheduleChoice, onSave, 
       setBusy(false);
     }
   };
-  return <dialog ref={dialog} aria-labelledby="study-card-editor-title"
-    onCancel={event => { event.preventDefault(); close(); }}
+  return <ModalDialog aria-labelledby="study-card-editor-title" onDismiss={close} busy={busy} dismissOnBackdrop
     className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-xl border p-5 shadow-xl backdrop:bg-black/30"
     style={{ background: "var(--color-bg)", color: "var(--color-text)", borderColor: "var(--color-border)" }}>
     <header className="sticky top-0 z-10 -mx-5 -mt-5 mb-4 flex items-center justify-between gap-3 border-b p-4" style={{background:"var(--color-bg)",borderColor:"var(--color-border)"}}>
@@ -78,5 +72,5 @@ export default function StudyCardEditor({ card, requiresScheduleChoice, onSave, 
       </div>}
     </form>
     <div className="mt-5">{fixedEntryId||lockDictionaryLink?<p className="text-sm">私人英文與中文可自行修改；字典連結與單卡刪除需啟用官方來源相容更新。</p>:<DictionaryLinkPicker cardId={card.id} front={front} back={back} disabled={busy||choice} onChange={setDictionaryEntryId}/>}</div>
-  </dialog>;
+  </ModalDialog>;
 }
