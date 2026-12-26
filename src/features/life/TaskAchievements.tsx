@@ -25,7 +25,7 @@ export default function TaskAchievements({title,history,close}:{title:string;his
  const end=new Date(today+"T00:00:00");
  const days=Array.from({length:364},(_,i)=>{const day=new Date(end);day.setDate(day.getDate()-363+i);return localDateInput(day);});
  return <ModalDialog dismissOnBackdrop aria-label="成就紀錄" onDismiss={close} className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] space-y-4 overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-[var(--color-text)] backdrop:bg-black/40">
- <header className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">成就紀錄</h2><p className="break-words">{title}</p></div><button className={control} onClick={close}>關閉</button></header>
+ <header className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">成就紀錄</h2><p className="break-words">{title}</p></div><button  onClick={close} aria-label="關閉" style={{border:0,background:"transparent",boxShadow:"none",width:44,height:44,display:"inline-grid",placeItems:"center",padding:0,flexShrink:0}}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
  <div className="grid grid-cols-2 gap-3">
  {[[ "目前連續",stats.current+" 次"],["最長連續",stats.longest+" 次"],["累積完成",completed+" 次"],["完成率",stats.rate+"%"],...Array.from(totals,([unit,value])=>["累積數量",value.toLocaleString()+" "+unit])].map(([label,value],i)=><div key={i} className="rounded-lg border border-[var(--color-border)] p-3"><p className="text-sm opacity-70">{label}</p><p className="text-xl font-semibold">{value}</p></div>)}
  </div>

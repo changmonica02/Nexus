@@ -1,4 +1,5 @@
 "use client";
+import { X } from "lucide-react";
 import { OutlinedField } from "../../../components/OutlinedField";
 import {defaultBinaryIntervals} from '../binaryReviewPolicy';
 import { useEffect, useRef, useState } from 'react';
@@ -163,7 +164,7 @@ export default function StudyPreferences({repository,deckId,registerFlush}:{repo
 
       </>}
     </fieldset>
-    {modeHelp&&<ModalDialog onDismiss={()=>setModeHelp(false)} dismissOnBackdrop returnFocusRef={modeHelpTrigger} aria-label={t('study.modeHelp')} className="fixed inset-0 m-auto max-h-[85dvh] w-[min(92vw,28rem)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] shadow-xl backdrop:bg-black/45"><h3 className="mb-3 font-semibold">{t('study.modeHelp')}</h3><p>{t('study.endlessHint')}</p><button autoFocus type="button" className="mt-4 min-h-11 rounded-lg border px-4" onClick={()=>setModeHelp(false)}>{t('home.close')}</button></ModalDialog>}
+    {modeHelp&&<ModalDialog onDismiss={()=>setModeHelp(false)} dismissOnBackdrop returnFocusRef={modeHelpTrigger} aria-label={t('study.modeHelp')} className="fixed inset-0 m-auto max-h-[85dvh] w-[min(92vw,28rem)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-[var(--color-text)] shadow-xl backdrop:bg-black/45"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-semibold">{t('study.modeHelp')}</h3><button autoFocus type="button" aria-label={t('home.close')} className="grid size-11 shrink-0 place-items-center border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2" onClick={()=>setModeHelp(false)}><X size={20}/></button></div><p>{t('study.endlessHint')}</p></ModalDialog>}
     <p role="status">{busy?t('study.savingSettings'):t('study.savedSettings')}</p>
   </section>;
 }

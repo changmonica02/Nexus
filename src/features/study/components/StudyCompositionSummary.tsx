@@ -13,14 +13,39 @@ export default function StudyCompositionSummary({detail,front,inline=false}:{det
     if(!inline||!word.current)return;
     const hints=word.current.querySelectorAll<HTMLElement>('[data-segment-hint]');
     const concept=word.current.querySelector<HTMLElement>('[data-word-concept]');
+    let active=true;
     const measure=()=>{
+      if(!active)return;
+      // Measure from the original centered anchors on every pass.
+      const items=Array.from(hints,h=>{h.style.left='50%';return h;});
+      const rects=items.map(h=>h.getBoundingClientRect());
+      // Pool adjacent colliding groups; preserve order and minimize total displacement.
+      const offsets:number[]=[];
+      rects.forEach((r,i)=>{offsets.push(i===0?0:offsets[i-1]+(rects[i-1].width+r.width)/2+2);});
+      const groups:{start:number;end:number;sum:number;count:number}[]=[];
+      rects.forEach((r,i)=>{
+        groups.push({start:i,end:i,sum:(r.left+r.right)/2-offsets[i],count:1});
+        while(groups.length>1){
+          const b=groups[groups.length-1],a=groups[groups.length-2];
+          if(a.sum/a.count<=b.sum/b.count)break;
+          groups.splice(groups.length-2,2,{start:a.start,end:b.end,sum:a.sum+b.sum,count:a.count+b.count});
+        }
+      });
+      groups.forEach(g=>{for(let i=g.start;i<=g.end;i++){
+        const r=rects[i],shift=g.sum/g.count+offsets[i]-(r.left+r.right)/2;
+        if(Math.abs(shift)>0.001)items[i].style.left=`calc(50% + ${shift}px)`;
+      }});
       setHintHeight(Math.max(0,...Array.from(hints,h=>h.getBoundingClientRect().height)));
       setConceptHeight(concept?.getBoundingClientRect().height??0);
     };
     const observer=new ResizeObserver(measure);
+    observer.observe(word.current);
+    word.current.querySelectorAll<HTMLElement>('[data-word-segment]').forEach(s=>observer.observe(s));
     hints.forEach(h=>observer.observe(h));
     if(concept)observer.observe(concept);
-    measure();return()=>observer.disconnect();
+    document.fonts?.addEventListener('loadingdone',measure);
+    void document.fonts?.ready.then(measure);
+    measure();return()=>{active=false;observer.disconnect();document.fonts?.removeEventListener('loadingdone',measure);};
   },[inline,summary]);
   if(inline){
     if(!summary)return <>{front}</>;

@@ -144,7 +144,7 @@ export default function PlanningView({holidayFilters,showMilestoneLabels,finance
         </div>:<div className="flex items-center justify-between gap-2">
           {uniqueTasks.length>0?<div className="life-planning-progress flex-1">
             <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{localDateKey(day)===localDateKey(today)?"今日進度":"當日進度"}</span><span className="text-xs tabular-nums opacity-75">{completedTasks}/{uniqueTasks.length} 已完成</span></div>
-            <progress className="life-planning-progress-bar" aria-label="任務完成進度" value={completedTasks} max={uniqueTasks.length}/>
+            <progress className="nexus-progress" aria-label="任務完成進度" value={completedTasks} max={uniqueTasks.length}/>
           </div>:<span className="flex-1"/>}
           {display==="items"&&<div className="relative"><button type="button" aria-label="清單操作" aria-expanded={menu} className="p-2" onClick={()=>setMenu(!menu)}><Ellipsis size={19}/></button>{menu&&<div className="absolute right-0 z-30 w-36 nexus-surface-overlay border p-1"><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed({});setMenu(false);}}>全部展開</button><button className="block w-full rounded-lg p-3 text-left text-sm" onClick={()=>{setPlanningCollapsed(Object.fromEntries([...todos.map(task=>task.id),...Array.from(dates.values()).flat().map(item=>item.sourceId)].map(id=>[id,true])));setMenu(false);}}>全部收合</button></div>}</div>}
         </div>}

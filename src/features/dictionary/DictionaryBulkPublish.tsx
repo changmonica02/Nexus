@@ -78,7 +78,7 @@ export function DictionaryBulkPublish({disabled,children}:{disabled:boolean;chil
 
   return <>
     {children({disabled:disabled||busy,inspect:()=>{setMessage('');setOpen(true);}})}
-    {busy&&<progress className="block h-2 w-full accent-blue-600" aria-label="草稿發布進度"
+    {busy&&<progress className="nexus-progress" aria-label="草稿發布進度"
       max={progress?.total||1} value={progress?.total ? progress.processed : undefined}/>}
     {message&&<p role="status" className="text-sm">{message}</p>}
     {open&&<ModalDialog aria-label="發布全部草稿" dismissOnBackdrop onDismiss={()=>setOpen(false)}

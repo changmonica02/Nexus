@@ -156,7 +156,7 @@ export function StockPositions({stock,owner,repo,onChange,onClose}:{
   finally{pending.current=false;}
  }
  return <ModalDialog dismissOnBackdrop onDismiss={onClose} aria-label="共用存放位置" className="m-auto max-h-[85dvh] w-[min(95vw,40rem)] overflow-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-editor-bg)] p-4 text-[var(--color-text)]">
-  <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">共用存放位置</h2><button className={control} onClick={onClose}>關閉</button></header>
+  <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">共用存放位置</h2><button  onClick={onClose} aria-label="關閉" style={{border:0,background:"transparent",boxShadow:"none",width:44,height:44,display:"inline-grid",placeItems:"center",padding:0,flexShrink:0}}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
   <div className="space-y-3">
    <div className="flex flex-wrap gap-2"><OutlinedField label="搜尋位置"><input aria-label="搜尋位置" className={control} value={search} onChange={event=>setSearch(event.target.value)}/></OutlinedField>
     <button className={control} onClick={()=>setDraft({...lifeBase(owner,""),parent_id:null})}>新增位置</button></div>

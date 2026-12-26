@@ -252,9 +252,10 @@ export const exchangeV3Collections = [
   "pronunciations", "derivations", "public_notes", "word_segments", "component_order",
 ] as const;
 export type ExchangeV3Collection = typeof exchangeV3Collections[number];
-export type ExchangeV3Record =
+export interface ExchangeV3Review { marked: boolean; issue_types: number[]; note: string; revision: string|null; }
+export type ExchangeV3Record = (
   | (Omit<ExchangeRecord, "entry_id" | "reviews" | "import_reviews" | "import_candidate"> & { entry_id: string; operation: "create" | "update"; replace_collections?: ExchangeV3Collection[] })
-  | { operation: "delete"; entry_id: string; version: string };
+  | { operation: "delete"; entry_id: string; version: string }) & {review: ExchangeV3Review};
 export interface ExchangeV3Scope { kinds: string[]; query: string; }
 export interface ExchangeV3Document {
   format: typeof exchangeFormat;
@@ -286,13 +287,17 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
     if (typeof id !== "string" || !exchangeUuid.test(id) || seen.has(id.toLowerCase()))
       throw Error("Invalid or duplicate V3 entry identity");
     seen.add(id.toLowerCase());
+    const review = value.review;
+    keys(review, ["marked","issue_types","note","revision"], "V3 review");
+    if(typeof review.marked!=="boolean" || !Array.isArray(review.issue_types) || review.issue_types.some(n=>typeof n!=='number'||!Number.isInteger(n)||n<1||n>8) || new Set(review.issue_types).size!==review.issue_types.length || typeof review.note!=="string" || review.note.length>4000 || (review.marked ? !review.issue_types.length||typeof review.revision!=="string"||!exchangeUuid.test(review.revision) : review.issue_types.length!==0||review.note!==""||review.revision!==null)) throw Error("Invalid V3 review");
+    const validatedReview=review as unknown as ExchangeV3Review;
     if (operation === "delete") {
-      keys(value, ["operation", "entry_id", "version"], "V3 delete");
+      keys(value, ["operation", "entry_id", "version","review"], "V3 delete");
       if (typeof value.version !== "string" || !/^[0-9a-f]{32}$/.test(value.version))
         throw Error("V3 delete requires an existing version");
-      return {operation, entry_id: id, version: value.version};
+      return {operation, entry_id: id, version: value.version, review:validatedReview};
     }
-    const {operation: _operation, replace_collections, ...payload} = value;
+    const {operation: _operation, replace_collections, review: _review, ...payload} = value;
     if (operation === "create" ? payload.version !== null :
         typeof payload.version !== "string" || !/^[0-9a-f]{32}$/.test(payload.version))
       throw Error("V3 operation/version mismatch");
@@ -314,7 +319,7 @@ export function parseExchangeV3(raw: string): ExchangeV3Document {
       if (section === "word_segments" && draft.word_segments === null) continue;
       if (!Array.isArray(draft[section])) throw Error("V3 replacement requires an explicit array: " + section);
     }
-    return {...record, operation, ...(replace_collections === undefined ? {} :
+    return {...record, operation, review:validatedReview, ...(replace_collections === undefined ? {} :
       {replace_collections: replace_collections as ExchangeV3Collection[]})};
   });
   return {...base, schema_version: 3, records};

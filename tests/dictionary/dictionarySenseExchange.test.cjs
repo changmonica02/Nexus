@@ -53,7 +53,7 @@ test('B2 partial bundle loads existing derivations before an example translation
 test('V3 exchange rejects V2 and rejects omitted Word sections and retired fields',()=>{
  const {parseExchangeV3,parseVersionedExchange,draftFromExchange}=require('../../src/features/dictionary/dictionaryExchange.ts');
  const stamp='2026-11-14T08:00:00Z';
- const record={operation:'create',entry_id:id(1),version:null,snapshot:{metadata:null,detail:{
+ const record={operation:'create',review:{marked:false,issue_types:[],note:'',revision:null},entry_id:id(1),version:null,snapshot:{metadata:null,detail:{
   entry:{id:id(1),kind:'word',headword:'occupation',status:'draft',published_at:null,revision:1,updated_at:stamp},
   senses:[{id:id(2),entry_id:id(1),part_of_speech:'noun',gloss_zh_tw:'職業',revision:1,updated_at:stamp}],
   relations:[],etymologies:[],learning_notes:[],pronunciations:[],examples:[],

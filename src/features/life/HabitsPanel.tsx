@@ -127,7 +127,7 @@ export function HabitTrackingDialog({ habit, selected, today, repository, edit, 
         catch(problem) {setError(problem instanceof Error?problem.message:"無法轉換任務");}
         finally {setAdopting(false);}
       }}>轉換為追蹤任務</button>}
-      <button type="button" className={control} disabled={adopting} onClick={close}>關閉</button>
+      <button type="button"  disabled={adopting} onClick={close} aria-label="關閉" style={{border:0,background:"transparent",boxShadow:"none",width:44,height:44,display:"inline-grid",placeItems:"center",padding:0,flexShrink:0}}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     {error&&<p role="alert">{error}</p>}
   </ModalDialog>;

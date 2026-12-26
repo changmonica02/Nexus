@@ -9,6 +9,7 @@ import {
   exchangeFormat,
   parseExchangeV3,
   type ExchangeV3Document,
+  type ExchangeV3Review,
   type ExchangeRecord,
   type ExchangeScope,
 } from "./dictionaryExchange";
@@ -38,6 +39,7 @@ export interface ExportJob {
   match?: ExportMatch;
   scanned?: number;
   sourceTotal?: number;
+  reviews?: Record<string,ExchangeV3Review>;
 }
 export const loadExportJob = (owner: string) =>
   loadDictionaryJob<ExportJob>(owner, "export");
@@ -46,6 +48,7 @@ export async function createExportJob(
   scope: ExchangeScope,
   preview?: ExportPreview,
   match?: ExportMatch,
+  reviews?: Record<string,ExchangeV3Review>,
 ): Promise<ExportJob> {
   const job: ExportJob = {
     id: crypto.randomUUID(),
@@ -59,6 +62,7 @@ export async function createExportJob(
     total: match?.ids.length??preview?.total??0,
     ...(match?{match:structuredClone(match),scanned:0,sourceTotal:preview?.total}:{}),
     complete: false,
+    reviews:reviews??{},
     transfer: !!preview,
     largePages: preview?.largePages === true,
   };
@@ -157,7 +161,7 @@ export async function exportDocument(
     records: records.map(record => {
       if (!record.snapshot || record.snapshot.detail.entry.status !== "published" || !record.version || record.reviews?.length || record.import_reviews?.length || record.import_candidate !== undefined)
         throw Error("V3 export requires a formal entry without pending reviews");
-      return {operation:"update", entry_id:record.snapshot.detail.entry.id, version:record.version, snapshot:record.snapshot};
+      return {operation:"update", entry_id:record.snapshot.detail.entry.id, version:record.version, snapshot:record.snapshot,review:job.reviews?.[record.snapshot.detail.entry.id]??{marked:false,issue_types:[],note:'',revision:null}};
     }),
   }));
 }
