@@ -48,7 +48,7 @@ export default function ModalDialog({ open = true, onDismiss, busy = false, dism
       queueMicrotask(() => { if (trigger?.isConnected) trigger.focus(); });
     };
   }, [open, ref, returnFocusRef]);
-  return <dialog {...props} ref={ref} onCancel={event => {
+  return <dialog {...props} style={{ ...props.style, outline: "none" }} ref={ref} onCancel={event => {
     props.onCancel?.(event);
     if (event.defaultPrevented) return;
     event.preventDefault(); event.stopPropagation();
