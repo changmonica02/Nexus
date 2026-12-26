@@ -271,7 +271,7 @@ export default function ScheduledStudySession({repository,deckId,readingStyle,on
           </div>
         </div>
         {revealed&&<button type="button" className="absolute right-1 top-1 flex min-h-11 w-11 items-center justify-center rounded" aria-label={t('study.hideCard')} disabled={saving||!!error||dictionaryEditing} onClick={()=>setHidePrompt(true)}><EyeOff size={20}/></button>}
-        {card.dictionary_entry_id&&<DictionaryRevisionFlag key={card.dictionary_entry_id} entryId={card.dictionary_entry_id}/>}
+        {revealed&&card.dictionary_entry_id&&<DictionaryRevisionFlag key={card.dictionary_entry_id} entryId={card.dictionary_entry_id}/>}
         <p className="pointer-events-none absolute inset-x-3 bottom-3 text-xs opacity-50">{t(revealed?'study.flipHintBack':'study.flipHintFront')}</p>
       </article>
 
