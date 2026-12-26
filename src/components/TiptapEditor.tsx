@@ -1263,7 +1263,7 @@ export default function TiptapEditor({ readOnly = false, content, onChange, vari
             className="block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-zinc-500/10 disabled:opacity-40">{label}</button>
         ))}
       </div>, document.body)}
-      {clipboardMessage && <div role="status" className="fixed bottom-4 left-4 right-4 z-[10001] rounded-lg border bg-amber-50 p-3 text-sm text-zinc-900 shadow-lg">{clipboardMessage}<button className="ml-3 underline" onClick={() => setClipboardMessage("")}>關閉</button></div>}
+      {clipboardMessage && <div role="status" className="fixed bottom-4 left-4 right-4 z-[10001] rounded-lg border bg-amber-50 p-3 text-sm text-zinc-900 shadow-lg">{clipboardMessage}<button  onClick={() => setClipboardMessage("")} aria-label="關閉" style={{border:0,background:"transparent",boxShadow:"none",width:44,height:44,display:"inline-grid",placeItems:"center",padding:0,flexShrink:0}}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>}
       {marginsMenu}
       {textContextMenu}
       {tableContextMenu}
