@@ -6,7 +6,7 @@ import {getSupabase} from '../../infrastructure/supabase/client';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
 import {continueExport,createExportJob,downloadDictionaryJSON,exportDocument,loadExportJob,previewExport,readExportCandidates,type ExportJob,type ExportPreview} from './exchangeExport';
 import {availableGroups,exportFields,exportKinds,filterOptions,reconcileCategoryRules,operatorLabels,requiresValue,selectExportRecords,type ExportField,type ExportLogic,type ExportOperator,type ExportRule} from './exportConditions';
-import type {ExchangeRecord,ExchangeScope} from './dictionaryExchange';
+import type {ExchangeRecord,ExchangeScope,ExchangeV3Review} from './dictionaryExchange';
 
 const secondary='min-h-11 rounded-lg px-3 py-2 text-sm hover:bg-zinc-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40';
 const primary='min-h-11 rounded-lg bg-[var(--color-text)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40';
@@ -18,7 +18,7 @@ type Source={key:string;preview:ExportPreview;records:ExchangeRecord[]|null};
 export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)=>void}){
  const {t,language}=usePaginationLanguage(),en=language==='en',label=(zh:string,english:string)=>en?english:zh;
  const [owner,setOwner]=useState(''),[kinds,setKinds]=useState(exportKinds),[rules,setRules]=useState<ExportRule[]>([]),[logic,setLogic]=useState<ExportLogic>('and');
- const [markMode,setMarkMode]=useState<'all'|'marked'|'unmarked'>('all'),[issueTypes,setIssueTypes]=useState<number[]>([]),[flags,setFlags]=useState<Map<string,number[]>|null>(null);
+ const [markMode,setMarkMode]=useState<'all'|'marked'|'unmarked'>('all'),[issueTypes,setIssueTypes]=useState<number[]>([]),[flags,setFlags]=useState<Map<string,ExchangeV3Review>|null>(null);
  const [job,setJob]=useState<ExportJob|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[previewError,setPreviewError]=useState('');
  const [source,setSource]=useState<Source|null>(null),[scan,setScan]=useState<{done:number;total:number}|null>(null),[retry,setRetry]=useState(0),[downloadReady,setDownloadReady]=useState(false);
  const next=useRef(1),running=useRef(false),controller=useRef<AbortController|null>(null);
@@ -55,13 +55,13 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
   return()=>{clearTimeout(id);abort.abort();};
  },[owner,sourceKey,key,hasRules,retry]);
  useEffect(()=>{
- let active=true;setFlags(null);if(!owner||markMode==='all')return;
- void (async()=>{try{const map=new Map<string,number[]>();let cursor:string|null=null;for(;;){let q=getSupabase()!.from('dictionary_revision_flags').select('entry_id,issue_types').order('entry_id').limit(500);if(cursor)q=q.gt('entry_id',cursor);const {data,error}=await q;if(error)throw error;for(const row of data??[])map.set(row.entry_id,row.issue_types);if(!data||data.length<500)break;cursor=data[data.length-1].entry_id;}if(active)setFlags(map);}catch(e){if(active)setPreviewError(String((e as {message?:string}).message??e));}})();
+ let active=true;setFlags(null);if(!owner)return;
+ void (async()=>{try{const map=new Map<string,ExchangeV3Review>();let cursor:string|null=null;for(;;){let q=getSupabase()!.from('dictionary_revision_flags').select('entry_id,issue_types,note,revision').order('entry_id').limit(500);if(cursor)q=q.gt('entry_id',cursor);const {data,error}=await q;if(error)throw error;for(const row of data??[])map.set(row.entry_id,{marked:true,issue_types:row.issue_types,note:row.note,revision:row.revision});if(!data||data.length<500)break;cursor=data[data.length-1].entry_id;}if(active)setFlags(map);}catch(e){if(active)setPreviewError(String((e as {message?:string}).message??e));}})();
  return()=>{active=false;};
  },[owner,markMode,retry]);
- const matches=useMemo(()=>current?.records?selectExportRecords(current.records,kinds,rules,logic).filter(r=>{if(markMode==='all')return true;const types=flags?.get(r.snapshot.detail.entry.id);return markMode==='unmarked'?!types:!!types&&(!issueTypes.length||types.some(n=>issueTypes.includes(n)));}):null,[current,kinds,rules,logic,markMode,flags,issueTypes]);
+ const matches=useMemo(()=>current?.records?selectExportRecords(current.records,kinds,rules,logic).filter(r=>{if(markMode==='all')return true;const types=flags?.get(r.snapshot.detail.entry.id)?.issue_types;return markMode==='unmarked'?!types:!!types&&(!issueTypes.length||types.some(n=>issueTypes.includes(n)));}):null,[current,kinds,rules,logic,markMode,flags,issueTypes]);
  const valid=rules.every(r=>!requiresValue(r.op)||r.value.trim());
- const count=!kinds.length?0:!valid||!current||(markMode!=='all'&&!flags)?null:matches?.length??current.preview.total;
+ const count=!kinds.length?0:!valid||!current||!flags?null:matches?.length??current.preview.total;
  const clearResult=()=>{setDownloadReady(false);setError('');if(job?.complete)setJob(null);};
  function changeKinds(values:string[]){
   clearResult();setKinds(values);
@@ -80,7 +80,7 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
   running.current=true;setBusy(true);onBusy(true);setError('');setDownloadReady(false);
   controller.current=new AbortController();
   try{
-   const initial=resume&&job?job:await createExportJob(owner,publishedScope(sourceKey.split(',')),current!.preview,matches?{ids:matches.map(r=>r.snapshot.detail.entry.id),kinds}:undefined);
+   const initial=resume&&job?job:await createExportJob(owner,publishedScope(sourceKey.split(',')),current!.preview,matches?{ids:matches.map(r=>r.snapshot.detail.entry.id),kinds}:undefined,Object.fromEntries(flags??[]));
    setJob(initial);
    const result=await continueExport(getSupabase()!,initial,setJob,controller.current.signal);
    setJob(result);
