@@ -522,7 +522,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
       return <PageHeader feature="字卡" featureHref="/study" title="字典管理" breadcrumbs={[{label:"字典",onClick:()=>window.location.assign("/dictionary")},{label:"字典管理"}]} backHref="/dictionary" actions={actions}/>;
     }}</DictionaryBulkPublish>
     {typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('deleted')==='1'&&<p role="status">{t('dictionary.entryDeleted')}</p>}
-    {importSuccess&&<div role="status" className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3 text-sm"><span>字典變更已成功套用。</span><button type="button"  onClick={()=>setImportSuccess(false)} aria-label="關閉" style={{border:0,background:"transparent",boxShadow:"none",width:44,height:44,display:"inline-grid",placeItems:"center",padding:0,flexShrink:0}}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>}
+     {importSuccess&&<DictionaryModal title="匯入完成" onClose={()=>{}} hideClose><p>字典變更已成功套用。</p><div className="flex justify-end"><button type="button" autoFocus className="rounded-lg bg-[var(--color-text)] px-4 py-2 text-[var(--color-bg)]" onClick={()=>setImportSuccess(false)}>確認</button></div></DictionaryModal>}
     {listing.error&&<p role="alert">{listing.error}<button className="ml-2 underline" onClick={listing.retry}>重試</button></p>}
 
 
