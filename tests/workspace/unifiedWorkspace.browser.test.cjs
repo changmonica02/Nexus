@@ -515,7 +515,7 @@ test(
           `http://127.0.0.1:${server.address().port}/dictionary/admin`,
         );
         await page
-          .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
+          .getByRole("checkbox", { name: "有草稿", exact: true })
           .waitFor();
         const navs = page.getByRole("navigation", { name: "管理詞條分頁" });
         assert.equal(await navs.count(), 2);
@@ -525,9 +525,9 @@ test(
           .getByRole("button", { name: "編輯第 2 頁", exact: true })
           .waitFor();
         await page
-          .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
+          .getByRole("checkbox", { name: "有草稿", exact: true })
           .check();
-        await page.getByRole("checkbox", { name: "🟢 新發布", exact: true }).uncheck();
+        await page.getByRole("checkbox", { name: "新發布", exact: true }).uncheck();
         await page.waitForFunction(
           () =>
             document.querySelectorAll("[data-dictionary-list] li").length ===
@@ -574,7 +574,7 @@ test(
         );
         assert.equal(
           await page
-            .getByRole("checkbox", { name: "🟡 有草稿", exact: true })
+            .getByRole("checkbox", { name: "有草稿", exact: true })
             .isChecked(),
           true,
         );
@@ -607,7 +607,7 @@ test(
           await page.keyboard.press("Escape");
           await page
             .getByRole("checkbox", {
-              name: "🟡 Draft exists",
+              name: "Draft exists",
               exact: true,
             })
             .waitFor();

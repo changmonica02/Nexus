@@ -122,6 +122,7 @@ test(
       await page.evaluate(()=>{window.failV3Commit=false;});
       await dialog.getByRole('button',{name:'確認全部變更',exact:true}).click();
       await page.getByText('字典變更已成功套用。',{exact:true}).waitFor();
+      await page.getByRole('dialog',{name:'匯入完成'}).getByRole('button',{name:'確認',exact:true}).click();
       assert.ok(await page.evaluate(()=>window.fixtureState().records.some(r=>r.snapshot.detail.entry.headword==='item100000')));
       await menu('匯入資料');
       await source.getByRole('tab',{name:'上傳檔案'}).focus();

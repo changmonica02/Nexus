@@ -106,7 +106,7 @@ test(
           schema_version: 3,
           exported_at: new Date().toISOString(),
           scope: { kinds: [], query: "" },
-          records: [{operation:"update",entry_id:d.entry_id,version:record.version,snapshot:record.snapshot}],
+          records: [{operation:"update",entry_id:d.entry_id,version:record.version,snapshot:record.snapshot,review:{marked:false,issue_types:[],note:'',revision:null}}],
         });
         const first = await browser.newContext({
             viewport: { width, height: 900 },

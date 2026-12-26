@@ -51,7 +51,7 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  await prompt.getByText('此操作會發佈所有的安全草稿，不包含待審核詞條 你確定嗎？',{exact:true}).waitFor()
  await prompt.getByRole('button',{name:'取消'}).click()
  assert.equal(batches,0)
- await page.getByRole('textbox',{name:'搜尋單字或構詞'}).fill('item');await page.getByRole('tab',{name:'單字',exact:true}).click();await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).check();
+ await page.getByRole('textbox',{name:'搜尋單字或構詞'}).fill('item');await page.getByRole('tab',{name:'單字',exact:true}).click();await page.getByRole('checkbox',{name:'有草稿',exact:true}).check();
  await page.getByRole('button',{name:'下一頁',exact:true}).first().click();await page.getByRole('link',{name:/item102.*有草稿/}).waitFor();
  await page.getByRole("button", { name: "更多操作", exact: true }).click();
  await page.getByRole('button',{name:'發布全部草稿',exact:true}).click()
@@ -67,9 +67,9 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  await page.getByText('已發布 51 筆草稿',{exact:true}).waitFor()
  assert.equal(batches,2)
  await page.waitForFunction(()=>document.querySelectorAll('[data-dictionary-list] li').length===1);
- assert.equal(await page.getByRole('textbox',{name:'搜尋單字或構詞'}).inputValue(),'item');assert.equal(await page.getByRole('tab',{name:'單字',exact:true}).getAttribute('aria-selected'),'true');assert.equal(await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).isChecked(),true);
+ assert.equal(await page.getByRole('textbox',{name:'搜尋單字或構詞'}).inputValue(),'item');assert.equal(await page.getByRole('tab',{name:'單字',exact:true}).getAttribute('aria-selected'),'true');assert.equal(await page.getByRole('checkbox',{name:'有草稿',exact:true}).isChecked(),true);
  assert.ok(calls.filter(c=>c.name==='search_dictionary_catalog').some(c=>c.args.page_number===0&&c.args.work_filters.includes('yellow')&&c.args.query_text==='item'));
- await page.getByRole('checkbox',{name:'🟡 有草稿',exact:true}).uncheck();await page.getByRole('link',{name:/item000.*新發布/}).waitFor();
+ await page.getByRole('checkbox',{name:'有草稿',exact:true}).uncheck();await page.getByRole('link',{name:/item000.*新發布/}).waitFor();
  newDraft=true;const tab=await context.newPage();await tab.goto(url);await tab.evaluate(()=>localStorage.setItem('nexus-dictionary-invalidation',crypto.randomUUID()));await page.getByRole('link',{name:/item000.*有草稿/}).waitFor();
  const before=calls.length;await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('pageshow'));});await page.waitForTimeout(150);assert.equal(calls.filter(c=>c.name==='search_dictionary_catalog').length,calls.slice(0,before).filter(c=>c.name==='search_dictionary_catalog').length+1,'coalesce lifecycle signals');
  const card=page.locator('[data-dictionary-list] li').first().getByRole('link');assert.match(await card.innerText(),/item000/);assert.match(await card.innerText(),/first meaning/);
