@@ -2400,3 +2400,15 @@ dialog:focus,dialog:focus-visible{outline:none!important;}
 .dictionary-progress-indeterminate{width:30%;animation:dictionary-progress-slide 1.6s ease-in-out infinite alternate;}
 @keyframes dictionary-progress-slide{from{transform:translateX(0)}to{transform:translateX(233.333%)}}
 @media(prefers-reduced-motion:reduce){.dictionary-progress-indeterminate{animation:none;}}
+
+/* Dictionary-specific surfaces; other theme surfaces remain unchanged. */
+.dictionary-result-card {background-color:var(--dictionary-card-bg,transparent);border-color:var(--dictionary-card-border,var(--color-border));}
+.dictionary-result-card:hover {background-color:var(--dictionary-card-hover,var(--color-panel-bg));}
+:is(:root,.nexus-theme-preview)[data-theme="parchment"] {--dictionary-card-bg:#FBF6EC;--dictionary-card-border:color-mix(in srgb,#C9B79D 55%,transparent);}
+:is(:root,.nexus-theme-preview)[data-theme="dark"] {--dictionary-card-bg:#292929;--dictionary-card-border:color-mix(in srgb,#494949 30%,transparent);}
+:is(:root,.nexus-theme-preview)[data-theme="midnight"] {--dictionary-card-bg:#29394E;--dictionary-card-border:color-mix(in srgb,#536B87 40%,transparent);}
+:is(:root,.nexus-theme-preview)[data-theme="dusk"] {--dictionary-card-bg:#49364F;--dictionary-card-border:color-mix(in srgb,#80617D 40%,transparent);}
+:is(:root,.nexus-theme-preview)[data-theme="acid"] {--dictionary-card-bg:#22281E;--dictionary-card-border:color-mix(in srgb,#859B50 40%,transparent);}
+:is(:root,.nexus-theme-preview):is([data-theme="parchment"],[data-theme="dark"],[data-theme="midnight"],[data-theme="dusk"],[data-theme="acid"]) {--dictionary-card-hover:color-mix(in srgb,var(--dictionary-card-bg,var(--color-panel-bg)) 90%,var(--color-text));}
+.dictionary-status-dot {display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;background:#79B58B;}
+.dictionary-status-dot[data-status="yellow"] {background:#D5B35C;}
