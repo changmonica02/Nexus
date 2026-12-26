@@ -126,11 +126,15 @@ test('2A: real Session, speech lifecycle, non-blocking front-prefetched back con
    assert.equal(result.same,true);
    assert.equal(result.side,'back','answer is available on the next frame');
    assert.equal(await page.getByRole('region',{name:'衍生與例句'}).count(),0);
-   assert.deepEqual(await card.boundingBox(),geometry,'flipping preserves the card bounds');
+   const backGeometry=await card.boundingBox();
+   assert.equal(backGeometry.x,geometry.x);
+   assert.equal(backGeometry.y,geometry.y);
+   assert.equal(backGeometry.width,geometry.width);
+   assert.ok(backGeometry.height>0&&backGeometry.height<geometry.height,'answer footer occupies space only on the back');
    const answer=await card.locator('p[lang=zh]').boundingBox();
    await page.getByRole('region',{name:'衍生與例句'}).waitFor();
    assert.deepEqual(await card.locator('p[lang=zh]').boundingBox(),answer,'late public detail preserves the answer position');
-   assert.deepEqual(await card.boundingBox(),geometry);
+   assert.deepEqual(await card.boundingBox(),backGeometry);
    for(let i=0;i<4;i++){
     await card.locator('button[aria-pressed]').evaluate(button=>button.click());
     await page.waitForFunction(side=>document.querySelector('[data-study-card]').dataset.side===side,i%2===0?'front':'back');
