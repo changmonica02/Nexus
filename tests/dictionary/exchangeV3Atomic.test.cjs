@@ -158,3 +158,27 @@ test('V3 queued batches: one preview and confirmation, bound actor, stale commit
 
  }finally{await pg.close();}
 });
+
+
+test('V3 publishes word dependencies before their dependents, independent of input ordering',async()=>{
+ const pg=await v3Database();
+ try{
+  const create=d=>({operation:'create',entry_id:d.entry_id,version:null,draft:mapDictionaryDraft(d)});
+  const leaf=draft(9100),middle=draft(9200),top=draft(9300);
+  middle.relations=[{id:id(9202),sense_id:id(9201),target_entry_id:leaf.entry_id,target_sense_id:id(9101)}];
+  top.relations=[{id:id(9302),sense_id:id(9301),target_entry_id:middle.entry_id,target_sense_id:id(9201)}];
+  // Deliberately put dependents first; preview and commit must use the same ordering.
+  const ops=[create(top),create(middle),create(leaf)];
+  const preview=await v3Request(pg,ops);
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_entries'),0);
+  await v3Request(pg,ops,preview.changes,preview.preview_token);
+  assert.equal(await sql(pg,"select count(*)::int v from dictionary_entries where status='published'"),3);
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_relations'),2);
+  // Cycle: reject the entire transaction including an independent ready word.
+  const a=draft(9400),b=draft(9500),independent=draft(9600);
+  a.relations=[{id:id(9402),sense_id:id(9401),target_entry_id:b.entry_id,target_sense_id:id(9501)}];
+  b.relations=[{id:id(9502),sense_id:id(9501),target_entry_id:a.entry_id,target_sense_id:id(9401)}];
+  await assert.rejects(v3Request(pg,[create(independent),create(a),create(b)]),/cyclic dependency|cycle|circular/i);
+  assert.equal(await sql(pg,'select count(*)::int v from dictionary_entries'),3);
+ }finally{await pg.close();}
+});
