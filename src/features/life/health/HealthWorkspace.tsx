@@ -272,7 +272,7 @@ export function GoalList({rows,day,open,linked,addWater,group}:{rows:HealthRecor
    {habit&&<p className="text-sm">關聯追蹤任務：{habit.title}</p>}
    {addWater&&row.data.metric==="water"&&element("記錄飲水",addWater)}
    <p className="text-sm opacity-75">{str(row,"date")} 至 {str(row,"until")}</p>
-   {p.ratio!==null&&<><progress className="w-full accent-emerald-600" aria-label="目標進度" max={100} value={p.ratio}/>
+   {p.ratio!==null&&<><progress className="nexus-progress" aria-label="目標進度" max={100} value={p.ratio}/>
     <p>{row.data.mode==="maintain"?p.ratio===100?"在範圍內":"超出範圍":p.ratio+"%"}</p></>}
   </article>;
  })}</div>;
@@ -636,7 +636,7 @@ const mealTypes=[...new Set(["早餐","午餐","晚餐","點心",...String(priva
       {enabled("goal")&&privacy.overviewTargets!==false&&safe.filter(row=>row.kind==="goal"&&row.data.paused!==true&&inCard(str(row,"metric"))&&str(row,"date")<=day&&str(row,"until")>=day).map(row=>{
        const ratio=progress(safe,row,day).ratio;
        return <div key={row.id} className="text-xs"><p>{str(row,"title")} · 目標 {kind==="water"?waterValue(num(row.data,"target")):str(row,"target")}</p>
-        {ratio!==null&&<progress aria-label={str(row,"title")} max={100} value={ratio} className="w-full accent-emerald-600"/>}
+        {ratio!==null&&<progress aria-label={str(row,"title")} max={100} value={ratio} className="nexus-progress"/>}
         {kind==="water"&&metric!==null&&["increase","minimum","cumulative"].includes(str(row,"mode"))&&<p>尚差 {waterValue(Math.max(0,Number(row.data.target)-metric))}</p>}</div>;
       })}
       {privacy.overviewTrends!==false&&trend.filter(point=>point!==null).length>=2&&<div role="img" aria-label="近七日趨勢" className="flex h-5 items-end gap-1">
