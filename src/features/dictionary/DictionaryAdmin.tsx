@@ -512,7 +512,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
   if(entryId)return <div><p role="status">{message||'正在讀取詞條…'}</p></div>;
   return <div className="space-y-2">
     <DictionaryBulkPublish disabled={busy||loading}>{bulk=>{
-      const actions=<DictionaryListActions busy={busy||loading} onNew={()=>setModal('new')}>
+      const actions=<DictionaryListActions busy={busy||loading} onNew={()=>{setCreateKind('word');setModal('new');}}>
         <button className={actionRow} disabled={busy||loading} onClick={()=>{setImportSuccess(false);setMessage('');setModal('import');}}>{t("exchange.import")}</button>
         <button className={actionRow} disabled={busy||loading} onClick={()=>setModal('export')}>{t("exchange.export")}</button>
         <hr className="my-1"/>
@@ -527,7 +527,7 @@ export function DictionaryWorkspace({entryId,newKind,embedded=false,onCommitted,
 
 
     {modal==='export'&&<DictionaryModal title={t("exchange.export")} iconClose onClose={closeModal} busy={busy}><DictionaryExchangeExport onBusy={setBusy}/></DictionaryModal>}
-    {modal==='new'&&<DictionaryModal title={t('dictionary.text.新增詞條')} onClose={closeModal}><OutlinedField className="block text-sm" label={t('dictionary.text.詞條類別')}><select className={control} value={createKind} onChange={e=>setCreateKind(e.target.value as DictionaryEntry['kind'])}><option value="word">{t('ui.word')}</option><option value="root">{t('ui.morpheme')}</option></select></OutlinedField><Link className={`${button} inline-block`} href={'/dictionary/admin?'+new URLSearchParams({new:createKind,from:listKey})}>{t('dictionary.text.開始新增')}</Link></DictionaryModal>}
+    {modal==='new'&&<DictionaryModal title={t('dictionary.text.新增詞條')} dismissOnBackdrop busy={busy} onClose={async()=>{if(busy)return;if(createKind!=='word'&&!await confirmDialog('有尚未儲存的修改，確定關閉？'))return;setModal(null);setCreateKind('word');}}><OutlinedField className="block text-sm" label={t('dictionary.text.詞條類別')}><select className={control} value={createKind} onChange={e=>setCreateKind(e.target.value as DictionaryEntry['kind'])}><option value="word">{t('ui.word')}</option><option value="root">{t('ui.morpheme')}</option></select></OutlinedField><Link className={`${button} inline-block`} href={'/dictionary/admin?'+new URLSearchParams({new:createKind,from:listKey})}>{t('dictionary.text.開始新增')}</Link></DictionaryModal>}
     <DictionaryCatalogNavigation filter={{scope,query,kinds:scope==='morpheme'?kinds:['prefix','root','suffix'],domain,subdomain}} onChange={next=>{setScope(next.scope);setKinds(next.scope==='word'?['word']:next.scope==='morpheme'?next.kinds:[]);setQuery(next.query);setDomain(next.domain);setSubdomain(next.subdomain);setPage(0);}}/>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
       {listing.data?.workAvailable&&<div data-dictionary-filters className="min-w-0"><fieldset className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"><legend className="sr-only">{t('persistent.workFilter')}</legend>{(['yellow','green'] as const).map(color=><label key={color} className="flex min-h-7 items-center gap-2"><input type="checkbox" checked={work.includes(color)} onChange={e=>{setWork(e.target.checked?[...work,color]:work.filter(v=>v!==color));setPage(0);}}/>{t('persistent.'+color)}</label>)}</fieldset></div>}
