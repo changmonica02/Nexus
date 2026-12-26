@@ -2420,3 +2420,11 @@ progress.nexus-progress[style]::-webkit-progress-value{background:currentColor;}
 
 /* Keep the flip hint clear of the gold frame. */
 :is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] [data-study-card][data-side="front"] > p.pointer-events-none:where(:not(.nexus-theme-preview:not([data-theme="gold-eclipse"]) *)){bottom:32px;}
+
+/* Gold Eclipse: use conventional, aligned numerals on the dashboard and amounts. */
+:is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-home-shell :is(.life-nav-day,[data-home-ticket] .text-2xl,[data-progress-total],[data-eclipse-dial] text,.workspace-title):not(.nexus-theme-preview:where(:not([data-theme="gold-eclipse"])) *),
+:root[data-theme="gold-eclipse"] .nexus-transaction-editor .transaction-amount-number:where(:not(.nexus-theme-preview *)) {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: normal;
+}
