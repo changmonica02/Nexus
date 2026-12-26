@@ -51,7 +51,7 @@ export default function StudyCardEditor({ card, requiresScheduleChoice, onSave, 
     style={{ background: "var(--color-bg)", color: "var(--color-text)", borderColor: "var(--color-border)" }}>
     <header className="sticky top-0 z-10 -mx-5 -mt-5 mb-4 flex items-center justify-between gap-3 border-b p-4" style={{background:"var(--color-bg)",borderColor:"var(--color-border)"}}>
       <h2 id="study-card-editor-title" className="min-w-0 text-lg font-semibold">{card.id ? "編輯字卡" : "新增字卡"}</h2>
-      <div className="flex shrink-0 gap-2"><button type="submit" form={formId} disabled={busy||choice} className="rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50">{busy?"儲存中…":"儲存"}</button><button type="button" disabled={busy} onClick={close} className="rounded border px-3 py-2 text-sm">關閉</button></div>
+      <div className="flex shrink-0 gap-2"><button type="submit" form={formId} disabled={busy||choice} className="rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50">{busy?"儲存中…":"儲存"}</button><button type="button" disabled={busy} onClick={close}  aria-label="關閉" style={{border:0,background:"transparent",boxShadow:"none",width:44,height:44,display:"inline-grid",placeItems:"center",padding:0,flexShrink:0}}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     </header>
     <form id={formId} onSubmit={event => {
       event.preventDefault();
