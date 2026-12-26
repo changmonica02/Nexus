@@ -6,7 +6,7 @@ import {getSupabase} from '../../infrastructure/supabase/client';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
 import {continueExport,createExportJob,downloadDictionaryJSON,exportDocument,loadExportJob,previewExport,readExportCandidates,type ExportJob,type ExportPreview} from './exchangeExport';
 import {availableGroups,exportFields,exportKinds,filterOptions,reconcileCategoryRules,operatorLabels,requiresValue,selectExportRecords,type ExportField,type ExportLogic,type ExportOperator,type ExportRule} from './exportConditions';
-import type {ExchangeRecord,ExchangeScope,ExchangeV3Review} from './dictionaryExchange';
+import {exchangeFormat,parseExchangeV3,type ExchangeRecord,type ExchangeScope,type ExchangeV3Review} from './dictionaryExchange';
 
 const secondary='min-h-11 rounded-lg px-3 py-2 text-sm hover:bg-zinc-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40';
 const primary='min-h-11 rounded-lg bg-[var(--color-text)] px-4 py-2 text-sm font-medium text-[var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40';
@@ -25,7 +25,8 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
  const groups=availableGroups(kinds);
  const hasRules=rules.length>0||markMode!=='all';
  const sourceKey=exportKinds.filter(k=>kinds.includes(k)||(k==='word'&&rules.some(r=>r.field==='derivedLinks'))).join(',');
- const key=sourceKey+(hasRules?':detail':':count');
+ const direct=markMode==='marked'&&!rules.some(r=>r.field==='derivedLinks');
+ const key=sourceKey+(direct?':marked:'+issueTypes.join(','):hasRules?':detail':':count');
  const current=source?.key===key?source:null;
  useEffect(()=>{
   let active=true;
@@ -38,13 +39,26 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
   return()=>{active=false;controller.current?.abort();};
  },[t]);
  useEffect(()=>{
-  if(!owner||!sourceKey)return;
+  if(!owner||!sourceKey||(direct&&!flags))return;
   const abort=new AbortController();
   const id=setTimeout(()=>{
    void (async()=>{
     setPreviewError('');setScan(null);
     try{
      const scope=publishedScope(sourceKey.split(','));
+     if(direct){
+      const ids=[...flags!].filter(([,v])=>!issueTypes.length||v.issue_types.some(n=>issueTypes.includes(n))).map(([id])=>id);
+      const records:ExchangeRecord[]=[];
+      for(let i=0;i<ids.length;i+=25){
+       if(abort.signal.aborted)return;
+       const {data,error}=await getSupabase()!.rpc('dictionary_v3_baselines',{entry_ids:ids.slice(i,i+25)});
+       if(error)throw Error(error.message);
+       if(!Array.isArray(data))throw Error('Invalid marked entry response');
+       records.push(...data as ExchangeRecord[]);
+      }
+      if(!abort.signal.aborted)setSource({key,preview:{total:records.length,scope_version:'marked'},records});
+      return;
+     }
      const preview=await previewExport(getSupabase()!,scope);
      if(abort.signal.aborted)return;
      const records=hasRules?await readExportCandidates(getSupabase()!,scope,preview,abort.signal,(done,total)=>setScan({done,total})):null;
@@ -53,7 +67,7 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
    })();
   },hasRules?150:0);
   return()=>{clearTimeout(id);abort.abort();};
- },[owner,sourceKey,key,hasRules,retry]);
+ },[owner,sourceKey,key,hasRules,retry,direct,flags]);
  useEffect(()=>{
  let active=true;setFlags(null);if(!owner)return;
  void (async()=>{try{const map=new Map<string,ExchangeV3Review>();let cursor:string|null=null;for(;;){let q=getSupabase()!.from('dictionary_revision_flags').select('entry_id,issue_types,note,revision').order('entry_id').limit(500);if(cursor)q=q.gt('entry_id',cursor);const {data,error}=await q;if(error)throw error;for(const row of data??[])map.set(row.entry_id,{marked:true,issue_types:row.issue_types,note:row.note,revision:row.revision});if(!data||data.length<500)break;cursor=data[data.length-1].entry_id;}if(active)setFlags(map);}catch(e){if(active)setPreviewError(String((e as {message?:string}).message??e));}})();
@@ -80,6 +94,10 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
   running.current=true;setBusy(true);onBusy(true);setError('');setDownloadReady(false);
   controller.current=new AbortController();
   try{
+   if(!resume&&direct&&matches){
+    const doc=parseExchangeV3(JSON.stringify({format:exchangeFormat,schema_version:3,exported_at:new Date().toISOString(),scope:{kinds,query:''},records:matches.map(r=>({operation:'update',entry_id:r.snapshot.detail.entry.id,version:r.version,snapshot:r.snapshot,review:flags!.get(r.snapshot.detail.entry.id)}))}));
+    downloadDictionaryJSON(doc,fileName);return;
+   }
    const initial=resume&&job?job:await createExportJob(owner,publishedScope(sourceKey.split(',')),current!.preview,matches?{ids:matches.map(r=>r.snapshot.detail.entry.id),kinds}:undefined,Object.fromEntries(flags??[]));
    setJob(initial);
    const result=await continueExport(getSupabase()!,initial,setJob,controller.current.signal);
@@ -103,7 +121,7 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
    </div>
    <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium">{label('資料條件','Data conditions')}</h3>{rules.length>0&&<select className={control+' !w-auto max-w-full'} aria-label={label('條件組合','Match conditions')} value={logic} onChange={e=>{clearResult();const nextLogic=e.target.value as ExportLogic;setLogic(nextLogic);setRules(old=>reconcileCategoryRules(old,nextLogic));}}><option value="and">{label('符合所有條件','Match all')}</option><option value="or">{label('符合任一條件','Match any')}</option></select>}</div>
-    {!rules.length&&<p className="rounded-lg bg-[var(--color-panel-bg)] p-3 text-sm opacity-75">{label('未設定額外條件，匯出所選類型的全部正式發布詞條。','Without additional conditions, export all published entries of the selected types.')}</p>}
+    {!rules.length&&<p className="rounded-lg bg-[var(--color-panel-bg)] p-3 text-sm opacity-75">{label('未設定額外條件，依所選詞條類型與修訂標記篩選正式發布詞條。','Without additional conditions, export all published entries of the selected types.')}</p>}
     {rules.map((r,i)=>{
      const options=filterOptions(r.field,current?.records??[],en,rules,logic);
      return <div key={r.id} className="space-y-2">
