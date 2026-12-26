@@ -73,7 +73,7 @@ test('dictionary safe publication revalidates list, stats and exact pages; prese
  newDraft=true;const tab=await context.newPage();await tab.goto(url);await tab.evaluate(()=>localStorage.setItem('nexus-dictionary-invalidation',crypto.randomUUID()));await page.getByRole('link',{name:/item000.*有草稿/}).waitFor();
  const before=calls.length;await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('pageshow'));});await page.waitForTimeout(150);assert.equal(calls.filter(c=>c.name==='search_dictionary_catalog').length,calls.slice(0,before).filter(c=>c.name==='search_dictionary_catalog').length+1,'coalesce lifecycle signals');
  const card=page.locator('[data-dictionary-list] li').first().getByRole('link');assert.match(await card.innerText(),/item000/);assert.match(await card.innerText(),/first meaning/);
- assert.equal(await page.locator('[data-dictionary-list] li').first().locator('[role=img]').innerText(),'🟡');
+ const statusDot=page.locator('[data-dictionary-list] li').first().getByRole('img',{name:'🟡 有草稿',exact:true});assert.ok(await statusDot.isVisible());assert.equal(await statusDot.getAttribute('data-status'),'yellow');assert.equal(await statusDot.innerText(),'');
  assert.ok(!/待審核|有草稿|新發布/.test(await page.locator('[data-dictionary-list] li').first().innerText()));
  assert.deepEqual(errors,[]);await context.close();
  }finally{await browser.close();await new Promise(r=>server.close(r));fs.rmSync(tmp,{recursive:true,force:true});}
