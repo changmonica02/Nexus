@@ -2412,3 +2412,16 @@ dialog:focus,dialog:focus-visible{outline:none!important;}
 :is(:root,.nexus-theme-preview):is([data-theme="parchment"],[data-theme="dark"],[data-theme="midnight"],[data-theme="dusk"],[data-theme="acid"]) {--dictionary-card-hover:color-mix(in srgb,var(--dictionary-card-bg,var(--color-panel-bg)) 90%,var(--color-text));}
 .dictionary-status-dot {display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;background:#79B58B;}
 .dictionary-status-dot[data-status="yellow"] {background:#D5B35C;}
+
+/* Shared horizontal progress styling, including native progress elements. */
+progress.nexus-progress {display:block;width:100%;height:8px;border:0;border-radius:999px;overflow:hidden;appearance:none;-webkit-appearance:none;background:var(--theme-progress-track,var(--color-panel-bg));color:var(--theme-accent,var(--color-text));}
+progress.nexus-progress::-webkit-progress-bar{background:transparent;border-radius:999px;}
+progress.nexus-progress::-webkit-progress-value{background:var(--nexus-progress-fill,var(--theme-accent,var(--color-text)));border-radius:999px;transition:width .2s ease;}
+progress.nexus-progress::-moz-progress-bar{background:var(--nexus-progress-fill,var(--theme-accent,var(--color-text)));border-radius:999px;}
+progress.nexus-progress:indeterminate{background:linear-gradient(var(--theme-accent,var(--color-text)),var(--theme-accent,var(--color-text))) 0 center/30% 100% no-repeat,var(--theme-progress-track,var(--color-panel-bg));animation:nexus-native-progress 1.6s ease-in-out infinite alternate;}
+@keyframes nexus-native-progress{to{background-position:100% center;}}
+.dictionary-progress-fill{transition:width .2s ease;}
+@media(prefers-reduced-motion:reduce){progress.nexus-progress:indeterminate{animation:none;}progress.nexus-progress::-webkit-progress-value,.dictionary-progress-fill{transition:none;}}
+
+progress.nexus-progress[style]::-webkit-progress-value{background:currentColor;}progress.nexus-progress[style]::-moz-progress-bar{background:currentColor;}
+.dictionary-progress-fill.bg-\\[\\#b47c7e\\]{background:#b47c7e;}.dictionary-progress-fill.bg-\\[\\#79988b\\]{background:#79988b;}
