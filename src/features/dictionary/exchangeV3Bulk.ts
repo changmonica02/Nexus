@@ -68,7 +68,7 @@ export async function prepareV3Bulk(client:Client,raw:string|ExchangeV3Document,
     }
     plan.push(...items);
    }catch(error){
-    issues.push(`${record.snapshot.detail.entry.headword} | ${record.entry_id} | ${error instanceof Error?error.message:String(error)}`);
+    issues.push(`${(record.operation==='delete'?record.entry_id:record.snapshot.detail.entry.headword)} | ${record.entry_id} | ${error instanceof Error?error.message:String(error)}`);
    }
   }
   try{planExchangeV3({...doc,records},current,offset);}catch(error){
@@ -82,10 +82,11 @@ export async function prepareV3Bulk(client:Client,raw:string|ExchangeV3Document,
    if(data!==operations.length)throw Error('伺服器未確認完整上傳批次');
    operationCount+=operations.length;batchCount++;operations=[];bytes=2;
   }
+  const reviews=new Map(records.map(r=>[r.entry_id,r.review]));
   for(const p of plan){
    if(!p.changes.length)continue;
    names[p.entry_id]=p.after?.headword??p.before?.headword??p.entry_id;
-   const op={entry_id:p.entry_id,operation:p.operation,version:p.version,...(p.after?{draft:mapDictionaryDraft(p.after)}:{})};
+   const op={entry_id:p.entry_id,operation:p.operation,version:p.version,review_revision:reviews.get(p.entry_id)?.revision??null,...(p.after?{draft:mapDictionaryDraft(p.after)}:{})};
    const size=encoder.encode(JSON.stringify(op)).byteLength+1;
    if(size>3*targetBytes)throw Error('單一詞條超過 3 MiB，請縮小該詞條內容：'+names[p.entry_id]);
    if(bytes+size>targetBytes)await flush();
