@@ -1886,7 +1886,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
   border-radius:18px; box-shadow:none; border:0;
 }
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] [data-home-ticket] > .nexus-progress-card:not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *){
-  background:var(--progress-decoration),var(--theme-progress-bg); color:var(--theme-progress-fg);
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%220%22%20r%3D%22100%22%20fill%3D%22%23FFB9DA%22%2F%3E%3C%2Fsvg%3E") right top / auto 46% no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%22100%22%20fill%3D%22%23FFF0A0%22%2F%3E%3C%2Fsvg%3E") right bottom / auto 46% no-repeat,var(--theme-progress-bg); color:var(--theme-progress-fg);
 }
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *){
   background:#b5eddf; color:#286c60; border:0; box-shadow:none;
