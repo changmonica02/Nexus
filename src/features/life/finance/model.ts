@@ -150,6 +150,7 @@ const categoryFolderTemplate: FinanceFolder[] = [
 ];
 const categorySettingsTemplate: FinanceCategory[] = [
   { id: "調整", name: "調整", type: "expense", color: categoryColor, archived: false },
+  { id: "income-adjustment", name: "調整", type: "income", color: categoryColor, archived: false },
   {
     "id": "正餐",
     "name": "正餐",
