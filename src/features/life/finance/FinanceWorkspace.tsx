@@ -147,6 +147,7 @@ function PreferenceEditor({ prefs, row, owner, repository, page, usedCurrencies,
     </details>
     </fieldset>}
     {page==="features"&&<fieldset className="space-y-1" disabled={busy}>
+      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={draft.showQuickTransactionConfirmation!==false} onChange={event=>setDraft({...draft,showQuickTransactionConfirmation:event.target.checked})}/>首頁交易完成提示</label>
       {(Object.keys(optionalFinanceSections) as (keyof typeof optionalFinanceSections)[]).map(key=><label key={key} className="flex min-h-11 items-center gap-2">
         <input type="checkbox" checked={!draft.hiddenSections?.includes(key)} onChange={event=>setDraft({
           ...draft,hiddenSections:event.target.checked?(draft.hiddenSections??[]).filter(section=>section!==key):[...(draft.hiddenSections??[]),key],
