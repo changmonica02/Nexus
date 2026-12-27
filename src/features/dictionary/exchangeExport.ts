@@ -56,7 +56,7 @@ export async function createExportJob(
     scope: structuredClone(scope),
     exported_at: new Date().toISOString(),
     cursor: null,
-    scope_version: preview?.scope_version??null,
+    scope_version: preview?.scope_version || null,
     pages: 0,
     processed: 0,
     total: match?.ids.length??preview?.total??0,
@@ -78,7 +78,7 @@ export async function continueExport(
   let job = { ...saved };
   const matched=job.match?new Set(job.match.ids):null;
   while (!job.complete && !signal?.aborted) {
-    const data = await readExportPage(client,job.scope,job.cursor,job.scope_version,!!job.largePages,!!job.transfer);
+    const data = await readExportPage(client,job.scope,job.cursor,job.scope_version,!!job.largePages,!!job.transfer,signal);
     if (signal?.aborted) break;
     const records = job.match ? data.records.filter(r=>matched!.has(r.snapshot?.detail.entry.id??'')) : data.records;
     const next = {
@@ -172,9 +172,10 @@ export function downloadDictionaryJSON(value: unknown, name: string) {
 }
 
 /** Freeze the same membership/version used by the paginated export, without exporting a page. */
-export async function previewExport(client:Pick<SupabaseClient,"rpc">,scope:ExchangeScope){
+export async function previewExport(client:Pick<SupabaseClient,"rpc">,scope:ExchangeScope,signal?:AbortSignal,countOnly=false){
  if(!scope.kinds.length)throw Error("Select at least one entry type");
- const {data,error}=await client.rpc("export_dictionary_exchange_page",{kind_filters:scope.kinds,status_filters:scope.statuses,query_text:scope.query,after_id:null,expected_scope:null,pending_only:!!scope.pending_only,preview_only:true});
+ const request=client.rpc(countOnly?"count_dictionary_exchange_scope":"export_dictionary_exchange_page",{kind_filters:scope.kinds,status_filters:scope.statuses,query_text:scope.query,after_id:null,expected_scope:null,pending_only:!!scope.pending_only,preview_only:true});
+ const {data,error}=await (signal?request.abortSignal(signal):request);
  if(error)throw Error(error.message);
  if(!data||!Number.isSafeInteger(data.total)||typeof data.scope_version!=="string")throw Error("Invalid export preview");
  return {total:data.total as number,scope_version:data.scope_version as string,...(data.large_pages===true?{largePages:true}:{})};
@@ -186,11 +187,12 @@ interface ExportPage extends ExportPreview {
  cursor: string|null;
  has_more: boolean;
 }
-async function readExportPage(client:Pick<SupabaseClient,"rpc">,scope:ExchangeScope,cursor:string|null,version:string|null,large:boolean,transfer:boolean):Promise<ExportPage>{
- const {data,error}=await client.rpc(large?"export_dictionary_exchange_large_page":"export_dictionary_exchange_page",{
+async function readExportPage(client:Pick<SupabaseClient,"rpc">,scope:ExchangeScope,cursor:string|null,version:string|null,large:boolean,transfer:boolean,signal?:AbortSignal):Promise<ExportPage>{
+ const request=client.rpc(large?"export_dictionary_exchange_large_page":"export_dictionary_exchange_page",{
   kind_filters:scope.kinds,status_filters:scope.statuses,query_text:scope.query,after_id:cursor,expected_scope:version,
   ...(transfer?{pending_only:!!scope.pending_only,preview_only:false}:{}),
  });
+ const {data,error}=await (signal?request.abortSignal(signal):request);
  if(error)throw Error(error.message);
  if(!data||!Array.isArray(data.records)||data.records.length>(large?300:100)||!Number.isSafeInteger(data.total)||typeof data.scope_version!=="string"||
   (version!==null&&data.scope_version!==version)||(data.has_more&&(!data.cursor||data.cursor===cursor||!data.records.length)))
@@ -204,7 +206,7 @@ export async function readExportCandidates(client:Pick<SupabaseClient,"rpc">,sco
  let cursor:string|null=null;
  for(;;){
   if(signal.aborted)throw new DOMException("Aborted","AbortError");
-  const page=await readExportPage(client,scope,cursor,preview.scope_version,!!preview.largePages,true);
+  const page=await readExportPage(client,scope,cursor,preview.scope_version,!!preview.largePages,true,signal);
   if(signal.aborted)throw new DOMException("Aborted","AbortError");
   if(page.total!==preview.total)throw Error("Export scope changed; restart export");
   for(const record of page.records){
