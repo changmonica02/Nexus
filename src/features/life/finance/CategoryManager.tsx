@@ -109,7 +109,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
   return <section className={surface+" w-full min-w-0 space-y-3"} aria-label="分類管理">
     
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="分類類型">
-      {(["expense","income"] as const).map(key=><button type="button" key={key} className={control+(type===key?" bg-zinc-500/15 font-semibold":"")} aria-pressed={type===key} disabled={busy} onClick={()=>setType(key)}>{key==="expense"?"支出分類":"收入分類"}</button>)}
+      {(["expense","income"] as const).map(key=><button type="button" key={key} className={"min-h-11 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm disabled:opacity-50 "+(type===key?"bg-[var(--theme-accent)] font-semibold":"bg-zinc-500/15 opacity-70")} aria-pressed={type===key} disabled={busy} onClick={()=>setType(key)}>{key==="expense"?"支出分類":"收入分類"}</button>)}
       <div className="ml-auto flex items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center" aria-label="新增" disabled={busy} onClick={()=>setMenu({id:"",folder:false})}><Plus size={22}/></button></div></div><div className="flex items-center justify-between"><span className="text-sm opacity-60">{visibleFolders.filter(f=>!f.parent).length+visible.filter(c=>!c.folder).length} 個主分類</span><button type="button" className="ml-auto text-sm" onClick={()=>setExpanded(visibleFolders.some(f=>expanded.includes(f.id))?[]:visibleFolders.map(f=>f.id))}>{visibleFolders.some(f=>expanded.includes(f.id))?"全部收合":"全部展開"}</button>
     </div>
     {!visible.length&&!visibleFolders.length&&<p>尚無分類。</p>}
