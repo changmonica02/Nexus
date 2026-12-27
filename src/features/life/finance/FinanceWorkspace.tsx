@@ -177,7 +177,11 @@ function BalanceAdjustment({account,balance,repository,hidden}:{
     {open && <FinanceKeypad title="調整餘額" initial={hidden ? "" : decimalText(balance, currencyDigits(currency))}
       digits={currencyDigits(currency)} required onDismiss={() => setOpen(false)}
       onConfirm={async value => {
-        await repository.adjustAccountBalance(account, balance, minorUnits(value, currency));
+        const target = minorUnits(value, currency);
+        const delta = target - balance;
+        if (delta === BigInt(0)) { setOpen(false); return; }
+        if (!await confirmDialog({title:"確認調整餘額",message:`目前餘額：${decimalText(balance, currencyDigits(currency))} ${currency}\n調整後：${decimalText(target, currencyDigits(currency))} ${currency}\n差額：${delta>BigInt(0)?"+":""}${decimalText(delta, currencyDigits(currency))} ${currency}`,confirmLabel:"確認調整"})) return;
+        await repository.adjustAccountBalance(account, balance, target);
         setOpen(false);
       }}/>}
   </>;
@@ -464,8 +468,9 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
   const selectStructure=(id:string,label:string,direction:"income"|"expense",m:string)=>{setStructureSelection({id,label,direction});setTransactionMonth(m);setStructureOpen(false);navigate("transaction");};
   const transactionAmount = (row: FinanceRecord<"transaction">) => {
     const p = row.payload, currency = accountsById.get(p.account)?.payload.currency;
-    const sign = p.type === "expense" ? "−" : p.type === "income" ? "+" : "";
-    return (hide ? "" : sign) + write(BigInt(p.amount), currency);
+    const amount = BigInt(p.amount);
+    const sign = p.type === "adjustment" ? (amount < BigInt(0) ? "−" : amount > BigInt(0) ? "+" : "") : p.type === "expense" ? "−" : p.type === "income" ? "+" : "";
+    return (hide ? "" : sign) + write(p.type==="adjustment" && amount<BigInt(0)?-amount:amount, currency);
   };
   const duplicateTransaction = (row: FinanceRecord<"transaction">) => {
     const draft = populateDraft(row, prefs.currency, anchor, records, prefs.categories);
@@ -622,9 +627,9 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
   </section>;
   const transactionLine = (row: FinanceRecord<"transaction">) => { const p = row.payload; const Icon = isTransfer(p.type) ? ArrowLeftRight : Receipt;
     return <button type="button" className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 text-left" onClick={()=>openRecord(row)}>
-      <span className={"grid size-10 shrink-0 place-items-center rounded-full "+(p.type==="income"?"bg-[#79988b]/15 "+incomeColor:p.type==="expense"?"bg-[#b47c7e]/10 "+expenseColor:"bg-zinc-500/10")} style={categoryById.get(p.category)?{background:categoryById.get(p.category)!.color,color:"white"}:undefined}><Icon size={19}/></span>
+      <span className={"grid size-10 shrink-0 place-items-center rounded-full "+(p.type==="income"||p.type==="adjustment"&&BigInt(p.amount)>BigInt(0)?"bg-[#79988b]/15 "+incomeColor:p.type==="expense"||p.type==="adjustment"&&BigInt(p.amount)<BigInt(0)?"bg-[#b47c7e]/10 "+expenseColor:"bg-zinc-500/10")} style={p.type!=="adjustment"&&categoryById.get(p.category)?{background:categoryById.get(p.category)!.color,color:"white"}:undefined}><Icon size={19}/></span>
       <span className="min-w-0 flex-1"><strong className="block break-words">{p.title}</strong><span className="block break-words text-xs opacity-70">{p.source.includes("|shared|")?(p.type==="income"?"分攤收款":"分攤付款"):p.type==="income"&&p.settlement?.originalExpense?"返還款":transactionKinds[p.type]} · {accountName(p.account)}{p.target && " → " + accountName(p.target)}{p.category && " · " + categoryLabel(p.category)}{p.interest && BigInt(p.interest)>BigInt(0) && " · 利息 " + write(BigInt(p.interest),accountsById.get(p.account)?.payload.currency)}</span></span>
-      <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"?expenseColor:p.type==="income"?incomeColor:"")}>{transactionAmount(row)}</span>
+      <span className={moneyValue+" max-w-[42%] shrink-0 text-right "+(p.type==="expense"||p.type==="adjustment"&&BigInt(p.amount)<BigInt(0)?expenseColor:p.type==="income"||p.type==="adjustment"&&BigInt(p.amount)>BigInt(0)?incomeColor:"")}>{transactionAmount(row)}</span>
     </button>;
   };
   const pageTitle = tab==="overview" ? "財務總覽" : tab==="transaction" ? "收支紀錄" : tab==="subscription" ? "週期收支"
@@ -1046,9 +1051,9 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     {detailOpen && selectedRecord?.kind === "account" && !editor && <FinancePanel
       aria-label={selectedRecord.payload.title} size="compact" dismissOnBackdrop onDismiss={() => setDetailOpen(false)}>
       <div className="grid gap-4 overflow-y-auto px-5 py-7 text-center sm:px-8">
-        <div className="flex min-h-11 items-center justify-center gap-1">
+        <div className="relative flex min-h-11 items-center justify-center px-12">
           <h2 className="min-w-0 break-words text-xl font-semibold">{selectedRecord.payload.title}</h2>
-          <button type="button" aria-label="編輯錢包" aria-haspopup="dialog" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-500/10"
+          <button type="button" aria-label="編輯錢包" aria-haspopup="dialog" className="absolute right-0 top-0 grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-500/10"
             onClick={() => edit(selectedRecord)}><Pencil size={17}/></button>
         </div>
         <p aria-label="目前餘額" className={moneyValue+" break-all text-3xl font-semibold"}>
@@ -1070,7 +1075,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
           return <><div className="flex items-center gap-3 py-3"><span className="grid size-12 shrink-0 place-items-center rounded-full" style={{background:categoryById.get(p.category)?.color??"#668377",color:"white"}}><Receipt size={23}/></span><h3 className="min-w-0 flex-1 break-words text-xl font-semibold">{p.title}</h3></div><dl className="space-y-3 [&>div]:grid [&>div]:grid-cols-[6rem_minmax(0,1fr)] [&>div]:gap-2 [&_dt]:text-sm [&_dt]:opacity-65">
             <div><dt>類型</dt><dd>{transactionKinds[p.type]}</dd></div>
             <div><dt>日期</dt><dd>{p.date}</dd></div>
-            <div><dt>{p.target?"轉出金額":"金額"}</dt><dd className={moneyValue+" text-xl "+(p.type==="income"?incomeColor:p.type==="expense"?expenseColor:"")}>{transactionAmount(selectedRecord)}</dd></div>
+            <div><dt>{p.target?"轉出金額":"金額"}</dt><dd className={moneyValue+" text-xl "+(p.type==="income"||p.type==="adjustment"&&BigInt(p.amount)>BigInt(0)?incomeColor:p.type==="expense"||p.type==="adjustment"&&BigInt(p.amount)<BigInt(0)?expenseColor:"")}>{transactionAmount(selectedRecord)}</dd></div>
             {p.target&&p.targetAmount&&<div><dt>轉入金額</dt><dd>{write(BigInt(p.targetAmount),accountsById.get(p.target)?.payload.currency)}</dd></div>}
             <div><dt>帳戶</dt><dd>{accountName(p.account)}{p.target&&" → "+accountName(p.target)}</dd></div>
             {p.category&&<div><dt>分類</dt><dd>{categoryLabel(p.category)}</dd></div>}
