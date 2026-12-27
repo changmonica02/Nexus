@@ -16,7 +16,7 @@ export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
 
 export type FinanceFolder = { id: string; name: string; type: "income" | "expense"; color: string; parent?: string };
 export type FinanceCategory = {
-  id: string; name: string; type: "income" | "expense"; color: string; archived: boolean; folder?: string;
+  id: string; name: string; type: "income" | "expense"; color: string; archived: boolean; folder?: string; icon?: string;
 };
 export const overviewSections = {
   net: "目前資產", cashFlow: "月份收支", recent: "近期交易", budget: "預算進度",
