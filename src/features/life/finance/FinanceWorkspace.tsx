@@ -619,7 +619,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
   const netPanel = <section className={financeNet + " space-y-2"}>
     <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-sm opacity-75">目前淨資產 <span className="text-xs opacity-70">· {today}</span></p><p className={moneyValue + " mt-2 text-3xl sm:text-4xl"}>{write(current.net)}</p></div>{tab==="assetOverview"&&<button type="button" className="flex min-h-10 items-center gap-1 text-sm font-medium" onClick={()=>navigate("analysis")}>分析 <ChevronRight size={16}/></button>}</div>
     {priorAvailable && <p className="text-xs opacity-75">較上月底 {write(current.net - prior.net)}</p>}
-    <dl className="grid grid-cols-2 gap-3 border-t border-[var(--color-border)] pt-3">
+    <dl className="grid grid-cols-2 gap-3 border-t border-[var(--color-border)] pt-3 [[data-theme=showa]_&]:!border-[color-mix(in_srgb,currentColor_75%,transparent)] [[data-theme=peach-soda]_&]:!border-[color-mix(in_srgb,currentColor_75%,transparent)]">
       <div className="min-w-0"><dt className="text-sm opacity-70">總資產</dt><dd className={moneyValue + " text-lg sm:text-xl"}>{write(current.assets)}</dd></div>
       <div className="min-w-0"><dt className="text-sm opacity-70">總負債</dt><dd className={moneyValue + " text-lg sm:text-xl"}>{write(current.debts)}</dd></div>
     </dl>
