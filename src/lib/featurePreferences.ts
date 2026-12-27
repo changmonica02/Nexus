@@ -20,22 +20,22 @@ export type FeatureFilter =
 export type FeatureOrderMode = "recent" | "default" | "custom";
 
 export const DEFAULT_FEATURE_ITEMS = [
-  { id: "health", label: "健康" },
   { id: "finance", label: "財務" },
+  { id: "health", label: "健康" },
+  { id: "screenshots", label: "截圖" },
   { id: "study", label: "字卡" },
+  { id: "credentials", label: "資料簿" },
   { id: "quicknotes", label: "隨手記" },
   { id: "tools", label: "工具" },
-  { id: "screenshots", label: "截圖" },
-  { id: "credentials", label: "資料簿" },
 ] as const;
 
 export function getStoredFeatureOrderMode(): FeatureOrderMode {
-  if (typeof window === "undefined") return "recent";
+  if (typeof window === "undefined") return "default";
   try {
     const mode = window.localStorage.getItem("nexus-feature-order-mode");
     if (mode === "default" || mode === "recent" || mode === "custom") return mode;
   } catch {}
-  return "recent";
+  return "default";
 }
 
 export function setStoredFeatureOrderMode(mode: FeatureOrderMode): void {
