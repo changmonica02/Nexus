@@ -501,6 +501,13 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         {download && <button type="button" className={control} onClick={() => void download(draft.attachment).catch(error => setProblem(String(error.message)))}>下載附件</button>}
         <button type="button" className={control} onClick={() => { setDraft(current => ({ ...current, attachment: "" })); }}>解除附件連結</button>
       </div>}
+      {accountEditor && row?.kind==="account" && <div className="border-t border-[var(--color-border)] pt-3">
+        <button type="button" className="min-h-11 w-full rounded-lg border border-red-600/30 px-3 text-red-600" disabled={busy} onClick={async()=>{
+          const referenced=records.some(item=>item.id!==row.id && item.deleted_at==null && JSON.stringify(item.payload).includes(JSON.stringify(row.id)));
+          if(referenced){setProblem("此錢包仍有相關財務紀錄，請先封存帳戶或處理相關資料。");return;}
+          if(await confirmDialog({title:"刪除錢包",message:"確定刪除「"+row.payload.title+"」？",confirmLabel:"刪除錢包",danger:true})) await submit(true);
+        }}>刪除錢包</button>
+      </div>}
       {problem && <p role="alert">{problem}</p>}
       {accountEditor && dirty && stashDraft && <button type="button" className={control+" justify-self-end"} disabled={busy} onClick={()=>{
         stashDraft();
