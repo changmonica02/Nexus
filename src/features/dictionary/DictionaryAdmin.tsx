@@ -291,7 +291,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       </section>
     </EditorSection>
   );
-  return <section className="min-w-0 space-y-3" aria-label={tr("詞條編輯器")}>
+  return <section className="min-w-0 space-y-2 [&_.nexus-outlined-field]:!p-1 [&_.nexus-outlined-field]:!min-h-0 [&_.nexus-outlined-field_input]:!min-h-8 [&_.nexus-outlined-field_input]:!py-1 [&_.nexus-outlined-field_textarea]:!min-h-8 [&_.nexus-outlined-field_textarea]:!py-1 [&_.nexus-outlined-field_select]:!min-h-8" aria-label={tr("詞條編輯器")}>
     <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg)] py-2">
       {returnHref&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={tr('返回詞條')} disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>navigateDictionary(()=>window.location.assign(returnHref))}><ArrowLeft size={18}/></button>}
       {neighbours&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t('draft.previous')} disabled={!neighbours.previous||busy||publicationBusy||linkBusy} onClick={()=>void adjacent(neighbours?.previous??null)}><ChevronLeft size={18}/></button>}
@@ -345,7 +345,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
             <h4 className="font-medium">{tr('衍生意思')}</h4>
             <button type="button" className={addButton} onClick={()=>add('dictionary_sense_derivations',{sense_id:row.id,gloss_zh_tw:'',sort_order:(bundle.dictionary_sense_derivations??[]).filter(x=>x.sense_id===row.id).length})}>{tr('＋新增衍生意思')}</button>
           </div>
-          {(bundle.dictionary_sense_derivations??[]).filter(x=>x.sense_id===row.id).map((derivation,n)=><div key={String(derivation.id)} data-derivation-pair={String(derivation.id)} className="min-w-0 space-y-2 rounded-lg border border-[var(--color-border)] p-3">
+          {(bundle.dictionary_sense_derivations??[]).filter(x=>x.sense_id===row.id).map((derivation,n)=><div key={String(derivation.id)} data-derivation-pair={String(derivation.id)} className="min-w-0 space-y-1 rounded-lg border border-[var(--color-border)] p-2">
             <div className="flex min-w-0 items-end gap-2">
               <div className="min-w-0 flex-1">
                 <Field label={tr('衍生意思')+' '+(n+1)} value={derivation.gloss_zh_tw} onChange={v=>setBundle(b=>({...b,dictionary_sense_derivations:(b.dictionary_sense_derivations??[]).map(x=>x.id===derivation.id?{...x,gloss_zh_tw:v}:x)}))}/>
