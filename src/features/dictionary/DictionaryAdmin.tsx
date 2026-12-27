@@ -13,7 +13,7 @@ import {useDictionaryAdminAccess} from './useDictionaryAdminAccess';
 import AutoTextarea from "./AutoTextarea";
 import EditorSection from "./EditorSection";
 import FeatureIcon from "../../components/FeatureIcon";
-import {ChevronLeft,ChevronRight,MoreVertical,ArrowLeft,AudioLines,Lightbulb,History,NotebookPen} from 'lucide-react';
+import {ChevronLeft,ChevronRight,MoreVertical,ArrowLeft,AudioLines,Lightbulb,History,NotebookPen,Save,Send} from 'lucide-react';
 import {PageHeader} from "../../components/WorkspaceNavigation";
 import {Pagination} from '../../components/pagination/Pagination';
 import {usePagedList} from '../../components/pagination/usePagedList';
@@ -295,14 +295,12 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
     <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg)] py-2">
       {returnHref&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={tr('返回詞條')} disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>navigateDictionary(()=>window.location.assign(returnHref))}><ArrowLeft size={18}/></button>}
       {neighbours&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t('draft.previous')} disabled={!neighbours.previous||busy||publicationBusy||linkBusy} onClick={()=>void adjacent(neighbours?.previous??null)}><ChevronLeft size={18}/></button>}
-      <h2 className="min-w-0 flex-1 break-words font-semibold">{headword||tr('新增詞條')} <span role="status" aria-live="polite" className="block text-xs font-normal opacity-75">{tr(labels[bundle.dictionary_entries[0].kind as DictionaryEntry['kind']])} · {locked?t('draft.latest'):t('draft.'+(saving?'saving':dirty&&saveStatus==='failed'?'failed':dirty?'pending':'saved'))}</span></h2>
+
       {neighbours&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t('draft.next')} disabled={!neighbours.next||busy||publicationBusy||linkBusy} onClick={()=>void adjacent(neighbours?.next??null)}><ChevronRight size={18}/></button>}
-      <div className="flex-1"/>
       {versionControl}
-      {versionControl&&<div className="flex-1"/>}
-      <VersionTabs><div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
-      <button type="button" className={`${button} shrink-0`} disabled={busy||publicationBusy||locked||(!dirty&&!saving)} onClick={()=>void save()}>{t(saving?'draft.saving':'draft.save')}</button>
-      {onPublish&&<button type="button" className={button+" theme-primary shrink-0"} disabled={busy||saving||publicationBusy||linkBusy||!canPublish} onClick={()=>{if(dirty){setMessage(tr('尚有未儲存變更，請先儲存後再發布。'));return;}void onPublish(Number(baseline.dictionary_entries[0].revision));}}>{publicationBusy?tr('處理中…'):tr('發布')}</button>}
+      <VersionTabs><div className="flex min-w-0 flex-1 items-center gap-1">      <h2 className="min-w-0 flex-1 truncate font-semibold">{headword||tr('新增詞條')} <span role="status" aria-live="polite" className="block text-xs font-normal opacity-75">{tr(labels[bundle.dictionary_entries[0].kind as DictionaryEntry['kind']])} · {locked?t('draft.latest'):t('draft.'+(saving?'saving':dirty&&saveStatus==='failed'?'failed':dirty?'pending':'saved'))}</span></h2>
+      <button type="button" className="grid size-9 shrink-0 place-items-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t(saving?'draft.saving':'draft.save')} title={t(saving?'draft.saving':'draft.save')} disabled={busy||publicationBusy||locked||(!dirty&&!saving)} onClick={()=>void save()}><Save size={18}/></button>
+      {onPublish&&<button type="button" className="grid size-9 shrink-0 place-items-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={tr("發布")} title={tr("發布")} disabled={busy||saving||publicationBusy||linkBusy||!canPublish} onClick={()=>{if(dirty){setMessage(tr('尚有未儲存變更，請先儲存後再發布。'));return;}void onPublish(Number(baseline.dictionary_entries[0].revision));}}><Send size={18}/></button>}
       {onDeleted&&deleteTarget.revision>0&&<div ref={moreMenu} className="relative shrink-0"><button type="button" className="flex size-9 items-center justify-center rounded hover:bg-zinc-500/10" aria-label={tr('更多操作')} aria-expanded={moreOpen} onClick={()=>setMoreOpen(v=>!v)}><MoreVertical size={18}/></button>{moreOpen&&<div className="absolute right-0 top-full z-30 min-w-32 nexus-surface-overlay border p-1 shadow-lg"><button type="button" className="w-full whitespace-nowrap rounded px-3 py-2 text-left text-sm text-red-600 hover:bg-red-500/10 disabled:opacity-40" disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>{setMoreOpen(false);void removeEntry();}}>{t('dictionary.deleteEntry')}</button></div>}</div>}
       </div></VersionTabs>
     </header>
