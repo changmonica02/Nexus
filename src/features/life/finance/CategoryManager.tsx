@@ -1,3 +1,4 @@
+import { WalletIconPicker, categoryIcon } from "./WalletIcons";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
@@ -17,6 +18,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
   row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository;
 }) {
   const [type, setType] = useState<CategoryType>("expense");
+  const [iconPicker,setIconPicker]=useState(false);
   const [draft, setDraft] = useState<FinanceCategory>();
   const [baseline, setBaseline] = useState<FinanceCategory>();
   const [transfer, setTransfer] = useState<FinanceCategory>();
@@ -101,6 +103,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
       <button type="button" className="grid size-10 shrink-0 place-items-center" aria-label={c.name+" 更多操作"} onClick={()=>setMenu({id:c.id,folder:false})}><MoreHorizontal size={19}/></button>
     </li>)}
   </ul>;
+  const DraftIcon=categoryIcon(draft?.icon);
   const selectedFolder=folders.find(f=>menu?.folder&&f.id===menu.id);
   const selectedCategory=categories.find(c=>menu&&!menu.folder&&c.id===menu.id);
   const moveFolder=folders.find(f=>moving?.folder&&f.id===moving.id);
@@ -169,6 +172,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         <OutlinedField className="grid gap-1" label={"名稱"}><input className={control} required maxLength={160} value={draft.name} disabled={busy}
           onChange={event => setDraft({ ...draft, name: event.target.value })}/></OutlinedField>
 
+        <OutlinedField label="圖示"><button type="button" aria-label="選擇圖示" className="grid min-h-11 w-full place-items-center" disabled={busy} onClick={()=>setIconPicker(true)}><DraftIcon size={23}/></button></OutlinedField>
         {problem && <p role="alert">{problem}</p>}
         </div>
         <FinancePanelActions>
@@ -177,6 +181,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         </FinancePanelActions>
       </form>
     </FinancePanel>}
+    {draft&&iconPicker&&<WalletIconPicker category type="other" value={draft.icon??""} onDismiss={()=>setIconPicker(false)} onConfirm={icon=>{setDraft(current=>current?{...current,icon:icon||undefined}:current);setIconPicker(false);}}/>}
     {transfer && <FinancePanel size="small" aria-label="併入分類" dismissOnBackdrop busy={busy} onDismiss={() => setTransfer(undefined)}>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
       <h4 className="font-semibold">併入「{transfer.name}」</h4>
