@@ -118,9 +118,9 @@ function ReadingSheet({preloaded,initialHref,rate,onClose,returnFocusRef,editorB
   const searchParams=new URLSearchParams(url.search),kind=searchParams.get('kind')??'all';
   const search=(query:string,category=kind)=>{const params=new URLSearchParams({kind:category,q:query.trim()});go('/dictionary?'+params);};
   const cancelDrag=()=>{pointer.current=null;setDrag(0);};
-  return <ModalDialog returnFocusRef={returnFocusRef} onDismiss={onClose} aria-labelledby={titleId} style={{transform:`translateY(${drag}px)`}} className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto h-[88dvh] max-h-[88dvh] w-full max-w-3xl overflow-hidden rounded-t-2xl border border-[var(--color-border)] bg-[var(--color-sidebar-bg)] p-0 text-[var(--color-text)] shadow-xl backdrop:bg-black/45">
+  return <ModalDialog returnFocusRef={returnFocusRef} onDismiss={onClose} aria-labelledby={titleId} style={{transform:`translateY(${drag}px)`}} className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto h-[88dvh] max-h-[88dvh] w-full max-w-3xl overflow-hidden rounded-t-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-0 text-[var(--color-text)] shadow-xl backdrop:bg-black/45">
     <div className="flex h-full min-w-0 flex-col pb-[env(safe-area-inset-bottom)]">
-      <header className="z-10 shrink-0 space-y-2 border-b border-[var(--color-border)] px-4 py-3">
+      <header className="z-10 shrink-0 space-y-2 border-b border-[var(--color-border)] bg-[var(--color-sidebar-bg)] px-4 py-3">
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <button type="button" aria-label={t('studyDictionary.previous')} disabled={!navigation.previous.length} onClick={previous} className="min-h-11 justify-self-start rounded-lg px-2 disabled:opacity-40">{t('ui.back')}</button>
           <button type="button" data-dictionary-drag-handle aria-label={t('studyDictionary.drag')} disabled={editingAllowed} className="grid min-h-11 min-w-20 place-items-center rounded-lg" style={{touchAction:'none'}}
@@ -132,12 +132,12 @@ function ReadingSheet({preloaded,initialHref,rate,onClose,returnFocusRef,editorB
           <button type="button" aria-label={t('studyDictionary.close')} onClick={onClose} className="grid min-h-11 min-w-11 justify-self-end place-items-center rounded-lg"><X size={20}/></button>
         </div>
         <form className="flex min-w-0 gap-2" onSubmit={event=>{event.preventDefault();search(String(new FormData(event.currentTarget).get('query')??input));}}>
-          <label className="sr-only" htmlFor={titleId+'-query'}>{t('studyDictionary.query')}</label><input id={titleId+'-query'} name="query" value={input} onChange={event=>setInput(event.target.value)} maxLength={120} placeholder={t('studyDictionary.query')} className="min-h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3"/>
+          <label className="sr-only" htmlFor={titleId+'-query'}>{t('studyDictionary.query')}</label><input id={titleId+'-query'} name="query" value={input} onChange={event=>setInput(event.target.value)} maxLength={120} placeholder={t('studyDictionary.query')} className="min-h-11 min-w-0 flex-1 rounded-lg border bg-[var(--color-editor-bg)] px-3"/>
           <button type="submit" aria-label={t('studyDictionary.search')} className="grid min-h-11 min-w-11 place-items-center rounded-lg border"><Search size={20}/></button>
         </form>
       </header>
       <div ref={scroll} data-dictionary-scroll className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere]" style={{touchAction:'pan-y'}}>
-        <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start justify-between gap-3 rounded-xl bg-[var(--color-panel-bg)] p-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <h2 ref={heading} tabIndex={-1} id={titleId} lang={detail?'en':undefined} className="min-w-0 break-words text-xl font-semibold [overflow-wrap:anywhere]">{detail?.entry.headword??t(entryId?'studyDictionary.reading':'studyDictionary.search')}</h2>
             {!!detail?.pronunciations?.length&&<span className="min-w-0 text-sm opacity-70 [overflow-wrap:anywhere]">{detail.pronunciations.map(p=>p.ipa).join(" · ")}</span>}
@@ -150,7 +150,7 @@ function ReadingSheet({preloaded,initialHref,rate,onClose,returnFocusRef,editorB
         {current?.error&&<div role="alert"><p>{current.error}</p><button type="button" className="min-h-11 underline" onClick={retry}>{t('studyDictionary.retry')}</button></div>}
         {current?.reading&&entryId&&!detail&&<div role="status"><p>{t('studyDictionary.missing')}</p><button type="button" className="min-h-11 underline" onClick={retry}>{t('studyDictionary.retry')}</button></div>}
         {detail&&<DictionaryReadingNavigation value={go}><DictionaryArticle data={detail} showHeading={false}/></DictionaryReadingNavigation>}
-        {list&&<><p className="text-sm opacity-65">{t('studyDictionary.results',{query:searchParams.get('q')??''})}</p>{!list.items.length?<p role="status">{t('studyDictionary.empty')}</p>:<ul className="space-y-2">{list.items.map(item=><li key={item.sense_id??item.id}><button type="button" className="min-h-11 w-full break-words rounded-lg border p-3 text-left [overflow-wrap:anywhere]" onClick={()=>go(`/dictionary/${item.id}${item.sense_id?'#sense-'+item.sense_id:''}`)}>{item.headword}<span className="ml-2 text-xs opacity-65">{t('studyDictionary.'+item.kind)}</span><p className="mt-1 line-clamp-2 text-sm opacity-80">{item.kind==='word'&&item.part_of_speech?`(${item.part_of_speech}) `:''}{item.summary??item.gloss_zh_tw??'尚無中文意思'}</p></button></li>)}</ul>}
+        {list&&<><p className="text-sm opacity-65">{t('studyDictionary.results',{query:searchParams.get('q')??''})}</p>{!list.items.length?<p role="status">{t('studyDictionary.empty')}</p>:<ul className="space-y-2">{list.items.map(item=><li key={item.sense_id??item.id}><button type="button" className="min-h-11 w-full break-words rounded-lg border bg-[var(--color-editor-bg)] p-3 text-left [overflow-wrap:anywhere]" onClick={()=>go(`/dictionary/${item.id}${item.sense_id?'#sense-'+item.sense_id:''}`)}>{item.headword}<span className="ml-2 text-xs opacity-65">{t('studyDictionary.'+item.kind)}</span><p className="mt-1 line-clamp-2 text-sm opacity-80">{item.kind==='word'&&item.part_of_speech?`(${item.part_of_speech}) `:''}{item.summary??item.gloss_zh_tw??'尚無中文意思'}</p></button></li>)}</ul>}
         <nav aria-label={t('studyDictionary.pages')} className="flex flex-wrap justify-between gap-2">{[[-1,'studyDictionary.previousPage'],[1,'studyDictionary.nextPage']].map(([offset,label])=><button key={label} type="button" disabled={offset===-1?list.page===0:!list.has_more} className="min-h-11 rounded-lg border px-3 disabled:opacity-40" onClick={()=>{const params=new URLSearchParams(url.search);params.set('page',String(list.page+Number(offset)));go('/dictionary?'+params);}}>{t(String(label))}</button>)}</nav></>}
       </div>
       {editingAllowed&&editing&&<DictionaryModal editor title={t('studyDictionary.edit')} onClose={closeEditor} dismissOnBackdrop>
