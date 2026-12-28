@@ -1,7 +1,7 @@
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
 import { localDateInput } from "../../../lib/todoCalendar";
 import { accountKinds, financeRows, isTransfer, tradeAmount, transactionKinds, type FinanceKind, type FinanceRecord } from "./model";
-import { currencies, currencyDigits, decimalText, decimalUnits, minorUnits } from "./money";
+import { currencies, currencyDigits, decimalText, decimalUnits, minorUnits, roundRatio } from "./money";
 
 export type EditableKind = Exclude<FinanceKind, "preferences" | "shared_event">;
 type Field = { key: string; label: string; type?: "date" | "month" | "check" | "money" | "quantity" | "number" | "textarea" | "url" | "color";
@@ -111,7 +111,8 @@ export function fieldsFor(kind: EditableKind, draft: Draft, records: FinanceReco
         select("type", "交易類型", [["buy","買入"],["sell","賣出"],["dividend","股息或其他收益"]], true),
         field("date", "交易日期", "date", true),
         ...(draft.type === "dividend" ? [] : [field("quantity", "交易數量", "quantity", true)]),
-        moneyField("amount", "交易金額（含手續費及稅金）", currency), select("account","交割帳戶（選填）",accountOptions)];
+        ...(draft.type==="dividend"?[]:[moneyField("price","成交單價",currency,false),moneyField("fee","手續費及其他費用",currency,false)]),
+        ...(!draft.price||draft.type==="dividend"?[moneyField("amount", "實際交割金額（含費用）", currency)]:[]), select("account","交割帳戶（選填）",accountOptions),field("notes","備註","textarea")];
     }
   }
 }
@@ -214,6 +215,16 @@ export function encodeDraft(kind: EditableKind, draft: Draft, fields: Field[], o
   }
   if (kind === "budget") Object.assign(out,{month:draft.month,folder:draft.folder??""});
   if (kind === "asset") Object.assign(out, { type: "liability", series: draft.series });
-  if (kind === "trade") out.quantity = out.quantity ?? "0";
+  if (kind === "trade") {
+    out.quantity = out.quantity ?? "0";
+    if(draft.type!=="dividend" && out.price) {
+      const price=BigInt(out.price), fee=BigInt(out.fee||"0"), quantity=BigInt(out.quantity);
+      if(price<=BigInt(0)||quantity<=BigInt(0)||fee<BigInt(0)) throw Error("請確認成交單價、數量及費用");
+      const gross=roundRatio(price*quantity,BigInt(1000000));
+      const net=draft.type==="buy"?gross+fee:gross-fee;
+      if(net<=BigInt(0)) throw Error("實際交割金額須大於零");
+      out.amount=net.toString(); out.fee=fee.toString();
+    } else {delete out.price;delete out.fee;}
+  }
   return out;
 }
