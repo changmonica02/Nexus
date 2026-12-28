@@ -1,6 +1,6 @@
 import {isSkippedWordHint} from './wordSegments';
 import type { DictionaryDetail } from './dictionary';
-import type { ExchangeRecord } from './dictionaryExchange';
+import type { ExchangeRecord, ExchangeV3Review } from './dictionaryExchange';
 import { effectiveMorphemeProfile, sourceLanguages } from './morphemeProfile';
 import { semanticDomains } from './semanticDomains';
 
@@ -18,6 +18,8 @@ const field = (zh:string,en:string,ops:readonly ExportOperator[])=>({zh,en,ops})
 export const exportGroups = [
  {kind:'all',zh:'共用資料',en:'Common',fields:{
   name:field('詞條名稱','Entry name',textOps),
+  revisionFlag:field('修訂標記','Revision flag',collectionOps),
+  revisionNote:field('修訂筆記（補充說明）','Revision note',collectionOps),
  }},
  {kind:'word',zh:'單字',en:'Word',fields:{
   pos:field('詞性','Part of speech',categoryOps),
@@ -66,11 +68,13 @@ export function publishedWordLinks(records:readonly ExchangeRecord[]){
  for(const r of records){const d=r.snapshot?.detail;if(d?.entry.kind==='word'&&d.entry.status==='published')for(const rel of d.relations)links.add(linkedKey(rel.target_entry_id,rel.target_sense_id));}
  return links;
 }
-export function fieldValues(d:DictionaryDetail,f:ExportField,reverse:ReadonlySet<string>):unknown[]{
+export function fieldValues(d:DictionaryDetail,f:ExportField,reverse:ReadonlySet<string>,review?:ExchangeV3Review):unknown[]{
  const segments=d.entry.word_segments??[], senses=d.senses, profile=()=>effectiveMorphemeProfile(d.entry.morpheme_profile,senses.map(s=>({...s})));
  const pairs=(key:'body'|'translation_zh_tw')=>(d.derivations??[]).map(v=>(d.examples??[]).filter(e=>e.derivation_id===v.id).map(e=>e[key]).filter(has).join('\n'));
  switch(f){
   case 'name':return [d.entry.headword];
+  case 'revisionFlag':return review?.marked?['marked']:[];
+  case 'revisionNote':return review?.marked?[review.note]:[];
   case 'pos':return senses.map(s=>s.part_of_speech);
   case 'meaning':return senses.map(s=>s.gloss_zh_tw);
   case 'ipa':return (d.pronunciations??[]).map(p=>p.ipa);
@@ -94,9 +98,9 @@ export function fieldValues(d:DictionaryDetail,f:ExportField,reverse:ReadonlySet
   case 'derivedLinks':return senses.map(s=>reverse.has(linkedKey(d.entry.id,s.id))?'linked':'');
  }
 }
-export function matchesExportRule(d:DictionaryDetail,rule:ExportRule,reverse:ReadonlySet<string>){
+export function matchesExportRule(d:DictionaryDetail,rule:ExportRule,reverse:ReadonlySet<string>,review?:ExchangeV3Review){
  if(!availableGroups([d.entry.kind]).some(g=>Object.hasOwn(g.fields,rule.field)))return false;
- const values=fieldValues(d,rule.field,reverse).map(clean);
+ const values=fieldValues(d,rule.field,reverse,review).map(clean);
  const populated=values.filter(v=>v!==''&&!(rule.field==='language'&&v==='unknown'));
  const n=populated.length, value=clean(rule.value);
  switch(rule.op){
@@ -114,13 +118,18 @@ export function matchesExportRule(d:DictionaryDetail,rule:ExportRule,reverse:Rea
   case 'notEquals':return !!value&&n>0&&!values.some(v=>v===value);
  }
 }
-export function selectExportRecords(records:readonly ExchangeRecord[],kinds:readonly string[],rules:readonly ExportRule[],logic:ExportLogic){
+export function selectExportRecords(records:readonly ExchangeRecord[],kinds:readonly string[],rules:readonly ExportRule[],logic:ExportLogic,reviews?:ReadonlyMap<string,ExchangeV3Review>){
  const reverse=rules.some(r=>r.field==='derivedLinks')?publishedWordLinks(records):new Set<string>();
  return records.filter(r=>{
   const d=r.snapshot?.detail;
   if(!d||d.entry.status!=='published'||!kinds.includes(d.entry.kind))return false;
-  return !rules.length||(logic==='and'?rules.every(rule=>matchesExportRule(d,rule,reverse)):rules.some(rule=>matchesExportRule(d,rule,reverse)));
+  return !rules.length||(logic==='and'?rules.every(rule=>matchesExportRule(d,rule,reverse,reviews?.get(d.entry.id))):rules.some(rule=>matchesExportRule(d,rule,reverse,reviews?.get(d.entry.id))));
  });
+}
+/** The existing marked-entry shortcut is safe only when every candidate must be marked. */
+export function usesMarkedCandidates(rules:readonly ExportRule[],logic:ExportLogic){
+ if(!rules.length||rules.some(r=>r.field!=='revisionFlag'&&r.field!=='revisionNote'))return false;
+ return logic==='and'?rules.some(r=>r.op==='present'):rules.every(r=>r.op==='present');
 }
 export function filterOptions(f:ExportField,records:readonly ExchangeRecord[],en:boolean,rules:readonly ExportRule[]=[],logic:ExportLogic='or'):{value:string;label:string}[]|null{
  if(f==='language')return sourceLanguages.map(l=>({value:l[0],label:l[en?2:1]}));
