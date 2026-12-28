@@ -1,3 +1,4 @@
+const {withRpcCompatibility}=require("../fixtures/rpcCompatibility.cjs");
 require('../loadStudy.cjs');
 require('fake-indexeddb/auto');
 const {test}=require('node:test'),assert=require('node:assert/strict');
@@ -38,11 +39,11 @@ test('condition applicability, mixed AND/OR, actual editor mappings and reverse 
 });
 test('filtered export freezes exact membership, resumes, preserves V3 shape and rejects changed source',async()=>{
  const published=[word,plain];const seen=[];
- const client={rpc:async(name,args)=>{
+ const client=withRpcCompatibility({rpc:async(name,args)=>{
   seen.push(args);assert.deepEqual(args.status_filters,['published']);
   const rows=published.filter(r=>!args.after_id||r.entry_id>args.after_id);
   return {data:{total:2,scope_version:'v1',records:args.preview_only?[]:rows.slice(0,1),cursor:rows[0]?.entry_id??null,has_more:rows.length>1},error:null};
- }};
+ }});
  const scope={kinds:['word'],statuses:['published'],query:'',pending_only:false};
  const preview=await previewExport(client,scope);
  const candidates=await readExportCandidates(client,scope,preview,new AbortController().signal,()=>{});
