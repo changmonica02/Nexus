@@ -1,4 +1,4 @@
-import { WalletIconPicker, categoryIcon } from "./WalletIcons";
+import { WalletIconPicker, CategoryDraftIcon } from "./WalletIcons";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField } from "../../../components/OutlinedField";
@@ -12,11 +12,6 @@ import { categoryColor, categoryReferences, categoryPath, recolorFinanceCategori
 import { financeRow, preferencesId, type FinanceCategory, type FinanceFolder, type FinancePayloads, type FinanceRecord } from "./model";
 
 type CategoryType = FinanceCategory["type"];
-
-function CategoryDraftIcon({ icon }: { icon?: string }) {
-  const Icon = categoryIcon(icon);
-  return <Icon size={23}/>;
-}
 
 export default function CategoryManager({ categories, records, prefs, row, owner, repository }: {
   categories: FinanceCategory[]; records: FinanceRecord[]; prefs: FinancePayloads["preferences"];

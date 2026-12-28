@@ -1,5 +1,5 @@
 import { ArrowLeft, Banknote, Building2, CircleDollarSign, Coins, CreditCard, Gem, Landmark, PiggyBank, Receipt, Shield, Smartphone, Wallet, Utensils, ShoppingBag, Bus, House, HeartPulse, GraduationCap, Gamepad2, Gift, Briefcase, Plane, Coffee, Shirt } from "lucide-react";
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { createPortal } from "react-dom";
 import { FinancePanel } from "./FinancePanels";
 import { walletIconLabels, type FinancePayloads } from "./model";
@@ -22,6 +22,16 @@ export function walletIcon(type: Account["type"], id?: string) {
 export function categoryIcon(id?: string) {
   if(id && Object.hasOwn(categoryIcons,id)) return categoryIcons[id as keyof typeof categoryIcons];
   return id && Object.hasOwn(icons,id) ? icons[id as keyof typeof icons] : Receipt;
+}
+
+// Build immutable preview elements from the shared icon registry outside render.
+const categoryDraftIcons = new Map(
+  Object.entries({ ...icons, ...categoryIcons }).map(([id, Icon]) => [id, createElement(Icon, { size: 23 })] as const),
+);
+const defaultCategoryDraftIcon = <Receipt size={23}/>;
+
+export function CategoryDraftIcon({ icon }: { icon?: string }) {
+  return categoryDraftIcons.get(icon ?? "") ?? defaultCategoryDraftIcon;
 }
 
 export function WalletIconPicker({ type, value, onDismiss, onConfirm, category=false }:
