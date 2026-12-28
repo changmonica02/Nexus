@@ -607,11 +607,11 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
   const includedAccounts = accounts.filter(row => !row.payload.excludedFromNet);
   const assetAllocation = [
     {label:"資金帳戶",color:"#79988b",value:includedAccounts.filter(row=>row.payload.type!=="cash"&&row.payload.type!=="wallet").reduce((sum,row)=>{const amount=convertFinance(current.balances.get(row.id)??BigInt(0),row.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
-    {label:"投資市值",color:"#af9cbf",value:current.portfolios.reduce((sum,item)=>{const amount=item.market===null?null:convertFinance(item.market,item.instrument.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
+    {label:"投資市值",color:"#af9cbf",value:current.portfolios.filter(item=>!item.instrument.payload.excludedFromNet).reduce((sum,item)=>{const amount=item.market===null?null:convertFinance(item.market,item.instrument.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
     {label:"現金與電子錢包",color:"#c8ac83",value:includedAccounts.filter(row=>row.payload.type==="cash"||row.payload.type==="wallet").reduce((sum,row)=>{const amount=convertFinance(current.balances.get(row.id)??BigInt(0),row.payload.currency,prefs,today);return sum+(amount!==null&&amount>BigInt(0)?amount:BigInt(0));},BigInt(0))},
   ].filter(item=>item.value>BigInt(0));
   const allocationTotal=assetAllocation.reduce((sum,item)=>sum+item.value,BigInt(0));
-  const showAllocation=!hide&&!unavailable&&allocationTotal>BigInt(0)&&allocationTotal===current.assets&&!current.netMissing.length&&!current.portfolios.some(item=>item.market===null);
+  const showAllocation=!hide&&!unavailable&&allocationTotal>BigInt(0)&&allocationTotal===current.assets&&!current.netMissing.length&&!current.portfolios.some(item=>!item.instrument.payload.excludedFromNet&&item.market===null);
   const investmentValue=current.portfolios.reduce((sum,item)=>sum+(item.market===null?BigInt(0):convertFinance(item.market,item.instrument.payload.currency,prefs,today)??BigInt(0)),BigInt(0));
   const investmentIncomplete=current.portfolios.some(item=>item.market===null||item.market!==BigInt(0)&&convertFinance(item.market,item.instrument.payload.currency,prefs,today)===null);
   const fundsValue=includedAccounts.reduce((sum,row)=>{const v=current.balances.get(row.id)??BigInt(0);return sum+(v>BigInt(0)?convertFinance(v,row.payload.currency,prefs,today)??BigInt(0):BigInt(0));},BigInt(0));
@@ -691,7 +691,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
       {current.portfolios.filter(item=>item.quantity>BigInt(0)).length ? <div className="space-y-2">{current.portfolios.filter(item=>item.quantity>BigInt(0)).map(item=>{
         const p=item.instrument.payload,profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;
         return <button type="button" className={financeSurface+" flex w-full items-center gap-3 text-left"} key={item.instrument.id} onClick={()=>openRecord(item.instrument)}>
-          <span className="min-w-0 flex-1"><strong className="block break-words">{p.title}</strong><span className="block text-xs opacity-70">持有 {hide?"••••":displayDecimal(item.quantity,6)} · {p.currency}</span></span>
+          <span className="min-w-0 flex-1"><strong className="block break-words">{p.title}</strong><span className="block text-xs opacity-70">持有 {hide?"••••":displayDecimal(item.quantity,6)} · {p.currency}{p.excludedFromNet?" · 已排除":""}</span></span>
           <span className="min-w-0 text-right"><strong className={moneyValue+" block text-xl"}>{item.market===null?"待填價格":write(item.market,p.currency)}</strong><span className={"block text-xs "+(profit===null?"":gainColor(profit))}>{profit===null?"待估值":gain(profit,p.currency)+(hide||!item.invested?"":"（"+displayDecimal(roundRatio(profit*BigInt(10000),item.invested),2)+"%）")}</span></span><ChevronRight size={16} className="shrink-0 opacity-50"/>
         </button>;
       })}</div>:empty("持有投資")}
@@ -1029,7 +1029,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     </FinancePanel>}
     {assetHistory&&!editor&&<FinancePanel aria-label="投資交易歷史" dismissOnBackdrop onDismiss={()=>setAssetHistory(undefined)}>
       <header className="border-b border-[var(--color-border)] p-4 font-semibold">投資交易歷史</header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">{rowList(financeRows(records,"trade").sort((a,b)=>b.payload.date.localeCompare(a.payload.date)),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type]):"","投資交易")}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">{rowList(financeRows(records,"trade").sort((a,b)=>b.payload.date.localeCompare(a.payload.date)),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type])+" ・"+(row.payload.type==="dividend"?"":(hide?"••••":displayDecimal(BigInt(row.payload.quantity),6))+" 單位 ・")+(row.payload.amount?write(BigInt(row.payload.amount),p.currency):""):"","投資交易")}</div>
     </FinancePanel>}
     {tab==="settings"&&<>
       {settingsPage==="home"&&<div className="mx-auto max-w-2xl space-y-5">
@@ -1092,6 +1092,8 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
         </>}
         {selectedRecord.kind === "instrument" && selectedPortfolio && (()=>{const item=selectedPortfolio,p=selectedRecord.payload,profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;return <>
           <section className={financeSoft+" space-y-1"}><p className="text-sm opacity-70">目前市值</p><p className={moneyValue+" text-3xl"}>{item.market===null?"待填價格":write(item.market,p.currency)}</p><p className={profit===null?"":gainColor(profit)}>{profit===null?"待估值":gain(profit,p.currency)}</p></section>
+          <div className="grid grid-cols-3 gap-2">{(["buy","sell","dividend"] as const).map(type=><button key={type} type="button" className={control} onClick={()=>{setDetailOpen(false);setEditor({kind:"trade",preset:{instrument:selectedRecord.id,type,date:today}});}}>{{buy:"買入",sell:"賣出",dividend:"股息"}[type]}</button>)}</div>
+          <label className="flex items-center justify-between gap-3 border-y border-[var(--color-border)] py-3"><span>排除<span className="block text-xs opacity-70">此投資商品不計入淨資產</span></span><input type="checkbox" role="switch" checked={!!p.excludedFromNet} disabled={busy} onChange={async event=>{try{await repository.saveFinance({...selectedRecord,payload:{...p,excludedFromNet:event.target.checked}});}catch(error){window.alert(error instanceof Error?error.message:"儲存失敗");}}}/></label>
           <dl className="space-y-3 [&>div]:flex [&>div]:justify-between [&>div]:gap-2 [&_dt]:opacity-70">
             <div><dt>持有數量</dt><dd>{hide?"••••":displayDecimal(item.quantity,6)}</dd></div><div><dt>購入成本</dt><dd>{write(item.cost,p.currency)}</dd></div>
             <div><dt>已實現損益</dt><dd className={gainColor(item.realized)}>{gain(item.realized,p.currency)}</dd></div><div><dt>未實現損益</dt><dd className={item.unrealized===null?"":gainColor(item.unrealized)}>{item.unrealized===null?"待估值":gain(item.unrealized,p.currency)}</dd></div>
