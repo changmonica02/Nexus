@@ -115,6 +115,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [showReferences,setShowReferences]=useState(false);
+  const [referenceEditor,setReferenceEditor]=useState<FinanceRecord>();
+  const accountReferences=row?.kind==="account"?records.filter(item=>item.id!==row.id&&item.deleted_at==null&&JSON.stringify(item.payload).includes(JSON.stringify(row.id))):[];
   const [manualQuote,setManualQuote]=useState(!draft.quoteSymbol);
   const [quoteResults,setQuoteResults]=useState<OfficialQuote[]>([]);
   const [quoteBusy,setQuoteBusy]=useState(false);
@@ -504,10 +507,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       </div>}
       {accountEditor && row?.kind==="account" && <div className="border-t border-[var(--color-border)] pt-3">
         <button type="button" className="min-h-11 w-full rounded-lg border border-red-600/30 px-3 text-red-600" disabled={busy} onClick={async()=>{
-          const referenced=records.some(item=>item.id!==row.id && item.deleted_at==null && JSON.stringify(item.payload).includes(JSON.stringify(row.id)));
-          if(referenced){setProblem("此錢包仍有相關財務紀錄，請先封存帳戶或處理相關資料。");return;}
+          if(accountReferences.length){setProblem("");setShowReferences(true);return;}
           if(await confirmDialog({title:"刪除錢包",message:"確定刪除「"+row.payload.title+"」？",confirmLabel:"刪除錢包",danger:true})) await submit(true);
         }}>刪除錢包</button>
+        {showReferences&&<section className="mt-3 space-y-2" aria-live="polite"><p className="font-medium">{accountReferences.length?`無法刪除：仍有 ${accountReferences.length} 筆關聯紀錄`:"已無關聯紀錄，可重新嘗試刪除。"}</p><ul className="divide-y divide-[var(--color-border)]">{accountReferences.map(item=>{const p=item.payload;const editable=item.kind!=="preferences"&&item.kind!=="shared_event";return <li key={item.id}><button type="button" disabled={!editable||busy} className="flex min-h-12 w-full items-center gap-2 py-2 text-left" onClick={()=>setReferenceEditor(item)}><span className="min-w-0 flex-1"><strong className="block break-words">{"title" in p?p.title:item.kind==="preferences"?"財務設定":"共同帳務紀錄"}</strong><span className="block text-xs opacity-70">{editable?kindLabels[item.kind as EditableKind]:item.kind==="preferences"?"設定":"共同帳務"}{"date" in p?" · "+p.date:""}{"type" in p?" · "+(({expense:"支出",income:"收入",transfer:"轉帳",adjustment:"餘額調整",buy:"買入",sell:"賣出",dividend:"股息"} as Record<string,string>)[String(p.type)]??String(p.type)):""}</span></span>{editable&&<ChevronRight size={16}/>}</button></li>})}</ul></section>}
       </div>}
       {problem && <p role="alert">{problem}</p>}
       {accountEditor && dirty && stashDraft && <button type="button" className={control+" justify-self-end"} disabled={busy} onClick={()=>{
@@ -531,5 +534,6 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       onDismiss={() => setPicker(undefined)} onConfirm={value => choosePicker("amount", value)}/>}
     {accountEditor && iconPicker && <WalletIconPicker type={walletType} value={draft.walletIcon} onDismiss={() => setIconPicker(false)}
       onConfirm={walletIcon => { setDraft(current => ({...current, walletIcon})); setIconPicker(false); }}/>}
+    {referenceEditor&&referenceEditor.kind!=="preferences"&&referenceEditor.kind!=="shared_event"&&<FinanceEditor key={referenceEditor.id} editor={{kind:referenceEditor.kind,row:records.find(item=>item.id===referenceEditor.id)??referenceEditor}} records={records} base={base} categories={categories} categorySettings={categorySettings} categoryFolders={categoryFolders} date={date} repository={repository} owner={owner} close={()=>setReferenceEditor(undefined)} upload={upload} download={download} hideAmounts={hideAmounts}/>}
   </FinancePanel>;
 }
