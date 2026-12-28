@@ -222,8 +222,8 @@ window.dictionaryClient = withRpcCompatibility({
       persist();
       return { data: {deleted:true,entry_id:entry.id}, error: null };
     }
-    if (name === "export_dictionary_exchange_page") {
-      if (window.failExport && !args.preview_only) {
+    if (name === "export_dictionary_exchange_page" || name === "count_dictionary_exchange_scope") {
+      if (name === "export_dictionary_exchange_page" && window.failExport && !args.preview_only) {
         window.failExport = false;
         return { error: { message: "fixture network failure" } };
       }
@@ -237,16 +237,21 @@ window.dictionaryClient = withRpcCompatibility({
             .toLowerCase()
             .includes(args.query_text.trim().toLowerCase()),
       );
-      const records = selected.filter(
+      if (name === "count_dictionary_exchange_scope") {
+        return success({total:selected.length,scope_version:stamp});
+      }
+      if (args.expected_scope && args.expected_scope !== stamp) return failure("Export scope changed");
+      const remaining = selected.filter(
         (r) => !args.after_id || r.snapshot.detail.entry.id > args.after_id,
-      );
+      ).sort((a,b)=>a.snapshot.detail.entry.id.localeCompare(b.snapshot.detail.entry.id));
+      const records = remaining.slice(0,100);
       return {
         data: {
           records: args.preview_only?[]:structuredClone(records),
           total: selected.length,
           cursor: records.at(-1)?.snapshot.detail.entry.id ?? null,
           scope_version: stamp,
-          has_more: false,
+          has_more: remaining.length > records.length,
         },
         error: null,
       };
