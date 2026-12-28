@@ -10,7 +10,7 @@ import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspa
 import { OutlinedField, OutlinedFieldGroup } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
-import {currencyDigits, decimalText, minorUnits, money, currencies} from "./money";
+import {currencyDigits, decimalText, minorUnits, money, currencies, decimalUnits, roundRatio} from "./money";
 import { useId, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { confirmDialog } from "../../../lib/confirmDialog";
@@ -462,6 +462,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if(simple&&item.key==="next")return <div key={item.key} className="grid min-w-0 gap-3 col-span-2"><RecurringCycleFields cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} mode={draft.billingMode||"manual"} modeEnabled={draft.type==="expense"} onCycle={(cycle,interval)=>setDraft(current=>({...current,cycle,interval}))} onMode={billingMode=>setDraft(current=>({...current,billingMode}))}/>{field}<CustomDatePreview cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} next={draft.next} until={draft.until} anchorDay={row?.kind==="subscription"&&draft.next===row.payload.next?row.payload.anchorDay:Number(draft.next.slice(8,10))}/></div>;
           return field;
         })}
+        {kind==="trade"&&group.fields.some(item=>item.key==="price")&&draft.price&&<div className="col-span-2 space-y-1" aria-live="polite">{(()=>{try{const currency=fields.find(item=>item.key==="price")?.currency??base;const gross=roundRatio(minorUnits(draft.price,currency)*decimalUnits(draft.quantity,6),BigInt(1000000));const fee=minorUnits(draft.fee||"0",currency);const net=draft.type==="buy"?gross+fee:gross-fee;return <><p>成交金額：{hideAmounts?"••••":money(gross,currency)}</p><p className="font-semibold">{draft.type==="buy"?"實際扣款":"實際入帳"}：{hideAmounts?"••••":money(net,currency)}</p></>;}catch{return null;}})()}</div>}
         {group.title==="基本資料" && !!datePreview.length && <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer">預覽接下來三期</summary><p>{datePreview.join("、")}</p></details>}
         {group.title==="成員與分攤" && <>
           {sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
