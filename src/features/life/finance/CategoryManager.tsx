@@ -13,6 +13,11 @@ import { financeRow, preferencesId, type FinanceCategory, type FinanceFolder, ty
 
 type CategoryType = FinanceCategory["type"];
 
+function CategoryDraftIcon({ icon }: { icon?: string }) {
+  const Icon = categoryIcon(icon);
+  return <Icon size={23}/>;
+}
+
 export default function CategoryManager({ categories, records, prefs, row, owner, repository }: {
   categories: FinanceCategory[]; records: FinanceRecord[]; prefs: FinancePayloads["preferences"];
   row?: FinanceRecord<"preferences">; owner: string | null; repository: LifeRepository;
@@ -103,7 +108,6 @@ export default function CategoryManager({ categories, records, prefs, row, owner
       <button type="button" className="grid size-10 shrink-0 place-items-center" aria-label={c.name+" 更多操作"} onClick={()=>setMenu({id:c.id,folder:false})}><MoreHorizontal size={19}/></button>
     </li>)}
   </ul>;
-  const DraftIcon=categoryIcon(draft?.icon);
   const selectedFolder=folders.find(f=>menu?.folder&&f.id===menu.id);
   const selectedCategory=categories.find(c=>menu&&!menu.folder&&c.id===menu.id);
   const moveFolder=folders.find(f=>moving?.folder&&f.id===moving.id);
@@ -172,7 +176,7 @@ export default function CategoryManager({ categories, records, prefs, row, owner
         <OutlinedField className="grid gap-1" label={"名稱"}><input className={control} required maxLength={160} value={draft.name} disabled={busy}
           onChange={event => setDraft({ ...draft, name: event.target.value })}/></OutlinedField>
 
-        <OutlinedField label="圖示"><button type="button" aria-label="選擇圖示" className="grid min-h-11 w-full place-items-center" disabled={busy} onClick={()=>setIconPicker(true)}><DraftIcon size={23}/></button></OutlinedField>
+        <OutlinedField label="圖示"><button type="button" aria-label="選擇圖示" className="grid min-h-11 w-full place-items-center" disabled={busy} onClick={()=>setIconPicker(true)}><CategoryDraftIcon icon={draft.icon}/></button></OutlinedField>
         {problem && <p role="alert">{problem}</p>}
         </div>
         <FinancePanelActions>
