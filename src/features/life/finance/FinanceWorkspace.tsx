@@ -14,7 +14,7 @@ import { planSettlementSummary } from "./settlement";
 import CategoryManager from "./CategoryManager";
 import { financeCalendarEvents } from "./financeCalendar";
 import { financeCategories, categoryBreakdown, categoryPath } from "./categories";
-import { confirmDialog } from "../../../lib/confirmDialog";
+import { confirmDialog, notifyDialog } from "../../../lib/confirmDialog";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions, ResponsiveFinanceFilters } from "./FinancePanels";
@@ -1093,7 +1093,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
         {selectedRecord.kind === "instrument" && selectedPortfolio && (()=>{const item=selectedPortfolio,p=selectedRecord.payload,profit=item.unrealized===null?null:item.unrealized+item.realized+item.dividends;return <>
           <section className={financeSoft+" space-y-1"}><p className="text-sm opacity-70">目前市值</p><p className={moneyValue+" text-3xl"}>{item.market===null?"待填價格":write(item.market,p.currency)}</p><p className={profit===null?"":gainColor(profit)}>{profit===null?"待估值":gain(profit,p.currency)}</p></section>
           <div className="grid grid-cols-3 gap-2">{(["buy","sell","dividend"] as const).map(type=><button key={type} type="button" className={control} onClick={()=>{setDetailOpen(false);setEditor({kind:"trade",preset:{instrument:selectedRecord.id,type,date:today}});}}>{{buy:"買入",sell:"賣出",dividend:"股息"}[type]}</button>)}</div>
-          <label className="flex items-center justify-between gap-3 border-y border-[var(--color-border)] py-3"><span>排除<span className="block text-xs opacity-70">此投資商品不計入淨資產</span></span><input type="checkbox" role="switch" checked={!!p.excludedFromNet} disabled={busy} onChange={async event=>{try{await repository.saveFinance({...selectedRecord,payload:{...p,excludedFromNet:event.target.checked}});}catch(error){window.alert(error instanceof Error?error.message:"儲存失敗");}}}/></label>
+          <label className="flex items-center justify-between gap-3 border-y border-[var(--color-border)] py-3"><span>排除<span className="block text-xs opacity-70">此投資商品不計入淨資產</span></span><input type="checkbox" role="switch" checked={!!p.excludedFromNet} disabled={busy} onChange={async event=>{try{await repository.saveFinance({...selectedRecord,payload:{...p,excludedFromNet:event.target.checked}});}catch(error){await notifyDialog(error instanceof Error?error.message:"儲存失敗");}}}/></label>
           <dl className="space-y-3 [&>div]:flex [&>div]:justify-between [&>div]:gap-2 [&_dt]:opacity-70">
             <div><dt>持有數量</dt><dd>{hide?"••••":displayDecimal(item.quantity,6)}</dd></div><div><dt>購入成本</dt><dd>{write(item.cost,p.currency)}</dd></div>
             <div><dt>已實現損益</dt><dd className={gainColor(item.realized)}>{gain(item.realized,p.currency)}</dd></div><div><dt>未實現損益</dt><dd className={item.unrealized===null?"":gainColor(item.unrealized)}>{item.unrealized===null?"待估值":gain(item.unrealized,p.currency)}</dd></div>
