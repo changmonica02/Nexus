@@ -16,7 +16,7 @@ export type OptionalFinanceSection = keyof typeof optionalFinanceSections;
 
 export type FinanceFolder = { id: string; name: string; type: "income" | "expense"; color: string; parent?: string };
 export type FinanceCategory = {
-  id: string; name: string; type: "income" | "expense"; color: string; archived: boolean; folder?: string;
+  id: string; name: string; type: "income" | "expense"; color: string; archived: boolean; folder?: string; icon?: string;
 };
 export const overviewSections = {
   net: "目前資產", cashFlow: "月份收支", recent: "近期交易", budget: "預算進度",
@@ -72,14 +72,14 @@ export type FinancePayloads = {
   transaction: Common & { type: keyof typeof transactionKinds; date: string; amount: string; account: string; target: string;
     targetAmount: string; interest?: string; category: string; attachment: string; source: string; cashOverride?: boolean; settlement?: { advance?: boolean; originalExpense?: string; person: string; allocations: { date: string; amount: string }[] } } & Partial<TaskLink>;
   estimate: Common & { date: string; amount: string; currency: string; category: string };
-  preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinanceFolder[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean };
+  preferences: { currency: string; rates: Record<string, string>; rateHistory?:{date:string;base:string;currency:string;rate:string}[]; categories: string[]; categorySettings?: FinanceCategory[]; categoryFolders?: FinanceFolder[]; overview?: { id: OverviewSection; hidden: boolean }[]; hiddenSections?: OptionalFinanceSection[]; showCalendarTransactions?: boolean; showQuickTransactionConfirmation?: boolean };
   budget: Common & BudgetTerms & { history?: Record<string, BudgetTerms> };
   shared_event: { plan: string; sequence: number; event: StoredSharedEvent };
   subscription: RecurringPlan & { legacySettlement?: RecurringPlan; legacyAccrualThrough?: string };
   asset: Common & { type: "asset" | "liability"; currency: string; amount: string; date: string; due: string; series: string };
   goal: Common & { currency: string; amount: string; due: string; color: string; account: string; state?: "active" | "paused" | "completed" | "archived"; progress?: "manual" | "balance" };
   contribution: Common & { goal: string; amount: string; date: string };
-  instrument: Common & { type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string>; quoteSymbol?: string; quoteName?: string; quoteMarket?: "TWSE" | "TPEx" };
+  instrument: Common & { excludedFromNet?: boolean; type: "stock" | "etf" | "fund" | "other"; currency: string; price: string; prices?: Record<string,string>; quoteSymbol?: string; quoteName?: string; quoteMarket?: "TWSE" | "TPEx" };
   trade: Common & { instrument: string; type: "buy" | "sell" | "dividend"; date: string; quantity: string; amount?: string; price?: string; fee?: string; account?: string };
 };
 /** Exact net settlement in minor units; legacy records retain their original calculation. */
@@ -150,6 +150,7 @@ const categoryFolderTemplate: FinanceFolder[] = [
 ];
 const categorySettingsTemplate: FinanceCategory[] = [
   { id: "調整", name: "調整", type: "expense", color: categoryColor, archived: false },
+  { id: "income-adjustment", name: "調整", type: "income", color: categoryColor, archived: false },
   {
     "id": "正餐",
     "name": "正餐",

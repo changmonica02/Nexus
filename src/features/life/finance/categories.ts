@@ -9,7 +9,8 @@ export function categoryReferences(row: FinanceRecord): string[] {
 }
 
 export function financeCategories(prefs: FinancePayloads["preferences"], records: FinanceRecord[]): FinanceCategory[] {
-  const saved = prefs.categorySettings ?? [];
+  const saved = [...(prefs.categorySettings ?? [])];
+  if (!saved.some(c=>c.id==="income-adjustment")) saved.push({id:"income-adjustment",name:"調整",type:"income",color:"#367bb5",archived:false});
   const known = new Set(saved.map(category => category.id));
   const income = new Set<string>(["薪資"]);
   for (const row of records) {

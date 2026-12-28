@@ -29,7 +29,7 @@ export default function AutoTextarea(
     <textarea
       {...props}
       ref={ref}
-      rows={2}
+      rows={props.rows ?? 1}
       style={{ ...props.style, resize: "none", overflowY: "hidden" }}
     />
   );

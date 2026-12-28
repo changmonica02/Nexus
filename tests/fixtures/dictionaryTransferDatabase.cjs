@@ -1,3 +1,4 @@
+const {withRpcCompatibility}=require("./rpcCompatibility.cjs");
 require("../loadStudy.cjs");
 const base = require("./retirementDatabase.cjs"),
   fs = require("node:fs");
@@ -12,7 +13,7 @@ async function database() {
 }
 function client(pg) {
   const original = require("./persistentImportDatabase.cjs").client(pg);
-  return {
+  return withRpcCompatibility({
     rpc: async (name, args = {}) => {
       const fields =
         name === "export_dictionary_exchange_page" &&
@@ -43,6 +44,6 @@ function client(pg) {
         return { error: { message: e.message, code: e.code } };
       }
     },
-  };
+  });
 }
 module.exports = { ...base, database, client, migration };

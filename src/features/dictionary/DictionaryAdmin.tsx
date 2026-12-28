@@ -13,7 +13,7 @@ import {useDictionaryAdminAccess} from './useDictionaryAdminAccess';
 import AutoTextarea from "./AutoTextarea";
 import EditorSection from "./EditorSection";
 import FeatureIcon from "../../components/FeatureIcon";
-import {ChevronLeft,ChevronRight,MoreVertical,ArrowLeft,AudioLines,Lightbulb,History,NotebookPen} from 'lucide-react';
+import {ChevronLeft,ChevronRight,MoreVertical,ArrowLeft,AudioLines,Lightbulb,History,NotebookPen,Save,Send} from 'lucide-react';
 import {PageHeader} from "../../components/WorkspaceNavigation";
 import {Pagination} from '../../components/pagination/Pagination';
 import {usePagedList} from '../../components/pagination/usePagedList';
@@ -39,7 +39,7 @@ import MorphemeSenseEditor from './MorphemeSenseEditor';
 import type {MorphemeSenseFields,MorphemeVariant} from './morphemeContract';
 import DictionaryExchangeExport from './DictionaryExchangeExport';
 import {usePaginationLanguage} from '../../lib/LanguageContext';
-import {DictionaryModal} from './DictionaryModal';
+import {DictionaryModal,VersionTabs} from './DictionaryModal';
 import { getSupabase } from '../../infrastructure/supabase/client';
 import { getDictionaryEntry, publishDictionaryEntry, type DictionaryDetail, type DictionaryEntry, type DictionarySense } from './dictionary';
 import {draftsFromBundle,saveDictionaryDraft,validateDictionaryDraft} from './draftPipeline';
@@ -291,18 +291,18 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
       </section>
     </EditorSection>
   );
-  return <section className="min-w-0 space-y-3" aria-label={tr("詞條編輯器")}>
-    <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b bg-[var(--surface-topbar)] text-[var(--surface-topbar-ink)] py-2">
+  return <section className="min-w-0 space-y-2 [&_.nexus-outlined-field]:!p-1 [&_.nexus-outlined-field]:!min-h-0 [&_.nexus-outlined-field_input]:!min-h-8 [&_.nexus-outlined-field_input]:!py-1 [&_.nexus-outlined-field_textarea]:!min-h-8 [&_.nexus-outlined-field_textarea]:!py-1 [&_.nexus-outlined-field_select]:!min-h-8" aria-label={tr("詞條編輯器")}>
+    <header className="sticky top-[var(--editor-top,0px)] z-20 flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg)] py-2">
       {returnHref&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={tr('返回詞條')} disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>navigateDictionary(()=>window.location.assign(returnHref))}><ArrowLeft size={18}/></button>}
       {neighbours&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t('draft.previous')} disabled={!neighbours.previous||busy||publicationBusy||linkBusy} onClick={()=>void adjacent(neighbours?.previous??null)}><ChevronLeft size={18}/></button>}
-      <h2 className="min-w-0 truncate font-semibold">{headword||tr('新增詞條')} <span role="status" aria-live="polite" className="ml-2 text-xs font-normal opacity-60">{tr(labels[bundle.dictionary_entries[0].kind as DictionaryEntry['kind']])} · {locked?t('draft.latest'):t('draft.'+(saving?'saving':dirty&&saveStatus==='failed'?'failed':dirty?'pending':'saved'))}</span></h2>
+
       {neighbours&&<button type="button" className="flex size-9 shrink-0 items-center justify-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t('draft.next')} disabled={!neighbours.next||busy||publicationBusy||linkBusy} onClick={()=>void adjacent(neighbours?.next??null)}><ChevronRight size={18}/></button>}
-      <div className="flex-1"/>
       {versionControl}
-      {versionControl&&<div className="flex-1"/>}
-      <button type="button" className={`${button} shrink-0`} disabled={busy||publicationBusy||locked||(!dirty&&!saving)} onClick={()=>void save()}>{t(saving?'draft.saving':'draft.save')}</button>
-      {onPublish&&<button type="button" className={button} disabled={busy||saving||publicationBusy||linkBusy||!canPublish} onClick={()=>{if(dirty){setMessage(tr('尚有未儲存變更，請先儲存後再發布。'));return;}void onPublish(Number(baseline.dictionary_entries[0].revision));}}>{publicationBusy?tr('處理中…'):tr('發布')}</button>}
+      <VersionTabs><div className="flex min-w-0 flex-1 items-center gap-1">      <h2 className="min-w-0 flex-1 truncate font-semibold">{headword||tr('新增詞條')} <span role="status" aria-live="polite" className="block text-xs font-normal opacity-75">{tr(labels[bundle.dictionary_entries[0].kind as DictionaryEntry['kind']])} · {locked?t('draft.latest'):t('draft.'+(saving?'saving':dirty&&saveStatus==='failed'?'failed':dirty?'pending':'saved'))}</span></h2>
+      <button type="button" className="grid size-9 shrink-0 place-items-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={t(saving?'draft.saving':'draft.save')} title={t(saving?'draft.saving':'draft.save')} disabled={busy||publicationBusy||locked||(!dirty&&!saving)} onClick={()=>void save()}><Save size={18}/></button>
+      {onPublish&&<button type="button" className="grid size-9 shrink-0 place-items-center rounded hover:bg-zinc-500/10 disabled:opacity-40" aria-label={tr("發布")} title={tr("發布")} disabled={busy||saving||publicationBusy||linkBusy||!canPublish} onClick={()=>{if(dirty){setMessage(tr('尚有未儲存變更，請先儲存後再發布。'));return;}void onPublish(Number(baseline.dictionary_entries[0].revision));}}><Send size={18}/></button>}
       {onDeleted&&deleteTarget.revision>0&&<div ref={moreMenu} className="relative shrink-0"><button type="button" className="flex size-9 items-center justify-center rounded hover:bg-zinc-500/10" aria-label={tr('更多操作')} aria-expanded={moreOpen} onClick={()=>setMoreOpen(v=>!v)}><MoreVertical size={18}/></button>{moreOpen&&<div className="absolute right-0 top-full z-30 min-w-32 nexus-surface-overlay border p-1 shadow-lg"><button type="button" className="w-full whitespace-nowrap rounded px-3 py-2 text-left text-sm text-red-600 hover:bg-red-500/10 disabled:opacity-40" disabled={busy||saving||publicationBusy||linkBusy} onClick={()=>{setMoreOpen(false);void removeEntry();}}>{t('dictionary.deleteEntry')}</button></div>}</div>}
+      </div></VersionTabs>
     </header>
     {navigation.pending&&<DictionaryModal title={tr("離開編輯")} onClose={navigation.cancel} busy={busy||publicationBusy}><p>{tr("有尚未儲存的修改。")}</p><div className="flex flex-wrap gap-2"><button className={button} disabled={busy||publicationBusy} onClick={()=>void navigation.saveAndLeave()}>{tr("儲存變更")}</button><button className={button} disabled={busy||publicationBusy} onClick={navigation.discard}>{tr("放棄變更")}</button>{recoveryKey&&<button className={button} disabled={busy||publicationBusy} onClick={navigation.stashAndLeave}>{tr("暫存並離開")}</button>}<button className={button} disabled={busy||publicationBusy} onClick={navigation.cancel}>{tr("繼續編輯")}</button></div></DictionaryModal>}
     {message&&<p role="alert" className="whitespace-pre-wrap break-words text-sm">{message}</p>}
@@ -343,7 +343,7 @@ export function DictionaryEditor({detail,entries,onSaved,onDeleted,deletionEntry
             <h4 className="font-medium">{tr('衍生意思')}</h4>
             <button type="button" className={addButton} onClick={()=>add('dictionary_sense_derivations',{sense_id:row.id,gloss_zh_tw:'',sort_order:(bundle.dictionary_sense_derivations??[]).filter(x=>x.sense_id===row.id).length})}>{tr('＋新增衍生意思')}</button>
           </div>
-          {(bundle.dictionary_sense_derivations??[]).filter(x=>x.sense_id===row.id).map((derivation,n)=><div key={String(derivation.id)} data-derivation-pair={String(derivation.id)} className="min-w-0 space-y-2 rounded-lg border border-[var(--color-border)] p-3">
+          {(bundle.dictionary_sense_derivations??[]).filter(x=>x.sense_id===row.id).map((derivation,n)=><div key={String(derivation.id)} data-derivation-pair={String(derivation.id)} className="min-w-0 space-y-1 rounded-lg border border-[var(--color-border)] p-2">
             <div className="flex min-w-0 items-end gap-2">
               <div className="min-w-0 flex-1">
                 <Field label={tr('衍生意思')+' '+(n+1)} value={derivation.gloss_zh_tw} onChange={v=>setBundle(b=>({...b,dictionary_sense_derivations:(b.dictionary_sense_derivations??[]).map(x=>x.id===derivation.id?{...x,gloss_zh_tw:v}:x)}))}/>

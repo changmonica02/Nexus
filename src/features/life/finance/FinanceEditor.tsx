@@ -10,7 +10,7 @@ import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspa
 import { OutlinedField, OutlinedFieldGroup } from "../../../components/OutlinedField";
 import {planAmount,scheduledDates} from "./recurringWorkspace";
 import { sharedAmounts, type SplitMethod } from "./sharedAmounts";
-import {currencyDigits, decimalText, minorUnits, money, currencies} from "./money";
+import {currencyDigits, decimalText, minorUnits, money, currencies, decimalUnits, roundRatio} from "./money";
 import { useId, useRef, useState } from "react";
 import { FinancePanel, FinancePanelActions } from "./FinancePanels";
 import { confirmDialog } from "../../../lib/confirmDialog";
@@ -115,6 +115,9 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [showReferences,setShowReferences]=useState(false);
+  const [referenceEditor,setReferenceEditor]=useState<FinanceRecord>();
+  const accountReferences=row?.kind==="account"?records.filter(item=>item.id!==row.id&&item.deleted_at==null&&JSON.stringify(item.payload).includes(JSON.stringify(row.id))):[];
   const [manualQuote,setManualQuote]=useState(!draft.quoteSymbol);
   const [quoteResults,setQuoteResults]=useState<OfficialQuote[]>([]);
   const [quoteBusy,setQuoteBusy]=useState(false);
@@ -417,7 +420,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
             const value=item.key==="type" ? item.options?.find(([id])=>id===draft.type)?.[1] : draft.amount;
             return <OutlinedFieldGroup key={item.key} label={label}><p className="min-h-10 px-2 py-2">{value}</p></OutlinedFieldGroup>;
           }
-          if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="transaction-type-switch grid grid-cols-3 gap-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={control+" "+(draft.type===id?"theme-primary font-semibold":"")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
+          if (kind==="transaction" && item.key==="type" && item.options) return <div key={item.key} className="space-y-2"><div className="transaction-type-switch grid grid-cols-3 gap-1 rounded-full bg-zinc-500/15 p-1" role="group" aria-label="交易類型">{item.options.filter(([id])=>["income","expense","transfer"].includes(id)).map(([id,label])=><button key={id} type="button" aria-pressed={draft.type===id} className={"min-h-11 min-w-0 rounded-full px-2 py-2 text-sm "+(draft.type===id?"theme-primary font-semibold":"bg-transparent opacity-75 hover:opacity-100")} onClick={()=>update(id)}>{label}</button>)}</div>{!["income","expense","transfer"].includes(draft.type)&&<p className="text-sm font-medium">{item.options.find(([id])=>id===draft.type)?.[1]}</p>}</div>;
           if(kind==="budget"&&item.key==="mode")return <OutlinedFieldGroup key={item.key} label="預算週期"><div className="grid grid-cols-3 gap-1">{item.options?.map(([id,name])=><button key={id} type="button" aria-pressed={draft.mode===id} className={control+" "+(draft.mode===id?"bg-zinc-500/15 font-semibold":"")} onClick={()=>update(id)}>{name}</button>)}</div><p className="mt-2 text-xs opacity-70">{draft.mode==="repeat"?"每月延續相同設定":draft.mode==="once"?"月底自動關閉":"停止總覽顯示"}</p></OutlinedFieldGroup>;
           if(kind==="budget"&&item.key==="category")return <OutlinedField key={item.key} label="預算範圍"><select aria-label="預算範圍" className={control} value={draft.folder?"folder:"+draft.folder:draft.category} onChange={event=>{const v=event.target.value;setDraft(old=>({...old,folder:v.startsWith("folder:")?v.slice(7):"",category:v.startsWith("folder:")?"":v}))}}><option value="">整體支出</option>{(categoryFolders??[]).filter(f=>f.type==="expense").map(f=><option key={f.id} value={"folder:"+f.id}>資料夾 · {f.name}</option>)}{options?.map(c=><option key={c.id} value={c.id}>分類 · {c.name}</option>)}</select></OutlinedField>;
           if(kind==="transaction"&&["category","account","target"].includes(item.key))return <div key={item.key} className="flex min-w-0 items-center gap-3 px-3 py-2"><span className="shrink-0 text-sm opacity-75">{label}</span><button type="button" aria-label={label} aria-haspopup="dialog" className="flex min-h-10 min-w-0 flex-1 items-center justify-end gap-2 text-right" onClick={()=>setPicker(item.key)}><span className="min-w-0 break-words">{item.options?.find(([id])=>id===draft[item.key])?.[1]||"請選擇"}</span><ChevronDown size={16} className="shrink-0 opacity-60"/></button></div>;
@@ -462,6 +465,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if(simple&&item.key==="next")return <div key={item.key} className="grid min-w-0 gap-3 col-span-2"><RecurringCycleFields cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} mode={draft.billingMode||"manual"} modeEnabled={draft.type==="expense"} onCycle={(cycle,interval)=>setDraft(current=>({...current,cycle,interval}))} onMode={billingMode=>setDraft(current=>({...current,billingMode}))}/>{field}<CustomDatePreview cycle={draft.cycle as FinancePayloads["subscription"]["cycle"]} interval={draft.interval} next={draft.next} until={draft.until} anchorDay={row?.kind==="subscription"&&draft.next===row.payload.next?row.payload.anchorDay:Number(draft.next.slice(8,10))}/></div>;
           return field;
         })}
+        {kind==="trade"&&group.fields.some(item=>item.key==="price")&&draft.price&&<div className="col-span-2 space-y-1" aria-live="polite">{(()=>{try{const currency=fields.find(item=>item.key==="price")?.currency??base;const gross=roundRatio(minorUnits(draft.price,currency)*decimalUnits(draft.quantity,6),BigInt(1000000));const fee=minorUnits(draft.fee||"0",currency);const net=draft.type==="buy"?gross+fee:gross-fee;return <><p>成交金額：{hideAmounts?"••••":money(gross,currency)}</p><p className="font-semibold">{draft.type==="buy"?"實際扣款":"實際入帳"}：{hideAmounts?"••••":money(net,currency)}</p></>;}catch{return null;}})()}</div>}
         {group.title==="基本資料" && !!datePreview.length && <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer">預覽接下來三期</summary><p>{datePreview.join("、")}</p></details>}
         {group.title==="成員與分攤" && <>
           {sharePreview && <p aria-live="polite" className="sm:col-span-2">{sharePreview}</p>}
@@ -501,6 +505,13 @@ export default function FinanceEditor({ editor, records, base, categories, categ
         {download && <button type="button" className={control} onClick={() => void download(draft.attachment).catch(error => setProblem(String(error.message)))}>下載附件</button>}
         <button type="button" className={control} onClick={() => { setDraft(current => ({ ...current, attachment: "" })); }}>解除附件連結</button>
       </div>}
+      {accountEditor && row?.kind==="account" && <div className="border-t border-[var(--color-border)] pt-3">
+        <button type="button" className="min-h-11 w-full rounded-lg border border-red-600/30 px-3 text-red-600" disabled={busy} onClick={async()=>{
+          if(accountReferences.length){setProblem("");setShowReferences(true);return;}
+          if(await confirmDialog({title:"刪除錢包",message:"確定刪除「"+row.payload.title+"」？",confirmLabel:"刪除錢包",danger:true})) await submit(true);
+        }}>刪除錢包</button>
+        {showReferences&&<section className="mt-3 space-y-2" aria-live="polite"><p className="font-medium">{accountReferences.length?`無法刪除：仍有 ${accountReferences.length} 筆關聯紀錄`:"已無關聯紀錄，可重新嘗試刪除。"}</p><ul className="divide-y divide-[var(--color-border)]">{accountReferences.map(item=>{const p=item.payload;const editable=item.kind!=="preferences"&&item.kind!=="shared_event";return <li key={item.id}><button type="button" disabled={!editable||busy} className="flex min-h-12 w-full items-center gap-2 py-2 text-left" onClick={()=>setReferenceEditor(item)}><span className="min-w-0 flex-1"><strong className="block break-words">{"title" in p?p.title:item.kind==="preferences"?"財務設定":"共同帳務紀錄"}</strong><span className="block text-xs opacity-70">{editable?kindLabels[item.kind as EditableKind]:item.kind==="preferences"?"設定":"共同帳務"}{"date" in p?" · "+p.date:""}{"type" in p?" · "+(({expense:"支出",income:"收入",transfer:"轉帳",adjustment:"餘額調整",buy:"買入",sell:"賣出",dividend:"股息"} as Record<string,string>)[String(p.type)]??String(p.type)):""}</span></span>{editable&&<ChevronRight size={16}/>}</button></li>})}</ul></section>}
+      </div>}
       {problem && <p role="alert">{problem}</p>}
       {accountEditor && dirty && stashDraft && <button type="button" className={control+" justify-self-end"} disabled={busy} onClick={()=>{
         stashDraft();
@@ -523,5 +534,6 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       onDismiss={() => setPicker(undefined)} onConfirm={value => choosePicker("amount", value)}/>}
     {accountEditor && iconPicker && <WalletIconPicker type={walletType} value={draft.walletIcon} onDismiss={() => setIconPicker(false)}
       onConfirm={walletIcon => { setDraft(current => ({...current, walletIcon})); setIconPicker(false); }}/>}
+    {referenceEditor&&referenceEditor.kind!=="preferences"&&referenceEditor.kind!=="shared_event"&&<FinanceEditor key={referenceEditor.id} editor={{kind:referenceEditor.kind,row:records.find(item=>item.id===referenceEditor.id)??referenceEditor}} records={records} base={base} categories={categories} categorySettings={categorySettings} categoryFolders={categoryFolders} date={date} repository={repository} owner={owner} close={()=>setReferenceEditor(undefined)} upload={upload} download={download} hideAmounts={hideAmounts}/>}
   </FinancePanel>;
 }

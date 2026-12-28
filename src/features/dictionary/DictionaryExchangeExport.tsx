@@ -50,7 +50,7 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
       const records:ExchangeRecord[]=[];
       for(let i=0;i<ids.length;i+=25){
        if(abort.signal.aborted)return;
-       const {data,error}=await getSupabase()!.rpc('dictionary_v3_baselines',{entry_ids:ids.slice(i,i+25)});
+       const {data,error}=await getSupabase()!.rpc('dictionary_v3_baselines',{entry_ids:ids.slice(i,i+25)}).abortSignal(abort.signal);
        if(error)throw Error(error.message);
        if(!Array.isArray(data))throw Error('Invalid marked entry response');
        records.push(...data as ExchangeRecord[]);
@@ -58,15 +58,15 @@ export default function DictionaryExchangeExport({onBusy}:{onBusy:(busy:boolean)
       if(!abort.signal.aborted)setSource({key,preview:{total:records.length,scope_version:'marked'},records});
       return;
      }
-     const preview=await previewExport(getSupabase()!,scope);
+     const preview=await previewExport(getSupabase()!,scope,abort.signal,!hasRules);
      if(abort.signal.aborted)return;
      const records=hasRules?await readExportCandidates(getSupabase()!,scope,preview,abort.signal,(done,total)=>setScan({done,total})):null;
      if(!abort.signal.aborted){setSource({key,preview,records});setScan(null);}
     }catch(e){if(!abort.signal.aborted){setPreviewError(String(e));setScan(null);}}
    })();
-  },hasRules?150:0);
+  },150);
   return()=>{clearTimeout(id);abort.abort();};
- },[owner,sourceKey,key,hasRules,retry,direct,flags]);
+ },[owner,sourceKey,key,hasRules,retry,direct,direct?flags:null]);
  useEffect(()=>{
  let active=true;setFlags(null);if(!owner)return;
  void (async()=>{try{const map=new Map<string,ExchangeV3Review>();let cursor:string|null=null;for(;;){let q=getSupabase()!.from('dictionary_revision_flags').select('entry_id,issue_types,note,revision').order('entry_id').limit(500);if(cursor)q=q.gt('entry_id',cursor);const {data,error}=await q;if(error)throw error;for(const row of data??[])map.set(row.entry_id,{marked:true,issue_types:row.issue_types,note:row.note,revision:row.revision});if(!data||data.length<500)break;cursor=data[data.length-1].entry_id;}if(active)setFlags(map);}catch(e){if(active)setPreviewError(String((e as {message?:string}).message??e));}})();

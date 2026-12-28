@@ -40,10 +40,11 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       if(name==="財務目標")await page.getByRole("button",{name:"查看財務目標",exact:true}).click();
     };
     const enterNumber=async(page,value,title=/^(輸入金額|輸入數值)$/)=>{
-      const keypad=page.getByRole("dialog",{name:title});
+      const keypad=page.getByRole("dialog",{name:title,exact:true});
       await keypad.getByRole("button",{name:"清除",exact:true}).click();
       for(const key of value) await keypad.getByRole("button",{name:key==="-"?"−":key,exact:true}).click();
       await keypad.getByRole("button",{name:"確認",exact:true}).click();
+      if(title==="調整餘額")await page.getByRole("dialog",{name:"確認調整餘額",exact:true}).getByRole("button",{name:"確認調整",exact:true}).click();
       await keypad.waitFor({state:"hidden"});
     };
     const fillField=async(page,dialog,label,value)=>{
@@ -112,7 +113,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await accountPanel.getByText("NT$"+Number(target).toLocaleString("en-US"),{exact:true}).waitFor();
     }
     await accountPanel.getByRole("button",{name:"調整餘額"}).click();
-    const adjustment=page.getByRole("dialog",{name:"調整餘額"});
+    const adjustment=page.getByRole("dialog",{name:"調整餘額",exact:true});
     await adjustment.getByRole("button",{name:"清除",exact:true}).click();
     for(const key of "4÷0=") await adjustment.getByRole("button",{name:key,exact:true}).click();
     await adjustment.getByRole("alert").getByText("除數不能為零").waitFor();
@@ -428,7 +429,7 @@ test("life finance workflows, recurring calendar and responsive screenshots", { 
       await fill(dialog,"名稱","本月定期投入");
       await dialog.getByLabel("投資商品",{exact:true}).selectOption({label:"示範指數 ETF"});
       await fill(dialog,"交易數量","10");
-      await fill(dialog,"交易金額（含手續費及稅金）（TWD）","1000");
+      await fill(dialog,"實際交割金額（含費用）（TWD）","1000");
     });
     const holding=page.getByRole("button",{name:/示範指數 ETF/});
     await holding.getByText("NT$1,250",{exact:true}).waitFor();

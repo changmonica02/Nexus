@@ -137,6 +137,7 @@ export function financeTotals(records: FinanceRecord[], start: string, end: stri
   }
   const portfolios = holdings(records, end);
   for (const item of portfolios) {
+    if(item.instrument.payload.excludedFromNet) continue;
     if (item.market !== null) addValue(convert(item.market, item.instrument.payload.currency));
   }
   const netMissing = [...missing];
@@ -234,11 +235,11 @@ export function hasHistoricalNet(records: FinanceRecord[], through: string, tota
       && (includedIds.has(row.payload.account) || includedIds.has(row.payload.target)));
   if (!datedAccount && !datedActivity && !assets.length) return false;
   if (totals.netMissing.length || accounts.some(row => !row.payload.opened && BigInt(row.payload.opening) !== BigInt(0))) return false;
-  if (totals.portfolios.some(item => item.quantity > BigInt(0) && (!item.instrument.payload.prices || item.market === null))) return false;
+  if (totals.portfolios.some(item => !item.instrument.payload.excludedFromNet && item.quantity > BigInt(0) && (!item.instrument.payload.prices || item.market === null))) return false;
   const foreignCurrencies = [
     ...accounts.filter(row => totals.balances.get(row.id)).map(row => row.payload.currency),
     ...assets.filter(row => BigInt(row.payload.amount) > BigInt(0)).map(row => row.payload.currency),
-    ...totals.portfolios.filter(item => item.market).map(item => item.instrument.payload.currency),
+    ...totals.portfolios.filter(item => !item.instrument.payload.excludedFromNet && item.market).map(item => item.instrument.payload.currency),
   ];
   return foreignCurrencies.every(code => code === totals.prefs.currency || totals.prefs.rateHistory?.some(rate =>
     rate.base === totals.prefs.currency && rate.currency === code && rate.date <= through));

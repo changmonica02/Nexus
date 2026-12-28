@@ -518,7 +518,7 @@ export class LifeRepository {
         (account.payload.opened && account.payload.opened > date)) throw Error("無法調整此帳戶");
     if (target === current) return;
     const entry = financeRow(owner, "transaction", {
-      type: "adjustment", title: "餘額調整", category: "調整", date, account: account.id,
+      type: "adjustment", title: "餘額調整", category: target > current ? "income-adjustment" : "調整", date, account: account.id,
       amount: (target - current).toString(), target: "", targetAmount: "0", attachment: "", source: "", notes: "",
     });
     await new WorkspacePersistence(this.db).mutate(owner,
