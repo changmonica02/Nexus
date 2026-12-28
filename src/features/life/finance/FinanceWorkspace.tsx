@@ -1029,7 +1029,7 @@ export default function FinanceWorkspace({ header, records, repository, owner, a
     </FinancePanel>}
     {assetHistory&&!editor&&<FinancePanel aria-label="投資交易歷史" dismissOnBackdrop onDismiss={()=>setAssetHistory(undefined)}>
       <header className="border-b border-[var(--color-border)] p-4 font-semibold">投資交易歷史</header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">{rowList(financeRows(records,"trade").sort((a,b)=>b.payload.date.localeCompare(a.payload.date)),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type])+" ・"+(row.payload.type==="dividend"?"":(hide?"••••":displayDecimal(BigInt(row.payload.quantity),6))+" 單位 ・")+(row.payload.amount?write(BigInt(row.payload.amount),p.currency):""):"","投資交易")}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">{rowList(financeRows(records,"trade").sort((a,b)=>b.payload.date.localeCompare(a.payload.date)),row=>row.kind==="trade"?row.payload.date+" ・"+({buy:"買入",sell:"賣出",dividend:"股息"}[row.payload.type])+" ・"+(row.payload.type==="dividend"?"":(hide?"••••":displayDecimal(BigInt(row.payload.quantity),6))+" 單位 ・")+(row.payload.amount?write(BigInt(row.payload.amount),financeRows(records,"instrument").find(instrument=>instrument.id===row.payload.instrument)?.payload.currency??prefs.currency):""):"","投資交易")}</div>
     </FinancePanel>}
     {tab==="settings"&&<>
       {settingsPage==="home"&&<div className="mx-auto max-w-2xl space-y-5">
