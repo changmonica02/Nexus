@@ -1,3 +1,4 @@
+import {withRpcCompatibility} from "./rpcCompatibility.cjs";
 import catalogFixture from './catalogFixture.cjs';
 // Isolated services and records. Actual admin components and IndexedDB job checkpoints.
 import React from "react";
@@ -69,7 +70,7 @@ window.newDocument = (count = 52) => ({
     snapshot:record(100000+i).snapshot, version:null,
   })),
 });
-window.dictionaryClient = {
+window.dictionaryClient = withRpcCompatibility({
   auth: {
     getUser: async () => ({ data: { user: { id: owner } }, error: null }),
   },
@@ -437,7 +438,7 @@ window.dictionaryClient = {
     }
     return { error: { message: "Unexpected fixture RPC " + name } };
   },
-};
+});
 createRoot(document.getElementById("root")).render(
   <LanguageProvider
     initialLanguage={
