@@ -331,7 +331,11 @@ export function walletReferences(records: FinanceRecord[], wallet: FinanceRecord
   return {blocking, history};
 }
 
-export function validateFinanceRelations(records: FinanceRecord[], includingDeleted = records) {
+/** Explicit full audits remain strict. During a write, check debit-wallet
+ * integrity for the changed plan or wallet, without blocking unrelated writes
+ * because of pre-existing stale references. All other checks remain strict.
+ */
+export function validateFinanceRelations(records: FinanceRecord[], includingDeleted = records, changedIds?: ReadonlySet<string>) {
   const accounts = new Map(financeRows(records, "account").map(row => [row.id, row.payload]));
   const goals = new Set(financeRows(records, "goal").map(row => row.id));
   const instruments = new Map(financeRows(records, "instrument").map(row => [row.id,row.payload]));
@@ -411,7 +415,10 @@ export function validateFinanceRelations(records: FinanceRecord[], includingDele
   for(const row of subscriptionRows){
     const settings=row.payload.sharedBalance;
     if(!settings)continue;
-    if(!row.payload.deleted&&isSharedBilling(row.payload)&&settings.payTotal&&accounts.get(settings.debitAccount)?.currency!==row.payload.currency)throw Error("共同分攤扣款帳戶無效");
+    if(!row.payload.deleted&&isSharedBilling(row.payload)&&settings.payTotal&&accounts.get(settings.debitAccount)?.currency!==row.payload.currency
+      && (!changedIds || changedIds.has(row.id) || changedIds.has(settings.debitAccount))) {
+      throw Error(`共同分攤扣款帳戶無效：${row.payload.title}，請重新選擇同幣別帳戶`);
+    }
     const events=sharedEvents.filter(e=>e.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence);
     if(events.length!==row.payload.sharedSequence||events.some((e,i)=>e.payload.sequence!==i+1))throw Error("共同分攤異動序號不連續");
     const decoded=events.map(e=>decodeSharedEvent(e.payload.event));

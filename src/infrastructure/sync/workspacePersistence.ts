@@ -304,7 +304,8 @@ export class WorkspacePersistence {
         const finance = (await tx.objectStore("life_finance_records").getAll() as FinanceRecord[])
           .filter(row => row.workspace_owner_id === owner);
         const activeFinance = finance.filter(row => row.deleted_at == null);
-        validateFinanceRelations(activeFinance, finance);
+        const changedFinanceIds = new Set(operations.filter(op => op.entity_type === "life_finance_records").map(op => op.entity_id));
+        validateFinanceRelations(activeFinance, finance, changedFinanceIds);
         // Check the target inside the same transaction so concurrent changes roll back this adjustment.
         if (balanceGuard && accountBalances(activeFinance, balanceGuard.date).get(balanceGuard.account) !== balanceGuard.target) {
           throw Error("帳戶餘額已變更，請重新確認");
