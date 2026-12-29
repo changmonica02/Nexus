@@ -108,6 +108,30 @@ test('recurring finance upgrade preserves posted legacy settlements and validate
   const remaining=cash('legacy|settlement|remaining','income','50','2025-02-01');
   remaining.payload.settlement={person:'甲',allocations:[{date:'2025-01-01',amount:'50'}]};
   await post(operation(remaining));
+  // New migration must not rewrite any row; test deleted plans and immutable events.
+  const wallet='wallet-reference';
+  const walletPlan={...plan,account:wallet,sharedBalance:{...settings,payTotal:true,payer:undefined,debitAccount:wallet},sharedSequence:0};
+  await post(operation(entity(wallet,'account',{title:'零錢',currency:'TWD',opening:'1000'})),
+    operation(entity('wallet-plan','subscription',walletPlan)));
+  const eraseWallet={...operation(entity(wallet,'account',{}),1),kind:'soft_delete'};delete eraseWallet.value;
+  await assert.rejects(post(eraseWallet),/Finance relationship|Invalid shared debit/);
+  const walletCharge=entity('wallet-charge','shared_event',{plan:'wallet-plan',sequence:1,event:{id:'wallet-charge',kind:'charge',date:'2025-02-01',occurrence:'2025-02-01',snapshot:{total:'300',selfShare:'100'},shares:[{id:'person',amount:'200'}],cash:{account:wallet,delta:'-300'}}});
+  const walletPosting=entity('subscription:wallet-plan|shared|wallet-charge','transaction',{title:'扣款',account:wallet,type:'expense',amount:'300',date:'2025-02-01',source:'wallet-plan|shared|wallet-charge',target:'',targetAmount:'0'});
+  const charged={...walletPlan,next:'2025-03-01',sharedSequence:1};
+  await post(operation(walletCharge),operation(walletPosting),operation(entity('wallet-plan','subscription',charged),1));
+  const deletedPlan={...charged,deleted:true,state:'cancelled'};
+  await post(operation(entity('wallet-plan','subscription',deletedPlan),2));
+  const beforeWalletMigration=(await db.query("select id,payload,deleted_at,revision from public.life_finance_records order by id")).rows;
+  await db.exec('reset role');
+  await applyMigrations(db,migrationFiles(f=>/finance_wallet_reference_lifecycle/.test(f)));
+  await db.exec('set role authenticated');
+  assert.deepEqual((await db.query("select id,payload,deleted_at,revision from public.life_finance_records order by id")).rows,beforeWalletMigration);
+  await assert.rejects(post({...eraseWallet,id:crypto.randomUUID()}),/Finance relationship/);
+  await assert.rejects(post(operation(entity('wallet-plan','subscription',{...charged,deleted:false}),3)),/cannot be reopened/);
+  await post(operation({...walletPosting,payload:{...walletPosting.payload,account,cashOverride:true}},1));
+  await post({...eraseWallet,id:crypto.randomUUID()});
+  assert.deepEqual((await db.query("select payload from public.life_finance_records where id='wallet-charge'")).rows[0].payload,walletCharge.payload);
+  assert.deepEqual((await db.query("select payload from public.life_finance_records where id='wallet-plan'")).rows[0].payload,JSON.parse(JSON.stringify(deletedPlan)));
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[other]);
   assert.equal((await db.query("select count(*)::int count from public.life_finance_records")).rows[0].count,0);
  }finally{await db.close();}

@@ -309,6 +309,28 @@ export function holdings(records: FinanceRecord[], through = "9999-12-31") {
   });
 }
 
+/** Only live wallet dependencies block deletion; immutable snapshots remain viewable. */
+export function walletReferences(records: FinanceRecord[], wallet: FinanceRecord<"account">) {
+  const blocking: FinanceRecord[] = [], history: FinanceRecord[] = [];
+  const id = wallet.id;
+  for (const row of records) {
+    if (row.workspace_owner_id !== wallet.workspace_owner_id || row.deleted_at != null || row.id === id) continue;
+    if (row.kind === "subscription") {
+      const p = row.payload;
+      const terms = [p, ...Object.values(p.versions ?? {}), ...Object.values(p.overrides ?? {}),
+        ...(p.legacySettlement ? [p.legacySettlement, ...Object.values(p.legacySettlement.versions ?? {}), ...Object.values(p.legacySettlement.overrides ?? {})] : [])];
+      const match = terms.some(t => t.account === id || t.type === "transfer" && t.target === id)
+        || isSharedBilling(p) && p.sharedBalance?.payTotal && p.sharedBalance.debitAccount === id;
+      if (match) (p.deleted ? history : blocking).push(row);
+    } else if (row.kind === "shared_event") {
+      // Its cash posting, not the immutable source event, controls the live wallet.
+      if (sharedEventCash(decodeSharedEvent(row.payload.event))?.account === id) history.push(row);
+    } else if ((row.kind === "transaction" && (row.payload.account === id || row.payload.target === id))
+      || ((row.kind === "goal" || row.kind === "trade") && row.payload.account === id)) blocking.push(row);
+  }
+  return {blocking, history};
+}
+
 export function validateFinanceRelations(records: FinanceRecord[], includingDeleted = records) {
   const accounts = new Map(financeRows(records, "account").map(row => [row.id, row.payload]));
   const goals = new Set(financeRows(records, "goal").map(row => row.id));
@@ -323,7 +345,7 @@ export function validateFinanceRelations(records: FinanceRecord[], includingDele
   const sources = new Set<string>();
   for (const { payload } of transactions) {
     const account = accounts.get(payload.account), target = accounts.get(payload.target);
-    if (!account || (isTransfer(payload.type) && !target)) throw Error("交易引用不存在的帳戶");
+    if (!account || ((isTransfer(payload.type) || payload.target) && !target)) throw Error("交易引用不存在的帳戶");
     if (account.opened&&payload.date<account.opened||target?.opened&&payload.date<target.opened) throw Error("交易日期早於帳戶期初日期");
     if (target && account.currency === target.currency && BigInt(payload.amount) !== BigInt(payload.targetAmount)) throw Error("同幣別轉帳兩端金額須一致");
     if (payload.type === "cardPayment" && (target?.type !== "card" || account.type === "card")) throw Error("請選擇付款帳戶及信用卡");
@@ -362,7 +384,7 @@ export function validateFinanceRelations(records: FinanceRecord[], includingDele
       sources.add(payload.source);
     }
   }
-  for (const { payload: series } of [...subscriptionRows,...subscriptionRows.filter(row=>row.payload.legacySettlement).map(settlementPlan)]) {
+  for (const { payload: series } of [...subscriptionRows,...subscriptionRows.filter(row=>row.payload.legacySettlement).map(row=>{ const legacy=settlementPlan(row); return {...legacy,payload:{...legacy.payload,deleted:row.payload.deleted}}; })]) {
     for (const id of Object.values(series.expenseByPeriod ?? {})) {
       if (!id) continue;
       const original = expenses.get(id);
@@ -372,6 +394,7 @@ export function validateFinanceRelations(records: FinanceRecord[], includingDele
       const original = expenses.get(series.originalExpense);
       if (!original || accounts.get(original.payload.account)?.currency !== series.currency) throw Error("請確認關聯的原始支出");
     }
+    if (series.deleted) continue;
     for (const payload of [series, ...Object.values(series.overrides ?? {}), ...Object.values(series.versions ?? {})]) {
       if (payload.account && accounts.get(payload.account)?.currency !== payload.currency) throw Error("週期交易與帳戶幣別須一致");
       if (payload.type === "transfer") {
@@ -388,7 +411,7 @@ export function validateFinanceRelations(records: FinanceRecord[], includingDele
   for(const row of subscriptionRows){
     const settings=row.payload.sharedBalance;
     if(!settings)continue;
-    if(isSharedBilling(row.payload)&&settings.payTotal&&accounts.get(settings.debitAccount)?.currency!==row.payload.currency)throw Error("共同分攤扣款帳戶無效");
+    if(!row.payload.deleted&&isSharedBilling(row.payload)&&settings.payTotal&&accounts.get(settings.debitAccount)?.currency!==row.payload.currency)throw Error("共同分攤扣款帳戶無效");
     const events=sharedEvents.filter(e=>e.payload.plan===row.id).sort((a,b)=>a.payload.sequence-b.payload.sequence);
     if(events.length!==row.payload.sharedSequence||events.some((e,i)=>e.payload.sequence!==i+1))throw Error("共同分攤異動序號不連續");
     const decoded=events.map(e=>decodeSharedEvent(e.payload.event));

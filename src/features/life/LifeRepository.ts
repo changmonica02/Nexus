@@ -534,6 +534,7 @@ export class LifeRepository {
     const stored = await this.db.get("life_finance_records", row.id) as FinanceRecord | undefined;
     if (this.owner() !== owner) throw Error("帳號已切換");
     if (stored && stored.kind !== row.kind) throw Error("財務資料類型不可變更");
+    if (stored?.kind === "subscription" && stored.payload.deleted) throw Error("已刪除的方案不可編輯");
     if (row.kind==="transaction" && stored?.kind==="transaction" && stored.payload.source.includes("|shared|")) {
       const source=stored.payload.source;
       if (row.id!=="subscription:"+source || row.payload.source!==source) throw Error("共同分攤交易來源不可變更");
@@ -550,7 +551,7 @@ export class LifeRepository {
   async editRecurringFinance(series: FinanceRecord<"subscription">, payload: FinanceRecord<"subscription">["payload"],
     date: string, scope: "single" | "future" | "later" | "all") {
     const owner = this.owner();
-    if (series.workspace_owner_id !== owner || date < series.payload.next || series.payload.until && date > series.payload.until) {
+    if (series.workspace_owner_id !== owner || series.payload.deleted || date < series.payload.next || series.payload.until && date > series.payload.until) {
       throw Error("此期週期交易已處理或超出系列");
     }
     const settlements = series.payload.participants?.length

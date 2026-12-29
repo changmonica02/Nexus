@@ -56,7 +56,7 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
   let total=zero;
   try{total=currentMembers.reduce((sum,m)=>sum+minorUnits(m.amount||"0",currency),self?minorUnits(selfAmount||"0",currency):zero);}catch{}
   async function save(){
-    if(lock.current)return;lock.current=true;setBusy(true);setError("");
+    if(lock.current||row?.payload.deleted)return;lock.current=true;setBusy(true);setError("");
     try{
       const payerId=payer==="legacy"?members.find(m=>m.name.trim()===legacy?.split?.payer)?.id:payer;
       if(total<=zero || !pay && !currentMembers.some(m=>m.id===payerId) && !(payer==="none" && old && !old.payTotal && !old.payer)) throw Error("請確認金額及代墊者");
@@ -118,11 +118,14 @@ export function SharedPlanEditor({row,records,repository,close,owner,base,onPers
       <OutlinedField label="備註"><textarea aria-label="備註" rows={2} className={control} value={notes} onChange={e=>setNotes(e.target.value)}/></OutlinedField>
       {error&&<p role="alert">{error}</p>}
     </div>
-    <FinancePanelActions><button className={control} disabled={busy} onClick={close}>取消</button><button className={control} disabled={busy} onClick={()=>void save()}>儲存</button></FinancePanelActions>
+    <FinancePanelActions>{row&&!row.payload.deleted&&<button className={control+" mr-auto text-red-600"} disabled={busy} onClick={async()=>{
+      if(!await confirmDialog({title:"刪除方案",message:"停止計費並移除方案，保留既有交易與餘額。",confirmLabel:"刪除方案",danger:true}))return;
+      if(lock.current)return;lock.current=true;setBusy(true);try{await repository.deleteRecurringPlan(row);close();}catch(e){setError(e instanceof Error?e.message:"無法刪除方案");}finally{lock.current=false;setBusy(false);}
+    }}>刪除方案</button>}<button className={control} disabled={busy} onClick={close}>取消</button><button className={control} disabled={busy} onClick={()=>void save()}>儲存</button></FinancePanelActions>
   </FinancePanel>;
 }
-export function SharedPlanDetail({row,records,repository,close,hide,edit,initialView="main"}:Common&{
-  row:Plan;hide:boolean;edit?:()=>void;initialView?:"main"|"history";
+export function SharedPlanDetail({row,records,repository,close,hide,edit,initialView="main",initialEventId,editPosting}:Common&{
+  row:Plan;hide:boolean;edit?:()=>void;initialView?:"main"|"history";initialEventId?:string;editPosting?:(row:FinanceRecord<"transaction">)=>void;
 }){
   const settings=row.payload.sharedBalance!;
   const active=isSharedBilling(row.payload);
@@ -217,10 +220,12 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
       <label className="grid gap-1">日期<input type="date" className={control} value={date} max={localDateInput(new Date())} onChange={e=>setDate(e.target.value)}/></label>
       <div className="flex justify-between border-t border-[var(--color-border)] pt-3"><span className="opacity-70">操作後餘額</span><strong>{balanceText(projected,payable)}</strong></div>
       <button className="w-full rounded-full bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-black" disabled={busy||!valid||!date||date>localDateInput(new Date())} onClick={()=>void run(()=>view==="adjust"?repository.adjustSharedBalance(row,member,projected-current,date,payable):repository.receiveSharedBalance(row,member,minorUnits(amount,row.payload.currency),account,date,"",payable),returnToMain)}>{view==="adjust"?"確認調整":"確認"+action}</button>
-    </>:events.length===0?<p>尚無分攤紀錄。</p>:events.slice().reverse().map(item=>{
+    </>:events.length===0?<p>尚無分攤紀錄。</p>:events.slice().reverse().sort((a,b)=>Number(b.id===initialEventId)-Number(a.id===initialEventId)).map(item=>{
       const e=item.payload.event;
       const reversed=balance.reversed.has(e.id);
+      const posting=financeRows(records,"transaction").find(t=>t.payload.source===row.id+"|shared|"+e.id);
       return <div key={e.id} className={recurringHistoryClass}>
+        {e.id===initialEventId&&<p className="text-sm font-medium">錢包關聯紀錄</p>}
         <p>{e.date} · {historyLabel[e.kind]}{"member" in e&&" · "+(e.name??memberName(e.member))}{reversed&&" · 已撤銷"}</p>
         {e.kind==="charge"&&<>
           <p>期別 {e.occurrence}{e.snapshot&&" · 總費用 "+display(BigInt(e.snapshot.total))+" · 本人負擔 "+display(BigInt(e.snapshot.selfShare))}</p>
@@ -229,6 +234,7 @@ export function SharedPlanDetail({row,records,repository,close,hide,edit,initial
         </>}
         {"amount" in e&&<p>{display(BigInt(e.amount))}{e.notes&&" · "+e.notes}</p>}
         {e.kind==="adjustment"&&<p>{e.payable?"應付":"應收"} · {signed(BigInt(e.delta))}</p>}
+        {posting&&editPosting&&<button className={control} disabled={busy} onClick={()=>editPosting(posting)}>管理實際入帳</button>}
         {e.kind!=="reverse"&&!reversed&&<button className={control} disabled={busy} onClick={()=>void run(async()=>{
           if(await confirmDialog({title:"撤銷異動",message:"確認撤銷此筆異動並更新餘額？"}))await repository.reverseSharedBalance(row,e.id,localDateInput(new Date()));
         })}>撤銷</button>}

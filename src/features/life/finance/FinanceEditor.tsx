@@ -4,7 +4,7 @@ import { localDateInput } from "../../../lib/todoCalendar";
 import { ArrowLeft, ChevronDown, ChevronRight, Check, Folder, FolderOpen, MoreHorizontal, Search, Link, RefreshCw } from "lucide-react";
 import CategoryPicker from "./CategoryPicker";
 import { isSharedBilling } from "./sharedBalance";
-import { SharedPlanEditor } from "./SharedPlanDialogs";
+import { SharedPlanEditor, SharedPlanDetail } from "./SharedPlanDialogs";
 import {PlanSelectors,RecurringCycleFields,CustomDatePreview} from "./RecurringPlanFields";
 import { discardWorkspaceDraft, readWorkspaceDraft, stashWorkspaceDraft, workspaceKey } from "../workspaceSession";
 import { OutlinedField, OutlinedFieldGroup } from "../../../components/OutlinedField";
@@ -18,7 +18,7 @@ import type { LifeRepository } from "../LifeRepository";
 import { useUnsavedDraft } from "../../dictionary/useUnsavedDraft";
 import { control } from "../dashboard/styles";
 import { draftPeople, encodeDraft, fieldsFor, initialDraft, kindLabels, populateDraft, type EditableKind } from "./financeFields";
-import { accountBalances, recurringTerms, subscriptionNext } from "./ledger";
+import { accountBalances, recurringTerms, subscriptionNext, walletReferences } from "./ledger";
 import { budgetHistory, budgetMode, financeRow, financeRows, type FinanceCategory, type FinanceRecord, type FinancePayloads } from "./model";
 
 export type FinanceEdit = { kind: EditableKind; row?: FinanceRecord; preset?: Record<string, string>; occurrence?: string; quick?: boolean; priceOnly?:boolean };
@@ -117,7 +117,28 @@ export default function FinanceEditor({ editor, records, base, categories, categ
   const [problem, setProblem] = useState("");
   const [showReferences,setShowReferences]=useState(false);
   const [referenceEditor,setReferenceEditor]=useState<FinanceRecord>();
-  const accountReferences=row?.kind==="account"?records.filter(item=>item.id!==row.id&&item.deleted_at==null&&JSON.stringify(item.payload).includes(JSON.stringify(row.id))):[];
+  const {blocking:accountReferences,history:historicalReferences}=row?.kind==="account"?walletReferences(records,row):{blocking:[],history:[]};
+  const selectedReference=referenceEditor&&records.find(item=>item.id===referenceEditor.id&&item.deleted_at==null);
+  const sharedReference=selectedReference?.kind==="shared_event"?selectedReference:undefined;
+  const sharedReferencePlan=sharedReference&&financeRows(records,"subscription").find(plan=>plan.id===sharedReference.payload.plan&&plan.payload.sharedBalance);
+  function referenceLabel(item:FinanceRecord) {
+    if(item.kind==="shared_event"){
+      const event=item.payload.event;
+      const plan=financeRows(records,"subscription").find(p=>p.id===item.payload.plan);
+      const amount="amount" in event?event.amount:event.kind==="charge"?event.cash?.delta:undefined;
+      const label=({charge:"計費",receipt:"收款",payment:"付款",adjustment:"餘額調整",reverse:"撤銷"})[event.kind];
+      const posting=financeRows(records,"transaction").find(t=>t.payload.source===item.payload.plan+"|shared|"+item.id);
+      return {title:plan?.payload.title??"共同分攤",detail:[label,"name" in event?event.name:undefined,event.date,amount&&plan?(hideAmounts?"••••":money(BigInt(amount)<BigInt(0)?-BigInt(amount):BigInt(amount),plan.payload.currency)):undefined,posting?"目前入帳："+(financeRows(records,"account").find(a=>a.id===posting.payload.account)?.payload.title??"未知帳戶"):"無現存入帳"].filter(Boolean).join(" · ")};
+    }
+    const p=item.payload;
+    const label=item.kind==="subscription"?(item.payload.deleted?"已刪除方案":item.payload.scenario==="shared"?"共同分攤":"週期交易"):item.kind==="preferences"?"設定":kindLabels[item.kind as EditableKind];
+    return {title:"title" in p?p.title:"財務設定",detail:[label,"date" in p?p.date:undefined].filter(Boolean).join(" · ")};
+  }
+  function referenceList(items:FinanceRecord[]) {return <ul className="divide-y divide-[var(--color-border)]">{items.map(item=>{
+    const label=referenceLabel(item);
+    const editable=item.kind!=="preferences"&&(item.kind!=="subscription"||!item.payload.deleted||!!item.payload.sharedBalance);
+    return <li key={item.id}><button type="button" disabled={!editable||busy} className="flex min-h-12 w-full items-center gap-2 py-2 text-left" onClick={()=>setReferenceEditor(item)}><span className="min-w-0 flex-1"><strong className="block break-words">{label.title}</strong><span className="block text-xs opacity-70">{label.detail}</span></span>{editable&&<ChevronRight size={16}/>}</button></li>;
+  })}</ul>;}
   const [manualQuote,setManualQuote]=useState(!draft.quoteSymbol);
   const [quoteResults,setQuoteResults]=useState<OfficialQuote[]>([]);
   const [quoteBusy,setQuoteBusy]=useState(false);
@@ -284,6 +305,7 @@ export default function FinanceEditor({ editor, records, base, categories, categ
     }
     impact += "已有結算紀錄的期別保留原條件。";
   }
+  if(recurringRow?.payload.deleted) return <FinancePanel aria-label="已刪除方案" onDismiss={close}><div className="p-4 space-y-3"><h2 className="font-semibold">{recurringRow.payload.title}</h2><p>此方案已刪除，僅保留歷史紀錄，無法編輯。</p><button type="button" className={control} onClick={close}>關閉</button></div></FinancePanel>;
   if(isRecurring&&scenario==="shared"&&!occurrence) return <SharedPlanEditor row={recurringRow} records={records} repository={repository} close={close} owner={owner} base={base} hide={hideAmounts}
     seed={draft} onPersonal={(!recurringRow||canSwitch)?(values)=>{
       const shared=recurringRow?.payload.sharedBalance;
@@ -510,7 +532,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
           if(accountReferences.length){setProblem("");setShowReferences(true);return;}
           if(await confirmDialog({title:"刪除錢包",message:"確定刪除「"+row.payload.title+"」？",confirmLabel:"刪除錢包",danger:true})) await submit(true);
         }}>刪除錢包</button>
-        {showReferences&&<section className="mt-3 space-y-2" aria-live="polite"><p className="font-medium">{accountReferences.length?`無法刪除：仍有 ${accountReferences.length} 筆關聯紀錄`:"已無關聯紀錄，可重新嘗試刪除。"}</p><ul className="divide-y divide-[var(--color-border)]">{accountReferences.map(item=>{const p=item.payload;const editable=item.kind!=="preferences"&&item.kind!=="shared_event";return <li key={item.id}><button type="button" disabled={!editable||busy} className="flex min-h-12 w-full items-center gap-2 py-2 text-left" onClick={()=>setReferenceEditor(item)}><span className="min-w-0 flex-1"><strong className="block break-words">{"title" in p?p.title:item.kind==="preferences"?"財務設定":"共同帳務紀錄"}</strong><span className="block text-xs opacity-70">{editable?kindLabels[item.kind as EditableKind]:item.kind==="preferences"?"設定":"共同帳務"}{"date" in p?" · "+p.date:""}{"type" in p?" · "+(({expense:"支出",income:"收入",transfer:"轉帳",adjustment:"餘額調整",buy:"買入",sell:"賣出",dividend:"股息"} as Record<string,string>)[String(p.type)]??String(p.type)):""}</span></span>{editable&&<ChevronRight size={16}/>}</button></li>})}</ul></section>}
+        {historicalReferences.length>0&&!showReferences&&<button type="button" className={control+" mt-2 w-full"} onClick={()=>setShowReferences(true)}>查看關聯歷史</button>}
+        {showReferences&&<section className="mt-3 space-y-2" aria-live="polite"><p className="font-medium">{accountReferences.length?`無法刪除：仍有 ${accountReferences.length} 筆有效關聯`:"已無有效關聯，可刪除錢包。"}</p>{referenceList(accountReferences)}
+          {historicalReferences.length>0&&<><p className="font-medium">保留的歷史紀錄（不影響刪除）</p>{referenceList(historicalReferences)}</>}
+        </section>}
       </div>}
       {problem && <p role="alert">{problem}</p>}
       {accountEditor && dirty && stashDraft && <button type="button" className={control+" justify-self-end"} disabled={busy} onClick={()=>{
@@ -522,6 +547,10 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       {row && row.kind !== "account" && row.kind !== "subscription" && !priceOnly && <button type="button" className={control+(kind==="instrument"?" mr-auto text-red-600 border-transparent":"")} disabled={busy} onClick={async () => {
         if (await confirmDialog({ title: "刪除財務紀錄", message: `確定刪除「${"title" in row.payload ? row.payload.title : ""}」？`, danger: true })) await submit(true);
       }}>刪除</button>}
+      {recurringRow&&!occurrence&&<button type="button" className={control+" text-red-600 mr-auto"} disabled={busy} onClick={async()=>{
+        if(!await confirmDialog({title:"刪除方案",message:"停止計費，保留既有實際交易與結算紀錄。",confirmLabel:"刪除方案",danger:true}))return;
+        setBusy(true);try{await repository.deleteRecurringPlan(recurringRow);discardWorkspaceDraft(draftKey);onSaved?.();close();}catch(error){setProblem(error instanceof Error?error.message:"無法刪除方案");}finally{setBusy(false);}
+      }}>刪除方案</button>}
       <button type="button" className={control} disabled={busy} onClick={()=>void dismiss()}>取消</button>
       {dirty && stashDraft && <button type="button" className={control} disabled={busy} onClick={()=>{
         stashDraft();
@@ -534,6 +563,8 @@ export default function FinanceEditor({ editor, records, base, categories, categ
       onDismiss={() => setPicker(undefined)} onConfirm={value => choosePicker("amount", value)}/>}
     {accountEditor && iconPicker && <WalletIconPicker type={walletType} value={draft.walletIcon} onDismiss={() => setIconPicker(false)}
       onConfirm={walletIcon => { setDraft(current => ({...current, walletIcon})); setIconPicker(false); }}/>}
-    {referenceEditor&&referenceEditor.kind!=="preferences"&&referenceEditor.kind!=="shared_event"&&<FinanceEditor key={referenceEditor.id} editor={{kind:referenceEditor.kind,row:records.find(item=>item.id===referenceEditor.id)??referenceEditor}} records={records} base={base} categories={categories} categorySettings={categorySettings} categoryFolders={categoryFolders} date={date} repository={repository} owner={owner} close={()=>setReferenceEditor(undefined)} upload={upload} download={download} hideAmounts={hideAmounts}/>}
+    {sharedReferencePlan&&<SharedPlanDetail key={sharedReference!.id} row={sharedReferencePlan} records={records} repository={repository} close={()=>setReferenceEditor(undefined)} hide={!!hideAmounts} initialView="history" initialEventId={sharedReference!.id} editPosting={setReferenceEditor}/>}
+    {selectedReference?.kind==="subscription"&&selectedReference.payload.deleted&&selectedReference.payload.sharedBalance&&<SharedPlanDetail key={selectedReference.id} row={selectedReference} records={records} repository={repository} close={()=>setReferenceEditor(undefined)} hide={!!hideAmounts} initialView="history" editPosting={setReferenceEditor}/>}
+    {selectedReference&&selectedReference.kind!=="preferences"&&selectedReference.kind!=="shared_event"&&!(selectedReference.kind==="subscription"&&selectedReference.payload.deleted)&&<FinanceEditor key={selectedReference.id} editor={{kind:selectedReference.kind,row:selectedReference}} records={records} base={base} categories={categories} categorySettings={categorySettings} categoryFolders={categoryFolders} date={date} repository={repository} owner={owner} close={()=>setReferenceEditor(undefined)} upload={upload} download={download} hideAmounts={hideAmounts}/>}
   </FinancePanel>;
 }
