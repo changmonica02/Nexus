@@ -70,7 +70,7 @@ test("private records migration: persistence, stale revision, owner and anonymou
  const read=id=>db.query("select revision,items from public.nexus_private_records where owner_id=$1",[id]);
  const insert=(id,items)=>db.query("insert into public.nexus_private_records values ($1,1,$2::jsonb) returning revision",[id,JSON.stringify(items)]);
  const update=(id,rev,items)=>db.query("update public.nexus_private_records set revision=revision+1,items=$3::jsonb where owner_id=$1 and revision=$2 returning revision",[id,rev,JSON.stringify(items)]);
- const items=[{id:"test",title:"Synthetic",content_json:{fields:[{id:"f",label:"Field",value:"Value"}]}}];
+ const items=[{id:"test",title:"Synthetic",content_json:{folders:[{id:"a",title:"A"},{id:"b",title:"B",parentId:"a"},{id:"c",title:"C",parentId:"b"}],fields:[{id:"f",label:"Field",value:"Value",folderId:"c"}]}}];
  await login(a);assert.deepEqual((await read(a)).rows,[]);
  assert.equal((await insert(a,items)).rows[0].revision,1);
  assert.deepEqual((await read(a)).rows[0].items,items);

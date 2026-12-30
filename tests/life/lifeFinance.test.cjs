@@ -526,3 +526,61 @@ test("target balance creates a signed adjustment and rejects stale concurrent ed
   assert.ok(totals.prefs.categories.includes("調整"));
  }finally{await db.close();}
 });
+
+test("wallet deletion ignores deleted plan terms and shared snapshots but protects actual cash",async()=>{
+ const db=new IndexedDBAdapter();await db.init();const owner="wallet-reference-regression";db.setWorkspaceOwner(owner);
+ const repo=db.getLifeRepository(), rows=()=>repo.readFinance();
+ const {walletReferences}=require("../../src/features/life/finance/ledger.ts");
+ const wallet={...account("wallet-reference","cash","TWD","10000"),workspace_owner_id:owner}, alternative={...account("wallet-alternative","bank","TWD","10000"),workspace_owner_id:owner};
+ const plan=financeRow(owner,"subscription",{...common,scenario:"shared",type:"expense",amount:"0",account:"",currency:"TWD",category:"",
+   cycle:"month",interval:1,anchorDay:1,next:"2025-01-01",state:"active",trial:"",url:"",
+   sharedBalance:{mode:"manual",payTotal:true,debitAccount:wallet.id,total:"300",selfShare:"100",members:[{id:"m",name:"甲",amount:"200"}]},sharedSequence:0},"wallet-plan");
+ try{
+   await repo.saveFinance(wallet);await repo.saveFinance(alternative);await repo.saveFinance(plan);
+   const get=async(id)=>(await rows()).find(r=>r.id===id);
+   assert.deepEqual(walletReferences(await rows(),wallet).blocking.map(r=>r.id),[plan.id]);
+   await repo.chargeSharedBalance(await get(plan.id),"2025-01-01");
+   const posting=financeRows(await rows(),"transaction")[0], event=financeRows(await rows(),"shared_event")[0];
+   await repo.deleteRecurringPlan(await get(plan.id));
+   const deleted=await get(plan.id);
+   assert.equal(deleted.payload.deleted,true);
+   assert.deepEqual(walletReferences(await rows(),wallet).blocking.map(r=>r.id),[posting.id]);
+   await assert.rejects(repo.saveFinance(await get(wallet.id),true));
+   await assert.rejects(repo.saveFinance({...deleted,payload:{...deleted.payload,deleted:false,state:"active"}}),/已刪除/);
+   await repo.saveFinance({...posting,payload:{...posting.payload,account:alternative.id}});
+   assert.deepEqual(walletReferences(await rows(),wallet).blocking,[]);
+   assert.deepEqual(new Set(walletReferences(await rows(),wallet).history.map(r=>r.id)),new Set([plan.id,event.id]));
+   await repo.saveFinance(await get(wallet.id),true);
+   assert.equal(await get(wallet.id),undefined);
+   assert.deepEqual(await get(plan.id),deleted);
+   assert.deepEqual(await get(event.id),event);
+   assert.equal((await get(posting.id)).payload.account,alternative.id);
+ }finally{await db.close();}
+});
+
+test("ordinary expense saves beside a legacy invalid shared debit; affected edits remain protected",async()=>{
+ const db=new IndexedDBAdapter();await db.init();const owner="stale-shared-debit-regression";db.setWorkspaceOwner(owner);
+ const repo=db.getLifeRepository(), rows=()=>repo.readFinance();
+ const {validateFinanceRelations}=require("../../src/features/life/finance/ledger.ts");
+ const wallet={...account("stale-valid-wallet","bank","TWD","100000"),workspace_owner_id:owner};
+ const plan=financeRow(owner,"subscription",{...common,title:"共同訂閱",scenario:"shared",type:"expense",amount:"0",account:"",currency:"TWD",category:"",
+   cycle:"month",interval:1,anchorDay:1,next:"2025-01-01",state:"active",trial:"",url:"",
+   sharedBalance:{mode:"manual",payTotal:true,debitAccount:"stale-missing-wallet",total:"300",selfShare:"100",members:[{id:"m",name:"甲",amount:"200"}]},sharedSequence:0},"stale-plan");
+ const expense={...transaction("ordinary-expense","expense",wallet.id,"17000"),workspace_owner_id:owner};
+ try {
+   await repo.saveFinance(wallet);
+   // Seed the invalid legacy/cache state without bypassing the actual save under test.
+   await db.db.put("life_finance_records",plan);
+   assert.throws(()=>validateFinanceRelations([wallet,plan]),/共同分攤扣款帳戶無效：共同訂閱/);
+   await repo.saveFinance(expense);
+   assert.equal((await rows()).find(r=>r.id===expense.id).payload.amount,"17000");
+   const stale=(await rows()).find(r=>r.id===plan.id);
+   assert.deepEqual(stale.payload,plan.payload);
+   await assert.rejects(repo.saveFinance({...stale,payload:{...stale.payload,title:"仍無效"}}),/共同分攤扣款帳戶無效/);
+   await assert.rejects(repo.saveFinance({...account("stale-missing-wallet","bank","USD","0"),workspace_owner_id:owner}),/共同分攤扣款帳戶無效/);
+   await assert.rejects(repo.saveFinance({...transaction("bad-expense","expense","stale-missing-wallet","17000"),workspace_owner_id:owner}),/交易引用不存在的帳戶/);
+   await repo.saveFinance({...stale,payload:{...stale.payload,sharedBalance:{...stale.payload.sharedBalance,debitAccount:wallet.id}}});
+   await assert.rejects(repo.saveFinance((await rows()).find(r=>r.id===wallet.id),true));
+   validateFinanceRelations(await rows());
+ } finally {await db.close();}
+});
