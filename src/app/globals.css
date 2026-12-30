@@ -1521,7 +1521,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] .workspace-title:not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { font-family:"Nexus Theme Serif Latin",-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; letter-spacing:0.025em; }
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] .nexus-progress-card:not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { font-variant-numeric:tabular-nums; letter-spacing:0.025em; }
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { font-variant-numeric:tabular-nums; border-block-end:3px double #C9B79D; }
-:is(:root,.nexus-theme-preview)[data-theme="parchment"] [data-planning-row]:not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { border-inline-start:3px double #8B6847; border-radius:var(--radius-card); }
+
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] .nexus-surface-overlay:not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { border:1px solid var(--surface-overlay-border); }
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] .nexus-surface-reading:not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { font-variant-numeric:tabular-nums; }
 :is(:root,.nexus-theme-preview)[data-theme="parchment"] :is(.nexus-progress-card,.nexus-date-card) :is(strong,h2,h3):not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { font-family:"Nexus Theme Serif Latin",-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
@@ -1531,7 +1531,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] .workspace-title:not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *) { font-family:inherit; letter-spacing:0; }
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] .nexus-progress-card:not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *) { font-variant-numeric:tabular-nums; letter-spacing:0; }
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] :is(.nexus-date-card,.milestone-appearance[data-milestone-cover="false"][data-milestone-custom="false"]):not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *) { font-variant-numeric:tabular-nums; }
-:is(:root,.nexus-theme-preview)[data-theme="candyland"] [data-planning-row]:not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *) { border-inline-start:4px solid #C9F1DD; border-radius:var(--radius-card); }
+
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] .nexus-surface-overlay:not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *) { border:1px solid var(--surface-overlay-border); }
 :is(:root,.nexus-theme-preview)[data-theme="candyland"] .nexus-surface-reading:not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *) { font-variant-numeric:tabular-nums; }
 
@@ -1804,7 +1804,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell [data-home-ticket] > :is(.nexus-date-card,.milestone-appearance) .text-2xl:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *){font-size:clamp(1.5rem,7vw,2.4rem);font-weight:700;line-height:1.15}
 :is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell [data-planning-day]:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *){border:0;background:transparent;padding-block:4px 12px}
 :is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell [data-planning-day] h3:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *){border-inline-start:5px solid #963d30;padding-inline-start:8px}
-:is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell [data-planning-row]:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *){background:#faf0d9;border:1px solid #b8b193;border-radius:0;margin-block:5px;padding-inline:8px}
+:is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell [data-planning-row]:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *){background:#faf0d9;border:1px solid #b8b193;border-radius:0;margin-block:5px;padding-inline:12px}
 :is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell [data-learning-home]:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *){background:transparent;border:0;box-shadow:none}
 :is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell [data-learning-home] .theme-primary:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *){background:#963d30;color:#fff0d6;border-radius:6px;box-shadow:inset 0 0 0 4px #963d30,inset 0 0 0 5px #e8c6a0}
 @media(prefers-reduced-motion:reduce){:is(:root,.nexus-theme-preview)[data-theme="showa"] .nexus-home-shell :is(.life-nav-choice,[data-showa-punches] span):where(:not(.nexus-theme-preview:where(:not([data-theme="showa"])) *)){animation:none}}
@@ -2087,7 +2087,7 @@ dialog.nexus-surface-overlay::backdrop { background: var(--overlay-scrim); }
 :root .nexus-home-shell [data-planning-day] input[type="checkbox"]:checked ,.nexus-theme-preview .nexus-home-shell [data-planning-day] input[type="checkbox"]:checked{background:var(--home-task-done,var(--theme-accent));border-color:transparent;}
 :root .nexus-home-shell [data-planning-day] input[type="checkbox"]:checked::after ,.nexus-theme-preview .nexus-home-shell [data-planning-day] input[type="checkbox"]:checked::after{content:"";width:5px;height:9px;border:solid var(--home-task-check,#fff);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px);}
 :root .nexus-home-shell [data-planning-day] input[type="checkbox"]:focus-visible ,.nexus-theme-preview .nexus-home-shell [data-planning-day] input[type="checkbox"]:focus-visible{outline:2px solid var(--home-task-done,var(--theme-accent));outline-offset:3px;}
-:root .nexus-home-shell [data-planning-row]:has(input[type="checkbox"]:checked):not(.nexus-theme-preview *) ,.nexus-theme-preview .nexus-home-shell [data-planning-row]:has(input[type="checkbox"]:checked){background-image:linear-gradient(color-mix(in srgb,var(--home-task-done,var(--theme-accent)) 12%,transparent),color-mix(in srgb,var(--home-task-done,var(--theme-accent)) 12%,transparent));}
+
 :is(:root,.nexus-theme-preview)[data-theme="reverberation"] .nexus-home-shell [data-home-progress-check]:where(:not(.nexus-theme-preview:where(:not([data-theme="reverberation"])) *)){stroke:#ffc0dd;}
 @media(forced-colors:active){:root .nexus-home-shell [data-planning-day] input[type="checkbox"],.nexus-theme-preview .nexus-home-shell [data-planning-day] input[type="checkbox"]{appearance:auto;-webkit-appearance:auto;}:root .nexus-home-shell [data-planning-day] input[type="checkbox"]::after,.nexus-theme-preview .nexus-home-shell [data-planning-day] input[type="checkbox"]::after{display:none;}}
 
@@ -2434,5 +2434,8 @@ progress.nexus-progress[style]::-webkit-progress-value{background:currentColor;}
   border-radius:50%; background:#d7b976; color:#241e13; box-shadow:0 0 0 2px #1c1a15,0 0 0 3px #b99b60; font-weight:600;
 }
 
-/* Keep home task rows unframed across themes. */
-:root .nexus-home-shell [data-planning-row], .nexus-theme-preview .nexus-home-shell [data-planning-row] { border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+
+/* Home planning: consistent control inset; preserve intentional theme decoration. */
+:is(:root,.nexus-theme-preview) .nexus-home-shell [data-planning-row] { box-sizing:border-box; padding-inline:12px; padding-block:8px; }
+:is(:root,.nexus-theme-preview)[data-theme="candyland"] .nexus-home-shell [data-planning-row]:not(.nexus-theme-preview:where(:not([data-theme="candyland"])) *),
+:is(:root,.nexus-theme-preview)[data-theme="parchment"] .nexus-home-shell [data-planning-row]:not(.nexus-theme-preview:where(:not([data-theme="parchment"])) *) { border:0; background:transparent; box-shadow:none; border-radius:0; }
