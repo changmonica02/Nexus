@@ -2433,3 +2433,6 @@ progress.nexus-progress[style]::-webkit-progress-value{background:currentColor;}
 :is(:root,.nexus-theme-preview)[data-theme="gold-eclipse"] .nexus-home-shell .nexus-home-week .life-nav-choice[aria-pressed="true"] .life-nav-day:not(.nexus-theme-preview:where(:not([data-theme="gold-eclipse"])) *) {
   border-radius:50%; background:#d7b976; color:#241e13; box-shadow:0 0 0 2px #1c1a15,0 0 0 3px #b99b60; font-weight:600;
 }
+
+/* Keep home task rows unframed across themes. */
+:root .nexus-home-shell [data-planning-row], .nexus-theme-preview .nexus-home-shell [data-planning-row] { border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }

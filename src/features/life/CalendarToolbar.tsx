@@ -128,7 +128,7 @@ export function PlanningDateNavigation({selected, today, locale, dates, browseMo
   };
   const dayMarkers=(day:Date,monthView:boolean)=>{
     const items=(monthView?navigationDates:dates).get(localDateKey(day))??[];
-    return {items,marker:calendarDayLabel(day,showMilestoneLabels?items:[],holidayFilters),hasDot:items.some(item=>item.source==="tasks"||item.source==="taskStart"||item.source==="schedule")};
+    return {items,marker:calendarDayLabel(day,showMilestoneLabels?items:[],holidayFilters),hasDot:items.some(item=>item.source==="schedule"||((item.source==="tasks"||item.source==="taskStart")&&!item.completed))};
   };
   const weekDays=dateNavigationWeek(selected);
   const monthDays=dateNavigationMonthDays(cursor);
